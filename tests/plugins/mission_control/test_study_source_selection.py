@@ -15,6 +15,23 @@ from tests.plugins.mission_control.test_study_jobs import command, proposal
 job_profile = job_tests.job_profile
 
 
+def test_source_comparison_accepts_bounded_long_acquisition(tmp_path):
+    from plugins.mission_control.study_source_selection import source_inputs
+
+    fabric = LearningFabric(tmp_path / 'fabric')
+    path = tmp_path / 'source.md'
+    path.write_text(('Navigation and unrelated paragraphs.\n' * 1500) +
+                    'ZipInfo.file_size stores uncompressed bytes.\n')
+    assert 48000 < len(path.read_text()) < 64000
+    source = fabric.ingest_file(path, modality='site', source_uri='https://docs.python.org/3/library/zipfile.html')
+    acquired = {'source_id': source['source_id'], 'source_hash': source['source_hash'],
+                'url': source['source_uri']}
+    inputs = source_inputs(fabric, [acquired], objective='inspect ZIP sizes', source_context={
+        'strategy': 'lexical-spans-v1', 'max_characters': 2000, 'terms': ['file_size']})
+    assert inputs[0]['source_context']['source_characters'] == len(path.read_text())
+    assert any('file_size' in span['text'] for span in inputs[0]['spans'])
+
+
 @pytest.fixture
 def comparison_job(job_profile):
     _, _, _, _, spec, path, ctx, calls, web_calls = job_profile

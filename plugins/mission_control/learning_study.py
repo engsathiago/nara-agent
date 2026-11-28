@@ -56,8 +56,8 @@ def study_media(lab: Any, llm: Any, source_id: str, objective: str,
         raise ValueError(f"unknown learning source: {source_id}") from exc
     _check_cited_source(source)
     text = source["extracted_text"] or ""
-    if not text.strip() or len(text) > 48000:
-        raise ValueError("study requires 1-48000 extracted characters; select a smaller source explicitly")
+    if not text.strip() or len(text) > 64000:
+        raise ValueError("study requires 1-64000 extracted characters; select a smaller source explicitly")
     spans, view = project_source(text, objective, source_context)
     schema = proposal_schema(spans)
     instructions = STUDY_INSTRUCTIONS + (CONTEXT_INSTRUCTION if view is not None else "")

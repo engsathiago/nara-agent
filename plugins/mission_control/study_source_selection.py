@@ -31,8 +31,8 @@ def source_inputs(fabric, sources, *, objective="", source_context=None):
         if source["source_hash"] != item["source_hash"]:
             raise ValueError("acquired source identity changed before comparison")
         text = source["extracted_text"] or ""
-        if not text.strip() or len(text) > 48000:
-            raise ValueError("source comparison requires 1-48000 extracted characters per source")
+        if not text.strip() or len(text) > 64000:
+            raise ValueError("source comparison requires 1-64000 extracted characters per source")
         if source["source_id"] in by_id:
             prior = by_id[source["source_id"]]
             aliases = prior.setdefault("acquired_urls", [prior["url"]])

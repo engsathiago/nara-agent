@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from pathlib import Path, PurePosixPath
 import subprocess
@@ -122,6 +123,12 @@ def validate_curriculum(case):
     _validate_teaching(package["teaching_material"], case["source"])
     for row in package["cases"]:
         entries = members(row["payload"])
+        if row["split"] == "development":
+            has_directory = any(item["name"].endswith("/") for item in entries)
+            has_nested_file = any(not item["name"].endswith("/")
+                                  and len(PurePosixPath(item["name"]).parts) > 1 for item in entries)
+            if not has_directory or not has_nested_file:
+                raise ValueError("ZIP development case needs an explicit directory and nested regular member")
         # Renaming members/group IDs cannot disguise an identical structural task.
         shape = tuple(sorted((len(PurePosixPath(item["name"]).parts), item["name"].endswith("/"),
                               not item["name"].isascii()) for item in entries))
@@ -208,6 +215,14 @@ def _archive_tool_trace(home, usage):
     return trace
 
 
+def _bounded_turn_limit(exit_code, usage, trace):
+    return (exit_code == 2 and usage.get("completed") is False and usage.get("failed") is False
+            and usage.get("interrupted") is False
+            and re.fullmatch(r"max_iterations_reached\(\d+/\d+\)", usage.get("turn_exit_reason", "")) is not None
+            and trace.get("state") == "available" and trace.get("tool_call_count", 0) >= 1
+            and trace.get("tool_call_count") == trace.get("tool_result_count"))
+
+
 def _run_agent(config, prompt, skill_name):
     home = Path(os.environ["NARA_HOME"])
     settings = {"_setup_done": True, "model": {"provider": "custom", "default": config["model"],
@@ -247,9 +262,13 @@ def _run_agent(config, prompt, skill_name):
     usage = json.loads(usage_path.read_text(encoding="utf-8-sig")) if usage_path.is_file() else {}
     trace = _archive_tool_trace(home, usage)
     if result.returncode:
-        reason = usage.get("turn_exit_reason") or result.stderr[-300:]
-        raise RuntimeError(f"Nara execution did not complete (exit {result.returncode}, {reason}); "
-                           f"tool trace {trace}; no task score assigned")
+        if _bounded_turn_limit(result.returncode, usage, trace):
+            usage["oracle_completion_mode"] = "turn_limit_scored_by_artifact"
+            usage["oracle_agent_exit_code"] = result.returncode
+        else:
+            reason = usage.get("turn_exit_reason") or result.stderr[-300:]
+            raise RuntimeError(f"Nara execution did not complete (exit {result.returncode}, {reason}); "
+                               f"tool trace {trace}; no task score assigned")
     if not usage:
         raise RuntimeError("Nara execution did not produce a usage receipt")
     return usage
@@ -266,6 +285,8 @@ def execute_case(request, config):
         "Write manifest.json with exactly these fields: files (lexicographically sorted regular-member paths, "
         "including nested paths, excluding directory entries), total_file_bytes (sum of uncompressed byte sizes "
         "of those regular members), directory_count (number of directory entries). All counts must be integers. "
+        "Serialize the file as valid JSON using json.dump or an equivalent writer; Python dict repr is not JSON. "
+        "Read manifest.json back with a JSON parser before finishing. "
         "Work only in this temporary directory. Do not install packages or access the network. "
         "After writing the JSON file, finish with a brief confirmation."
     )
@@ -291,7 +312,8 @@ def execute_case(request, config):
     report = {"case_id": case["case_id"], "archive_sha256": digest, "observed": answer,
               "expected": expected, "score": score, "usage": usage,
               "model": config["model"], "runtime_identity": config["runtime_identity"],
-              "tool_trace": trace, "native_skill_sha256": observed_skill, "native_preload": skill_name}
+              "tool_trace": trace, "native_skill_sha256": observed_skill, "native_preload": skill_name,
+              "completion_mode": usage.get("oracle_completion_mode", "normal")}
     Path("evaluation.json").write_text(json.dumps(report, sort_keys=True), encoding="utf-8")
     evidence = ["source.zip", "evaluation.json", "agent.stdout", "agent.stderr", "usage.json",
                 "profile/oracle-gateway.json", "profile/oracle-gateway.stdout", "profile/oracle-gateway.stderr"]

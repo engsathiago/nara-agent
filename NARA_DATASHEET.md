@@ -299,6 +299,16 @@ confirmados são reutilizados. Os testes verticais cobrem o gateway em segundo p
 reais de processo. São provas de integração com avaliadores preparados, não de ganho geral com LLM
 real. Sem `skill_admission`, o estudo continua produzindo candidatas inativas.
 
+Em 28 de novembro, o estudo ZIP com `qwen3.5:4b` passou por pesquisa, currículo,
+prática e comparação nativa reservada em perfis temporários. Dois ensaios completos
+produziram empate entre baseline e candidata (0/0 e 1/1) no caso novo, portanto
+nenhuma skill foi promovida. A prática agora exige diretório explícito e membro
+aninhado, e o limite determinístico de turnos recebe nota apenas pelo artefato
+real com trace completo; timeout ou execução incerta seguem sem nota. Isso demonstra
+o caminho de medição e recusa correta de promoção sem ganho, mas não comprova
+aprendizado autônomo com modelo real. Evidências:
+`research/NARA_ZIP_NATIVE_JSON_AND_TRANSFER_2026-11-28.md`.
+
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
 reabre os mesmos bytes antes do canário e da ativação; fixa sessões em andamento à versão anterior;

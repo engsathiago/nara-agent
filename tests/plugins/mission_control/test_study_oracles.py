@@ -47,6 +47,93 @@ def test_oracle_grading_requires_exact_inventory_and_real_byte_counts(tmp_path):
     assert grade_manifest({**expected, 'directory_count':True}, expected) == 0
 
 
+def test_zip_development_must_exercise_directory_and_nested_path(tmp_path, capsys):
+    from plugins.mission_control.learning_runner import ProcessEvaluator
+
+    _, prepared = invoke(capsys, 'study-oracle-prepare', 'zip-manifest', str(tmp_path / 'oracle'), '--model', 'fixture')
+    protocol = json.loads(Path(prepared['protocol_file']).read_text(encoding='utf-8-sig'))
+    case = zip_curriculum()
+    case['curriculum']['cases'][0]['payload'] = {'members': [{'name': 'flat.txt', 'text': 'x'}]}
+    evaluator = ProcessEvaluator(protocol['curriculum']['validator'], tmp_path / 'evidence')
+    rejected = evaluator(None, case)
+    assert rejected['score'] == 0
+    assert 'development' in rejected['feedback'] and 'directory' in rejected['feedback']
+
+
+def test_native_manifest_requires_json_bytes_not_python_dict_repr(tmp_path, monkeypatch):
+    from plugins.mission_control import study_oracle_zip as oracle
+
+    monkeypatch.chdir(tmp_path)
+    prompts = []
+
+    def run_agent(_config, prompt, _skill_name):
+        prompts.append(prompt)
+        expected = oracle.reference_manifest(Path('source.zip'))
+        Path('manifest.json').write_text(str(expected) if len(prompts) == 1 else json.dumps(expected))
+        Path('usage.json').write_text('{}')
+        Path('agent.stdout').write_text('complete')
+        Path('agent.stderr').write_text('')
+        return {'cost_status': 'unknown', 'total_including_auxiliary': {'estimated_cost_usd': 0}}
+
+    monkeypatch.setattr(oracle, '_run_agent', run_agent)
+    request = {'case': {'case_id': 'json-format', 'members': [{'name': 'data.txt', 'text': 'x'}]}}
+    config = {'model': 'fixture', 'runtime_identity': {}}
+    assert oracle.execute_case(request, config)['score'] == 0
+    assert oracle.execute_case(request, config)['score'] == 1
+    assert 'json.dump' in prompts[0] and 'Read manifest.json back' in prompts[0]
+
+
+def test_bounded_turn_limit_is_scorable_only_with_complete_tool_trace():
+    from plugins.mission_control import study_oracle_zip as oracle
+
+    usage = {'completed': False, 'failed': False, 'interrupted': False,
+             'turn_exit_reason': 'max_iterations_reached(6/6)'}
+    trace = {'state': 'available', 'tool_call_count': 6, 'tool_result_count': 6}
+    assert oracle._bounded_turn_limit(2, usage, trace)
+    assert not oracle._bounded_turn_limit(2, usage, {**trace, 'tool_result_count': 5})
+    assert not oracle._bounded_turn_limit(2, usage, {**trace, 'state': 'unavailable'})
+    assert not oracle._bounded_turn_limit(2, {**usage, 'turn_exit_reason': 'timeout'}, trace)
+    assert not oracle._bounded_turn_limit(1, usage, trace)
+    assert not oracle._bounded_turn_limit(2, {**usage, 'interrupted': True}, trace)
+
+
+def test_native_turn_cap_scores_missing_artifact_zero_after_complete_trace(tmp_path, monkeypatch):
+    import subprocess
+    from contextlib import contextmanager
+    from nara_state import SessionDB
+    from plugins.mission_control import study_oracle_zip as oracle
+
+    home = tmp_path / 'profile'
+    home.mkdir()
+    with SessionDB(db_path=home / 'state.db') as db:
+        db.create_session('cap-session', 'oneshot', model='fixture')
+        db.append_message('cap-session', 'assistant', '', tool_calls=[
+            {'id': 'call-1', 'type': 'function', 'function': {'name': 'terminal', 'arguments': '{}'}}])
+        db.append_message('cap-session', 'tool', 'failed command', tool_name='terminal', tool_call_id='call-1')
+    monkeypatch.setenv('NARA_HOME', str(home))
+    monkeypatch.chdir(tmp_path)
+
+    @contextmanager
+    def fake_gateway(*_args):
+        yield object()
+
+    def fake_run(command, **_kwargs):
+        Path('usage.json').write_text(json.dumps({
+            'session_id': 'cap-session', 'completed': False, 'failed': False, 'interrupted': False,
+            'turn_exit_reason': 'max_iterations_reached(1/1)', 'cost_status': 'unknown'}))
+        return subprocess.CompletedProcess(command, 2, '', '')
+
+    monkeypatch.setattr(oracle, 'owned_gateway', fake_gateway)
+    monkeypatch.setattr(oracle.subprocess, 'run', fake_run)
+    result = oracle.execute_case({'case': {'case_id': 'cap', 'members': [{'name': 'a.txt', 'text': 'x'}]}},
+                                 {'model': 'fixture', 'base_url': 'http://localhost',
+                                  'runtime_root': str(tmp_path), 'runtime_identity': {}})
+    assert result['score'] == 0
+    report = json.loads(Path('evaluation.json').read_text())
+    assert report['completion_mode'] == 'turn_limit_scored_by_artifact'
+    assert report['observed'] is None and report['tool_trace']['tool_call_count'] == 1
+
+
 def test_bad_oracle_cannot_publish_a_protocol(tmp_path, capsys, monkeypatch):
     from plugins.mission_control import study_oracle_zip
 
@@ -64,9 +151,10 @@ def zip_curriculum():
             {'question':'Which ZipFile method returns member metadata records?', 'answer':'ZipFile.infolist()',
              'citations':[span]}]},
         'cases':[
-            {'case_id':'dev', 'split':'development', 'group_id':'flat', 'payload':{'members':[{'name':'root.txt','text':'a'}]}},
-            {'case_id':'hold', 'split':'transfer', 'group_id':'nested', 'payload':{'members':[
-                {'name':'folder/','text':''}, {'name':'folder/item.txt','text':'b'}]}},
+            {'case_id':'dev', 'split':'development', 'group_id':'mixed', 'payload':{'members':[
+                {'name':'root.txt','text':'a'}, {'name':'folder/','text':''}, {'name':'folder/item.txt','text':'b'}]}},
+            {'case_id':'hold', 'split':'transfer', 'group_id':'deep', 'payload':{'members':[
+                {'name':'deep/branch/item.txt','text':'b'}]}},
             {'case_id':'canary', 'split':'canary', 'group_id':'empty', 'payload':{'members':[]}},
         ]}}
 
@@ -81,7 +169,9 @@ def test_exported_validator_checks_facts_and_structural_independence(tmp_path, c
     if mutation == 'false_answer':
         case['curriculum']['teaching_material']['questions'][0]['answer'] = 'ZipFile.extractall()'
     elif mutation == 'renamed_topology':
-        case['curriculum']['cases'][1]['payload'] = {'members':[{'name':'different.txt','text':'new'}]}
+        case['curriculum']['cases'][1]['payload'] = {'members':[
+            {'name':'different.txt','text':'new'}, {'name':'another/','text':''},
+            {'name':'another/item.txt','text':'b'}]}
     evaluator = ProcessEvaluator(protocol['curriculum']['validator'], tmp_path / 'evidence')
     result = evaluator(None, case)
     assert result['score'] == float(passed), result
