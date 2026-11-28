@@ -692,6 +692,9 @@ next prompt. Structural feedback identifies the conflicting case positions and
 splits without copying user-controlled group names into the next prompt. The
 schema describes `group_id` as a concrete exercise family rather than the shared
 subject or API. Renaming groups is not a substitute for independent task structure.
+For the ZIP oracle, a rejected citation names up to five IDs of supplied source
+spans containing the expected API term. These are visible source spans, not
+reserved exercise answers; the domain validator still checks the next proposal.
 Source abstention, transport failure, altered evidence and uncertain execution
 stop the job instead of initiating correction.
 

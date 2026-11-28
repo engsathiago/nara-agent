@@ -107,9 +107,12 @@ def _validate_teaching(material, source):
             raise ValueError("ZIP question answer contradicts the runtime API")
         if not any(term in spans.get(cite["id"], "") for cite in question["citations"]):
             cited = ", ".join(cite["id"] for cite in question["citations"])
+            candidates = [span_id for span_id, text in spans.items() if term in text][:5]
+            hint = (f"Supplied span IDs containing {term!r}: {', '.join(candidates)}. "
+                    if candidates else f"No supplied span contains {term!r}. ")
             raise ValueError(f"ZIP question {question['question']!r} lacks a citation containing {term!r}; "
-                             f"cited IDs: {cited}. Cite a supporting supplied span or omit this question "
-                             "if none is supplied.")
+                             f"cited IDs: {cited}. {hint}Cite a supporting supplied span or omit this "
+                             "question if none is supplied.")
 
 
 def validate_curriculum(case):

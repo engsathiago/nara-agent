@@ -145,6 +145,24 @@ def test_missing_citation_feedback_identifies_question_without_revealing_cases(t
     assert evaluator(None, case)['score'] == 1
 
 
+def test_zip_citation_feedback_names_visible_candidate_spans(tmp_path, capsys):
+    from plugins.mission_control.learning_runner import ProcessEvaluator
+
+    _, prepared = invoke(capsys, 'study-oracle-prepare', 'zip-manifest', str(tmp_path / 'oracle'), '--model', 'fixture')
+    protocol = json.loads(Path(prepared['protocol_file']).read_text(encoding='utf-8-sig'))
+    case = zip_curriculum()
+    case['source']['spans'].append({'id': 's0001', 'start': 67, 'end': 114,
+                                    'text': 'ZipInfo.file_size stores uncompressed bytes.'})
+    case['curriculum']['teaching_material']['questions'].append({
+        'question': 'Which ZipInfo attribute holds uncompressed bytes?',
+        'answer': 'file_size', 'citations': [case['source']['spans'][0]]})
+    evaluator = ProcessEvaluator(protocol['curriculum']['validator'], tmp_path / 'evidence')
+    rejected = evaluator(None, case)
+    assert rejected['score'] == 0
+    assert 's0001' in rejected['feedback'] and 's0000' in rejected['feedback']
+    assert 'root.txt' not in rejected['feedback']
+
+
 def test_native_tool_trace_distinguishes_text_claim_from_tool_execution():
     from plugins.mission_control.study_oracle_zip import _tool_trace
 
