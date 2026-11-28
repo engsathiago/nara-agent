@@ -309,6 +309,14 @@ plugins:
               max_seconds: 600
 ```
 
+A study protocol may declare `research_objective` separately from `objective`.
+The former is a bounded, frozen question for web discovery and source selection;
+the latter remains the required task result for curriculum generation, the study
+plan, practice and reserved evaluation. Omit `research_objective` to keep the
+original single-objective behavior. The ZIP oracle declares the Python `zipfile`
+API as its research target and the exact `manifest.json` deliverable as its study
+objective. Neither field supplies private case inputs or an answer key.
+
 When due, a worker first resumes pending jobs, otherwise queues one open gap whose
 category has a configured protocol. It runs one job and exits; there is no permanent
 LLM loop. Gateway maintenance returns immediately while the worker runs in a copied
