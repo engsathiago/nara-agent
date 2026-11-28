@@ -74,10 +74,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model', action='append', help='Installed Ollama model; repeat to compare models')
     parser.add_argument('--curriculum-request', type=Path, help='Compare initial curriculum generation using one archived ZIP request')
+    parser.add_argument('--current-curriculum-contract', action='store_true',
+                        help='Use current generator instructions and schema with the archived source')
     parser.add_argument('--max-output-tokens', type=int, help='Freeze a local output cap of 16-8192 tokens for every route')
     args = parser.parse_args()
     if args.max_output_tokens is not None and not 16 <= args.max_output_tokens <= 8192:
         parser.error('--max-output-tokens must be from 16 to 8192')
+    if args.current_curriculum_contract and not args.curriculum_request:
+        parser.error('--current-curriculum-contract requires --curriculum-request')
     models = args.model or ['qwen3.5:4b']
     repo = Path(__file__).resolve().parents[2]
     with urlopen('http://127.0.0.1:11434/api/tags', timeout=10) as response:
@@ -89,7 +93,8 @@ def main():
     if args.curriculum_request:
         from evals.model_comparison.curriculum_benchmark import prepare
 
-        spec = prepare(args.curriculum_request, models, root / 'curriculum-grader.py')
+        spec = prepare(args.curriculum_request, models, root / 'curriculum-grader.py',
+                       use_current_contract=args.current_curriculum_contract)
     else:
         spec = protocol(models)
     if args.max_output_tokens is not None:

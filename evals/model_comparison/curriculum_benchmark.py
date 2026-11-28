@@ -64,18 +64,40 @@ def export_grader(path):
     return path
 
 
-def prepare(request_path, models, evaluator_path):
+def current_contract(request):
+    from plugins.mission_control.study_curriculum import INSTRUCTIONS
+    from plugins.mission_control.study_curriculum_correction import CORRECTION_INSTRUCTION
+    from plugins.mission_control.study_curriculum_schema import curriculum_schema
+    from plugins.mission_control.study_payload_schema import payload_schema
+    from plugins.mission_control.study_source_context import CONTEXT_INSTRUCTION
+    from plugins.mission_control.study_teaching_schema import INSTRUCTION as TEACHING_INSTRUCTION, teaching_schema
+
+    suffix = CONTEXT_INSTRUCTION + CORRECTION_INSTRUCTION + TEACHING_INSTRUCTION
+    if request.get('schema_version') != 4 or not request['instructions'].endswith(suffix):
+        raise ValueError('current-contract comparison requires an archived v4 contextual ZIP request')
+    supplied = request['input']
+    brief = supplied['brief']
+    contract, teaching = payload_schema(brief), teaching_schema(brief)
+    if contract is None or teaching is None:
+        raise ValueError('current-contract comparison requires typed payload and teaching schemas')
+    instructions = INSTRUCTIONS.replace('payload_json', 'payload (a JSON object, never an encoded string)') + suffix
+    return instructions, curriculum_schema(supplied['source']['spans'], contract, teaching)
+
+
+def prepare(request_path, models, evaluator_path, *, use_current_contract=False):
     original = request_path.read_bytes()
     request = json.loads(original.decode('utf-8-sig'))
     if request.get('kind') != 'curriculum_request' or request.get('input', {}).get('brief', {}).get('task_family') != 'zip-manifest':
         raise ValueError('comparison requires an archived ZIP curriculum request')
     if 'correction' in request['input']:
         raise ValueError('compare the same initial generation request, without prior proposal feedback')
+    instructions, schema = (current_contract(request) if use_current_contract
+                            else (request['instructions'], request['schema']))
     evaluator = export_grader(evaluator_path)
     (evaluator_path.parent / 'frozen-source-request.json').write_bytes(original)
     return {'source_request_sha256': hashlib.sha256(original).hexdigest(),
-            'category': 'curriculum.zip-manifest', 'instructions': request['instructions'],
-            'json_schema': request['schema'], 'routes': [{'provider': 'custom', 'model': model} for model in models],
+            'category': 'curriculum.zip-manifest', 'instructions': instructions,
+            'json_schema': schema, 'routes': [{'provider': 'custom', 'model': model} for model in models],
             'cases': [{'case_id': 'frozen-source-curriculum', 'input': request['input'], 'oracle': {}}],
             'evaluator': str(evaluator), 'minimum_score': 1,
             'max_tokens': request['max_tokens'], 'timeout': 120, 'max_seconds': 600}
