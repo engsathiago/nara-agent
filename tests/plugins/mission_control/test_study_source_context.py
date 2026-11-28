@@ -30,6 +30,19 @@ def test_relevant_tail_keeps_original_span_ids_offsets_and_unicode():
     assert legacy == source_spans(text) and metadata is None
 
 
+def test_markdown_escaped_api_names_are_searchable_without_rewriting_source():
+    from plugins.mission_control.study_source_context import project_source
+
+    text = ('Navigation.\n' * 500) + 'ZipInfo.is\\_dir() identifies a directory member.\n'
+    selected, view = project_source(text, 'inspect ZIP directories', {
+        'strategy': 'lexical-spans-v1', 'max_characters': 2000,
+        'terms': ['is_dir'], 'required_terms': ['is_dir']})
+    assert any('is\\_dir' in row['text'] for row in selected)
+    assert view['missing_required_terms'] == []
+    assert view['unavailable_required_terms'] == []
+    assert all(text[row['start']:row['end']] == row['text'] for row in selected)
+
+
 def test_required_terms_expose_missing_acquired_evidence_and_keep_offsets():
     from plugins.mission_control.learning_study_sources import source_spans
     from plugins.mission_control.study_source_context import project_source

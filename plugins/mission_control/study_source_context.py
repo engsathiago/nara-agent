@@ -39,7 +39,8 @@ def validate_source_context(spec):
 
 
 def _tokens(text):
-    return {term for term in re.findall(r'\w+', text.casefold()) if len(term) > 1 and term not in STOP_WORDS}
+    return {term for term in re.findall(r'\w+', text.casefold().replace('\\_', '_'))
+            if len(term) > 1 and term not in STOP_WORDS}
 
 
 def project_source(text, objective, spec):

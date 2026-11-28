@@ -96,7 +96,7 @@ def calibrate():
 def _validate_teaching(material, source):
     spans = {span["id"]: span["text"] for span in source["spans"]}
     explanation = material["explanation"]
-    if explanation not in spans.values() or not any(term in explanation for term in ("infolist", "is_dir", "file_size")):
+    if explanation not in spans.values() or not any(term in explanation.replace("\\_", "_") for term in ("infolist", "is_dir", "file_size")):
         raise ValueError("ZIP explanation must quote a relevant supplied source span exactly")
     for question in material["questions"]:
         if question["question"] not in QUESTIONS:
@@ -105,9 +105,9 @@ def _validate_teaching(material, source):
         answer = question["answer"].strip().strip("`").removesuffix("()").casefold()
         if answer not in accepted:
             raise ValueError("ZIP question answer contradicts the runtime API")
-        if not any(term in spans.get(cite["id"], "") for cite in question["citations"]):
+        if not any(term in spans.get(cite["id"], "").replace("\\_", "_") for cite in question["citations"]):
             cited = ", ".join(cite["id"] for cite in question["citations"])
-            candidates = [span_id for span_id, text in spans.items() if term in text][:5]
+            candidates = [span_id for span_id, text in spans.items() if term in text.replace("\\_", "_")][:5]
             hint = (f"Supplied span IDs containing {term!r}: {', '.join(candidates)}. "
                     if candidates else f"No supplied span contains {term!r}. ")
             raise ValueError(f"ZIP question {question['question']!r} lacks a citation containing {term!r}; "
@@ -212,7 +212,7 @@ def _run_agent(config, prompt, skill_name):
     home = Path(os.environ["NARA_HOME"])
     settings = {"_setup_done": True, "model": {"provider": "custom", "default": config["model"],
                 "base_url": config["base_url"], "api_key": "local-eval"},
-                "agent": {"max_turns": 4, "run_budget_seconds": 85, "reasoning_effort": "none"},
+                "agent": {"max_turns": 6, "run_budget_seconds": 105, "reasoning_effort": "none"},
                 "terminal": {"backend": "local", "cwd": str(Path.cwd())},
                 "auxiliary": {"transient_retries": 0}, "gateway": {"multiplex_profiles": False}}
     (home / "config.yaml").write_text(json.dumps(settings), encoding="utf-8")
@@ -227,7 +227,7 @@ def _run_agent(config, prompt, skill_name):
     timed_out = None
     with owned_gateway(gateway, env, home):
         try:
-            result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", timeout=90, check=False)
+            result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", timeout=110, check=False)
         except subprocess.TimeoutExpired as exc:
             timed_out = exc
     if timed_out is not None:
@@ -240,7 +240,7 @@ def _run_agent(config, prompt, skill_name):
         except (FileNotFoundError, json.JSONDecodeError):
             usage = {}
         trace = _archive_tool_trace(home, usage)
-        raise RuntimeError(f"Nara execution timed out after 90 seconds; tool trace {trace}; no task score assigned") from None
+        raise RuntimeError(f"Nara execution timed out after 110 seconds; tool trace {trace}; no task score assigned") from None
     Path("agent.stdout").write_text(result.stdout, encoding="utf-8")
     Path("agent.stderr").write_text(result.stderr, encoding="utf-8")
     usage_path = Path("usage.json")

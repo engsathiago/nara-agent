@@ -163,6 +163,22 @@ def test_zip_citation_feedback_names_visible_candidate_spans(tmp_path, capsys):
     assert 'root.txt' not in rejected['feedback']
 
 
+def test_zip_citation_accepts_markdown_escaped_api_name(tmp_path, capsys):
+    from plugins.mission_control.learning_runner import ProcessEvaluator
+
+    _, prepared = invoke(capsys, 'study-oracle-prepare', 'zip-manifest', str(tmp_path / 'oracle'), '--model', 'fixture')
+    protocol = json.loads(Path(prepared['protocol_file']).read_text(encoding='utf-8-sig'))
+    case = zip_curriculum()
+    escaped = {'id': 's0001', 'start': 67, 'end': 115,
+               'text': 'ZipInfo.file\\_size stores uncompressed bytes.'}
+    case['source']['spans'].append(escaped)
+    case['curriculum']['teaching_material']['questions'].append({
+        'question': 'Which ZipInfo attribute holds uncompressed bytes?',
+        'answer': 'file_size', 'citations': [escaped]})
+    evaluator = ProcessEvaluator(protocol['curriculum']['validator'], tmp_path / 'evidence')
+    assert evaluator(None, case)['score'] == 1
+
+
 def test_native_tool_trace_distinguishes_text_claim_from_tool_execution():
     from plugins.mission_control.study_oracle_zip import _tool_trace
 
@@ -219,11 +235,11 @@ def test_native_timeout_archives_trace_and_partial_output(tmp_path, monkeypatch)
         yield object()
 
     def fake_run(cmd, **_kwargs):
-        raise subprocess.TimeoutExpired(cmd, 90, output=b'partial output', stderr=b'partial error')
+        raise subprocess.TimeoutExpired(cmd, 110, output=b'partial output', stderr=b'partial error')
 
     monkeypatch.setattr(oracle, 'owned_gateway', fake_gateway)
     monkeypatch.setattr(oracle.subprocess, 'run', fake_run)
-    with pytest.raises(RuntimeError, match='timed out after 90 seconds') as failure:
+    with pytest.raises(RuntimeError, match='timed out after 110 seconds') as failure:
         oracle._run_agent({'model': 'fixture', 'base_url': 'http://localhost',
                            'runtime_root': str(tmp_path)}, 'private prompt', None)
     assert 'private prompt' not in str(failure.value)
