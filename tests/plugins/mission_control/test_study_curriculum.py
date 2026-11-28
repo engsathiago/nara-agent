@@ -99,6 +99,21 @@ def test_generated_group_leakage_is_rejected_before_validation(curriculum_job, c
     _, result = command(ctx, parser, capsys, 'study-work')
     assert result['status'] == 'failed' and 'group' in result['reason'], result
     assert len(calls) == 1
+    assert 'case 2 (transfer) reuses the group_id of case 1 (development)' in result['reason']
+    assert 'not the shared subject' in calls[0]['instructions']
+    group_schema = calls[0]['json_schema']['properties']['cases']['items']['properties']['group_id']
+    assert 'Concrete exercise family' in group_schema['description']
+
+
+def test_generated_duplicate_payload_identifies_both_cases(curriculum_job, capsys):
+    fixture, package = curriculum_job
+    _, parser, _, _, _, _, ctx, calls, _ = fixture
+    package['cases'][1]['payload_json'] = package['cases'][0]['payload_json']
+    enqueue(fixture, capsys)
+    _, result = command(ctx, parser, capsys, 'study-work')
+    assert result['status'] == 'failed'
+    assert 'case 2 (transfer) repeats the payload of case 1' in result['reason']
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize('phase', ['curriculum_generating', 'curriculum_generated',

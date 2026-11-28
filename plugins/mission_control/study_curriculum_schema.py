@@ -62,7 +62,8 @@ def curriculum_schema(spans, payload_contract=None, teaching_contract=None):
     case = {"type": "object", "additionalProperties": False, "properties": {
         "case_id": {"type": "string", "minLength": 1, "maxLength": 120},
         "split": {"type": "string", "enum": list(SPLITS)},
-        "group_id": {"type": "string", "minLength": 1, "maxLength": 120},
+        "group_id": {"type": "string", "minLength": 1, "maxLength": 120,
+                     "description": "Concrete exercise family, not the shared subject or API name. Reserve each genuinely independent family for one split; renaming the same task does not make it independent."},
         field: payload_contract if payload_contract is not None else {"type": "string", "minLength": 2, "maxLength": 8000},
     }, "required": ["case_id", "split", "group_id", field]}
     schema = {"type": "object", "additionalProperties": False, "properties": {
@@ -108,11 +109,22 @@ def _payload(item, contract):
     return value
 
 
+def _check_case_independence(canonical, group, split, index, payloads, groups):
+    if canonical in payloads:
+        first = payloads[canonical]
+        raise ValueError(f"curriculum case {index} ({split}) repeats the payload of case {first}")
+    if group in groups and groups[group][0] != split:
+        first_split, first_index = groups[group]
+        raise ValueError(
+            f"curriculum case {index} ({split}) reuses the group_id of case {first_index} "
+            f"({first_split}); distinct labels require genuinely independent exercise families")
+
+
 def _cases(items, payload_contract=None):
     field = "payload" if payload_contract is not None else "payload_json"
     if not isinstance(items, list) or not 3 <= len(items) <= 35:
         raise ValueError("curriculum requires separate development, transfer and canary cases")
-    resolved, identities, groups, payloads = [], set(), {}, set()
+    resolved, identities, groups, payloads = [], set(), {}, {}
     counts = dict.fromkeys(SPLITS, 0)
     for item in items:
         if not isinstance(item, dict) or set(item) != {"case_id", "split", "group_id", field}:
@@ -126,11 +138,10 @@ def _cases(items, payload_contract=None):
         if not isinstance(payload, dict) or not payload or "case_id" in payload:
             raise ValueError("curriculum payload must be an object without case_id")
         canonical = json.dumps(payload, sort_keys=True, allow_nan=False)
-        if canonical in payloads or (group in groups and groups[group] != split):
-            raise ValueError("curriculum repeats a case or leaks a group across splits")
+        _check_case_independence(canonical, group, split, len(resolved) + 1, payloads, groups)
         identities.add(identity)
-        groups[group] = split
-        payloads.add(canonical)
+        groups.setdefault(group, (split, len(resolved) + 1))
+        payloads[canonical] = len(resolved) + 1
         counts[split] += 1
         resolved.append({"case_id": identity, "split": split, "group_id": group, "payload": payload})
     if any(not 1 <= counts[split] <= limit for split, limit in SPLITS.items()):
