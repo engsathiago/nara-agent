@@ -58,11 +58,26 @@ def execute(repo, root, env, identity):
                     child.wait(timeout=10)
 
 
+def write_profile(root, models, inventory, max_tokens, *, base_url='http://127.0.0.1:11434/v1'):
+    if type(max_tokens) is not int or not 16 <= max_tokens <= 8192:
+        raise ValueError('local benchmark output cap must be an integer from 16 to 8192')
+    write_json(root / 'config.yaml', {'_setup_done': True,
+        'model': {'provider': 'custom', 'default': models[0], 'base_url': base_url, 'api_key': 'local-eval'},
+        'auxiliary': {'transient_retries': 0, 'nara_model_benchmark': {
+            'reasoning_effort': 'none', 'extra_body': {'max_tokens': max_tokens}}},
+        'plugins': {'entries': {'mission_control': {'llm': {'allow_provider_override': True,
+            'allow_model_override': True, 'allowed_providers': ['custom'], 'allowed_models': models}}}},
+        '_benchmark_inventory': inventory})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model', action='append', help='Installed Ollama model; repeat to compare models')
     parser.add_argument('--curriculum-request', type=Path, help='Compare initial curriculum generation using one archived ZIP request')
+    parser.add_argument('--max-output-tokens', type=int, help='Freeze a local output cap of 16-8192 tokens for every route')
     args = parser.parse_args()
+    if args.max_output_tokens is not None and not 16 <= args.max_output_tokens <= 8192:
+        parser.error('--max-output-tokens must be from 16 to 8192')
     models = args.model or ['qwen3.5:4b']
     repo = Path(__file__).resolve().parents[2]
     with urlopen('http://127.0.0.1:11434/api/tags', timeout=10) as response:
@@ -70,18 +85,16 @@ def main():
     inventory = [{'model': name, 'digest': installed[name]['digest']} for name in models]
     root = Path(tempfile.mkdtemp(prefix='nara-live-model-comparison-')).resolve()
     print(f'profile: {root}', flush=True)
-    write_json(root / 'config.yaml', {'_setup_done': True,
-        'model': {'provider': 'custom', 'default': models[0], 'base_url': 'http://127.0.0.1:11434/v1', 'api_key': 'local-eval'},
-        'auxiliary': {'transient_retries': 0, 'nara_model_benchmark': {'reasoning_effort': 'none'}},
-        'plugins': {'entries': {'mission_control': {'llm': {'allow_provider_override': True,
-            'allow_model_override': True, 'allowed_providers': ['custom'], 'allowed_models': models}}}},
-        '_benchmark_inventory': inventory})
+
     if args.curriculum_request:
         from evals.model_comparison.curriculum_benchmark import prepare
 
         spec = prepare(args.curriculum_request, models, root / 'curriculum-grader.py')
     else:
         spec = protocol(models)
+    if args.max_output_tokens is not None:
+        spec['max_tokens'] = args.max_output_tokens
+    write_profile(root, models, inventory, spec['max_tokens'])
     write_json(root / 'comparison.json', spec)
     env = {key: value for key, value in os.environ.items() if key in {'PATH', 'PYTHONPATH', 'SYSTEMROOT', 'WINDIR', 'TZ', 'LANG'}}
     env['NARA_HOME'] = str(root)

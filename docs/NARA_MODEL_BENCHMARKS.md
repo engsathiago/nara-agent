@@ -96,6 +96,13 @@ scripts/nara-python -m evals.model_comparison.run_local --model qwen3.5:4b
 
 Uses installed Ollama models only, no download, and a new temporary profile.
 Repeat `--model` to compare compatible installed routes on the same frozen cases.
+The local harness explicitly sends the frozen output ceiling through the auxiliary
+slot's `extra_body.max_tokens`, because the generic custom-provider profile does
+not otherwise forward the requested ceiling. `--max-output-tokens 2048` overrides
+that setting before enqueue; accepted values are 16–8192. Every route gets the same
+ceiling, and the changed protocol/configuration forms its own comparison cohort.
+This verifies what is requested on HTTP; provider compliance still needs observation.
+It does not change token handling for arbitrary custom endpoints or user profiles.
 The harness saves the protocol, model digests, stdout/stderr, final measurement
 summary and report checksum. It neither starts the VPS nor activates learned
 skills. Run only models suitable for the available machine.
