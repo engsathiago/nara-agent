@@ -22,9 +22,12 @@ recur in this single sample. The frozen validator still scored the proposal
 method returns member metadata records. The required answer is `infolist()`.
 The other two answers were `is_dir` and `file_size`. The bounded source view
 contained only five spans and **none contained `is_dir`**, even though `is_dir`
-was a requested source-context term. The second answer therefore lacked direct
-support among the supplied spans. This is a source-selection coverage gap in
-addition to the first answer's factual error. Returned usage was 3,561 input
+was a requested source-context term. The archived 17,949-character extracted
+source also has zero occurrences of `is_dir` (versus two of `infolist` and one
+of `file_size`), so selecting different spans from this extraction cannot fix
+this missing fact. The second answer lacked direct support. This is a
+source-acquisition/extraction coverage gap in addition to the first answer's
+factual error. Returned usage was 3,561 input
 and 503 output tokens, with unknown model-call price.
 
 The two request/generation receipts, evaluation receipt, and grader evidence were
@@ -35,6 +38,6 @@ independently rehashed against their content-addressed IDs. Grader evidence:
 The model was initially unloaded and was unloaded after the owned test; `ollama ps`
 was empty. No skill was admitted. One improved group assignment does not prove a
 reliable generator or learned competence. A correction run must next show that
-source selection covers every required API term, then whether grounded factual
-feedback repairs the answer without losing split independence, followed by
+source acquisition supplies evidence for every required API term, then whether
+grounded factual feedback repairs the answer without losing split independence, followed by
 held-out transfer and native execution.
