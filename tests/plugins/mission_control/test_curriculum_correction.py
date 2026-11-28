@@ -50,7 +50,7 @@ def test_rejected_curriculum_is_corrected_before_learning(correction_job, capsys
     inputs = [json.loads(row['input'][0]['text']) for row in calls]
     assert 'correction' not in inputs[0]
     assert inputs[1]['correction']['stage'] == 'structure'
-    assert 'group' in inputs[1]['correction']['feedback']
+    assert 'case 2 (transfer) reuses the group_id of case 1 (development)' in inputs[1]['correction']['feedback']
     assert inputs[2]['correction']['stage'] == 'domain'
     assert inputs[2]['correction']['feedback'] == 'Answers must name the pinned commit.'
     assert inputs[2]['correction']['previous_proposal']['questions'][0]['answer'] == 'Use an unpinned branch.'
