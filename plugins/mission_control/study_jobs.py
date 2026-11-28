@@ -19,7 +19,7 @@ from plugins.mission_control.learning_fabric import LearningFabric
 from plugins.mission_control.learning_runner import load_evaluation_cases
 from plugins.mission_control.study_checkpoint import StudyBusyError, read_checkpoint, study_lock
 from plugins.mission_control.study_cycle import run_study_cycle
-from plugins.mission_control.study_research import SourceResearch, research_options
+from plugins.mission_control.study_research import SourceResearch, preferred_source_urls, research_options
 from plugins.mission_control.study_source_selection import SourceSelection
 from plugins.mission_control.study_source_context import validate_source_context
 from plugins.mission_control.study_admission import StudyAdmission, prepare_experiment
@@ -110,6 +110,9 @@ def freeze_protocol(root, spec):
     context = validate_source_context(spec.get("source_context"))
     if context is not None:
         payload.update(schema_version=max(5, payload["schema_version"]), source_context=context)
+    if "source_urls" in spec:
+        urls = preferred_source_urls(spec["source_urls"], domains, payload["max_sources"])
+        payload.update(schema_version=max(7, payload["schema_version"]), source_urls=urls)
     if "research_objective" in spec:
         research_objective, _ = research_options(spec["research_objective"], domains,
                                                  payload["max_sources"], payload["research_seconds"])
@@ -252,7 +255,8 @@ class StudyJobs:
             self.registry.gap(job.constraints["gap_id"]), protocol.get("research_objective", protocol["objective"]),
             domains=protocol["domains"], max_sources=protocol["max_sources"],
             max_seconds=min(remaining, protocol["research_seconds"]),
-            query_terms=protocol.get("source_context", {}).get("required_terms", ()))
+            query_terms=protocol.get("source_context", {}).get("required_terms", ()),
+            source_urls=protocol.get("source_urls", ()))
         state.update(phase="research_running", research_mission_id=research.mission_id)
         self._checkpoint(job.mission_id, state)
         result = research.run()

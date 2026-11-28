@@ -89,6 +89,7 @@ def prepare(output, model, base_url):
     protocol = {"objective": "Learn a reusable procedure for this task: " + brief["task_result"],
                 "research_objective": "Python zipfile documentation: inspect ZIP archive members, directories and uncompressed sizes",
                 "domains": ["docs.python.org"], "max_sources": 3, "research_seconds": 120,
+                "source_urls": ["https://docs.python.org/3/library/zipfile.html"],
                 "source_context": {"strategy": "lexical-spans-v1", "max_characters": 6000,
                                    "terms": ["infolist", "is_dir", "file_size"],
                                    "required_terms": ["infolist", "is_dir", "file_size"]},

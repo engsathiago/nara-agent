@@ -550,6 +550,14 @@ nara mission study-enqueue GAP_ID --protocol-file /absolute/new/zip-study/protoc
 nara mission study-work
 ```
 
+A protocol may freeze `source_urls` with up to `max_sources` distinct HTTPS URLs
+inside its allowed `domains`. Research still records the web search; these URLs
+take priority during extraction, then search results fill remaining slots.
+Source comparison and domain validation still decide whether the material is usable.
+The ZIP export prioritizes the canonical Python documentation page. Extraction
+archives the full tool receipt and supplies at most 64,000 original characters
+per source to the study pipeline. A pinned URL is not a truth or skill proof.
+
 The model must already be installed on the local HTTP endpoint (default Ollama
 `http://127.0.0.1:11434/v1`). Export records the runtime revision, dirty status,
 Python version and evaluator hashes. It refuses to overwrite an existing package.
