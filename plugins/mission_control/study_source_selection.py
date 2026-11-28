@@ -88,6 +88,10 @@ def _assessment(item, sources):
     return {**item, "citations": [spans[key] for key in ids]}
 
 
+def _missing_required(source):
+    return source.get('source_context', {}).get('missing_required_terms', [])
+
+
 def resolve_comparison(parsed, inputs):
     if not isinstance(parsed, dict) or set(parsed) != {"selected_source_id", "decline_reason", "assessments"}:
         raise ValueError("source comparison requires choice, decline reason and assessments")
@@ -104,6 +108,8 @@ def resolve_comparison(parsed, inputs):
         raise ValueError("source comparison must assess every acquired source exactly once")
     if chosen and next(item["fit"] for item in resolved if item["source_id"] == chosen) != "usable":
         raise ValueError("selected source must be assessed as usable")
+    if chosen and _missing_required(sources[chosen]):
+        raise ValueError("selected source lacks required evidence: " + ", ".join(_missing_required(sources[chosen])))
     return {"selected_source_id": chosen, "decline_reason": reason, "assessments": resolved}
 
 
@@ -126,6 +132,9 @@ class SourceSelection:
         if self.source_context is not None:
             request["instructions"] += CONTEXT_INSTRUCTION
         request_id = self._archive(request)
+        if not any(not _missing_required(item) for item in inputs):
+            missing = sorted({term for item in inputs for term in _missing_required(item)})
+            raise ValueError("acquired sources lack required evidence: " + ", ".join(missing))
         receipt = {"kind": "source_selection_result", "schema_version": 1,
                    "request_artifact_id": request_id, "claims_status": "unverified"}
         if len(inputs) == 1:

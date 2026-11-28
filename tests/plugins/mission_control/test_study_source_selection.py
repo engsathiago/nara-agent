@@ -211,3 +211,23 @@ def test_identical_pages_share_one_evidence_source_without_false_comparison(comp
     assert len(request["input"]["sources"]) == 1
     assert len(request["input"]["sources"][0]["acquired_urls"]) == 2
     assert registry.gap(plan.gap_id)["state"] == "resolved"
+
+
+def test_comparator_rejects_choice_without_required_evidence():
+    from plugins.mission_control.study_source_selection import resolve_comparison
+
+    sources = [
+        {'source_id': 'missing', 'spans': [{'id': 's0000', 'text': 'infolist'}],
+         'source_context': {'missing_required_terms': ['is_dir']}},
+        {'source_id': 'complete', 'spans': [{'id': 's0001', 'text': 'is_dir'}],
+         'source_context': {'missing_required_terms': []}},
+    ]
+    assessments = [{'source_id': row['source_id'], 'fit': 'usable', 'reason': 'Source is relevant',
+                    'limitations': 'Bounded view', 'source_span_ids': [row['spans'][0]['id']]}
+                   for row in sources]
+    with pytest.raises(ValueError, match='lacks required evidence: is_dir'):
+        resolve_comparison({'selected_source_id': 'missing', 'decline_reason': '',
+                            'assessments': assessments}, sources)
+    chosen = resolve_comparison({'selected_source_id': 'complete', 'decline_reason': '',
+                                 'assessments': assessments}, sources)
+    assert chosen['selected_source_id'] == 'complete'

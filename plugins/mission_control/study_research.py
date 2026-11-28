@@ -51,10 +51,15 @@ def selected_url(value, domains):
 
 
 class SourceResearch:
-    def __init__(self, missions, fabric, dispatch, gap, objective, *, domains=(), max_sources=3, max_seconds=120):
+    def __init__(self, missions, fabric, dispatch, gap, objective, *, domains=(), max_sources=3, max_seconds=120,
+                 query_terms=()):
         if dispatch is None:
             raise ValueError("web tool dispatch is unavailable on this surface")
         self.objective, self.domains = research_options(objective, domains, max_sources, max_seconds)
+        if (len(query_terms) > 12 or any(not isinstance(term, str) or not re.fullmatch(r"\w{2,64}", term)
+                                          for term in query_terms)):
+            raise ValueError("research query terms must be bounded lexical tokens")
+        self.query_terms = tuple(sorted(set(query_terms)))
         self.missions, self.fabric, self.dispatch = missions, fabric, dispatch
         self.artifacts = ArtifactStore(missions, missions.path.parent / "artifacts")
         self.max_sources, self.deadline = max_sources, time.monotonic() + max_seconds
@@ -110,7 +115,8 @@ class SourceResearch:
 
     def _discover(self):
         scope = " OR ".join("site:" + domain for domain in self.domains)
-        query = self.objective + (" (" + scope + ")" if scope else "")
+        terms = " ".join('"' + term + '"' for term in self.query_terms)
+        query = self.objective + (" " + terms if terms else "") + (" (" + scope + ")" if scope else "")
         payload, receipt = self._call("web_search", {"query": query, "limit": 20})
         data = payload.get("data")
         if not isinstance(data, dict):

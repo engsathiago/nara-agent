@@ -30,6 +30,47 @@ def test_relevant_tail_keeps_original_span_ids_offsets_and_unicode():
     assert legacy == source_spans(text) and metadata is None
 
 
+def test_required_terms_expose_missing_acquired_evidence_and_keep_offsets():
+    from plugins.mission_control.learning_study_sources import source_spans
+    from plugins.mission_control.study_source_context import project_source
+
+    text = ('Navigation.\n' * 500) + 'ZipFile.infolist lists metadata.\nZipInfo.file_size counts bytes.\n'
+    selected, view = project_source(text, 'inspect ZIP files', {
+        'strategy': 'lexical-spans-v1', 'max_characters': 2000,
+        'terms': ['infolist'], 'required_terms': ['infolist', 'is_dir', 'file_size']})
+    assert view['missing_required_terms'] == ['is_dir']
+    assert view['unavailable_required_terms'] == ['is_dir']
+    originals = {span['id']: span for span in source_spans(text)}
+    assert all(span == originals[span['id']] for span in selected)
+
+
+def test_required_terms_stop_single_source_before_curriculum_generation(curriculum_job, capsys):
+    fixture, _ = curriculum_job
+    _, parser, registry, plan, spec, path, ctx, calls, web_calls = fixture
+    spec['source_context'] = {'strategy': 'lexical-spans-v1', 'max_characters': 2000,
+                              'required_terms': ['pinned', 'missing_api']}
+    path.write_text(json.dumps(spec), encoding='utf-8')
+    queued = curriculum_tests.enqueue(fixture, capsys)
+    _, result = command(ctx, parser, capsys, 'study-work')
+    assert result['status'] == 'failed' and 'missing_api' in result['reason']
+    assert calls == []
+    assert any('"missing_api"' in args['query'] for name, args in web_calls if name == 'web_search')
+    assert registry.gap(plan.gap_id)['state'] == 'unresolved'
+    assert MissionStore.open_default().verify_projection(queued['mission_id'])
+
+
+@pytest.mark.parametrize('required', [[''], ['not a token'], [True], list(range(13))])
+def test_invalid_required_terms_stop_before_research(curriculum_job, capsys, required):
+    fixture, _ = curriculum_job
+    _, parser, _, plan, spec, path, ctx, calls, web_calls = fixture
+    spec['source_context'] = {'strategy': 'lexical-spans-v1', 'max_characters': 2000,
+                              'required_terms': required}
+    path.write_text(json.dumps(spec), encoding='utf-8')
+    code, result = command(ctx, parser, capsys, 'study-enqueue', plan.gap_id, '--protocol-file', str(path))
+    assert code == 1 and 'required_terms' in result['message']
+    assert calls == [] and web_calls == []
+
+
 def test_frozen_context_budget_survives_curriculum_restart_and_reaches_learner(curriculum_job, capsys, monkeypatch):
     from plugins.mission_control.study_curriculum import StudyCurriculum
 
@@ -92,7 +133,8 @@ def test_source_comparison_uses_bounded_views_with_original_citations(job_profil
     from tests.plugins.mission_control.test_study_jobs import proposal
 
     _, parser, _, plan, spec, path, ctx, calls, _ = job_profile
-    spec.update(max_sources=2, source_context={'strategy': 'lexical-spans-v1', 'max_characters': 2000})
+    spec.update(max_sources=2, source_context={'strategy': 'lexical-spans-v1', 'max_characters': 2000,
+                                               'required_terms': ['pinned', 'commit']})
     path.write_text(json.dumps(spec), encoding='utf-8')
     urls = ['https://docs.example.org/colors', 'https://docs.example.org/repository']
     def dispatch(name, args):
@@ -106,6 +148,8 @@ def test_source_comparison_uses_bounded_views_with_original_citations(job_profil
         if kwargs['task'] != 'nara_source_selection':
             return _model(proposal(), calls).complete_structured(**kwargs)
         sources = json.loads(kwargs['input'][0]['text'])['sources']
+        assert sources[0]['source_context']['missing_required_terms'] == ['commit', 'pinned']
+        assert sources[1]['source_context']['missing_required_terms'] == []
         for source in sources:
             assert source['source_context']['coverage'] == 'partial'
             assert sum(len(row['text']) for row in source['spans']) <= 2000

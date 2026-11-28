@@ -17,7 +17,7 @@ STOP_WORDS = frozenset('a an and are as at be by de do e em for from in is it of
 def validate_source_context(spec):
     if spec is None:
         return None
-    if (not isinstance(spec, dict) or set(spec) - {'strategy', 'max_characters', 'terms'}
+    if (not isinstance(spec, dict) or set(spec) - {'strategy', 'max_characters', 'terms', 'required_terms'}
             or spec.get('strategy') != 'lexical-spans-v1'):
         raise ValueError('source context requires the lexical-spans-v1 strategy')
     budget = spec.get('max_characters')
@@ -27,8 +27,15 @@ def validate_source_context(spec):
     if (not isinstance(terms, list) or len(terms) > 12
             or any(not isinstance(term, str) or not term.strip() or len(term) > 64 for term in terms)):
         raise ValueError('source context terms must contain at most 12 bounded public topic terms')
-    return {'strategy': 'lexical-spans-v1', 'max_characters': budget,
-            'terms': sorted({term.strip().casefold() for term in terms})}
+    required = spec.get('required_terms', [])
+    if (not isinstance(required, list) or len(required) > 12
+            or any(not isinstance(term, str) or not re.fullmatch(r'\w{2,64}', term.strip()) for term in required)):
+        raise ValueError('source context required_terms must contain at most 12 single lexical terms')
+    result = {'strategy': 'lexical-spans-v1', 'max_characters': budget,
+              'terms': sorted({term.strip().casefold() for term in terms})}
+    if 'required_terms' in spec:
+        result['required_terms'] = sorted({term.strip().casefold() for term in required})
+    return result
 
 
 def _tokens(text):
@@ -40,7 +47,7 @@ def project_source(text, objective, spec):
     spans = source_spans(text)
     if spec is None:
         return spans, None  # Frozen v1-v4 inputs must retain their original exact shape.
-    topics = _tokens(' '.join(spec['terms']))
+    topics = _tokens(' '.join(spec['terms'] + spec.get('required_terms', [])))
     query = _tokens(objective) | topics
     words = [_tokens(span['text']) for span in spans]
     frequencies = Counter(term for tokens in words for term in tokens & query)
@@ -55,6 +62,12 @@ def project_source(text, objective, spec):
             selected.append(span)
             used += len(span['text'])
     selected.sort(key=lambda span: span['start'])
-    return selected, {**spec, 'source_characters': len(text), 'selected_characters': used,
-                      'omitted_spans': len(spans) - len(selected),
-                      'coverage': 'partial' if len(selected) < len(spans) else 'all_spans'}
+    view = {**spec, 'source_characters': len(text), 'selected_characters': used,
+            'omitted_spans': len(spans) - len(selected),
+            'coverage': 'partial' if len(selected) < len(spans) else 'all_spans'}
+    if 'required_terms' in spec:
+        visible = set().union(*(_tokens(span['text']) for span in selected)) if selected else set()
+        acquired = set().union(*words) if words else set()
+        view['missing_required_terms'] = sorted(set(spec['required_terms']) - visible)
+        view['unavailable_required_terms'] = sorted(set(spec['required_terms']) - acquired)
+    return selected, view
