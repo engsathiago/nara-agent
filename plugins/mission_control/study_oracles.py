@@ -80,12 +80,14 @@ def prepare(output, model, base_url):
         path = output / (mode + ".py")
         path.write_text(body, encoding="utf-8")
         hashes[mode] = hashlib.sha256(path.read_bytes()).hexdigest()
-    (output / "brief.json").write_text(json.dumps(_brief(), indent=2), encoding="utf-8")
+    brief = _brief()
+    (output / "brief.json").write_text(json.dumps(brief, indent=2), encoding="utf-8")
     system = {"family": FAMILY, "model": model, "provider": "local-openai-compatible",
               "runtime": identity, "oracle_sources": hashes}
     (output / "system.json").write_text(json.dumps(system, indent=2), encoding="utf-8")
     (output / "calibration.json").write_text(json.dumps({**calibration, "system": system}, indent=2), encoding="utf-8")
-    protocol = {"objective": "Python zipfile documentation: inspect ZIP archive members, directories and uncompressed sizes",
+    protocol = {"objective": "Learn a reusable procedure for this task: " + brief["task_result"],
+                "research_objective": "Python zipfile documentation: inspect ZIP archive members, directories and uncompressed sizes",
                 "domains": ["docs.python.org"], "max_sources": 3, "research_seconds": 120,
                 "source_context": {"strategy": "lexical-spans-v1", "max_characters": 6000,
                                    "terms": ["infolist", "is_dir", "file_size"],

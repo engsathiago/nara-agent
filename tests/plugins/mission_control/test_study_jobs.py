@@ -56,6 +56,23 @@ def command(ctx, parser, capsys, *args):
     return code, json.loads(capsys.readouterr().out)
 
 
+def test_research_objective_is_frozen_separately_from_task_delivery(job_profile, capsys):
+    _, parser, _, plan, spec, path, ctx, calls, web_calls = job_profile
+    spec['research_objective'] = 'Inspect the pinned repository commit'
+    spec['objective'] = 'Deliver a verified repository inspection report'
+    path.write_text(json.dumps(spec), encoding='utf-8')
+    _, queued = command(ctx, parser, capsys, 'study-enqueue', plan.gap_id, '--protocol-file', str(path))
+    _, result = command(ctx, parser, capsys, 'study-work')
+    assert result['status'] == 'completed'
+    assert web_calls[0][1]['query'].startswith(spec['research_objective'])
+    assert spec['objective'] == json.loads(calls[0]['input'][0]['text'])['objective']
+    from plugins.mission_control.study_checkpoint import read_checkpoint
+    frozen = read_checkpoint(queued['constraints']['protocol'])
+    assert frozen['research_objective'] == spec['research_objective']
+    assert frozen['objective'] == spec['objective']
+    assert frozen['schema_version'] == 6
+
+
 def test_queue_freezes_inputs_and_runs_research_practice_and_proof(job_profile, capsys):
     home, parser, registry, plan, spec, path, ctx, calls, web_calls = job_profile
     code, queued = command(ctx, parser, capsys, "study-enqueue", plan.gap_id, "--protocol-file", str(path))

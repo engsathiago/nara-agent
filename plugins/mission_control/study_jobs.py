@@ -110,6 +110,10 @@ def freeze_protocol(root, spec):
     context = validate_source_context(spec.get("source_context"))
     if context is not None:
         payload.update(schema_version=max(5, payload["schema_version"]), source_context=context)
+    if "research_objective" in spec:
+        research_objective, _ = research_options(spec["research_objective"], domains,
+                                                 payload["max_sources"], payload["research_seconds"])
+        payload.update(schema_version=max(6, payload["schema_version"]), research_objective=research_objective)
     return _freeze_bytes(root, json.dumps(payload, sort_keys=True).encode(), ".json")
 
 
@@ -245,7 +249,7 @@ class StudyJobs:
             raise ValueError("study job deadline exhausted")
         research = SourceResearch(
             self.missions, LearningFabric.open_default(), self.dispatch,
-            self.registry.gap(job.constraints["gap_id"]), protocol["objective"],
+            self.registry.gap(job.constraints["gap_id"]), protocol.get("research_objective", protocol["objective"]),
             domains=protocol["domains"], max_sources=protocol["max_sources"],
             max_seconds=min(remaining, protocol["research_seconds"]),
             query_terms=protocol.get("source_context", {}).get("required_terms", ()))
@@ -273,10 +277,11 @@ class StudyJobs:
                 state.update(phase="selection_running", selection_request_artifact_id=request_id)
                 self._checkpoint(job.mission_id, state)
 
-            receipt = selection.run(sources, protocol["objective"], min(120, remaining), on_start)
+            receipt = selection.run(sources, protocol.get("research_objective", protocol["objective"]), min(120, remaining), on_start)
             state.update(phase="sources_selected", selection_artifact_id=receipt)
             self._checkpoint(job.mission_id, state)
-        return selection.restore(state["selection_artifact_id"], sources, protocol["objective"])
+        return selection.restore(state["selection_artifact_id"], sources,
+                                 protocol.get("research_objective", protocol["objective"]))
 
     def _study(self, job, protocol, state):
         if state["phase"] == "finished":

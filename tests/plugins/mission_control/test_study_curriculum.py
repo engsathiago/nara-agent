@@ -78,6 +78,26 @@ def test_background_study_generates_and_validates_cases_before_learning(curricul
     assert MissionStore.open_default().verify_projection(job['mission_id'])
 
 
+def test_generated_curriculum_keeps_research_and_delivery_objectives_distinct(curriculum_job, capsys):
+    from plugins.mission_control.study_checkpoint import read_checkpoint
+
+    fixture, _ = curriculum_job
+    _, parser, _, _, spec, path, ctx, calls, web_calls = fixture
+    spec['research_objective'] = 'Inspect the pinned repository commit'
+    spec['objective'] = 'Deliver a verified repository inspection report'
+    path.write_text(json.dumps(spec), encoding='utf-8')
+    queued = enqueue(fixture, capsys)
+    _, result = command(ctx, parser, capsys, 'study-work')
+    assert result['status'] == 'completed', result
+    assert web_calls[0][1]['query'].startswith(spec['research_objective'])
+    assert json.loads(calls[0]['input'][0]['text'])['objective'] == spec['objective']
+    assert json.loads(calls[1]['input'][0]['text'])['objective'] == spec['objective']
+    state = MissionStore.open_default().get(queued['mission_id']).diagnostics['study_state']
+    effective = read_checkpoint(state['curriculum_protocol'])
+    assert effective['research_objective'] == spec['research_objective']
+    assert effective['objective'] == spec['objective']
+
+
 def test_generated_false_answer_never_reaches_the_learner(curriculum_job, capsys):
     fixture, package = curriculum_job
     _, parser, registry, plan, _, _, ctx, calls, _ = fixture
@@ -128,6 +148,7 @@ def test_curriculum_restart_never_repeats_unconfirmed_calls(curriculum_job, caps
     validator.write_text(validator.read_text(encoding='utf-8-sig').replace(
         "request=json.load(sys.stdin)",
         f"with open({str(trace)!r},'a',encoding='utf-8') as log: log.write('called\\n')\nrequest=json.load(sys.stdin)"), encoding='utf-8')
+    spec['research_objective'] = 'Inspect the pinned repository commit'
     path.write_text(json.dumps(spec), encoding='utf-8')
     job = enqueue(fixture, capsys)
     save = StudyCurriculum._save
