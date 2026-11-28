@@ -74,6 +74,31 @@ def test_research_cli_extracts_allowed_sources_and_retains_mission_evidence(rese
     assert registry.gap(gap["gap_id"])["state"] == "open" and registry.current() == []
 
 
+def test_preferred_public_source_precedes_search_results_with_provenance(research_profile):
+    from plugins.mission_control.study_research import SourceResearch
+
+    _, _, gap = research_profile
+    preferred = 'https://docs.python.org/3/library/zipfile.html'
+    other = 'https://docs.python.org/3.13/library/zipfile.html'
+    calls = []
+
+    def dispatch(name, args):
+        calls.append((name, args))
+        if name == 'web_search':
+            return json.dumps({'data': {'web': [{'url': other}, {'url': preferred}]}})
+        return json.dumps({'results': [{'url': args['urls'][0], 'content': 'ZipFile.infolist lists members.'}]})
+
+    research = SourceResearch(MissionStore.open_default(), LearningFabric.open_default(), dispatch,
+                              gap, 'Inspect ZIP members', domains=['docs.python.org'], max_sources=1,
+                              source_urls=[preferred])
+    result = research.run()
+    assert result['status'] == 'sources_found' and result['preferred_urls'] == [preferred]
+    assert result['sources'][0]['url'] == preferred
+    assert [name for name, _ in calls] == ['web_search', 'web_extract']
+    assert calls[1][1]['urls'] == [preferred] and calls[1][1]['char_limit'] == 64000
+    assert result['search_artifact_id'] and result['sources'][0]['extraction_artifact_id']
+
+
 @pytest.mark.parametrize("failure", ["search", "extract", "budget", "empty"])
 def test_research_stops_honestly_when_sources_or_priced_usage_are_unavailable(research_profile, capsys, failure):
     parser, registry, gap = research_profile
@@ -102,7 +127,7 @@ def test_long_extraction_retains_original_receipt_and_bounds_study_text(research
 
     parser, _, gap = research_profile
     url = 'https://docs.python.org/3/library/zipfile.html'
-    original = 'ZipFile.infolist returns member metadata.\n' * 1250 + '\nTool footer with paging instructions.'
+    original = 'ZipFile.infolist returns member metadata.\n' * 2500 + '\nTool footer with paging instructions.'
 
     def dispatch(name, args):
         if name == 'web_search':
@@ -113,9 +138,9 @@ def test_long_extraction_retains_original_receipt_and_bounds_study_text(research
     assert report['status'] == 'sources_found', report
     row = report['sources'][0]
     source = LearningFabric.open_default().source(row['source_id'])
-    assert source['extracted_text'] == original[:48000]
+    assert source['extracted_text'] == original[:64000]
     clipping = source['metadata']['text_window']
-    assert clipping == {'start': 0, 'end': 48000, 'received_characters': len(original),
+    assert clipping == {'start': 0, 'end': 64000, 'received_characters': len(original),
                         'received_sha256': hashlib.sha256(original.encode()).hexdigest(), 'truncated': True}
     raw = json.loads(ArtifactStore.open_default().read_bytes(report['mission_id'], row['extraction_artifact_id']))
     assert raw['result']['results'][0]['content'] == original

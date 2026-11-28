@@ -26,6 +26,7 @@ def test_exported_zip_protocol_is_calibrated_before_it_can_be_queued(tmp_path, c
     assert 'cases_file' not in protocol and protocol['curriculum']['validator']
     assert all(term in protocol['objective'] for term in ('manifest.json', 'files', 'total_file_bytes', 'directory_count'))
     assert 'manifest.json' not in protocol['research_objective']
+    assert protocol['source_urls'] == ['https://docs.python.org/3/library/zipfile.html']
     assert all(row['observed'] == row['expected'] for row in result['calibration']['probes'])
     assert any(row['expected'] == 0 for row in result['calibration']['probes'])
     assert any(row['expected'] == 1 for row in result['calibration']['probes'])

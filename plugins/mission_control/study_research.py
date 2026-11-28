@@ -50,9 +50,18 @@ def selected_url(value, domains):
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, parsed.query, ""))
 
 
+def preferred_source_urls(values, domains, max_sources):
+    if not isinstance(values, list) or not 1 <= len(values) <= max_sources:
+        raise ValueError("preferred source URLs must be a nonempty list within max-sources")
+    urls = [selected_url(value, domains) for value in values]
+    if any(url is None for url in urls) or len(set(urls)) != len(urls):
+        raise ValueError("preferred source URLs must be distinct HTTPS URLs within the research domains")
+    return urls
+
+
 class SourceResearch:
     def __init__(self, missions, fabric, dispatch, gap, objective, *, domains=(), max_sources=3, max_seconds=120,
-                 query_terms=()):
+                 query_terms=(), source_urls=()):
         if dispatch is None:
             raise ValueError("web tool dispatch is unavailable on this surface")
         self.objective, self.domains = research_options(objective, domains, max_sources, max_seconds)
@@ -60,6 +69,7 @@ class SourceResearch:
                                           for term in query_terms)):
             raise ValueError("research query terms must be bounded lexical tokens")
         self.query_terms = tuple(sorted(set(query_terms)))
+        self.source_urls = preferred_source_urls(list(source_urls), self.domains, max_sources) if source_urls else []
         self.missions, self.fabric, self.dispatch = missions, fabric, dispatch
         self.artifacts = ArtifactStore(missions, missions.path.parent / "artifacts")
         self.max_sources, self.deadline = max_sources, time.monotonic() + max_seconds
@@ -69,6 +79,7 @@ class SourceResearch:
             "gap_id": gap["gap_id"], "objective": self.objective, "domains": self.domains,
             "max_sources": max_sources, "max_seconds": max_seconds, "calls_started": 0,
             "sources": [], "rejected": [], "errors": [], "cost_unknown": False,
+            "preferred_urls": self.source_urls,
         }
         missions.create(Mission(
             mission_id=self.mission_id, objective="Research: " + self.objective,
@@ -133,10 +144,10 @@ class SourceResearch:
             elif value:
                 self.result["rejected"].append({"url": value, "reason": "outside scope, invalid or duplicate"})
         self.result["search_artifact_id"] = receipt.artifact_id
-        return selected[:self.max_sources]
+        return list(dict.fromkeys(self.source_urls + selected))[:self.max_sources]
 
     def _extract(self, url):
-        payload, receipt = self._call("web_extract", {"urls": [url], "char_limit": 48000})
+        payload, receipt = self._call("web_extract", {"urls": [url], "char_limit": 64000})
         rows = payload.get("results", [])
         if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
             raise ValueError("web extraction must return one result")
@@ -148,9 +159,9 @@ class SourceResearch:
             raise ValueError("extracted source must contain nonempty text")
         # The host may append paging metadata beyond char_limit. Its complete
         # response is already archived; bound only the text supplied to study.
-        window = {"start": 0, "end": min(len(content), 48000), "received_characters": len(content),
-                  "received_sha256": hashlib.sha256(content.encode()).hexdigest(), "truncated": len(content) > 48000}
-        content = content[:48000]
+        window = {"start": 0, "end": min(len(content), 64000), "received_characters": len(content),
+                  "received_sha256": hashlib.sha256(content.encode()).hexdigest(), "truncated": len(content) > 64000}
+        content = content[:64000]
         if not content.strip():
             raise ValueError("extracted source window contains no usable text")
         with TemporaryDirectory(prefix="nara-research-") as temp:

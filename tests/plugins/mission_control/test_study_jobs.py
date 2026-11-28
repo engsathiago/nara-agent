@@ -40,7 +40,7 @@ def job_profile(tmp_path, monkeypatch, capsys):
         url = "https://docs.example.org/repository"
         if name == "web_search":
             return json.dumps({"success": True, "data": {"web": [{"url": url}]}})
-        return json.dumps({"results": [{"url": url,
+        return json.dumps({"results": [{"url": args["urls"][0],
             "content": "Inspect the pinned commit in the repository before running unfamiliar code."}]})
 
     ctx.dispatch_tool = dispatch
@@ -71,6 +71,26 @@ def test_research_objective_is_frozen_separately_from_task_delivery(job_profile,
     assert frozen['research_objective'] == spec['research_objective']
     assert frozen['objective'] == spec['objective']
     assert frozen['schema_version'] == 6
+
+
+def test_study_freezes_preferred_source_and_rejects_out_of_scope_url(job_profile, capsys):
+    from plugins.mission_control.study_checkpoint import read_checkpoint
+
+    _, parser, _, plan, spec, path, ctx, _, web_calls = job_profile
+    preferred = 'https://docs.example.org/preferred'
+    spec['source_urls'] = [preferred]
+    path.write_text(json.dumps(spec), encoding='utf-8')
+    _, queued = command(ctx, parser, capsys, 'study-enqueue', plan.gap_id, '--protocol-file', str(path))
+    assert queued['status'] == 'planned'
+    frozen = read_checkpoint(queued['constraints']['protocol'])
+    assert frozen['source_urls'] == [preferred] and frozen['schema_version'] == 7
+    _, result = command(ctx, parser, capsys, 'study-work')
+    assert result['status'] == 'completed'
+    assert web_calls[1][1]['urls'] == [preferred]
+    spec['source_urls'] = ['https://outside.example.org/preferred']
+    with pytest.raises(ValueError, match='research domains'):
+        from plugins.mission_control.study_jobs import freeze_protocol
+        freeze_protocol(path.parent, spec)
 
 
 def test_queue_freezes_inputs_and_runs_research_practice_and_proof(job_profile, capsys):
