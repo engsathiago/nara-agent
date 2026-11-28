@@ -192,6 +192,14 @@ and output schema. Prior correction proposals are excluded. This measures the
 initial generation's validity under category `curriculum.zip-manifest`, not its
 ability to learn or operate tools.
 
+Use `--current-curriculum-contract` with `--curriculum-request` to keep the
+archived public source, brief and task input while rebuilding the generator
+instructions and JSON schema from the current checkout. It requires a compatible
+archived v4 contextual ZIP request; older formats fail before enqueue. Without
+this flag the original archived instructions and schema remain frozen. A current
+contract creates a new comparison cohort, so its score cannot be pooled with the
+previous prompt's cohort. The original request bytes remain archived for audit.
+
 The comparator snapshots the existing structural, typed-payload and ZIP domain
 validators, together with their small standard-library-only dependencies, into a
 single archived evaluator. Its subprocess imports this frozen package, not the

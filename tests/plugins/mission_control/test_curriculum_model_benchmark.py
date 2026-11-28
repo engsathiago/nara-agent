@@ -74,3 +74,33 @@ def test_frozen_comparator_rejects_incorrect_curricula(tmp_path, error, source_s
         proposal['questions'][0]['source_span_ids'] = ['invented']
     result = evaluator(None, {**case, 'response': proposal})
     assert result['score'] == 0 and result['feedback']
+
+
+def test_current_contract_reuses_frozen_source_with_current_generator_schema(tmp_path):
+    from plugins.mission_control.study_curriculum_correction import CORRECTION_INSTRUCTION
+    from plugins.mission_control.study_source_context import CONTEXT_INSTRUCTION
+    from plugins.mission_control.study_teaching_schema import INSTRUCTION as TEACHING_INSTRUCTION
+
+    request, _ = examples(source_span=True)
+    request['schema_version'] = 4
+    request['instructions'] = 'Archived original generator. ' + CONTEXT_INSTRUCTION + CORRECTION_INSTRUCTION + TEACHING_INSTRUCTION
+    original = json.dumps(request).encode()
+    path = tmp_path / 'archived.json'
+    path.write_bytes(original)
+    spec = prepare(path, ['fixture'], tmp_path / 'grader.py', use_current_contract=True)
+    assert spec['cases'][0]['input'] == request['input']
+    assert (tmp_path / 'frozen-source-request.json').read_bytes() == original
+    assert spec['instructions'].startswith('Design source-grounded teaching material')
+    assert 'concrete exercise family' in spec['instructions']
+    group = spec['json_schema']['properties']['cases']['items']['properties']['group_id']
+    assert 'Concrete exercise family' in group['description']
+    assert spec['json_schema']['properties']['cases']['items']['properties']['payload']['type'] == 'object'
+
+
+def test_current_contract_rejects_archive_without_matching_generation_version(tmp_path):
+    request, _ = examples(source_span=True)
+    path = tmp_path / 'old.json'
+    path.write_text(json.dumps(request), encoding='utf-8')
+    with pytest.raises(ValueError, match='archived v4 contextual ZIP request'):
+        prepare(path, ['fixture'], tmp_path / 'grader.py', use_current_contract=True)
+    assert not (tmp_path / 'grader.py').exists()
