@@ -590,7 +590,8 @@ A new protocol can opt into an explicit source-context budget before research:
 "source_context": {
   "strategy": "lexical-spans-v1",
   "max_characters": 6000,
-  "terms": ["infolist", "is_dir", "file_size"]
+  "terms": ["infolist", "is_dir", "file_size"],
+  "required_terms": ["infolist", "is_dir", "file_size"]
 }
 ```
 
@@ -608,6 +609,15 @@ metadata records source size, selected size, omitted spans and partial coverage.
 The model is explicitly told that omitted text is unknown, not evidence that the
 source lacks a fact. This heuristic can miss relevant context or contradictions;
 it is neither a semantic relevance oracle nor a factual verdict.
+
+`required_terms` is optional and contains at most twelve single lexical tokens.
+It makes the initial web query include those terms and records which are absent
+from the acquired text and from the selected spans. A source missing any required
+term in its visible spans cannot be selected; if every acquired source is
+incomplete, the job stops before curriculum generation. Other sources can still
+be compared and selected. This checks visible coverage, not whether a source's
+statement is true; the independent domain validator still judges the proposed
+answers. ZIP exports require the three API names in the example.
 
 Source comparison, generated curriculum and procedure study consume the same
 frozen policy. Curriculum validation receives the same original spans shown to

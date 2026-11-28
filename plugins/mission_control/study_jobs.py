@@ -247,7 +247,8 @@ class StudyJobs:
             self.missions, LearningFabric.open_default(), self.dispatch,
             self.registry.gap(job.constraints["gap_id"]), protocol["objective"],
             domains=protocol["domains"], max_sources=protocol["max_sources"],
-            max_seconds=min(remaining, protocol["research_seconds"]))
+            max_seconds=min(remaining, protocol["research_seconds"]),
+            query_terms=protocol.get("source_context", {}).get("required_terms", ()))
         state.update(phase="research_running", research_mission_id=research.mission_id)
         self._checkpoint(job.mission_id, state)
         result = research.run()
