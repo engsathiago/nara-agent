@@ -497,6 +497,13 @@ with actual validation evidence to admit the package; a lower score stops the jo
 before candidate generation. Its input, file hash, result and evidence hashes are
 archived. This is a trusted domain oracle, not another ungrounded model vote.
 
+The ZIP native evaluator also archives `agent-tool-trace.json` from the persisted Nara
+session. It records bounded message, tool-call and tool-result counts plus tool names; it does
+not archive raw tool arguments or tool outputs in this diagnostic. A model statement that a file
+was written does not count as a tool call. Failed native turns include this compact trace in the
+failure receipt so a missing `manifest.json` can be separated from an execution that never called
+the terminal. `unavailable` is reported if the session receipt cannot be read or its isolated one-shot session is ambiguous.
+
 The admitted cases are then frozen before the learner runs. The existing study
 cycle receives the explanation/questions as `study_material`, with an instruction
 to use the original source for authority. Reserved case payloads and validator
