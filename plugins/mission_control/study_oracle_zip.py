@@ -221,8 +221,23 @@ def _run_agent(config, prompt, skill_name):
     if skill_name:
         command.extend(["-s", skill_name])
     gateway = [sys.executable, "-m", "nara_cli.main", "gateway", "run", "--quiet"]
+    timed_out = None
     with owned_gateway(gateway, env, home):
-        result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", timeout=90, check=False)
+        try:
+            result = subprocess.run(command, env=env, capture_output=True, text=True, encoding="utf-8", timeout=90, check=False)
+        except subprocess.TimeoutExpired as exc:
+            timed_out = exc
+    if timed_out is not None:
+        stdout = timed_out.stdout.decode("utf-8", "replace") if isinstance(timed_out.stdout, bytes) else timed_out.stdout or ""
+        stderr = timed_out.stderr.decode("utf-8", "replace") if isinstance(timed_out.stderr, bytes) else timed_out.stderr or ""
+        Path("agent.stdout").write_text(stdout, encoding="utf-8")
+        Path("agent.stderr").write_text(stderr, encoding="utf-8")
+        try:
+            usage = json.loads(Path("usage.json").read_text(encoding="utf-8-sig"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            usage = {}
+        trace = _archive_tool_trace(home, usage)
+        raise RuntimeError(f"Nara execution timed out after 90 seconds; tool trace {trace}; no task score assigned") from None
     Path("agent.stdout").write_text(result.stdout, encoding="utf-8")
     Path("agent.stderr").write_text(result.stderr, encoding="utf-8")
     usage_path = Path("usage.json")

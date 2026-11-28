@@ -178,3 +178,38 @@ def test_native_tool_trace_reads_persisted_session_without_raw_arguments(tmp_pat
     assert 'do not archive' not in archived
     recovered = _archive_tool_trace(home, {'session_id': None})
     assert recovered['state'] == 'available' and recovered['session_id'] == 'zip-session'
+
+
+def test_native_timeout_archives_trace_and_partial_output(tmp_path, monkeypatch):
+    import subprocess
+    from contextlib import contextmanager
+    from nara_state import SessionDB
+    from plugins.mission_control import study_oracle_zip as oracle
+
+    home = tmp_path / 'profile'
+    home.mkdir()
+    with SessionDB(db_path=home / 'state.db') as db:
+        db.create_session('slow-session', 'oneshot', model='fixture')
+        db.append_message('slow-session', 'user', 'inspect ZIP')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('NARA_HOME', str(home))
+
+    @contextmanager
+    def fake_gateway(*_args):
+        yield object()
+
+    def fake_run(cmd, **_kwargs):
+        raise subprocess.TimeoutExpired(cmd, 90, output=b'partial output', stderr=b'partial error')
+
+    monkeypatch.setattr(oracle, 'owned_gateway', fake_gateway)
+    monkeypatch.setattr(oracle.subprocess, 'run', fake_run)
+    with pytest.raises(RuntimeError, match='timed out after 90 seconds') as failure:
+        oracle._run_agent({'model': 'fixture', 'base_url': 'http://localhost',
+                           'runtime_root': str(tmp_path)}, 'private prompt', None)
+    assert 'private prompt' not in str(failure.value)
+    assert 'no task score assigned' in str(failure.value)
+    trace = json.loads((tmp_path / 'agent-tool-trace.json').read_text(encoding='utf-8'))
+    assert trace['state'] == 'available' and trace['session_id'] == 'slow-session'
+    assert trace['tool_call_count'] == 0
+    assert (tmp_path / 'agent.stdout').read_text() == 'partial output'
+    assert (tmp_path / 'agent.stderr').read_text() == 'partial error'
