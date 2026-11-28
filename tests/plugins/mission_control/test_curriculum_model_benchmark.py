@@ -23,12 +23,13 @@ def examples(source_span=False):
     request = {'kind': 'curriculum_request', 'input': {'objective': 'Inspect ZIP archives', 'source': source, 'brief': brief},
                'instructions': INSTRUCTIONS.replace('payload_json', 'payload'),
                'schema': curriculum_schema(source['spans'], brief['payload_schema'], brief.get('teaching_schema')), 'max_tokens': 8192}
-    payloads = [[{'name': 'a.txt', 'text': 'abc'}],
-                [{'name': 'dir/', 'text': ''}, {'name': 'dir/b.txt', 'text': 'ação'}], []]
+    payloads = [[{'name': 'a.txt', 'text': 'abc'}, {'name': 'dir/', 'text': ''},
+                 {'name': 'dir/b.txt', 'text': 'ação'}],
+                [{'name': 'deep/branch/c.txt', 'text': 'new'}], []]
     proposal = {'explanation': quote, 'questions': [{'question': brief['questions'][0], 'answer': 'infolist',
                    'source_span_ids': ['s0001']}], 'decline_reason': '',
                 'cases': [{'case_id': split, 'split': split, 'group_id': group, 'payload': {'members': rows}}
-                          for split, group, rows in zip(('development', 'transfer', 'canary'), ('flat', 'nested', 'empty'), payloads)]}
+                          for split, group, rows in zip(('development', 'transfer', 'canary'), ('mixed', 'deep', 'empty'), payloads)]}
     if source_span:
         proposal.pop('explanation')
         proposal['explanation_source_span_id'] = 's0001'
@@ -67,7 +68,9 @@ def test_frozen_comparator_rejects_incorrect_curricula(tmp_path, error, source_s
     if error == 'duplicate':
         proposal['cases'][1]['payload'] = proposal['cases'][0]['payload']
     elif error == 'renamed_topology':
-        proposal['cases'][1]['payload'] = {'members': [{'name': 'different.txt', 'text': 'different content'}]}
+        proposal['cases'][1]['payload'] = {'members': [
+            {'name': 'different.txt', 'text': 'different content'}, {'name': 'other/', 'text': ''},
+            {'name': 'other/item.txt', 'text': 'x'}]}
     elif error == 'wrong_fact':
         proposal['questions'][0]['answer'] = 'extractall'
     else:
