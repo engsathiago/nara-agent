@@ -72,7 +72,7 @@ local. The extracted source text is sent to that model. Each invocation makes
 one bounded structured-generation call (up to 2,048 output tokens and a
 120-second per-request timeout), without tools or access to evaluation cases.
 The host's configured transient retries can extend total wall time. Sources over
-48,000 characters require an explicitly selected smaller source. The result can
+64,000 characters require an explicitly selected smaller source. The result can
 be an inactive candidate, an explicit `no_procedure`, or a recorded failure.
 `--repo-claim VERIFIED_CLAIM_ID` optionally attaches existing repository proof.
 No package is installed and no skill is activated by this command.

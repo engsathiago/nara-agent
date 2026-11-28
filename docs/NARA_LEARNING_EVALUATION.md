@@ -282,7 +282,7 @@ changing an already-declared experiment on replay.
 The model's assessment is a relevance judgment, not independent verification of
 source truth, authority or citation entailment. Contradictions and version limits
 can be reported in its limitations, but are not automatically resolved through
-additional external evidence. At most five extracted sources (48,000 characters
+additional external evidence. At most five extracted sources (64,000 characters
 each) are compared in one call capped at 4,096 output tokens and 120 seconds or
 the remaining job deadline. Reported comparison cost is archived separately from
 the subsequent study-cycle usage; unknown usage is not treated as free.
@@ -564,7 +564,8 @@ Python version and evaluator hashes. It refuses to overwrite an existing package
 This family uses public Python documentation, generates three structurally
 different archives, and verifies the lesson's selected API facts against the
 calibrated contract. Renaming files or group IDs cannot disguise an identical
-member topology across splits. Explanation text must be an exact relevant source
+member topology across splits. Development must contain an explicit directory
+and a nested regular member. Explanation text must be an exact relevant source
 span, rather than unverified generated prose. The supported API facts are
 `ZipFile.infolist`, `ZipInfo.is_dir` and `ZipInfo.file_size`; see the
 [Python reference](https://docs.python.org/3.14/library/zipfile.html).
@@ -579,8 +580,7 @@ Practice and transfer launch the real `nara -z` CLI with its terminal tool in a
 disposable working directory. The task must produce `manifest.json`; the oracle
 compares exact file paths, uncompressed byte totals and directory count to actual
 archive metadata, and verifies the archive was not changed. Native canaries use
-the ordinary `-s` skill preloader and bind the exact staged skill hash. Runtime
-errors do not count as task failure scores. Usage and output artifacts are kept;
+the ordinary `-s` skill preloader and bind the exact staged skill hash. Transport errors and timeouts do not count as task failure scores. Usage and output artifacts are kept;
 unknown monetary cost remains unknown. Temporary profiles are not OS sandboxes.
 
 `evals/generated_curriculum/run_zip_study.py` runs the research-to-study pipeline
@@ -592,7 +592,7 @@ Do not adjust a protocol using already-revealed reserved results. A baseline
 that already solves the task yields no positive gain and must not cause promotion.
 
 The research consumer archives the complete web-tool response (within its 1 MB
-response bound) before preparing a study text window of at most 48,000 characters.
+response bound) before preparing a study text window of at most 64,000 characters.
 `text_window` source metadata records start/end offsets, received length and hash,
 and whether the response was clipped. The web extractor may already return a
 partial page; the archived response and its study window are not represented as
@@ -601,9 +601,13 @@ requested extractor character limit.
 
 Each ZIP evaluation owns its temporary gateway child and waits for PID-bound
 readiness before invoking the one-shot CLI. The child is terminated and reaped on
-success and failure; the result archives its lifecycle receipt. Incomplete CLI
-turns (including a turn-budget stop) do not receive a task score, even if the last
-sentence claims completion. A numeric usage total marked `cost_status: unknown`
+success and failure; the result archives its lifecycle receipt. A deterministic
+`max_iterations_reached` exit with a complete persisted tool-call/result trace is
+scored from the actual JSON artifact under the fixed turn budget: exact output is
+1, missing or incorrect output is 0. The raw CLI `completed: false` and exit code
+remain visible, with `turn_limit_scored_by_artifact` in the evaluator report.
+Timeout, interruption, incomplete trace and altered source ZIP remain unscored.
+A final text claim alone never establishes success. A numeric usage total marked `cost_status: unknown`
 is not treated as a priced result. Auxiliary calls also leave this oracle's cost
 unknown because their aggregate does not prove every component is priced.
 

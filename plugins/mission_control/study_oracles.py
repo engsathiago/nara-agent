@@ -44,8 +44,9 @@ def _brief():
                       "name <=160 chars, text <=4096 UTF-8 bytes, total content <=16384 bytes. No . or .. path parts.",
             "independence": "Use genuinely different member topologies in each split: member path depth, "
                             "directory/file kind, and presence of non-ASCII names. Renaming otherwise identical "
-                            "archives or group IDs is not independent. Include nested regular members and a directory "
-                            "in at least one case; another case may be empty or flat.",
+                            "archives or group IDs is not independent. The development case must contain an "
+                            "explicit directory entry and a nested regular member; reserved cases must use "
+                            "different topologies.",
             "questions": list(study_oracle_zip.QUESTIONS),
             "teaching_contract": "Choose 1-3 questions from the provided wording. Answer with the Python API "
                                  "method or attribute name, using the source, and cite its supporting span. "
@@ -53,7 +54,8 @@ def _brief():
                                  "supplied span discussing infolist, is_dir, or file_size; the runtime quotes it exactly.",
             "task_result": "The real Nara terminal inspects source.zip and writes manifest.json: sorted regular "
                            "member paths in files; integer total_file_bytes excluding directories; integer directory_count. "
-                           "The validator computes truth from actual ZipInfo records; do not generate an answer key."}
+                           "manifest.json must be valid JSON parseable by json.load. The validator computes truth "
+                           "from actual ZipInfo records; do not generate an answer key."}
 
 
 def prepare(output, model, base_url):
