@@ -141,3 +141,40 @@ def test_missing_citation_feedback_identifies_question_without_revealing_cases(t
     assert 'root.txt' not in rejected['feedback'] and 'folder/item.txt' not in rejected['feedback']
     case['curriculum']['teaching_material']['questions'].pop()
     assert evaluator(None, case)['score'] == 1
+
+
+def test_native_tool_trace_distinguishes_text_claim_from_tool_execution():
+    from plugins.mission_control.study_oracle_zip import _tool_trace
+
+    claim = _tool_trace([{'role': 'user', 'content': 'Write manifest.json'},
+                         {'role': 'assistant', 'content': 'I wrote manifest.json'}])
+    assert claim['tool_call_count'] == 0 and claim['tool_result_count'] == 0
+    executed = _tool_trace([{'role': 'assistant', 'tool_calls': [
+        {'id': 'call-1', 'function': {'name': 'terminal', 'arguments': 'private input'}}]},
+        {'role': 'tool', 'tool_call_id': 'call-1', 'content': 'Done'}])
+    assert executed['tool_call_count'] == 1 and executed['tool_result_count'] == 1
+    assert executed['tool_names'] == ['terminal']
+    assert 'private input' not in json.dumps(executed)
+
+
+def test_native_tool_trace_reads_persisted_session_without_raw_arguments(tmp_path, monkeypatch):
+    from nara_state import SessionDB
+    from plugins.mission_control.study_oracle_zip import _archive_tool_trace
+
+    home = tmp_path / 'profile'
+    home.mkdir()
+    with SessionDB(db_path=home / 'state.db') as db:
+        db.create_session('zip-session', 'oneshot', model='fixture')
+        db.append_message('zip-session', 'assistant', 'I wrote manifest.json')
+        db.append_message('zip-session', 'assistant', '', tool_calls=[
+            {'id': 'call-1', 'type': 'function', 'function': {'name': 'terminal', 'arguments': '{"secret":"do not archive"}'}}])
+        db.append_message('zip-session', 'tool', 'Done', tool_name='terminal', tool_call_id='call-1')
+    monkeypatch.chdir(tmp_path)
+    summary = _archive_tool_trace(home, {'session_id': 'zip-session'})
+    assert summary['state'] == 'available'
+    assert summary['tool_call_count'] == 1 and summary['tool_result_count'] == 1
+    assert summary['tool_names'] == ['terminal']
+    archived = (tmp_path / 'agent-tool-trace.json').read_text(encoding='utf-8')
+    assert 'do not archive' not in archived
+    recovered = _archive_tool_trace(home, {'session_id': None})
+    assert recovered['state'] == 'available' and recovered['session_id'] == 'zip-session'

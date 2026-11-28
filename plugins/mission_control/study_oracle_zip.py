@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import hashlib
 import json
 import os
+import sqlite3
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
@@ -164,6 +165,46 @@ def owned_gateway(command, env, home):
                                                                  "reaped": child.poll() is not None}), encoding="utf-8")
 
 
+def _tool_trace(rows):
+    calls, results = [], 0
+    for row in rows:
+        if row.get("role") == "assistant":
+            for call in row.get("tool_calls") or []:
+                if isinstance(call, dict):
+                    function = call.get("function") if isinstance(call.get("function"), dict) else {}
+                    name = function.get("name") or call.get("name")
+                    calls.append(name[:120] if isinstance(name, str) else "<unknown>")
+        elif row.get("role") == "tool":
+            results += 1
+    return {"state": "available", "message_count": len(rows), "tool_call_count": len(calls),
+            "tool_result_count": results, "tool_names": calls}
+
+
+def _archive_tool_trace(home, usage):
+    session_id = usage.get("session_id")
+    trace = {"state": "unavailable", "reason": "session receipt missing"}
+    if (home / "state.db").is_file():
+        try:
+            from nara_state import SessionDB
+            with SessionDB(db_path=home / "state.db", read_only=True) as db:
+                if not isinstance(session_id, str) or not session_id:
+                    # A failed one-shot can omit its session ID. The oracle owns an
+                    # isolated profile, so only an unambiguous one-shot session is usable.
+                    sessions = db.search_sessions(source="oneshot", limit=2)
+                    if len(sessions) == 1:
+                        session_id = sessions[0]["id"]
+                    else:
+                        raise LookupError("ambiguous or missing one-shot session")
+                if db.get_session(session_id) is None:
+                    raise KeyError("session receipt has no stored session")
+                trace = _tool_trace(db.get_messages(session_id, limit=200, latest=True, include_ancestors=True))
+            trace["session_id"] = session_id
+        except (ImportError, OSError, sqlite3.Error, LookupError, ValueError, RuntimeError) as exc:
+            trace = {"state": "unavailable", "reason": type(exc).__name__}
+    Path("agent-tool-trace.json").write_text(json.dumps(trace, sort_keys=True), encoding="utf-8")
+    return trace
+
+
 def _run_agent(config, prompt, skill_name):
     home = Path(os.environ["NARA_HOME"])
     settings = {"_setup_done": True, "model": {"provider": "custom", "default": config["model"],
@@ -186,9 +227,11 @@ def _run_agent(config, prompt, skill_name):
     Path("agent.stderr").write_text(result.stderr, encoding="utf-8")
     usage_path = Path("usage.json")
     usage = json.loads(usage_path.read_text(encoding="utf-8-sig")) if usage_path.is_file() else {}
+    trace = _archive_tool_trace(home, usage)
     if result.returncode:
         reason = usage.get("turn_exit_reason") or result.stderr[-300:]
-        raise RuntimeError(f"Nara execution did not complete (exit {result.returncode}, {reason}); no task score assigned")
+        raise RuntimeError(f"Nara execution did not complete (exit {result.returncode}, {reason}); "
+                           f"tool trace {trace}; no task score assigned")
     if not usage:
         raise RuntimeError("Nara execution did not produce a usage receipt")
     return usage
@@ -217,6 +260,8 @@ def execute_case(request, config):
             skill_name = request["canary"]["skill_name"]
             observed_skill = hashlib.sha256(path.read_bytes()).hexdigest()
     usage = _run_agent(config, prompt, skill_name)
+    trace_path = Path("agent-tool-trace.json")
+    trace = json.loads(trace_path.read_text(encoding="utf-8-sig")) if trace_path.is_file() else {"state": "unavailable"}
     if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
         raise ValueError("agent changed the ZIP under evaluation")
     answer_path = Path("manifest.json")
@@ -228,10 +273,13 @@ def execute_case(request, config):
     report = {"case_id": case["case_id"], "archive_sha256": digest, "observed": answer,
               "expected": expected, "score": score, "usage": usage,
               "model": config["model"], "runtime_identity": config["runtime_identity"],
-              "native_skill_sha256": observed_skill, "native_preload": skill_name}
+              "tool_trace": trace, "native_skill_sha256": observed_skill, "native_preload": skill_name}
     Path("evaluation.json").write_text(json.dumps(report, sort_keys=True), encoding="utf-8")
-    result = {"score": score, "artifact_paths": ["source.zip", "evaluation.json", "agent.stdout", "agent.stderr", "usage.json",
-              "profile/oracle-gateway.json", "profile/oracle-gateway.stdout", "profile/oracle-gateway.stderr"],
+    evidence = ["source.zip", "evaluation.json", "agent.stdout", "agent.stderr", "usage.json",
+                "profile/oracle-gateway.json", "profile/oracle-gateway.stdout", "profile/oracle-gateway.stderr"]
+    if trace_path.is_file():
+        evidence.append(str(trace_path))
+    result = {"score": score, "artifact_paths": evidence,
               "feedback": json.dumps({"observed": answer, "expected": expected}),
               "observed_skill_sha256": observed_skill}
     cost = usage.get("total_including_auxiliary", {}).get("estimated_cost_usd")
