@@ -52,3 +52,11 @@ original, os hashes das respostas, a configuração registrada e o resultado por
 critério de cada braço pontuado. Casos interrompidos preservam o motivo e a
 impressão digital das respostas parciais disponíveis, com nota nula. Os perfis,
 o texto das respostas e os logs permanecem no diretório da execução.
+
+## Painel estruturado v3
+
+O modo `--suite structured-v3` usa casos novos, um avaliador versionado por hash e
+objetos JSON para ação de compra e cotação. Ele evita avaliar recomendações por
+radicais de palavras e registra `suite_source_sha256` no relatório e recibo.
+A opção padrão `legacy-v1` mantém exatamente os casos e notas anteriores.
+Veja `research/NARA_TEAM_STRUCTURED_V3_PREREGISTRATION_2026-11-29.md`.

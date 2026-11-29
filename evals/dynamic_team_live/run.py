@@ -25,7 +25,20 @@ import uuid
 import nara_yaml as yaml
 
 from evals.dynamic_team_live.cases import CASES
-from evals.dynamic_team_live.receipts import export_receipt
+from evals.dynamic_team_live.receipts import STRUCTURED_V3_SHA256, export_receipt
+from evals.dynamic_team_live import structured_v3
+
+
+SUITES = {"legacy-v1": CASES, structured_v3.SUITE: structured_v3.CASES}
+
+
+def frozen_suite_sha256(suite: str) -> str | None:
+    if suite != structured_v3.SUITE:
+        return None
+    actual = hashlib.sha256(Path(structured_v3.__file__).read_bytes()).hexdigest()
+    if actual != STRUCTURED_V3_SHA256:
+        raise ValueError("Frozen structured-v3 source changed")
+    return actual
 
 
 def local_endpoint(value: str) -> str:
@@ -63,6 +76,8 @@ def parse_answer(text: str) -> dict | None:
 
 
 def grade(case: dict, response: str) -> dict:
+    if "expected_object" in case:
+        return structured_v3.grade(case, response)
     answer = parse_answer(response)
     checks: dict[str, bool] = {}
     for key, expected in case["expected_numbers"].items():
@@ -116,6 +131,8 @@ def _agent(db, session_id: str, model: str, endpoint: str):
 
 
 def _prompt(case: dict) -> str:
+    if "expected_object" in case:
+        return structured_v3.prompt(case)
     keys = [*case["expected_numbers"], *case["expected_words"]]
     return (case["request"] + "\nResponda somente um objeto JSON válido com exatamente estas chaves: "
             + ", ".join(keys) + ". Valores numéricos devem ser números JSON, sem unidades.")
@@ -282,36 +299,53 @@ def main() -> int:
     parser.add_argument("--receipt-dir", type=Path, help="archive compact evidence outside the raw run")
     parser.add_argument("--case-timeout", type=int, default=300,
                         help="outer deadline per case in seconds (120-900)")
-    parser.add_argument("--worker-case", choices=[case['id'] for case in CASES],
+    parser.add_argument("--suite", choices=tuple(SUITES), default="legacy-v1",
+                        help="frozen case and grading suite; structured-v3 is a new trial")
+    parser.add_argument("--worker-case", choices=[case['id'] for cases in SUITES.values() for case in cases],
                         help=argparse.SUPPRESS)
+    parser.add_argument("--expected-suite-sha256", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not args.live:
         parser.error("--live is required; this benchmark calls real Ollama models")
     if not 120 <= args.case_timeout <= 900:
         parser.error("--case-timeout must be between 120 and 900 seconds")
+    suite_digest = frozen_suite_sha256(args.suite)
+    if args.expected_suite_sha256 and args.expected_suite_sha256 != suite_digest:
+        parser.error("worker suite digest differs from parent")
     endpoint = local_endpoint(args.endpoint)
     digests = installed_models(endpoint, (args.model, args.worker_model))
+    cases = SUITES[args.suite]
     output = args.output.resolve()
     legiao_root = args.legiao_root.resolve()
     if args.worker_case:
-        case = next(case for case in CASES if case['id'] == args.worker_case)
+        case = next((case for case in cases if case['id'] == args.worker_case), None)
+        if case is None:
+            parser.error("--worker-case does not belong to --suite")
         row = run_case(case, output / case['id'], model=args.model,
                        worker_model=args.worker_model, endpoint=endpoint,
                        legiao_root=legiao_root)
+        if frozen_suite_sha256(args.suite) != suite_digest:
+            raise ValueError("Frozen benchmark changed during worker execution")
         print(json.dumps(row, ensure_ascii=False))
         return 0
     if output.exists():
         parser.error("--output must not already exist")
     output.mkdir(parents=True)
     rows = []
-    for case in CASES:
+    for case in cases:
         command = [sys.executable, '-m', 'evals.dynamic_team_live.run', '--live',
                    '--endpoint', endpoint, '--model', args.model,
                    '--worker-model', args.worker_model, '--legiao-root', str(legiao_root),
-                   '--output', str(output), '--worker-case', case['id'],
+                   '--output', str(output), '--suite', args.suite, '--worker-case', case['id'],
                    '--case-timeout', str(args.case_timeout)]
+        if suite_digest:
+            command.extend(('--expected-suite-sha256', suite_digest))
         rows.append(_run_bounded_case(case, output, command, args.case_timeout))
+        if frozen_suite_sha256(args.suite) != suite_digest:
+            raise ValueError("Frozen benchmark changed during paired execution")
     report = {"schema_version": 1, "kind": "dynamic_team_live",
+              "suite": args.suite,
+              "suite_source_sha256": suite_digest,
               "specialist_binding": "mission_control.specialist_dispatch._bind_task",
               "worker_input": "case_request_and_assigned_goal",
               "status": "completed_with_evidence"
