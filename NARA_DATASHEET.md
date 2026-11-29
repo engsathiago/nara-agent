@@ -316,8 +316,11 @@ A bancada nativa de 29/11/2026 converteu três falhas ZIP auditadas de
 uma ligada aos seus arquivos de evidência. Tentativas sem nota não entram e
 reimportar não duplica lacunas. Isso conecta a medição à fila de estudo, sem
 observar competência nem iniciar aprendizado ou promover skill no perfil
-normal. O ciclo de estudo separado ainda precisa provar ganho reservado;
-`research/NARA_NATIVE_BENCHMARK_GAPS_2026-11-29.md`.
+normal. Um ciclo de estudo isolado obteve fonte oficial, gerou candidata
+e acertou a prática, mas o baseline reservado excedeu 110 s sem nota; não há
+ganho mensurável nem promoção. Recibos:
+`research/NARA_NATIVE_BENCHMARK_GAPS_2026-11-29.md` e
+`research/NARA_ZIP_STUDY_ISOLATED_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
