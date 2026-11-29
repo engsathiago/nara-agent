@@ -1,0 +1,30 @@
+{
+  "candidate_id": "42ca340d9ab5fa19cd15",
+  "extraction": {
+    "extracted_text_sha256": "0a38889850979f5ff3c7f3e8f88aa5220424e5dfa284ac1e3adae2d86e3d5ebe",
+    "extraction_error": null,
+    "extraction_status": "transcribed_local",
+    "frame_count": 12,
+    "frame_error": null,
+    "frame_evidence_count": 1,
+    "frame_ocr_provider": "macos_vision",
+    "frame_ocr_status": "complete",
+    "local_extraction_gate": true,
+    "modality": "video",
+    "source_hash": "922bb151d25e96fc5dd4780544c2c1166655e2816af385de37918cdffa081f3a",
+    "source_id": "source:922bb151d25e96fc5dd4780544c2c1166655e2816af385de37918cdffa081f3a",
+    "speech_error": null,
+    "speech_provider": "local",
+    "speech_timing": "available",
+    "transcript_hash": "a8149b1717d23e4deb0b3ba968632255ee30087930e52c92388071b2c921e0b3"
+  },
+  "kind": "nara.media_live_gate",
+  "media_name": "nara-media-gate-ptbr-b.mp4",
+  "media_sha256": "922bb151d25e96fc5dd4780544c2c1166655e2816af385de37918cdffa081f3a",
+  "promotion_ready": false,
+  "schema_version": 1,
+  "skill_activated": false,
+  "study_evidence_sha256": "4a181a1419c5cae85530dcd5d8798c73fe856d9c82a27eaabead4e7b8253ff3e",
+  "study_status": "candidate",
+  "transfer_status": "not_run"
+}
