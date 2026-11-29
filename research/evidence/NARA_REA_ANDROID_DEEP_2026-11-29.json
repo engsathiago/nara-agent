@@ -1,0 +1,33 @@
+{
+  "evidence_runs": 6,
+  "fixture_release": "https://github.com/appium/android-apidemos/releases/tag/v6.0.18",
+  "gate": "REA Android static manifest and DEX",
+  "mission_status": "completed",
+  "proof": {
+    "inspect_android_class": {
+      "class": "io.appium.android.apis.ApiDemos",
+      "method": "activityIntent",
+      "method_count": 8
+    },
+    "inspect_android_method": {
+      "class": "io.appium.android.apis.ApiDemos",
+      "method": "activityIntent",
+      "source_sha256": "b693cdf93e80f1dd56a5aca5df2902c0dbd2a67920d94b1ad6b08bc590e388f4"
+    },
+    "inspect_android_package": {
+      "classes": 2876,
+      "manifest_sha256": "a925229f2da4d415c512057b00a55dfabf1d7f2eac9b674db6bfc430d78c678f",
+      "package": "io.appium.android.apis"
+    }
+  },
+  "provider_jar_sha256": "6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75",
+  "provider_release": "https://github.com/1013503897/jadx-headless-mcp/releases/tag/v0.7.1",
+  "provider_version": "0.7.1",
+  "rea_version": "6.4.0",
+  "receipt_status": "confirmed",
+  "route": "rea_android_static",
+  "scope": "Appium ApiDemos debug APK only; static evidence, no runtime or signature claim",
+  "status": "passed",
+  "target_sha256_after": "a9eecf37b26cd084855c530db81c2bb1b91f4c1b095a04f47aa7c20e2791f686",
+  "target_sha256_before": "a9eecf37b26cd084855c530db81c2bb1b91f4c1b095a04f47aa7c20e2791f686"
+}
