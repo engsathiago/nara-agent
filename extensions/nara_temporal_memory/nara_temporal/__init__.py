@@ -634,7 +634,7 @@ class NaraTemporalMemoryProvider(MemoryProvider):
                 result = self.store.add(
                     str(args["content"]), layer=previous["layer"],
                     source_type=str(args["source_type"]), source_ref=str(args["source_ref"]),
-                    supersedes_id=previous["memory_id"], status="candidate",
+                    supersedes_id=previous["memory_id"], scope=previous["scope"], status="candidate",
                     session_id=self.session_id,
                 )
             else:

@@ -211,6 +211,12 @@ tarefas reais variadas. O Learning Lab extrai procedimentos apenas de missões c
 independente, separa desenvolvimento de holdout, materializa skills nativas somente depois de ganho
 sem regressão e faz rollback sem apagar a evidência.
 
+A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
+correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,
+a candidata mantém esse escopo, exige promoção separada e conserva o histórico.
+Isso prova a correção local pelo agente, não a qualidade factual da nova afirmação.
+Recibo: `research/NARA_MEMORY_SCOPE_CORRECTION_2026-11-29.md`.
+
 O gateway revisa periodicamente missões concluídas com prova e propõe de forma idempotente
 candidatas procedimentais inativas. O CLI permite executar a consolidação imediatamente e
 avaliar a transferência com um executável congelado, casos reservados e artefatos verificáveis
