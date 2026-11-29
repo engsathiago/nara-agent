@@ -154,7 +154,9 @@ antes de abrir sessão nova; wake, transcrição e barge-in entram como eventos 
 persistir o texto integral; os estados de presença têm contrato único. A bancada em
 `evals/voice_presence/` mede áudio PCM16 real e recusa promoção com amostra insuficiente. O detector
 acústico “Ei, Nara” continua deliberadamente não promovido até receber o conjunto PT-BR definido na
-seção 22 e passar o benchmark no hardware real.
+seção 22 e passar o benchmark no hardware real. O relatório de bancada v2 contabiliza todos os
+disparos separados e a duração de áudio negativo efetivamente processada; a promoção requer
+100 amostras positivas, 8 horas negativas, detecção de pelo menos 95% e até 1 falso disparo.
 
 O primeiro incremento executável da Fase 2 está `verified`. O provedor
 `nara_temporal` foi mantido como extensão instalável independente, respeitando o limite do runtime
