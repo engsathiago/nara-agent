@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-29",
+  "gate": "local_paper_recovery_v1",
+  "status": "passed",
+  "scope": "frozen synthetic ticks; no live feed or broker adapter",
+  "dataset_sha256": "cbce2fa23f9717b51834c19f333bea990161fc7cbf03c6f1784713ae12c16c54",
+  "after_commit": {
+    "worker_exit_code": 87,
+    "order_count_before": 0,
+    "order_count_after": 1,
+    "order_count_after_retry": 1,
+    "event_count": 9,
+    "event_count_after_retry": 9,
+    "mission_status": "completed",
+    "receipt_status": "confirmed"
+  },
+  "before_commit": {
+    "worker_exit_code": 88,
+    "order_count_before": 1,
+    "order_count_after": 2,
+    "order_count_after_retry": 2,
+    "event_count": 9,
+    "event_count_after_retry": 9,
+    "mission_status": "completed",
+    "receipt_status": "confirmed"
+  },
+  "final_ledger": {
+    "cash": 799.6999000000001,
+    "order_count": 2,
+    "quantity": 2.0,
+    "total_spent": 200.3001
+  },
+  "broker_adapter_used": false,
+  "real_order_sent": false,
+  "future_period_evaluated": false
+}
