@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-29",
+  "task_family": "native.zip_manifest",
+  "model": "qwen3.5:4b",
+  "protocol_sha256": "0b674fd56ea115ecac82e18c7ab40746e408bf53070bc44ce4e0c8ab8f7d1c8e",
+  "summary_sha256": "61016d000e8fe85bac0a09ecf520a299c70942a96aaab7fdff21c42fb7487091",
+  "scored_failures": 3,
+  "open_gaps": 3,
+  "evidence_artifacts": 3,
+  "competence_observations": 0,
+  "study_cycles": 0,
+  "profile_scope": "isolated_local_test",
+  "skill_activated": false,
+  "skill_promoted": false
+}

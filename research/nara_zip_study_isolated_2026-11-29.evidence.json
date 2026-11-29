@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "kind": "isolated_zip_study_observation",
+  "date": "2026-11-29",
+  "model": "qwen3.5:4b",
+  "category": "native.zip_manifest",
+  "active_user_profile_used": false,
+  "oracle_calibration_passed": true,
+  "cases": {
+    "development": ["flat"],
+    "reserved": ["nested_unicode", "multiple_directories"]
+  },
+  "automatic_skill_admission_configured": false,
+  "cycles": [
+    {
+      "label": "A",
+      "protocol_sha256": "c561946e64938b53fc5079729a218e5fd106af7f023722a44ea8127c98ff31a4",
+      "source_url": "https://docs.python.org/3/library/zipfile.html",
+      "source_sha256": "5f740b7afc8edfb17425266ac6547c51ae12dd06789aef4789476cd06c4ce271",
+      "source_count": 1,
+      "research_calls": 2,
+      "source_selection": "rejected_missing_required_term_is_dir",
+      "model_generation_calls": 0,
+      "candidate_generated": false,
+      "reserved_result": "not_started",
+      "job_status": "failed",
+      "result_artifact_id": "sha256:1fbce9dc274aff98281e4a0b1dd64b00404980abd08f0de33e5bf777f5229750"
+    },
+    {
+      "label": "B",
+      "protocol_sha256": "8e6e52a318c3f6d1b3f5ccb56fa3eb52b75e6c7cc0196e8b3519797fc9332172",
+      "source_url": "https://docs.python.org/3/library/zipfile.html",
+      "source_sha256": "835e47985e119638448f1fd3228b48cc7e6feef0c97931b738712465220dbe21",
+      "source_count": 1,
+      "source_selection": "accepted",
+      "model_generation_calls": 1,
+      "candidate_generated": true,
+      "development_score": 1.0,
+      "reserved_baseline_case": "nested_unicode",
+      "reserved_baseline_result": "timeout_110_seconds_unscored",
+      "reserved_baseline_terminal_calls": 4,
+      "reserved_baseline_tool_results": 4,
+      "reserved_candidate_started": false,
+      "transfer_evaluation_recorded": false,
+      "competence_observations_recorded": 0,
+      "estimated_cost_status": "unknown",
+      "skill_promoted": false,
+      "job_status": "failed",
+      "result_artifact_id": "sha256:fdeb7b7518a615a07703d9102bb63e90e20cb491020916fbf9d9bee804a299e7"
+    }
+  ],
+  "reserved_gain_verified": false,
+  "reason": "The reserved baseline timed out without a score, so candidate improvement cannot be measured."
+}
