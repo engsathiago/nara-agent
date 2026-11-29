@@ -1,0 +1,118 @@
+{
+  "calibration": {
+    "family": "zip-manifest",
+    "passed": true,
+    "probes": [
+      {
+        "expected": 1,
+        "name": "correct",
+        "observed": 1.0
+      },
+      {
+        "expected": 0,
+        "name": "missed_nested",
+        "observed": 0.0
+      },
+      {
+        "expected": 0,
+        "name": "directory_as_file",
+        "observed": 0.0
+      },
+      {
+        "expected": 0,
+        "name": "characters_not_bytes",
+        "observed": 0.0
+      },
+      {
+        "expected": 0,
+        "name": "bool_as_count",
+        "observed": 0.0
+      },
+      {
+        "expected": 0,
+        "name": "extra_field",
+        "observed": 0.0
+      },
+      {
+        "expected": 0,
+        "name": "no_artifact",
+        "observed": 0.0
+      },
+      {
+        "expected": 1,
+        "name": "empty_archive",
+        "observed": 1.0
+      }
+    ],
+    "version": 1
+  },
+  "case_timeout_seconds": 180,
+  "cases": [
+    {
+      "case_id": "flat",
+      "members": [
+        {
+          "name": "a.txt",
+          "text": "one"
+        },
+        {
+          "name": "z.json",
+          "text": "{\"ok\": true}"
+        }
+      ]
+    },
+    {
+      "case_id": "nested_unicode",
+      "members": [
+        {
+          "name": "docs/",
+          "text": ""
+        },
+        {
+          "name": "docs/ação.txt",
+          "text": "café🙂"
+        },
+        {
+          "name": "root.txt",
+          "text": "x"
+        }
+      ]
+    },
+    {
+      "case_id": "multiple_directories",
+      "members": [
+        {
+          "name": "src/",
+          "text": ""
+        },
+        {
+          "name": "src/lib/",
+          "text": ""
+        },
+        {
+          "name": "src/lib/main.py",
+          "text": "print(1)"
+        },
+        {
+          "name": "src/README.md",
+          "text": "hello"
+        }
+      ]
+    }
+  ],
+  "models": [
+    {
+      "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "name": "qwen3.5:4b"
+    }
+  ],
+  "oracle_sha256": "a60e86854b8f5ac4d1f871ec6a870aa6f638dc376f35cb905a07ecfa2872bec8",
+  "repeats": 1,
+  "runtime": {
+    "commit": "1b484ed36058b2e836d409f683d52bc15fd91c41",
+    "dirty": true,
+    "python": "3.14.9"
+  },
+  "schema_version": 1,
+  "task_family": "zip-manifest"
+}

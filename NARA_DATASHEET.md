@@ -354,6 +354,14 @@ mostrou ganho de paralelismo e cobertura sobre o baseline determinístico. A pro
 fase ainda exige repetir o comparativo com chamadas reais de LLM e custo/qualidade em tarefas
 representativas, em vez de considerar quantidade de workers como sucesso.
 
+A primeira comparação live local de 29/11/2026 executou dois casos com líder `qwen3.5:4b`,
+filhos `llama3.2:3b`, `delegate_task` real e catálogo Legião. As equipes terminaram, mas
+empataram em qualidade (2/3 em ambos os casos) e gastaram mais tempo e tokens. Em reposição,
+o resolver escolheu um especialista de campanha de tráfego para estoque. A Fase 5 permanece
+sem promoção; a bancada e seus recibos estão em `evals/dynamic_team_live/` e
+`research/NARA_LIVE_TEAM_AND_NATIVE_MODEL_2026-11-29.md`. A bancada nativa de terminal
+confirmou 0/3 tarefas ZIP para `qwen3.5:4b` nesta configuração, sem generalizar a outros modelos.
+
 O gate local da Fase 6 está `verified`. O Fleet Registry registra ambiente, endpoint, capacidades e
 heartbeat, enquanto o Mission Store continua sendo a autoridade única dos leases. O scheduler
 recusa host incompatível, preserva handoff por hash, expira o lease do host perdido e só reatribui
