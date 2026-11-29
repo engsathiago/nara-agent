@@ -424,6 +424,10 @@ a topologia dos grupos nos três currículos de um estudo completo. O comparador
 curto empatou 1/1 com a versão anterior e não previu a rejeição. O ajuste foi
 descartado, sem avaliar transferência ou promover skill. Recibo:
 `research/NARA_SYNTHETIC_ASR_AND_ZIP_BRIEF_GATE_2026-11-29.md`.
+Um compilador experimental de casos estruturais também foi rejeitado no ciclo
+real: o modelo gerou 3/2/3 casos por divisão quando o contrato congelado exige
+1/1/1. O patch ficou fora da main; não houve transferência nem skill ativada.
+Recibo: `research/NARA_NEGATIVE_LEARNING_TEAM_GATES_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
@@ -502,6 +506,10 @@ levou 107,4 s e 4.394 tokens contra 51,2 s e 1.576 tokens. O gate segue
 aberto, sem evidência de ganho medido. Recibos compactos por hash preservam
 os critérios pontuados e deixam o timeout sem nota. Recibo:
 `research/NARA_TEAM_WORKER_FACTS_GATE_2026-11-29.md`.
+Outro prompt experimental explicitou português nos dois braços. No caso real
+de reposição, a qualidade empatou 2/3 e a equipe consumiu mais tempo e tokens;
+o ajuste não foi promovido. Recibo:
+`research/NARA_NEGATIVE_LEARNING_TEAM_GATES_2026-11-29.md`.
 
 O gate local da Fase 6 está `verified`. O Fleet Registry registra ambiente, endpoint, capacidades e
 heartbeat, enquanto o Mission Store continua sendo a autoridade única dos leases. O scheduler

@@ -1,0 +1,30 @@
+{
+  "case_id": "replenishment",
+  "direct_score": 0.6666666666666666,
+  "direct_seconds": 21.931,
+  "direct_tokens": 2243,
+  "evidence_sha256": {
+    "direct.json": "f5df7e5d11cfc7f17402481d00e72e531b5d595b836ae70eb6618f216a3eeb4d",
+    "team.json": "73ca51d7beb86d8a818ce735feb757ec894ac56990d29b2cf079c3052a9911e1"
+  },
+  "team_score": 0.6666666666666666,
+  "team_seconds": 154.663,
+  "team_tokens": 6888,
+  "verified_team": true,
+  "kind": "dynamic_team_live_language_trial",
+  "model": "qwen3.5:4b",
+  "decision": "discard_no_team_gain",
+  "frozen_checks": {
+    "direct": {
+      "coverage_days": true,
+      "recommendation": false,
+      "shortfall_units": true
+    },
+    "team": {
+      "coverage_days": true,
+      "recommendation": false,
+      "shortfall_units": true
+    }
+  },
+  "explanation": "Both arms passed 2/3; team used more time and tokens. Trial prompt not promoted."
+}
