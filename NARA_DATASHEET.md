@@ -1742,6 +1742,16 @@ pendente para Android profundo, firmware, destinos remotos e outros efeitos. Det
 `research/NARA_REA_B2_RECOVERY_2026-11-29.md` e
 `research/NARA_REA_B2_ANDROID_FIRMWARE_AUDIT_2026-11-29.md`.
 
+Um gate posterior executou o REA 6.4.0 atual com o provider JADX 0.7.1 em um
+APK público real Appium ApiDemos v6.0.18, fixado por SHA-256. Em dois processos
+por operação, a Evidence confirmou manifesto Android binário decodificado,
+classe DEX e corpo Java do método `activityIntent`; a missão terminou com
+recibo confirmado e o APK original permaneceu intacto. O ensaio prova apenas
+essa análise estática nesta fixture. Assinatura, execução Android, splits,
+bibliotecas nativas, firmware e B2 completo continuam pendentes. Código e
+recibo: `evals/rea_android_deep_gate/` e
+`research/NARA_REA_ANDROID_DEEP_AUDIT_2026-11-29.md`.
+
 #### B3 — Reconstrução independente
 
 - transformar evidências em especificação comportamental;
