@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from plugins.mission_control import voice_bridge
-from plugins.mission_control.contracts import Mission
+from plugins.mission_control.contracts import Mission, MissionStatus
 from plugins.mission_control.store import MissionStore
 
 
@@ -52,3 +52,32 @@ def test_barge_in_correction_cancel_and_reconnect_are_distinct(tmp_path, monkeyp
     assert voice_bridge.classify_voice_intent(
         "cancele a missão", barge_in=True).value == "cancel_mission"
     assert store.get("mission-voice").status.value == "draft"
+
+
+def test_reconnect_prefers_active_mission_over_recent_terminal_history(tmp_path, monkeypatch):
+    store = MissionStore(tmp_path / "missions.db")
+    store.create(Mission(
+        mission_id="old", objective="finished task", completion_criteria=["done"]))
+    store.bind_goal("old", {"session_id": "shared-session"})
+    store.transition("old", MissionStatus.CANCELLED)
+    store.create(Mission(
+        mission_id="active", objective="current task", completion_criteria=["done"]))
+    store.bind_goal("active", {"session_id": "shared-session"})
+    store.record_voice_event("old", {"voice_event_id": "late-old", "presence": "reconnecting"},
+                             idempotency_key="late-old")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+
+    decision = voice_bridge.on_voice_wake(
+        session_id="shared-session", request_id="wake-after-reconnect")
+    voice_bridge.on_voice_transcript(
+        session_id="shared-session", transcript="continue o trabalho atual",
+        request_id="turn-after-reconnect")
+    presence = voice_bridge.record_presence(
+        "shared-session", voice_bridge.PresenceState.FOLLOWUP,
+        request_id="presence-after-reconnect")
+
+    assert decision["reuse_session"] is True
+    assert decision["mission_id"] == "active"
+    assert presence["mission_id"] == "active"
+    assert len(store.get("active").voice_events) == 3
+    assert len(store.get("old").voice_events) == 1
