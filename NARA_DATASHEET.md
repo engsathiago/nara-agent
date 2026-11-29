@@ -1624,7 +1624,12 @@ os limites, reconcilia quedas e reporta desempenho líquido e falhas. Nenhuma or
 **Estado:** motor, ledger, limites, idempotência, pausa e kill switch estão implementados.
 Quedas locais antes/depois de um fill paper foram reconciliadas sem duplicata. O período
 futuro contínuo será medido quando uma fonte de cotações paper for configurada; nenhuma
-ordem real é tecnicamente possível no módulo atual.
+ordem real é tecnicamente possível no módulo atual. Um segundo gate local selou
+protocolo e feed sintético antes do primeiro tick, entregou cada cotação a
+um worker novo sem importar dados futuros no banco paper, verificou agenda,
+limite por ordem e replay idempotente. O resultado registra
+`future_period_proven=false`: não substitui observação futura com feed real.
+Recibos: `research/NARA_TRADING_PAPER_PROSPECTIVE_MECHANISM_2026-11-29.md`.
 
 #### A3 — Execução live condicionada
 

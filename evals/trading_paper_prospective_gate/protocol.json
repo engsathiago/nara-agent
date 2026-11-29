@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "name": "paper-prospective-mechanism-v1",
+  "source": "synthetic_fixture",
+  "feed_sha256": "273aeae3ffc53d180e762dfaf50e249b651a4bc1ed6390f9cd667dc75dbe4107",
+  "feed_first_timestamp": "2026-12-01T08:59:00Z",
+  "feed_last_timestamp": "2026-12-01T16:01:00Z",
+  "clock": "virtual_replay_utc",
+  "session": {"open": "09:00", "close": "16:00"},
+  "lab": {
+    "lab_id": "prospective-fixture",
+    "asset": "BTC",
+    "starting_cash": 1000.0,
+    "max_order_notional": 90.0,
+    "max_position_notional": 120.0
+  },
+  "strategy": {
+    "name": "first_affordable_buy_below_threshold",
+    "buy_at_or_below": 100.0,
+    "quantity": 1.0,
+    "fee_bps": 10.0,
+    "slippage_bps": 5.0
+  },
+  "expected_decisions": ["outside_session", "risk_blocked", "paper_filled", "outside_session"],
+  "expected_order_count": 1,
+  "real_broker_adapter": false,
+  "future_period_claim": false
+}
