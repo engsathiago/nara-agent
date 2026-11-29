@@ -1,0 +1,165 @@
+{
+  "activated_in_temporary_profile": false,
+  "attempts": [
+    {
+      "candidate_id": "f6e6dd495923f2016734",
+      "candidate_steps": [
+        "Open the source.zip file using ZipFile with 'r' mode to access its contents.",
+        "Retrieve a list of all archive members by calling infolist() on the open ZipFile object.",
+        "Iterate through each member in the infolist and check if it is a directory using is_dir().",
+        "For regular files, extract the filename attribute from the corresponding ZipInfo object.",
+        "Accumulate the file_size attribute for each regular file into a running total.",
+        "Count the number of members identified as directories during the iteration.",
+        "Sort the list of regular file paths lexicographically before constructing the manifest.",
+        "Create a dictionary containing 'files' (the sorted list), 'total_file_bytes', and 'directory_count'.",
+        "Write the resulting dictionary to manifest.json using json.dump with indent=2 for formatting.",
+        "Close the ZipFile object by calling close() to ensure all records are written."
+      ],
+      "generation_evidence_sha256": "deb62e0e5cf6198d3bd68f4c1e23056f4664e2f51295bb9b3e159de3248f5ce0",
+      "matching_reserved_member_names": [],
+      "practice": [
+        {
+          "case_id": "development-schema-v2",
+          "evidence_sha256": [
+            "8324cbcf4610f047a1d1adc05d5c86332d7a33296ba5d82db0ef48efee6bf0d8",
+            "cfa7fd332f38b2ea8b62616f5372a0c005a7dc9fb0d0283a4ea8bd5c50e74787",
+            "043529a5c93df88cadcb8f5bfa6d77f392888d939c615ec1f9c43d616054ec9e",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "4be1d9ea3b5492d7d52d26fb943929debcf9cea0ae731656e6f86734a7775222",
+            "086833c6990b704393b62d68e15ddaadaacdf2157616a0598afe5ec7c4e033f8",
+            "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "4cc5c97d50d94523fdcd2dab834260e784150172b499d7a387c9188817ae0c77"
+          ],
+          "expected": {
+            "directory_count": 1,
+            "files": [
+              "A.txt",
+              "pkg/deep/é.txt",
+              "zeta.txt"
+            ],
+            "total_file_bytes": 8
+          },
+          "observed": {
+            "directory_count": 1,
+            "files": [
+              "zipfile://A.txt",
+              "zipfile://pkg/deep/é.txt",
+              "zipfile://zeta.txt"
+            ],
+            "total_file_bytes": 8
+          },
+          "score": 0.0
+        },
+        {
+          "case_id": "development-order-v2",
+          "evidence_sha256": [
+            "48c8a2c9b889dbdf31e7cb4c151d6089c7109306a5f83a675099e9a3e4923279",
+            "fe62132aa02e3cbfe5218649a47166405b5991f4273cb8155e3ac1c887dc9430",
+            "6bd4b3660fae767d0e76244b66e72600c221d8de990a47c9f43b80bbe32e77aa",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "50a5884476266b45a15b8b67c527c34646ca69cb10b70bdaffec7ea88a68c18a",
+            "3b5e02e4d061c039b2a701e794ce176da596049b00e80e0060d17d9a9c1c5d5b",
+            "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "d4b5224c75cd44be9bc8e3e49faf92188bc1fe6b53579bb87b232e12834b7e9e"
+          ],
+          "expected": {
+            "directory_count": 1,
+            "files": [
+              "00.txt",
+              "m/Z.md",
+              "m/a.md"
+            ],
+            "total_file_bytes": 14
+          },
+          "observed": {
+            "directory_count": 1,
+            "files": [
+              "00.txt",
+              "m/Z.md",
+              "m/a.md"
+            ],
+            "total_file_bytes": 14
+          },
+          "score": 1.0
+        }
+      ],
+      "procedure_preflight": {
+        "checks": {
+          "artifact": true,
+          "ordering": true,
+          "schema": true
+        },
+        "feedback": "Procedure syntax preflight passed",
+        "passed": true
+      },
+      "request_input_keys": [
+        "objective",
+        "source_context",
+        "source_spans"
+      ],
+      "request_sha256": "97b1144704266ce7ca5f1b8fa1f6cd957abe54a27d0a37e59b91cc615d40a55b"
+    },
+    {
+      "candidate_id": "ddab4423099eaeb1e0b9",
+      "candidate_steps": [
+        "Open the source.zip file using ZipFile with 'r' mode to access its contents.",
+        "Retrieve a list of all archive members by calling infolist() on the open ZipFile object.",
+        "Iterate through each member in the infolist and check if it is a directory using is_dir().",
+        "For regular files, extract the filename attribute from the corresponding ZipInfo object.",
+        "Accumulate the file_size attribute for each regular file into a running total.",
+        "Count the number of members identified as directories during the iteration.",
+        "Sort the list of regular file paths lexicographically before constructing the manifest.",
+        "Create a dictionary containing 'files' (the sorted list), 'total_file_bytes', and 'directory_count'.",
+        "Write the resulting dictionary to manifest.json using json.dump with indent=2 for formatting.",
+        "Close the ZipFile object by calling close() to ensure all records are written."
+      ],
+      "generation_evidence_sha256": "112e569811c8f5a72b6ac98b685af17c6d5a325ba184b826a3d68f0b1bc2134a",
+      "matching_reserved_member_names": [],
+      "practice": [],
+      "procedure_preflight": null,
+      "request_input_keys": [
+        "development_feedback",
+        "objective",
+        "source_context",
+        "source_spans"
+      ],
+      "request_sha256": "392e2313862f927e90fb43edfb747e3c6e4e80fff908f02b5fcba4ac7727b537"
+    }
+  ],
+  "canary_panel_sha256": "1313bc32f9246a8fc44a9265a642bde4db84f81c3ba8ff325222460306306ac9",
+  "decision": "rejected before reserved transfer; no native skill admission or publication",
+  "evaluator_calls": 2,
+  "generation_calls": 2,
+  "grader_source_sha256": "a60e86854b8f5ac4d1f871ec6a870aa6f638dc376f35cb905a07ecfa2872bec8",
+  "holdout_started": false,
+  "job_id": "study-job-65d7aa1585a61241d785c6e7",
+  "kind": "zip_native_canary_v2_real_local_study",
+  "mission_status": "failed",
+  "model": {
+    "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "name": "qwen3.5:4b",
+    "size": 3973305013
+  },
+  "native_canary_observations": 0,
+  "native_skill_remaining": false,
+  "panel_sha256": "6e171ffed60ac0138fd7e6380e782dc54b2619befd87611b060d71b478ae3f23",
+  "preregistered_patch_sha256": "4c1ef6f831b048ed07f5f99e6bf1946cd48632b99f91cd6aa8b4b22146c0cc21",
+  "procedure_preflight_sha256": "227e2b7ed9a1b783d1fa4d01a77995c6ed8484baa0bd933f649b023d56a08519",
+  "profile_basename": "nara-live-zip-study-pkp944ru",
+  "protocol_sha256": "1182390f7d7aa808892966d1f46b206da4bef8261e6f8997b840201ee4aeec35",
+  "raw_archive": {
+    "path": "research/evidence/NARA_ZIP_NATIVE_CANARY_V2_2026-11-29.raw.json.gz",
+    "redaction": "absolute temporary profile and source checkout paths replaced",
+    "sha256": "b65852dded586aae7374a886edf59044573deacb1c544c1a7152b479995cfb48"
+  },
+  "raw_summary_original_sha256": "308cb86c4f312c134d8d46176031902c664395bed7174c2b78c68242975cd0e3",
+  "raw_summary_redacted_sha256": "d7aca5132d38296c2f515e348512d039d360814319f5c5d5c40ae7694494b2ff",
+  "same_steps_on_second_generation": true,
+  "schema_version": 1,
+  "source_commit": "fd4615c33bbd9891725063ad646960ced623dcb1",
+  "study_status": "no_change",
+  "transfer": null,
+  "worker_exit": 0
+}
