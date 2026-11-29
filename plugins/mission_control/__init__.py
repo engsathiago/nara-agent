@@ -57,6 +57,7 @@ def register(ctx) -> None:
     from plugins.mission_control.fleet import FLEET_STATUS_SCHEMA, fleet_status_tool
     from plugins.mission_control.kanban_bridge import sync_task_status
     from plugins.mission_control.ledger import record_llm_call
+    from plugins.mission_control.mission_surface import MISSION_RESUME_SCHEMA, resume_mission_tool
     from plugins.mission_control.learning_fabric_tool import register_learning_tools
     from plugins.mission_control.policy import (
         POLICY_CONFIRM_SCHEMA,
@@ -173,6 +174,15 @@ def register(ctx) -> None:
     ctx.register_hook("voice_wake_detected", on_voice_wake)
     ctx.register_hook("voice_transcript", on_voice_transcript)
     ctx.register_hook("pre_llm_call", pre_llm_specialist_context)
+    def handle_mission_resume(args=None, **context):
+        payload = args if isinstance(args, dict) else {}
+        result = resume_mission_tool(
+            payload.get("mission_id", ""), session_id=context.get("session_id") or "")
+        return json.dumps(result, ensure_ascii=False, sort_keys=True)
+
+    ctx.register_tool(
+        name="nara_mission_resume", toolset="mission_control",
+        schema=MISSION_RESUME_SCHEMA, handler=handle_mission_resume, emoji="▶️")
     ctx.register_tool(
         name="nara_competence_status", toolset="mission_control",
         schema=COMPETENCE_STATUS_SCHEMA, handler=_tool_handler(competence_status_tool), emoji="📈")
