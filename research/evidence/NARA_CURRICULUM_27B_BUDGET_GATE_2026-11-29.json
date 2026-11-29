@@ -1,0 +1,33 @@
+{
+  "source_request_sha256": "b0d3e93014d033fde1dbd69df965f3e7a7150fd7833df5386ff2e6c8fa2f2ef9",
+  "requested_model": "qwen38-unc-16k:latest",
+  "model_digest": "3cd491879d8edb7e1a88e1f9fd23df2bc821c9424bf1590346606a3b9dc7db32",
+  "max_call_seconds": 300,
+  "first_probe": {
+    "max_output_tokens": 8192,
+    "benchmark_scope": "1f3fcb27a84724d9d5f27ba39918d02d2c633f53abcf54",
+    "mission_status": "completed",
+    "cell_status": "call_failed",
+    "error_type": "APITimeoutError",
+    "duration_ms": 301191,
+    "graded_count": 0,
+    "route_mismatch_count": 0
+  },
+  "second_probe": {
+    "max_output_tokens": 1536,
+    "benchmark_scope": "8c24e0675eeb53cf83d201b31b5ba85f74ef112c751149371ac866e2d59a381b",
+    "mission_status": "failed",
+    "generation_status": "generated",
+    "generation_duration_ms": 203442,
+    "generation_artifact_sha256": "63019b5a6ff04d0ffd5b67c311c769ab29c495b527b0c55519c16ace5a90bef5",
+    "input_tokens": 4959,
+    "output_tokens": 553,
+    "mission_failure": "evaluator timeout must be between 1 and 120 seconds",
+    "offline_grade": {
+      "evaluator_sha256": "44d5ba879427ea8bf87442596da69d0edbdfe9485e75b3149851dfc3322f1115",
+      "score": 0,
+      "reason": "Question about is_dir cites s0041, but no supplied span contains is_dir"
+    }
+  },
+  "promotion": false
+}

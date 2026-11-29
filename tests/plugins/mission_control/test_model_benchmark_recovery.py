@@ -91,7 +91,7 @@ def test_all_repetitions_and_failures_count_and_other_suites_stay_separate(bench
     assert all(row['sample_count'] == 4 for row in old)
 
 
-@pytest.mark.parametrize('field,value', [('max_tokens', True), ('timeout', 121), ('max_seconds', 0)])
+@pytest.mark.parametrize('field,value', [('max_tokens', True), ('timeout', 601), ('max_seconds', 0)])
 def test_invalid_bounds_rejected_before_calls(benchmark, field, value):
     spec, llm, calls = benchmark
     with pytest.raises(ValueError):

@@ -184,7 +184,7 @@ class BenchmarkExecution:
         source = self.owner.artifacts.get(self.identity, self.protocol['evaluator_artifact_id'])
         self.owner.artifacts.verify(self.identity, source.artifact_id)
         evaluator = ProcessEvaluator(source.location, self.owner.root / 'evidence',
-                                     timeout=self.timeout(), python_script=True)
+                                     timeout=min(120, self.timeout()), python_script=True)
         self.save('grading', pending={'kind': 'evaluation', 'request_artifact_id': reference, 'index': index})
         evaluation = evaluator(None, grading_case)
         receipt = {'request_artifact_id': reference, 'evaluator_sha256': evaluator.sha256, 'result': evaluation}

@@ -79,7 +79,7 @@ def prepare(spec):
                 'instructions': _text(spec['instructions'], 16000, 'instructions'),
                 'json_schema': schema, 'cases': _cases(spec['cases']), 'minimum_score': score,
                 'max_tokens': _bounded(spec.get('max_tokens', 2048), 16, 8192, 'max_tokens'),
-                'timeout': _bounded(spec.get('timeout', 120), 1, 120, 'timeout'),
+                'timeout': _bounded(spec.get('timeout', 120), 1, 600, 'timeout'),
                 'evaluator_sha256': hashlib.sha256(source).hexdigest(),
                 'execution_fingerprint': execution_fingerprint()}
     scope = hashlib.sha256(canonical(protocol)).hexdigest()
