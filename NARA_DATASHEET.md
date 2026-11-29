@@ -527,6 +527,11 @@ marcou 3/6 critérios, e a equipe 2/6, com mais tempo e tokens em ambos. O patch
 descartado. O avaliador congelado não reconheceu duas recomendações acionáveis,
 limite preservado sem reclassificar as notas. A Fase 5 segue sem promoção. Recibo:
 `research/NARA_TEAM_PROMPT_ORDER_V2_GATE_2026-11-29.md`.
+O painel estruturado v3 congelou casos numéricos inéditos e ações JSON antes
+da inferência. Em dois casos com `qwen3.5:4b` e Legião real, a execução
+direta acertou 6/6 critérios e a equipe 5/6, com mais tempo e tokens.
+Nenhuma resposta antiga foi regraduada e a Fase 5 segue sem promoção.
+Recibo: `research/NARA_TEAM_STRUCTURED_V3_GATE_2026-11-29.md`.
 Outro prompt experimental explicitou português nos dois braços. No caso real
 de reposição, a qualidade empatou 2/3 e a equipe consumiu mais tempo e tokens;
 o ajuste não foi promovido. Recibo:
