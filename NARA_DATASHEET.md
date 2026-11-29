@@ -1639,6 +1639,12 @@ canônicos no Event Log; detalhes em `research/NARA_REA_B2_LOCAL_CAPTURE_2026-11
 **Gate:** uma função reconstruída passa por testes definidos antes da implementação e cada decisão
 técnica importante aponta para evidência ou requisito próprio, não para suposição do modelo.
 
+**Incremento local de 29/11/2026:** cinco casos CLI foram congelados antes da solução e
+comparados com o binário próprio e uma reconstrução isolada, vinculada à Evidence REA B2.
+Todos passaram. O original só expõe a transformação para a constante interna 5; entradas
+adicionais foram comparadas somente com a interpretação estática. B3 geral segue pendente;
+ver `research/NARA_REA_B3_RECONSTRUCTION_2026-11-29.md`.
+
 ### Fase 9 — Segurança e políticas próprias
 
 - especificação própria de segurança, autoridade e permissões;
