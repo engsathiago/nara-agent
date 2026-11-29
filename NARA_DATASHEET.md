@@ -1634,8 +1634,13 @@ artefato original; cada efeito possui recibo e o sistema recupera a sessão apó
 **Incremento local de 29/11/2026:** a fixture binária própria passou por rota Nara e captura
 REA 6.7.0 com hash preservado, saída e limpeza verificadas. O comparador marcou terminal,
 interação, exit e filesystem como `unchanged`, mas cobertura de processos como `unknown`.
-O gate completo de B2 segue pendente, em especial recuperação após interrupção e recibos
-canônicos no Event Log; detalhes em `research/NARA_REA_B2_LOCAL_CAPTURE_2026-11-29.md`.
+A recuperação local após queda do worker também foi exercitada: Evidence durável
+foi validada e reconciliada em nova instância, com recibo confirmado e missão
+concluída; sem Evidence, o recibo ficou `unknown` e a missão exigiu reconciliação,
+sem segunda captura. Missão, Receipt Store e Event Log conservaram eventos idempotentes.
+O gate B2 completo segue pendente para Android, firmware, destinos remotos e outros
+efeitos. Detalhes em `research/NARA_REA_B2_LOCAL_CAPTURE_2026-11-29.md` e
+`research/NARA_REA_B2_RECOVERY_2026-11-29.md`.
 
 #### B3 — Reconstrução independente
 
