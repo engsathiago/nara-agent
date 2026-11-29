@@ -1,0 +1,43 @@
+{
+  "commit": "ac217ce6781b",
+  "status": "failed",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "activated": false,
+  "summary_sha256": "5f321b400f82a70ffaa420997e372d88cc48bb73bc16730a7387f89784f10f8f",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": {
+        "development": 3,
+        "transfer": 2,
+        "canary": 3
+      },
+      "feedback": "ZIP oracle requires exactly one case per split",
+      "receipt": "ef4c6dbdd73ea07f4a5c51b0e3b4fc74c2317ce2f52fe6b0cf60d4db3f28cd44"
+    },
+    {
+      "attempt": 2,
+      "counts": {
+        "development": 3,
+        "transfer": 2,
+        "canary": 3
+      },
+      "feedback": "ZIP oracle requires exactly one case per split",
+      "receipt": "0ea332380f15ef389da1a54f60ef47c402c3d74ef9aa388ccdb6b606f2e13fbc"
+    },
+    {
+      "attempt": 3,
+      "counts": {
+        "development": 3,
+        "transfer": 2,
+        "canary": 3
+      },
+      "feedback": "ZIP oracle requires exactly one case per split",
+      "receipt": "0b425b301bd1278966da412de3e964d7953caa5d135535c9579949068e46dd0e"
+    }
+  ],
+  "decision": "discard",
+  "red": "1 failed on unchanged main",
+  "green": "13 passed",
+  "profile_directory_name": "nara-live-zip-study-aku0t1dy"
+}
