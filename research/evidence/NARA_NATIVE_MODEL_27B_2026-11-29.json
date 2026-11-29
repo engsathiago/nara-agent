@@ -1,0 +1,93 @@
+{
+  "aggregate": {
+    "auto_promoted": false,
+    "interpretation": "Small opt-in ZIP sample; no statistical model ranking or learned-skill claim.",
+    "models": [
+      {
+        "cases": 3,
+        "digest": "7efe846638615f7319f8e1a6af4bb5bab55a97143dbcea5b369710c7ad88165d",
+        "mean_terminal_calls_on_scored_cases": null,
+        "model": "qwen38-unc-64k:latest",
+        "native_success_rate_on_scored_cases": null,
+        "native_successes": 0,
+        "scored": 0,
+        "unscored": 3
+      }
+    ]
+  },
+  "protocol_sha256": "10b0aab41e9d947c640911cddf8f6def5b17701ab0c72e475ca308d255cefae3",
+  "results": [
+    {
+      "case_id": "flat",
+      "elapsed_seconds": 123.694,
+      "error_type": "RuntimeError",
+      "evidence_sha256": {
+        "agent-tool-trace.json": "cea4ecd4b7187c306eae426a76403692104966aa50bcfe5f826db0dc0ea19ee7",
+        "agent.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "agent.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.json": "9305c874491877e6bad761edc090365ad49f84839df4a648d055c2d3ad0e648f",
+        "profile/oracle-gateway.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.stdout": "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+        "request.json": "0474f9f329f201c1e25e0ff0a12e4c96fb124c9aa4a35755a5dc78e09e17e6d1",
+        "source.zip": "6f5f18efdbba1686b4aa49a5d352dfa9f3b2dae7f3cf033abd5c48df26da5e93",
+        "worker-result.json": "f7f8d4e84f1a7ed013c05534bd5970d05227cc60089a5eb4c064e77c1a234e93",
+        "worker.stderr": "d7bb60c7d5a56edb3e190b7c259c656947462a731cd6b057a8299b7b1c5e8d77",
+        "worker.stdout": "52147499fb07677bd3096cf2813aba1ab1e780ad5f8bba624ea78d7088f08ddb"
+      },
+      "model": "qwen38-unc-64k:latest",
+      "model_digest": "7efe846638615f7319f8e1a6af4bb5bab55a97143dbcea5b369710c7ad88165d",
+      "process_exit_code": 1,
+      "reason": "Nara execution timed out after 110 seconds; tool trace {'state': 'available', 'message_count': 2, 'tool_call_count': 0, 'tool_result_count': 0, 'tool_names': [], 'session_id': 'local-2c2126999374084ba7d042ac12d2b57a667a972e0c883b5ea1a006e64b8ac9a8'}; no task score assigned",
+      "repeat": 1,
+      "status": "unscored"
+    },
+    {
+      "case_id": "nested_unicode",
+      "elapsed_seconds": 114.5,
+      "error_type": "RuntimeError",
+      "evidence_sha256": {
+        "agent-tool-trace.json": "9527982d8ca374689cde8a2114048e054be9654f2bf2d42b30e6840a47df2522",
+        "agent.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "agent.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.json": "e3b95764120957f36e129f63f4ee0bdec484b79e66bbe1032178d1c7ce875417",
+        "profile/oracle-gateway.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.stdout": "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+        "request.json": "be34ce3ba4ddeaa37fe25625c203c0cbdd70ecfbf78fd851ef4d75a46f963c0e",
+        "source.zip": "4650e1456c587af66a65fb352c085570ed11c441dc215512a70445729dbbcad2",
+        "worker-result.json": "ed3387e653fe728dbe2da43bd0075a887c2e062564ff6ce6265bd9f5af2456c3",
+        "worker.stderr": "9ba2c0eb07b70716fb9b6a5dd3e34d987baa06dc076eafd228c7e1f52fb63655",
+        "worker.stdout": "fc86af80d0ec080d0d82eeed2b8f29b7229883a433f3ec19e5d41775f53dcf2c"
+      },
+      "model": "qwen38-unc-64k:latest",
+      "model_digest": "7efe846638615f7319f8e1a6af4bb5bab55a97143dbcea5b369710c7ad88165d",
+      "process_exit_code": 1,
+      "reason": "Nara execution timed out after 110 seconds; tool trace {'state': 'available', 'message_count': 2, 'tool_call_count': 0, 'tool_result_count': 0, 'tool_names': [], 'session_id': 'local-907aaba8de1390cd8676bd206536d07d1cfcb50bea0049190b1b01621e0708e7'}; no task score assigned",
+      "repeat": 1,
+      "status": "unscored"
+    },
+    {
+      "case_id": "multiple_directories",
+      "elapsed_seconds": 114.944,
+      "error_type": "RuntimeError",
+      "evidence_sha256": {
+        "agent-tool-trace.json": "61ea4e64141c93ecd48ff48ab4ec8f01d5ad7b3f638143d6d4063973e717f8ae",
+        "agent.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "agent.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.json": "a07930fdebaa39c9febf422deaaf8a6f411c700f204a14ad9fb8e29b54662d75",
+        "profile/oracle-gateway.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.stdout": "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+        "request.json": "7a87271249b12c8077867f71bb01df1c356e377c1388dea01aeed009dd0251f4",
+        "source.zip": "98cfcf4f1125d3124fc8c985a946e3eea2c05801aaee1d28fff8d311a5e8a387",
+        "worker-result.json": "872b264ba4add513bb3df83a0e476305d48cddf3a095dc539fd44d3e5ab6f2c7",
+        "worker.stderr": "425bbafb35a9c66395b2980525d320ac9660d9a2052dead70d6bbf0a2ab080b7",
+        "worker.stdout": "de7c79b36c42dbe4dc1f1542ccfcc31777cfb07f79044a193557acb567bba278"
+      },
+      "model": "qwen38-unc-64k:latest",
+      "model_digest": "7efe846638615f7319f8e1a6af4bb5bab55a97143dbcea5b369710c7ad88165d",
+      "process_exit_code": 1,
+      "reason": "Nara execution timed out after 110 seconds; tool trace {'state': 'available', 'message_count': 2, 'tool_call_count': 0, 'tool_result_count': 0, 'tool_names': [], 'session_id': 'local-ee35e1f86704437aebda20a8a118af680af60552a01959065d8fc828ace1b6e0'}; no task score assigned",
+      "repeat": 1,
+      "status": "unscored"
+    }
+  ]
+}

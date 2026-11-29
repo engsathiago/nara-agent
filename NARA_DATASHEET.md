@@ -361,6 +361,11 @@ o resolver escolheu um especialista de campanha de tráfego para estoque. A Fase
 sem promoção; a bancada e seus recibos estão em `evals/dynamic_team_live/` e
 `research/NARA_LIVE_TEAM_AND_NATIVE_MODEL_2026-11-29.md`. A bancada nativa de terminal
 confirmou 0/3 tarefas ZIP para `qwen3.5:4b` nesta configuração, sem generalizar a outros modelos.
+Depois do ajuste do resolver, a consulta longa de margem escolheu `precificacao` no catálogo
+real e estoque deixou de acionar tráfego. A repetição com LLM ainda não mostrou ganho
+consistente: margem caiu de 2/3 para 0/3 na equipe; reposição subiu de 0/3 para 1/3,
+com mais tempo e tokens nos dois casos. O modelo local de 27B ficou sem nota nas três
+tarefas ZIP por exceder o prazo interno antes de chamar o terminal.
 
 O gate local da Fase 6 está `verified`. O Fleet Registry registra ambiente, endpoint, capacidades e
 heartbeat, enquanto o Mission Store continua sendo a autoridade única dos leases. O scheduler
