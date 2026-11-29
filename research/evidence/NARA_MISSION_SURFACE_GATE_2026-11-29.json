@@ -1,0 +1,16 @@
+{
+  "cli_dashboard_event_log_equal": true,
+  "dashboard_processes": 2,
+  "desktop_client_exercised": false,
+  "duplicate_missions": 0,
+  "event_count_after": 2,
+  "event_count_before": 1,
+  "event_log_sha256": "71122f6ace23e7344b6de94637ca6a4e894b478040cc435d173f85ea31e080ec",
+  "gate": "cli-to-dashboard-mission-projection",
+  "gateway_mission_resume_exercised": false,
+  "mission_id": "surface-gate-mission",
+  "profile_scope": "isolated",
+  "schema_version": 1,
+  "status": "passed",
+  "unauthenticated_status": 401
+}
