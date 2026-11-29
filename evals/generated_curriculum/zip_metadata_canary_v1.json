@@ -1,0 +1,29 @@
+[
+  {
+    "case_id": "canary-ledger",
+    "members": [
+      {"name": "ledger/", "text": ""},
+      {"name": "ledger/2024/", "text": ""},
+      {"name": "ledger/2024/credit.csv", "text": "id,credit\n7,2\n"},
+      {"name": "ledger/2025/debit.csv", "text": "id,debit\n9,4\n"},
+      {"name": "INDEX", "text": "v3"}
+    ]
+  },
+  {
+    "case_id": "canary-journal",
+    "members": [
+      {"name": "journal/one/two/entry.txt", "text": "primeiro\n"},
+      {"name": "journal/two/entry.txt", "text": "segundo\n"},
+      {"name": "journal/empty/", "text": ""},
+      {"name": "META.json", "text": "{\"ok\":true}"}
+    ]
+  },
+  {
+    "case_id": "canary-directories",
+    "members": [
+      {"name": "a/", "text": ""},
+      {"name": "a/b/", "text": ""},
+      {"name": "empty/", "text": ""}
+    ]
+  }
+]

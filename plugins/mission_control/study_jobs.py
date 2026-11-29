@@ -136,8 +136,12 @@ class StudyJobs:
                 if existing.status == "draft":
                     existing = self.missions.transition(identity, "planned", actor_id="study-queue")
                 return existing.to_dict()
+            admission = spec.get("skill_admission")
+            requires_activation = (spec.get("curriculum") is not None or
+                                   (admission is not None and not admission.get("evaluation_only", False)))
             mission = self.missions.create(Mission(
-                mission_id=identity, objective="Study: " + spec["objective"], completion_criteria=[CRITERION, ADMISSION_CRITERION] if spec.get("skill_admission") is not None or spec.get("curriculum") is not None else [CRITERION],
+                mission_id=identity, objective="Study: " + spec["objective"],
+                completion_criteria=[CRITERION, ADMISSION_CRITERION] if requires_activation else [CRITERION],
                 constraints={"study_job": True, "gap_id": gap_id, "protocol": protocol, "impact": gap["impact"]},
                 budget={"max_seconds": spec.get("max_seconds", 600), "budget_usd": gap["budget_usd"]},
             ), actor_id="study-queue")
@@ -231,7 +235,9 @@ class StudyJobs:
             if admitted["status"] == "publication_pending":
                 return {"job_id": job.mission_id, "status": "publication_pending", "admission": admitted}
             result = {**result, "admission": admitted}
-            if admitted["status"] != "active":
+            if admitted["status"] != "active" and not (
+                protocol["skill_admission"].get("evaluation_only") and admitted["status"] == "evaluated"
+            ):
                 result.update(status="admission_failed", reason=admitted.get("reason"))
             state.update(result=result)
             self._checkpoint(job.mission_id, state)
