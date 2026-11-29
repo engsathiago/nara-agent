@@ -1,0 +1,247 @@
+{
+  "activated_in_temporary_profile": false,
+  "admission_reason": "native skill canary did not meet the frozen correctness and improvement floors",
+  "admission_status": "failed",
+  "canary_evaluator_sha256": "5c2a7158576acafcb3ad2b1c1443a37e6992ba4f8d9a5807b400167973d8242d",
+  "canary_panel_sha256": "7fe94f275d6a717fd906fdf51c99f2e134e7b60b874ecdbc828d419eee8cce08",
+  "candidate_id": "2d7214fda042ed23f0d0",
+  "candidate_json_sha256": "c127b1a233fad2c2a5ba71ec684d2332afe42e0078e922c6107ef108d5993202",
+  "candidate_steps": [
+    "Open the source.zip file using ZipFile constructor with 'r' mode.",
+    "Retrieve all archive members by calling infolist() method on the open file object.",
+    "Iterate through each member returned by infolist() to process individual entries.",
+    "For each member, check if it is a directory using the is_dir() method.",
+    "Extract the uncompressed file size from the ZipInfo object's file_size attribute.",
+    "Accumulate the total_file_bytes by summing the file_size values of all regular files.",
+    "Count the number of directories by incrementing a counter whenever is_dir() returns True.",
+    "Filter out directory entries from the list to create a sorted list of regular member paths.",
+    "Sort the filtered list of regular file paths alphabetically before writing.",
+    "Construct a dictionary containing sorted_paths, total_file_bytes, and directory_count.",
+    "Write the constructed dictionary to manifest.json using json.dump with indent set to 2.",
+    "Close the ZipFile object by calling close() before exiting the program."
+  ],
+  "job_id": "study-job-0a03bd9e10d2ad374c477ac0",
+  "mission_status": "failed",
+  "model": {
+    "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "name": "qwen3.5:4b",
+    "size": 3973305013
+  },
+  "native_canary": {
+    "journal": {
+      "baseline": {
+        "evaluation_sha256": "b6fbc6e8f46a8509cb171c7bd56cf7214070e3e4637a691360cfc9f67cab76dd",
+        "expected": {
+          "directory_count": 1,
+          "files": [
+            "META.json",
+            "journal/one/two/entry.txt",
+            "journal/two/entry.txt"
+          ],
+          "total_file_bytes": 28
+        },
+        "native_preload": null,
+        "observed": {
+          "directory_count": 1,
+          "files": [
+            "META.json",
+            "journal/one/two/entry.txt",
+            "journal/two/entry.txt"
+          ],
+          "total_file_bytes": 28
+        }
+      },
+      "candidate": {
+        "evaluation_sha256": "c9555a8f9cf047b4cb07766dfd5feb7549785bc57c6f9c99be81d6282af8285f",
+        "expected": {
+          "directory_count": 1,
+          "files": [
+            "META.json",
+            "journal/one/two/entry.txt",
+            "journal/two/entry.txt"
+          ],
+          "total_file_bytes": 28
+        },
+        "native_preload": "nara-learned-generate-manifest-json-from-source-zip-2d7214fd",
+        "observed": {
+          "directory_count": 1,
+          "files": [
+            "journal/one/two/entry.txt",
+            "journal/two/entry.txt",
+            "META.json"
+          ],
+          "total_file_bytes": 28
+        }
+      }
+    },
+    "mean_delta": 0.0,
+    "observations": [
+      {
+        "case_id": "canary-ledger",
+        "cost_usd": null,
+        "evidence_sha256": [
+          "b4b5abf8cf1446a194b6caf885481a4fc0392627dbac1620983c3bbd2f5f9113",
+          "f8ea8a56f02a6fb00f2c1416f326d796412d5dc98803adcf7057bb2d3528d22c",
+          "ac88cd472cc1fb7523884e54acda0730735f6e8a060af872c35702d74a1d8417",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "c2113969b31e4e7323eadee00a425fff0c703ca8d52e022e81f89d53ce43e934",
+          "eaa136e7fdca298e0a18464077cc55a2579aa5c7e02d3da684cfab25eb85d4fe",
+          "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "585dcdf6fe7bb356414e1ad15c9b85324fdc39c4e8d91e85485498d923ddab07",
+          "9b7775fa6b03eec86ec9b06d2694234a8430dbb95583be86880934fb5f100ea7"
+        ],
+        "score": 0.0,
+        "skill_sha256": null,
+        "variant": "baseline"
+      },
+      {
+        "case_id": "canary-ledger",
+        "cost_usd": null,
+        "evidence_sha256": [
+          "b4b5abf8cf1446a194b6caf885481a4fc0392627dbac1620983c3bbd2f5f9113",
+          "16be9cc55d09b45883f2bd9ec5206688be5fc05ded3098930029b9341fdd3692",
+          "d1461d63f555a2674a7b710b7fc0d47e4655373c490ee88a7a0df02a554ee612",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "562dffb76b3681caa86e41abf7d8f92941c92dc915667f84e1ff2a2738e9a82a",
+          "daa7f17bad9237d414752b3b2a7ea5c6056b378c2c79a52ca2cede2b9511e158",
+          "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "844a6b536f251b791e3316c9ab6879e2ecf69db17f2cd1e6331b304a8cfac2fb",
+          "80e697abc55a3d29054b915e7f4a24bda5f7c1ee2ce2d354fcd6b166fcaecc9d"
+        ],
+        "score": 1.0,
+        "skill_sha256": "62017db993f4afaddd9d6e55cf876a67845faf4d7f0886f4c5c83daa8d745242",
+        "variant": "candidate"
+      },
+      {
+        "case_id": "canary-journal",
+        "cost_usd": null,
+        "evidence_sha256": [
+          "000ce1966a3e6a5b7d8b207f3497c460279c7c8d3c45256d400a4de96172f7ac",
+          "b6fbc6e8f46a8509cb171c7bd56cf7214070e3e4637a691360cfc9f67cab76dd",
+          "d7a583b70e5ed5cb6039ca54e42b491344289556f4a8185afa8b3475390e1099",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "675b247a558e44882e34a8a5a9896ec654264132046d1baaf536fdcd418eeece",
+          "20503060735217038d96965e68be0f6a3f12935f6bbef76024d397707247f667",
+          "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "e0e6fa78d486996265254491ce859f05855721c1298679b6b17057d54267343f",
+          "6a17f6530390c23d215e39e57fabd2bf818e330bd22136cf82bd852225718165"
+        ],
+        "score": 1.0,
+        "skill_sha256": null,
+        "variant": "baseline"
+      },
+      {
+        "case_id": "canary-journal",
+        "cost_usd": null,
+        "evidence_sha256": [
+          "000ce1966a3e6a5b7d8b207f3497c460279c7c8d3c45256d400a4de96172f7ac",
+          "c9555a8f9cf047b4cb07766dfd5feb7549785bc57c6f9c99be81d6282af8285f",
+          "b85b763ee8bc38232d116d154267e6cefe42bd5db582bc1654aa61fa0b160666",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "9aabb7850bcb73f57c0975e2c9f95a56fa9c788bfae5ee58f713038b1a2526dc",
+          "b1e521f783751189fd9c0688c8dfa22067b8a1268bf9c94946c0424d0e2007d3",
+          "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "8cbaf4d8a185c9c8f9b4f4722c987dbc1f52f7481b19d3f05f9f10b08456825d",
+          "dc1903cff8aaa3bd53a1a1a7aafa09b7bd31bb06f9f89b5b661297ee9d218e38"
+        ],
+        "score": 0.0,
+        "skill_sha256": "62017db993f4afaddd9d6e55cf876a67845faf4d7f0886f4c5c83daa8d745242",
+        "variant": "candidate"
+      },
+      {
+        "case_id": "canary-directories",
+        "cost_usd": null,
+        "evidence_sha256": [
+          "c10676fa59741059d711b138b0b1582fd1dd1e312372b6155a724997c1ddb680",
+          "1d5a656e0f0295f5fc414c4d776222defcc4df99600d219f256428f046f5423b",
+          "60443822c01e45958b9abead8ba3bd41aa4bcdac0a940cb3561470dea7427df4",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "ebf4833347b5f052addad4a56aebab0464ecfe0111ea109097bc0f3199c51a53",
+          "c26d288231d52e0da6d6abb93abc3c5876c0debd7e2b89d103975bcfc2f9908e",
+          "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "081c939e457c5e3fb511d046f38927eb3ff113b73c886bfadd6b64a28bf99891",
+          "9f66cb3fa9747026a25bc32934dc8afca507da68512c92487339da4036d11137"
+        ],
+        "score": 1.0,
+        "skill_sha256": null,
+        "variant": "baseline"
+      },
+      {
+        "case_id": "canary-directories",
+        "cost_usd": null,
+        "evidence_sha256": [
+          "c10676fa59741059d711b138b0b1582fd1dd1e312372b6155a724997c1ddb680",
+          "6606c0d8396d5afb201ed5d96e99244278d1681ae6348f100b39001d746ed9fc",
+          "40a105bb32bf9021da544f2effeac33e987780220803daa303b73e9d5c1bd316",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "3393715b9fac7354f750853509b19134ac8ccaaa79ab20e1691b8c10d0f8b031",
+          "851efb297288e2148498b8b9399e71b905a0344512f73cfc68b56cd6a3af01f9",
+          "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "2cb7269a85845015cf7004f7785693bea10dc1bb592d0163b6c123171e6da5b0",
+          "9b83f74596732d78030cc3a56cb794f628d7ef9484ab8b5456b822b0f39643ec"
+        ],
+        "score": 1.0,
+        "skill_sha256": "62017db993f4afaddd9d6e55cf876a67845faf4d7f0886f4c5c83daa8d745242",
+        "variant": "candidate"
+      }
+    ],
+    "passed": false,
+    "regressions": 1
+  },
+  "native_skill_remaining": false,
+  "profile": "nara-live-zip-study-6sl7y6ys",
+  "protocol_sha256": "d6406208d65be0c931b6887d8827c802bfca6dc9cf1c7e2d55d40ca6ba62e4b8",
+  "raw_summary_archive": {
+    "compression": "gzip-mtime-zero",
+    "path": "research/evidence/NARA_ZIP_NATIVE_CANARY_V1_2026-11-29.raw.json.gz",
+    "redaction": "absolute temporary profile path replaced with <TEMP_NARA_HOME>",
+    "sha256": "f349dcd371051b72ee1662ddd59482cc343f08bba30fc9bdd6baab42defd9f14"
+  },
+  "raw_summary_sha256": "e9561495d43e0c8c02221250b640cac4829a4f00cfa70725494859b9c15d9d67",
+  "redacted_summary_sha256": "b64de4fb18c4038e30fbb0728f99735cabe23b3627b7b5f3af10268c9380178a",
+  "run_kind": "real_local_model_native_skill_canary_evaluation_only",
+  "schema_version": 1,
+  "skill_sha256": "62017db993f4afaddd9d6e55cf876a67845faf4d7f0886f4c5c83daa8d745242",
+  "source_commit": "f49576b66ff94b79a3f54b7cb0a59b0b4f30f990",
+  "transfer": {
+    "evaluation_request_id": "e50482cc4ec5494eafc1bafa65d43a0c",
+    "mean_delta": 0.5,
+    "passed": true,
+    "regressions": 0,
+    "rows": [
+      {
+        "baseline": 1.0,
+        "candidate": 1.0,
+        "case_id": "export",
+        "delta": 0.0
+      },
+      {
+        "baseline": 0.0,
+        "candidate": 1.0,
+        "case_id": "handover",
+        "delta": 1.0
+      },
+      {
+        "baseline": 1.0,
+        "candidate": 1.0,
+        "case_id": "empty-export",
+        "delta": 0.0
+      },
+      {
+        "baseline": 0.0,
+        "candidate": 1.0,
+        "case_id": "snapshot",
+        "delta": 1.0
+      }
+    ]
+  },
+  "transfer_evaluator_sha256": "7b9407ef421c9d4bf67a3199a2f071ccf6a04765e7e8e5e344ac9f95004f8806",
+  "transfer_panel_sha256": "539ce700c7186dac5e3916d7932b07c0a74173c5f10759a0f81016f6a773620f",
+  "worker_exit": 0
+}

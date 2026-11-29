@@ -443,6 +443,12 @@ em quatro casos reservados: baseline 2/4, candidata 4/4, sem regressões.
 A execução não teve canário nem admissão nativa de skill; valida benefício
 nesse painel, sem promover aprendizado autônomo. Recibo:
 `research/NARA_ZIP_PANEL_V7_GATE_2026-11-29.md`.
+Um ensaio novo com `qwen3.5:4b` repetiu o ganho de transferência em painel
+reservado (baseline 2/4, candidata 4/4), mas o canário nativo disjunto
+encontrou regressão em um dos três casos: baseline 2/3, skill 2/3, ganho zero.
+O gate rejeitou a skill, que permaneceu inativa. O perfil normal não foi usado;
+o próximo experimento exige um painel v2 independente antes da geração.
+Recibo: `research/NARA_ZIP_NATIVE_CANARY_V1_GATE_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
