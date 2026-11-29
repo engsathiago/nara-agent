@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import array
+import hashlib
 import json
 import wave
 from dataclasses import asdict, dataclass
@@ -37,6 +38,11 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
                 or type(spec.get("wake")) is not bool):
             raise ValueError("voice benchmark samples require id, path and boolean wake")
         source = (path.parent / spec["path"]).resolve()
+        expected_hash = spec.get("pcm_sha256")
+        if expected_hash is not None and (not isinstance(expected_hash, str)
+                or len(expected_hash) != 64
+                or any(char not in "0123456789abcdef" for char in expected_hash)):
+            raise ValueError("voice benchmark pcm_sha256 must be a lowercase SHA-256 hex digest")
         if spec["id"] in ids or source in paths:
             raise ValueError("voice benchmark has a duplicate sample id or audio path")
         ids.add(spec["id"])
@@ -44,15 +50,25 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
     return samples
 
 
-def _measure(path: Path, detector: Any, expected_wake: bool) -> tuple[int, float]:
+def _measure(path: Path, detector: Any, expected_wake: bool,
+             expected_hash: str | None = None) -> tuple[int, float]:
     frame_length = int(getattr(detector, "frame_length", 1280))
     if frame_length <= 0:
         raise ValueError("wake detector frame_length must be positive")
     processed_samples, fires, active = 0, 0, False
+    digest = hashlib.sha256() if expected_hash else None
     with wave.open(str(path), "rb") as wav:
         if wav.getnchannels() != 1 or wav.getsampwidth() != 2 or wav.getframerate() != _SAMPLE_RATE:
             raise ValueError(f"{path} must be mono PCM16 at 16 kHz")
         while raw := wav.readframes(frame_length):
+            if digest is not None:
+                digest.update(raw)
+            # After a positive fires, keep reading the original bytes to check
+            # the frozen hash without counting unprocessed audio as detector time.
+            if expected_wake and fires:
+                if digest is None:
+                    break
+                continue
             frame = array.array("h")
             frame.frombytes(raw)
             processed_samples += len(frame)
@@ -62,8 +78,8 @@ def _measure(path: Path, detector: Any, expected_wake: bool) -> tuple[int, float
             if triggered and not active:
                 fires += 1
             active = triggered
-            if expected_wake and fires:
-                break
+    if digest is not None and digest.hexdigest() != expected_hash:
+        raise ValueError(f"{path.name} PCM hash differs from the holdout manifest")
     return fires, processed_samples / _SAMPLE_RATE
 
 
@@ -77,7 +93,8 @@ def evaluate(
         path = (manifest_path.parent / spec["path"]).resolve()
         detector = detector_factory()
         try:
-            fires, processed_seconds = _measure(path, detector, spec["wake"])
+            fires, processed_seconds = _measure(
+                path, detector, spec["wake"], spec.get("pcm_sha256"))
         finally:
             close = getattr(detector, "close", None)
             if callable(close):
