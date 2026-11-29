@@ -159,6 +159,13 @@ versão esperada e ID idempotente; versões antigas recebem 409. Cancelar preser
 receipts pendentes ou desconhecidos e exibe aviso de reconciliação. O teste
 vertical cobre API e estado persistido, não um clique visual nem uma tela
 nativa do Electron. Recibo: `research/NARA_OFFICE_ACTION_GATE_2026-11-29.md`.
+Dois turnos reais no chat HTTP do gateway, usando `qwen3.5:4b`, retomaram uma
+missão criada no CLI com um único `mission.goal_bound`; goal, CLI e dashboard
+mostraram a mesma identidade e os mesmos quatro eventos. O primeiro pedido
+natural falhou; uma descrição bilíngue e contexto seletivo do plugin corrigiram
+essa frase no ensaio seguinte. Isso demonstra roteamento guiado pelo plugin em
+perfil local, não seleção sem auxílio, mensageiros externos ou Electron.
+Recibo: `research/NARA_GATEWAY_TURN_CONTINUITY_2026-11-29.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
 
