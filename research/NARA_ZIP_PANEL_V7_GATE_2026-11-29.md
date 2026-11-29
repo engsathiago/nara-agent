@@ -1,0 +1,7 @@
+# Painel ZIP reservado com ganho medido — 29/11/2026
+
+A bancada opcional `evals/generated_curriculum/run_zip_study.py --fixed-panel` congela um caso de desenvolvimento e quatro arquivos de transferência preparados antes da inferência. O arquivo `zip_metadata_panel_v1.json` tem SHA-256 `539ce700c7186dac5e3916d7932b07c0a74173c5f10759a0f81016f6a773620f`; o avaliador ZIP existente não foi alterado. O pedido arquivado de geração da candidata continha objetivo, contexto e trechos das fontes, sem nomes dos membros reservados.
+
+Com `qwen3.5:4b` local, a prática acertou 1/1. Na comparação pareada dos quatro casos reservados, o baseline acertou 2/4 e a candidata 4/4, ganho médio 0,50, sem regressões. Melhorou nos arquivos de exportação e snapshot; ambos acertaram o ZIP vazio e a entrega com nomes Unicode. Recibo compacto, hashes e notas por braço: `research/evidence/NARA_ZIP_PANEL_V7_2026-11-29.json`.
+
+A medição é uma execução de uma família com painel humano pré-registrado. Ela usa o worker nativo com casos fornecidos, sem geração de currículo nesse protocolo, sem canário e sem admissão nativa de skill. Portanto comprova ganho nesse painel, mas não promoção do aprendizado autônomo. Na validação local do agente, o teste novo e 22 regressões passaram; um teste existente de encerramento de processo encontrou a proteção de ownership do runner e não foi repetido com escalada. O CI do PR deve determinar a aceitação integrada desse código.

@@ -17,6 +17,20 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def prepare_fixed_panel(folder, generated):
+    """Freeze a human-authored transfer-only panel using the existing calibrated grader."""
+    panel = Path(__file__).with_name("zip_metadata_panel_v1.json")
+    cases = folder / "zip_metadata_panel_v1.json"
+    shutil.copyfile(panel, cases)
+    return {**{key: value for key, value in generated.items() if key != "curriculum"},
+            "domains": ["docs.python.org", "raw.githubusercontent.com"],
+            "source_urls": ["https://raw.githubusercontent.com/python/cpython/v3.14.0/Doc/library/zipfile.rst",
+                            "https://docs.python.org/3.14/library/zipfile.html",
+                            "https://docs.python.org/3.6/library/zipfile.html"],
+            "cases_file": str(cases), "development_case_ids": ["development"],
+            "minimum_candidate_score": 1.0}
+
+
 def cli(repo, root, env, label, *args):
     result = subprocess.run([sys.executable, "-m", "nara_cli.main", "mission", *args],
                             cwd=repo, env=env, capture_output=True, text=True, encoding="utf-8",
@@ -58,6 +72,8 @@ def main():
     parser.add_argument("--model", default="qwen3.5:4b")
     parser.add_argument("--curriculum-reasoning", choices=["none", "low"], default="none",
                         help="Reasoning effort for curriculum generation only; other auxiliary tasks stay at none")
+    parser.add_argument("--fixed-panel", action="store_true",
+                        help="Use the pre-authored four-case transfer panel without native skill admission")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
     with urlopen("http://127.0.0.1:11434/api/tags", timeout=10) as response:
@@ -82,6 +98,11 @@ def main():
     env["NARA_HOME"] = str(root)
     prepared = cli(repo, root, env, "prepare", "study-oracle-prepare", "zip-manifest",
                    str(root / "protocol"), "--model", args.model)
+    if args.fixed_panel:
+        original = json.loads(Path(prepared["protocol_file"]).read_text(encoding="utf-8"))
+        panel_protocol = root / "panel-protocol.json"
+        write_json(panel_protocol, prepare_fixed_panel(root, original))
+        prepared["protocol_file"] = str(panel_protocol)
     gap = cli(repo, root, env, "gap", "gap-record", "archive.zip-manifest",
               "ZIP manifest learning not yet demonstrated",
               "No real-model generated-curriculum transfer evidence exists for this model and runtime; "

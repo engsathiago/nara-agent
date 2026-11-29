@@ -1,0 +1,78 @@
+[
+  {
+    "case_id": "development",
+    "members": [
+      {
+        "name": "docs/",
+        "text": ""
+      },
+      {
+        "name": "docs/guide.txt",
+        "text": "learn"
+      }
+    ]
+  },
+  {
+    "case_id": "export",
+    "members": [
+      {
+        "name": "2025/report.tsv",
+        "text": "A\tB\n"
+      },
+      {
+        "name": "README.txt",
+        "text": "overview\n"
+      },
+      {
+        "name": "2026/empty.tsv",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "handover",
+    "members": [
+      {
+        "name": "média/",
+        "text": ""
+      },
+      {
+        "name": "média/été.txt",
+        "text": "ação"
+      },
+      {
+        "name": "unused/",
+        "text": ""
+      },
+      {
+        "name": "notes.txt",
+        "text": "x"
+      }
+    ]
+  },
+  {
+    "case_id": "empty-export",
+    "members": []
+  },
+  {
+    "case_id": "snapshot",
+    "members": [
+      {
+        "name": "snapshot/",
+        "text": ""
+      },
+      {
+        "name": "snapshot/z.log",
+        "text": "done\n"
+      },
+      {
+        "name": "snapshot/history/old.log",
+        "text": "prior\n"
+      },
+      {
+        "name": "VERSION",
+        "text": "2"
+      }
+    ]
+  }
+]

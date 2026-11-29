@@ -1,0 +1,37 @@
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from evals.generated_curriculum.run_zip_study import prepare_fixed_panel
+from plugins.mission_control.study_oracle_zip import build_archive, members, reference_manifest
+
+
+class FixedPanelTests(unittest.TestCase):
+    def test_archive_truth_and_reserved_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            original = {"objective": "ZIP metadata", "curriculum": {"opaque": True}}
+            spec = prepare_fixed_panel(folder, original)
+            self.assertEqual(original["curriculum"], {"opaque": True})
+            self.assertNotIn("curriculum", spec)
+            self.assertEqual(spec["development_case_ids"], ["development"])
+            self.assertEqual(spec["minimum_candidate_score"], 1)
+            self.assertNotIn("skill_admission", spec)
+            frozen = Path(spec["cases_file"]).read_bytes()
+            self.assertEqual(hashlib.sha256(frozen).hexdigest(),
+                             "539ce700c7186dac5e3916d7932b07c0a74173c5f10759a0f81016f6a773620f")
+            rows = json.loads(frozen)
+            self.assertEqual(len({r["case_id"] for r in rows}), 5)
+            development, *reserved = rows
+            self.assertEqual(development["case_id"], "development")
+            public = json.dumps({k: v for k, v in spec.items() if k != "cases_file"}) + str(development)
+            truths = []
+            for row in reserved:
+                for member in row["members"]:
+                    self.assertNotIn(member["name"], public)
+                archive = build_archive(folder / "sample.zip", members({"members": row["members"]}))
+                result = reference_manifest(archive)
+                truths.append((len(result["files"]), result["directory_count"], result["total_file_bytes"]))
+            self.assertEqual(truths, [(3, 0, 13), (2, 2, 7), (0, 0, 0), (3, 1, 12)])
