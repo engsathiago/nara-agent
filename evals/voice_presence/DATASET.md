@@ -99,3 +99,21 @@ arquivo e a correspondência das duas primeiras palavras com “Ei, Nara”.
 O áudio temporário é descartado. O resultado caracteriza o reconhecimento
 de fala de arquivos completos. A promoção do detector acústico contínuo
 depende do holdout real acima.
+
+### Classificador acústico experimental com fala sintética
+
+Em um Mac Apple Silicon com as vozes pt_BR indicadas em `train_synthetic.py`,
+`say`, FFmpeg e Python 3.12, rode na raiz do repositório:
+
+```sh
+python3.12 -m venv /tmp/nara-treino-env
+/tmp/nara-treino-env/bin/pip install tensorflow==2.20.0 pyopen-wakeword==1.1.0 numpy==2.5.5
+/tmp/nara-treino-env/bin/python -m evals.voice_presence.train_synthetic /tmp/nara-treino-01
+```
+
+O diretório de saída deve ser novo. O script sintetiza as frases, extrai os
+embeddings do provedor, ajusta um classificador e exporta
+`ei_nara_synthetic.tflite`. O replay usa o motor openWakeWord da Nara com
+duas vozes sintéticas reservadas. O `report.json` inclui o SHA-256 do modelo
+e as decisões por frase. O resultado é experimental. A promoção depende do
+benchmark com vozes humanas e áudio ambiente descrito acima.

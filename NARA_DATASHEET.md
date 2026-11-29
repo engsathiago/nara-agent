@@ -217,6 +217,11 @@ Small reconheceu 1/4 frases positivas e 0/8 controles negativos; as duas
 frases isoladas falharam. É diagnóstico de transcrição em arquivos, não
 benchmark do detector contínuo. Recibo:
 `research/NARA_SYNTHETIC_ASR_AND_ZIP_BRIEF_GATE_2026-11-29.md`.
+Um classificador acústico experimental treinado com três vozes sintéticas foi
+convertido em TFLite e executado pelo motor openWakeWord da Nara. Em duas vozes
+sintéticas reservadas detectou 2/4 positivos e disparou em 1/8 negativos;
+permanece desativado. A prova humana e o gate do hardware continuam pendentes.
+Recibo: `research/NARA_SYNTHETIC_WAKE_TRAINING_GATE_2026-11-29.md`.
 O coletor opt-in `evals/voice_presence/dataset.py` agora grava somente por
 comando explícito ou importa WAV real para um catálogo privado fora do checkout.
 Ele valida PCM16/16 kHz, integridade, duplicatas e separação por pessoa/sessão,

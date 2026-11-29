@@ -1,0 +1,92 @@
+{
+  "kind": "nara.voice.synthetic_training",
+  "promotion_ready": false,
+  "sha256": "e867d736f4363c59c28f25a7cba60fbe4420667329fc07cf16ce8f18b6580d01",
+  "train_voices": [
+    "Luciana",
+    "Eddy (Português (Brasil))",
+    "Flo (Português (Brasil))"
+  ],
+  "dev_voices": [
+    "Reed (Português (Brasil))",
+    "Sandy (Português (Brasil))"
+  ],
+  "training_windows": 1214,
+  "positive_windows": 72,
+  "threshold": 0.6,
+  "confirmation_frames": 3,
+  "results": [
+    {
+      "voice": "Reed (Português (Brasil))",
+      "phrase": "Ei, Nara!",
+      "expected": true,
+      "detected": true
+    },
+    {
+      "voice": "Reed (Português (Brasil))",
+      "phrase": "Ei, Nara, que horas são?",
+      "expected": true,
+      "detected": true
+    },
+    {
+      "voice": "Reed (Português (Brasil))",
+      "phrase": "Oi, Lara!",
+      "expected": false,
+      "detected": false
+    },
+    {
+      "voice": "Reed (Português (Brasil))",
+      "phrase": "Ei, Mara!",
+      "expected": false,
+      "detected": false
+    },
+    {
+      "voice": "Reed (Português (Brasil))",
+      "phrase": "Nara, que horas são?",
+      "expected": false,
+      "detected": false
+    },
+    {
+      "voice": "Reed (Português (Brasil))",
+      "phrase": "A previsão é de chuva.",
+      "expected": false,
+      "detected": false
+    },
+    {
+      "voice": "Sandy (Português (Brasil))",
+      "phrase": "Ei, Nara!",
+      "expected": true,
+      "detected": false
+    },
+    {
+      "voice": "Sandy (Português (Brasil))",
+      "phrase": "Ei, Nara, que horas são?",
+      "expected": true,
+      "detected": false
+    },
+    {
+      "voice": "Sandy (Português (Brasil))",
+      "phrase": "Oi, Lara!",
+      "expected": false,
+      "detected": false
+    },
+    {
+      "voice": "Sandy (Português (Brasil))",
+      "phrase": "Ei, Mara!",
+      "expected": false,
+      "detected": false
+    },
+    {
+      "voice": "Sandy (Português (Brasil))",
+      "phrase": "Nara, que horas são?",
+      "expected": false,
+      "detected": false
+    },
+    {
+      "voice": "Sandy (Português (Brasil))",
+      "phrase": "A previsão é de chuva.",
+      "expected": false,
+      "detected": true
+    }
+  ]
+}
