@@ -1,0 +1,84 @@
+{
+  "kind": "dynamic_team_live_experimental_prompt_order_v2",
+  "source_commit": "0c785877878942143da7cd29e7036a6bb794e9f0",
+  "working_diff_sha256": "cf443b88dd5213454d309b73c85e9532a6282f4a54a9b525176808252bcd014a",
+  "report_sha256": "4668abeaa62f307c1e8c8827893f3e43e9f1b9385fac3439274e2e2e0287f7f5",
+  "receipt_sha256": "c6287a509b6853588905142b557ade777a700ddb1549b29a8ac514932ea0cefa",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "model": "qwen3.5:4b",
+  "worker_model": "qwen3.5:4b",
+  "timeout_seconds": 180,
+  "prompt_change": "worker summaries up to 1200 characters as potentially wrong auxiliary data before the original user request and JSON instruction",
+  "cases": [
+    {
+      "case_id": "offer_margin",
+      "verified_team": true,
+      "direct": {
+        "grade": {
+          "checks": {
+            "customer_message": false,
+            "gross_profit_brl": true,
+            "margin_pct": false
+          },
+          "parseable": true,
+          "score": 0.3333333333333333
+        },
+        "final_response": "{\"margin_pct\":56.25,\"gross_profit_brl\":540.0,\"customer_message\":\"O preço reflete nossa qualidade premium e compromisso com durabilidade.\"}",
+        "elapsed_seconds": 22.843,
+        "tokens": 2196,
+        "sha256": "cb4ac7e9b9493c5ca192581b3114cf966124525ee0fff29ed6d3f2e82dcf2515"
+      },
+      "team": {
+        "grade": {
+          "checks": {
+            "customer_message": false,
+            "gross_profit_brl": false,
+            "margin_pct": false
+          },
+          "parseable": false,
+          "score": 0.0
+        },
+        "final_response": "{margin_pct:36,gross_profit_brlnon:540,customer_message:\"Nossos preços refletem o valor que entregamos ao seu negócio\"",
+        "elapsed_seconds": 84.45,
+        "tokens": 8051,
+        "sha256": "5e37d9478456c78554821f2ea468705145e62f6363a1f8cb34a2a360ee21bd5e"
+      }
+    },
+    {
+      "case_id": "replenishment",
+      "verified_team": true,
+      "direct": {
+        "grade": {
+          "checks": {
+            "coverage_days": true,
+            "recommendation": false,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "final_response": "{\"coverage_days\":4,\"shortfall_units\":14,\"recommendation\":\"Stock 14 units within 6-day lead window; current inventory covers only 4 days vs required 6.\"}",
+        "elapsed_seconds": 14.161,
+        "tokens": 1655,
+        "sha256": "815fc0f855f83552a1d64519a7c3ac52e35119dd5d60cb714876aee7d76176d6"
+      },
+      "team": {
+        "grade": {
+          "checks": {
+            "coverage_days": true,
+            "recommendation": false,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "final_response": "{\n  \"coverage_days\": 4,\n  \"shortfall_units\": 14,\n  \"recommendation\": \"Encomendar 14+ unidades urgentes; ou aceitar atraso de 2 dias no fornecedor\"\n}",
+        "elapsed_seconds": 61.351,
+        "tokens": 4914,
+        "sha256": "3c84b688b2d2fc87684abfb4a6ea5802ba42a7706e3046985c0c1e2943e350ce"
+      }
+    }
+  ],
+  "decision": "reject; no measured team gain",
+  "grader_limit": "recommendation keyword rubric missed actionable English Stock and Portuguese Encomendar; frozen scores were not recalibrated after execution"
+}

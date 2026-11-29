@@ -521,6 +521,12 @@ levou 107,4 s e 4.394 tokens contra 51,2 s e 1.576 tokens. O gate segue
 aberto, sem evidência de ganho medido. Recibos compactos por hash preservam
 os critérios pontuados e deixam o timeout sem nota. Recibo:
 `research/NARA_TEAM_WORKER_FACTS_GATE_2026-11-29.md`.
+Uma alteração experimental colocou a evidência dos workers antes do pedido original
+na síntese. Em dois casos reais com líder e filhos `qwen3.5:4b`, a execução direta
+marcou 3/6 critérios, e a equipe 2/6, com mais tempo e tokens em ambos. O patch foi
+descartado. O avaliador congelado não reconheceu duas recomendações acionáveis,
+limite preservado sem reclassificar as notas. A Fase 5 segue sem promoção. Recibo:
+`research/NARA_TEAM_PROMPT_ORDER_V2_GATE_2026-11-29.md`.
 Outro prompt experimental explicitou português nos dois braços. No caso real
 de reposição, a qualidade empatou 2/3 e a equipe consumiu mais tempo e tokens;
 o ajuste não foi promovido. Recibo:
