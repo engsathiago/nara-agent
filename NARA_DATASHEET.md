@@ -1649,9 +1649,14 @@ A recuperação local após queda do worker também foi exercitada: Evidence dur
 foi validada e reconciliada em nova instância, com recibo confirmado e missão
 concluída; sem Evidence, o recibo ficou `unknown` e a missão exigiu reconciliação,
 sem segunda captura. Missão, Receipt Store e Event Log conservaram eventos idempotentes.
-O gate B2 completo segue pendente para Android, firmware, destinos remotos e outros
-efeitos. Detalhes em `research/NARA_REA_B2_LOCAL_CAPTURE_2026-11-29.md` e
-`research/NARA_REA_B2_RECOVERY_2026-11-29.md`.
+Um segundo incremento local inventariou em duas instâncias REA um ZIP próprio com
+extensão `.apk`: rota `rea_android_static`, hashes internos verificados e original intacto.
+Isso prova o contêiner, não Manifest/DEX nem execução Android; o provider profundo requer
+JADX, e firmware requer Linux e Binwalk nesta versão REA. O gate B2 completo segue
+pendente para Android profundo, firmware, destinos remotos e outros efeitos. Detalhes em
+`research/NARA_REA_B2_LOCAL_CAPTURE_2026-11-29.md`,
+`research/NARA_REA_B2_RECOVERY_2026-11-29.md` e
+`research/NARA_REA_B2_ANDROID_FIRMWARE_AUDIT_2026-11-29.md`.
 
 #### B3 — Reconstrução independente
 

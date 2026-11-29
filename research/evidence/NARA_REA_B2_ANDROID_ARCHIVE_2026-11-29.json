@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "gate": "rea-b2-owned-android-shaped-archive-v1",
+  "date": "2026-11-29",
+  "status": "passed_local_increment",
+  "rea_version": "6.7.0",
+  "nara_route": "rea_android_static",
+  "evidence_runs": 2,
+  "verified_archive_entries": 2,
+  "graph_sha256": "6a82bdef86379edf744e5dcdfd16fad636da3d7d1cd9a8592f19346db777ee1d",
+  "archive_sha256_unchanged": true,
+  "mission_status": "completed",
+  "receipt_status": "confirmed",
+  "tests_passed": 3,
+  "tests_failed": 0,
+  "ruff_and_health": "passed",
+  "scope": "ZIP container inventory only; Android resources, DEX and firmware untested"
+}
