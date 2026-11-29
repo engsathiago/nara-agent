@@ -422,6 +422,13 @@ real e estoque deixou de acionar tráfego. A repetição com LLM ainda não most
 consistente: margem caiu de 2/3 para 0/3 na equipe; reposição subiu de 0/3 para 1/3,
 com mais tempo e tokens nos dois casos. O modelo local de 27B ficou sem nota nas três
 tarefas ZIP por exceder o prazo interno antes de chamar o terminal.
+A bancada de equipes foi corrigida para colocar o prompt do especialista no
+`context` do worker pela mesma função usada na produção, em vez de concatená-lo
+ao objetivo. Duas repetições anteriores com líder e filhos `qwen3.5:4b` deram
+8/12 critérios para a líder direta e 7/12 para a equipe, sempre com maior
+custo/tempo da equipe. Após a correção, reposição empatou 2/3 com mais custo;
+margem excedeu 300 s e ficou sem nota. Não houve ganho reproduzível nem
+promoção da Fase 5. Recibo: `research/NARA_TEAM_SAME_MODEL_GATE_2026-11-29.md`.
 
 O gate local da Fase 6 está `verified`. O Fleet Registry registra ambiente, endpoint, capacidades e
 heartbeat, enquanto o Mission Store continua sendo a autoridade única dos leases. O scheduler

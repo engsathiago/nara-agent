@@ -121,22 +121,17 @@ def _prompt(case: dict) -> str:
 
 
 def _specialist_tasks(case: dict, resolver) -> tuple[list[dict], list[dict]]:
+    from plugins.mission_control.specialist_dispatch import _bind_task
+
     tasks, receipts = [], []
     for index, description in enumerate(case["tasks"]):
-        decision = resolver.resolve(description, category=case["category"], requires_tools=False)
-        selected = decision["selected"] or {}
-        prompt = ""
-        if selected.get("source") == "legiao":
-            loaded = resolver.load_selected("legiao", selected["specialist_id"])
-            prompt = loaded["instructions"]
-            if loaded["prompt_hash"] != selected["prompt_hash"]:
-                raise ValueError("Legiao prompt changed between resolution and load")
-        receipts.append({"task_index": index, "decision_id": decision["decision_id"],
-                         "specialist": selected, "legiao_stats": decision["legiao"],
-                         "model_basis": decision["model_basis"]})
-        tasks.append({"goal": (prompt + "\n\n" if prompt else "") + description
-                      + "\nResponda com contas ou justificativa; não execute ferramentas.",
-                      "task_category": case["category"]})
+        task = {"goal": description + "\nResponda com contas ou justificativa; não execute ferramentas.",
+                "task_category": case["category"]}
+        binding = _bind_task(task, resolver)
+        receipts.append({"task_index": index, "decision_id": binding["decision_id"] if binding else None,
+                         "specialist": binding["selected"] if binding else None,
+                         "context_sha256": hashlib.sha256(task.get("context", "").encode()).hexdigest()})
+        tasks.append(task)
     return tasks, receipts
 
 
@@ -313,7 +308,9 @@ def main() -> int:
                    '--output', str(output), '--worker-case', case['id'],
                    '--case-timeout', str(args.case_timeout)]
         rows.append(_run_bounded_case(case, output, command, args.case_timeout))
-    report = {"schema_version": 1, "kind": "dynamic_team_live", "status": "completed_with_evidence"
+    report = {"schema_version": 1, "kind": "dynamic_team_live",
+              "specialist_binding": "mission_control.specialist_dispatch._bind_task",
+              "status": "completed_with_evidence"
               if all(row.get("verified_team") for row in rows) else "incomplete",
               "models": digests, "cases": rows, "case_timeout_seconds": args.case_timeout,
               "interpretation": "A comparison only; no automatic phase promotion or model selection."}
