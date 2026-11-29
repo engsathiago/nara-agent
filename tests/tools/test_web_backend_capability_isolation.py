@@ -63,3 +63,21 @@ def test_ladder_derived_firecrawl_takes_managed_path_on_gateway_ready_install(mo
     assert prov.check_firecrawl_api_key() is True
     # Broken before the fix: ValueError "web is configured to use firecrawl (set via nara tools)".
     prov._get_firecrawl_client()
+
+
+def test_search_only_autodetection_allows_registry_extractor(monkeypatch):
+    from types import SimpleNamespace
+    from agent import web_search_registry
+    from tools.web_tools_extract import _resolve_extract_provider
+
+    search = SimpleNamespace(display_name="Search only", supports_extract=lambda: False)
+    extractor = object()
+    monkeypatch.setattr(web_search_registry, "get_provider", lambda name: search)
+    monkeypatch.setattr(web_search_registry, "get_active_extract_provider", lambda: extractor)
+    for web_config in ({}, {"search_backend": "ddgs"}):
+        _ladder_env(monkeypatch, web_config)
+        assert _resolve_extract_provider("ddgs") == (extractor, None)
+    for web_config in ({"backend": "ddgs"}, {"extract_backend": "ddgs"}):
+        _ladder_env(monkeypatch, web_config)
+        provider, error = _resolve_extract_provider("ddgs")
+        assert provider is None and "search-only" in error

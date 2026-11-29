@@ -51,6 +51,7 @@ def source_inputs(fabric, sources, *, objective="", source_context=None):
 
 def comparison_schema(inputs):
     identities = [item["source_id"] for item in inputs]
+    eligible = [item["source_id"] for item in inputs if not _missing_required(item)]
     text = {"type": "string", "minLength": 1, "maxLength": 1000}
     review = {"type": "object", "additionalProperties": False, "properties": {
         "source_id": {"type": "string", "enum": identities},
@@ -60,7 +61,7 @@ def comparison_schema(inputs):
                             "items": {"type": "string"}},
     }, "required": ["source_id", "fit", "reason", "limitations", "source_span_ids"]}
     return {"type": "object", "additionalProperties": False, "properties": {
-        "selected_source_id": {"type": "string", "enum": ["", *identities]},
+        "selected_source_id": {"type": "string", "enum": ["", *eligible]},
         "decline_reason": {"type": "string", "maxLength": 1000},
         "assessments": {"type": "array", "minItems": len(inputs), "maxItems": len(inputs), "items": review},
     }, "required": ["selected_source_id", "decline_reason", "assessments"]}

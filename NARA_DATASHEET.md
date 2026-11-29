@@ -166,6 +166,13 @@ natural falhou; uma descrição bilíngue e contexto seletivo do plugin corrigir
 essa frase no ensaio seguinte. Isso demonstra roteamento guiado pelo plugin em
 perfil local, não seleção sem auxílio, mensageiros externos ou Electron.
 Recibo: `research/NARA_GATEWAY_TURN_CONTINUITY_2026-11-29.md`.
+Um gate adicional atravessou o adaptador IRC de produção com dois ingressos
+`PRIVMSG` por TCP loopback, duas instâncias reconstruídas do GatewayRunner,
+turnos do agente e `nara_mission_resume`. A mesma missão, sessão, goal e quatro
+eventos duraram entre as conexões; um único `mission.goal_bound` foi gravado.
+Isso valida a superfície de mensagem local com modelo controlado, não uma conta
+IRC externa nem reinício do processo do sistema. Recibo:
+`research/NARA_IRC_MISSION_GATE_2026-11-29.md`.
 A Nara Office agora também tem rota nativa no Electron com navegação lateral,
 consulta por conexão/perfil e ações versionadas na mesma API. Um teste Playwright
 abriu janela e gateway isolados, mostrou missão criada pela CLI, clicou em
@@ -243,6 +250,13 @@ candidata ficou inativa. A avaliação agora permite declarar nota mínima por
 caso (`--minimum-candidate-score`), conferida novamente na promoção. O ganho
 parcial não atende ao critério de acerto completo desse ensaio; ver
 `research/NARA_MODEL_STUDY_SPANS_2026-11-26.md`.
+
+Um cliente Codex CLI real conectou-se por MCP autenticado em loopback ao
+Nara Memory Gateway isolado. `memory_search`, `memory_get` e `memory_receipt`
+retornaram o mesmo fato e recibo reabertos no armazenamento canônico. Isso
+prova esta integração local com Codex; outros clientes e ambientes remotos
+ainda exigem seus próprios gates. Recibo:
+`research/NARA_CODEX_MEMORY_CLIENT_GATE_2026-11-29.md`.
 
 A recuperação atual também reúne conteúdos exatamente idênticos dentro da mesma camada e escopo,
 mantendo os IDs das fontes originais no recibo. Após uma correção explícita, cópias idênticas do
@@ -385,6 +399,15 @@ ganho mensurável nem promoção. Recibos:
 `research/NARA_NATIVE_BENCHMARK_GAPS_2026-11-29.md` e
 `research/NARA_ZIP_STUDY_ISOLATED_2026-11-29.md`.
 
+Uma nova execução descartável encontrou um bloqueio real de extração: o
+DuckDuckGo detectado para busca era reutilizado como extrator, embora não
+extraia URLs. O roteamento agora escolhe o provedor próprio da extração na
+ausência de seleção explícita e mantém erro para seleção incompatível.
+Duas fontes passaram a ser obtidas; a comparação de duas fontes excedeu o
+prazo. Com uma fonte oficial, o Ollama 4B gerou três currículos, todos
+rejeitados pelo validador ZIP congelado. Não houve holdout nem promoção.
+Evidência: `research/evidence/NARA_ZIP_EXTRACT_ROUTING_2026-11-29.json`.
+
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
 reabre os mesmos bytes antes do canário e da ativação; fixa sessões em andamento à versão anterior;
@@ -455,6 +478,12 @@ ao objetivo. Duas repetições anteriores com líder e filhos `qwen3.5:4b` deram
 custo/tempo da equipe. Após a correção, reposição empatou 2/3 com mais custo;
 margem excedeu 300 s e ficou sem nota. Não houve ganho reproduzível nem
 promoção da Fase 5. Recibo: `research/NARA_TEAM_SAME_MODEL_GATE_2026-11-29.md`.
+O contexto dos filhos da bancada agora inclui a solicitação original com os
+dados necessários à tarefa. No ensaio com `qwen3.5:4b`, margem excedeu
+300 s; em reposição, a equipe empatou em 2/3 com a execução direta, porém
+levou 107,4 s e 4.394 tokens contra 51,2 s e 1.576 tokens. O gate segue
+aberto, sem evidência de ganho medido. Recibo:
+`research/NARA_TEAM_WORKER_FACTS_GATE_2026-11-29.md`.
 
 O gate local da Fase 6 está `verified`. O Fleet Registry registra ambiente, endpoint, capacidades e
 heartbeat, enquanto o Mission Store continua sendo a autoridade única dos leases. O scheduler

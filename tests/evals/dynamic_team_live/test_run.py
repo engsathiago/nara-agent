@@ -38,6 +38,7 @@ def test_live_harness_places_specialist_in_native_context_not_goal():
     tasks, receipts = _specialist_tasks(CASES[0], Resolver())
     assert len(tasks) == len(receipts) == 2
     for task, receipt in zip(tasks, receipts):
+        assert CASES[0]["request"] in task["context"]
         assert instructions not in task["goal"]
         assert instructions in task["context"]
         assert "[End Nara specialist instructions]" in task["context"]
