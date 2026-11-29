@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from nara_cli.sqlite_util import open_db, transaction
-from plugins.mission_control.contracts import utc_now
+from plugins.mission_control.contracts import TERMINAL_MISSION_STATUSES, utc_now
 from plugins.mission_control.store import MissionStore
 from plugins.plugin_storage import plugin_data_dir
 
@@ -163,10 +163,15 @@ class ExperienceLedger:
 
 
 def mission_for_session(store: MissionStore, session_id: str):
-    return next((
-        mission for mission in store.list()
-        if str(mission.goal_ref.get("session_id") or "") == session_id
-    ), None)
+    latest_terminal = None
+    for mission in store.list():
+        if str(mission.goal_ref.get("session_id") or "") != session_id:
+            continue
+        if mission.status not in TERMINAL_MISSION_STATUSES:
+            return mission
+        if latest_terminal is None:
+            latest_terminal = mission
+    return latest_terminal
 
 
 def record_llm_call(
