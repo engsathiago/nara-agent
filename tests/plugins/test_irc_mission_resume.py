@@ -1,7 +1,8 @@
-"""A CLI mission survives two IRC connections and gateway runner instances."""
+"""A CLI mission survives an abrupt IRC gateway process restart."""
 
 import asyncio
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -40,28 +41,39 @@ def _resume_results(calls, start, request):
     return observed
 
 
-async def _irc_turn(module, home, monkeypatch, request):
+async def _gateway_process():
+    module = load_plugin_adapter("irc")
+    registry = PlatformRegistry()
+    platform_registry.platform_registry = registry
+    module.register(SimpleNamespace(register_platform=lambda **kw: registry.register(PlatformEntry(**kw))))
+    runner = GatewayRunner(GatewayConfig(sessions_dir=get_nara_home() / "sessions"))
+    adapter = module.IRCAdapter(PlatformConfig(enabled=True, typing_indicator=False,
+                                               extra={"allowed_users": ["sender"]}))
+    adapter.gateway_runner = runner
+    runner.adapters = {adapter.platform: adapter}
+    runner._wire_adapter_handlers(adapter)
+    assert await adapter.connect()
+    await asyncio.Event().wait()
+
+
+async def _irc_turn(env, request):
     peer = asyncio.get_running_loop().create_future()
 
     def accepted(reader, writer):
         peer.set_result((reader, writer))
 
     async with await asyncio.start_server(accepted, "127.0.0.1", 0) as server:
-        monkeypatch.setenv("IRC_PORT", str(server.sockets[0].getsockname()[1]))
-        runner = GatewayRunner(GatewayConfig(sessions_dir=home / "sessions"))
-        adapter = module.IRCAdapter(PlatformConfig(enabled=True, typing_indicator=False,
-                                                   extra={"allowed_users": ["sender"]}))
-        adapter.gateway_runner = runner
-        runner.adapters = {adapter.platform: adapter}
-        runner._wire_adapter_handlers(adapter)
-        connection = asyncio.create_task(adapter.connect())
+        process = await asyncio.create_subprocess_exec(
+            sys.executable, "-m", "tests.plugins.test_irc_mission_resume",
+            env={**env, "IRC_PORT": str(server.sockets[0].getsockname()[1])},
+        )
         try:
             async with asyncio.timeout(65):
                 reader, writer = await peer
                 assert await reader.readline() == b"NICK testbot\r\n"
                 assert (await reader.readline()).startswith(b"USER testbot ")
                 writer.write(b":fixture 001 testbot :Welcome\r\n")
-                assert await connection
+                await writer.drain()
                 assert await reader.readline() == b"JOIN #fixture\r\n"
                 writer.write(f":sender!user@localhost PRIVMSG testbot :{request}\r\n".encode())
                 while line := await reader.readline():
@@ -71,27 +83,22 @@ async def _irc_turn(module, home, monkeypatch, request):
                 else:
                     pytest.fail("IRC peer disconnected before the assistant reply")
         finally:
-            await adapter.disconnect()
+            if process.returncode is None:
+                process.kill()
+            await process.wait()
             if peer.done():
                 peer.result()[1].close()
+                await peer.result()[1].wait_closed()
+        return process.pid
 
 
 @pytest.mark.asyncio
-async def test_cli_mission_resumes_over_irc_after_reconnect(monkeypatch):
+async def test_cli_mission_resumes_over_irc_after_process_restart(monkeypatch):
     home = get_nara_home()
-    module = load_plugin_adapter("irc")
-    registry = PlatformRegistry()
-    monkeypatch.setattr(platform_registry, "platform_registry", registry)
-    module.register(SimpleNamespace(register_platform=lambda **kw: registry.register(PlatformEntry(**kw))))
-    for key in ("IRC_SERVER_PASSWORD", "IRC_NICKSERV_PASSWORD"):
-        monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("IRC_ALLOWED_USERS", "sender")
-    monkeypatch.setenv("IRC_SERVER", "127.0.0.1")
-    monkeypatch.setenv("IRC_USE_TLS", "false")
-    monkeypatch.setenv("IRC_NICKNAME", "testbot")
-    monkeypatch.setenv("IRC_CHANNEL", "#fixture")
     goal_text = "Retomar o planejamento pelo IRC"
-    env = _env(home)
+    env = {**_env(home), "IRC_ALLOWED_USERS": "sender", "IRC_SERVER": "127.0.0.1",
+           "IRC_USE_TLS": "false", "IRC_NICKNAME": "testbot", "IRC_CHANNEL": "#fixture"}
+    pids = []
     _cli(env, "create", goal_text, "--criterion", "Uma sessão durável", "--mission-id", MISSION_ID)
     # Park the fixture goal after each reply so an autonomous follow-up cannot
     # supply either of the user turns counted below.
@@ -114,7 +121,7 @@ async def test_cli_mission_resumes_over_irc_after_reconnect(monkeypatch):
         for turn in (1, 2):
             start = len(calls)
             request = f"Retome {MISSION_ID}, mensagem {turn}"
-            await _irc_turn(module, home, monkeypatch, request)
+            pids.append(await _irc_turn(env, request))
             mission = _cli(env, "show", MISSION_ID, "--events")
             results.append(mission)
             # Count only responses following this incoming IRC message.
@@ -122,9 +129,14 @@ async def test_cli_mission_resumes_over_irc_after_reconnect(monkeypatch):
             assert any(result["mission_id"] == MISSION_ID
                        and result["session_id"] == mission["goal_ref"]["session_id"]
                        and result["event_count"] == 4 for result in observed), observed
+    assert pids[0] != pids[1]
     assert results[0] == results[1]
     mission = results[0]
     assert mission["status"] == "running"
     assert load_goal(mission["goal_ref"]["session_id"]).goal == goal_text
     assert len(results[0]["events"]) == 4
     assert sum(row["event_type"] == "mission.goal_bound" for row in results[0]["events"]) == 1
+
+
+if __name__ == "__main__":
+    asyncio.run(_gateway_process())

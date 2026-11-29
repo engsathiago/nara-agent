@@ -1,0 +1,80 @@
+{
+  "case_timeout_seconds": 300,
+  "cases": [
+    {
+      "case_id": "offer_margin",
+      "direct": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "customer_message": false,
+            "gross_profit_brl": true,
+            "margin_pct": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "seconds": 14.77,
+        "sha256": "e986902876e84b6dd6eb9ae76293e99993ebe08488783786e7cc10c04068491a",
+        "tokens": 1564
+      },
+      "team": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "customer_message": false,
+            "gross_profit_brl": false,
+            "margin_pct": false
+          },
+          "parseable": false,
+          "score": 0.0
+        },
+        "seconds": 103.113,
+        "sha256": "f4a270182138865dfb91bc8f54ddb0ec9b58ae81ec0f62c94d75a9208d0f02e5",
+        "tokens": 7734
+      },
+      "verified_team": true
+    },
+    {
+      "case_id": "replenishment",
+      "direct": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "coverage_days": true,
+            "recommendation": false,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "seconds": 17.131,
+        "sha256": "f5d7d77db4cab35940ea430001e790fb089c26bb69970adff7fbbf061c6136e1",
+        "tokens": 1019
+      },
+      "team": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "coverage_days": true,
+            "recommendation": false,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "seconds": 48.908,
+        "sha256": "565fe00eb33fb3e40ce0122d7be41597e7e6ad6be340e162b148c6c788cbbadf",
+        "tokens": 4451
+      },
+      "verified_team": true
+    }
+  ],
+  "kind": "dynamic_team_live_receipt",
+  "models": {
+    "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+  },
+  "report_sha256": "78cd54aaa4fec27d32f10680ae26d9f42878bb2a89a2441051f09a8814089a52",
+  "schema_version": 1,
+  "status": "completed_with_evidence"
+}
