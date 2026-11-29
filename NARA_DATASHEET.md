@@ -1202,6 +1202,15 @@ mesma execução pelo hash de dataset e configuração. O ledger paper tem idemp
 carteira, limites por ordem/posição, pausa e kill switch. `live_available` permanece falso por
 construção e não existe adapter capaz de enviar ordem real nesta entrega.
 
+Em 29/11/2026, uma prova local de recuperação paper matou o worker antes e
+depois do commit SQLite. A retomada por chave idempotente produziu uma única
+ordem por intenção, inclusive com o laboratório pausado após fill confirmado;
+saldo, posição, recibos e eventos foram reconciliados em processo novo. A
+operação agora usa transação imediata para leitura e escrita do ledger e
+rejeita chave repetida com payload diferente. Este teste usa preços sintéticos
+e não satisfaz o período futuro contínuo da trilha A2. Recibos em
+`research/NARA_TRADING_PAPER_RECOVERY_2026-11-29.md`.
+
 #### 7.28.2 Modos e progressão
 
 1. **Research:** coleta e analisa dados; não produz ordens.
@@ -1597,9 +1606,10 @@ amostra continua sendo uma avaliação por laboratório e não uma alegação de
 **Gate:** o laboratório opera pelo período definido antes do teste sem capital real, respeita todos
 os limites, reconcilia quedas e reporta desempenho líquido e falhas. Nenhuma ordem chega à corretora.
 
-**Estado:** motor, ledger, limites, idempotência, pausa e kill switch estão implementados. O período
-futuro contínuo será medido quando uma fonte de cotações paper for configurada; nenhuma ordem real é
-tecnicamente possível no módulo atual.
+**Estado:** motor, ledger, limites, idempotência, pausa e kill switch estão implementados.
+Quedas locais antes/depois de um fill paper foram reconciliadas sem duplicata. O período
+futuro contínuo será medido quando uma fonte de cotações paper for configurada; nenhuma
+ordem real é tecnicamente possível no módulo atual.
 
 #### A3 — Execução live condicionada
 

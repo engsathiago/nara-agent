@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 import sqlite3
 import uuid
 from dataclasses import asdict, dataclass
@@ -320,41 +321,57 @@ class TradingLab:
         self, lab_id: str, asset: str, side: str, quantity: float, price: float, *,
         idempotency_key: str, fee_bps: float = 10.0, slippage_bps: float = 5.0,
     ) -> dict[str, Any]:
-        lab = self.lab(lab_id)
         asset = asset.upper()
         side = side.lower()
-        if lab["mode"] != "paper" or lab["paused"] or lab["killed"]:
-            raise ValueError("paper execution is unavailable while mode/control blocks it")
-        if asset not in lab["universe"] or side not in {"buy", "sell"} or quantity <= 0 or price <= 0:
+        if (not idempotency_key or side not in {"buy", "sell"}
+                or any(not math.isfinite(value) for value in (
+                    quantity, price, fee_bps, slippage_bps))
+                or quantity <= 0 or price <= 0 or fee_bps < 0 or slippage_bps < 0):
             raise ValueError("invalid paper order")
-        with transaction(self._connect()) as conn:
-            prior = conn.execute(
-                "SELECT * FROM trading_paper_orders WHERE lab_id = ? AND idempotency_key = ?",
-                (lab_id, idempotency_key)).fetchone()
-        if prior:
-            return dict(prior)
         direction = 1 if side == "buy" else -1
         fill = price * (1 + direction * slippage_bps / 10000)
         notional = quantity * fill
         fee = notional * fee_bps / 10000
-        if notional > float(lab["limits"]["max_order_notional"]):
-            raise ValueError("paper order exceeds max_order_notional")
-        positions = {item["asset"]: item for item in self.positions(lab_id)}
-        current = positions.get(asset, {"quantity": 0.0})
-        with transaction(self._connect()) as conn:
+        if fill <= 0 or not math.isfinite(notional + fee):
+            raise ValueError("invalid paper execution costs")
+
+        # The order key, controls, account and position share one write lock.
+        # A confirmed replay remains readable after pause or a process restart.
+        with transaction(self._connect(), immediate=True) as conn:
+            lab = conn.execute("SELECT * FROM trading_labs WHERE lab_id = ?", (lab_id,)).fetchone()
+            if lab is None:
+                raise KeyError(lab_id)
+            prior = conn.execute(
+                "SELECT * FROM trading_paper_orders WHERE lab_id = ? AND idempotency_key = ?",
+                (lab_id, idempotency_key)).fetchone()
+            if prior:
+                if (prior["asset"] != asset or prior["side"] != side
+                        or prior["quantity"] != quantity or prior["requested_price"] != price
+                        or prior["fill_price"] != fill or prior["fees"] != fee):
+                    raise ValueError("paper idempotency key reused for a different order")
+                return dict(prior)
+            if lab["mode"] != "paper" or lab["paused"] or lab["killed"]:
+                raise ValueError("paper execution is unavailable while mode/control blocks it")
+            if asset not in json.loads(lab["universe_json"]):
+                raise ValueError("invalid paper order")
+            limits = json.loads(lab["limits_json"])
+            if notional > float(limits["max_order_notional"]):
+                raise ValueError("paper order exceeds max_order_notional")
+            position = conn.execute(
+                "SELECT quantity FROM trading_positions WHERE lab_id = ? AND asset = ?",
+                (lab_id, asset)).fetchone()
             account = conn.execute(
                 "SELECT cash FROM trading_accounts WHERE lab_id = ?", (lab_id,)).fetchone()
-        if account is None:
-            raise RuntimeError("paper account is missing")
-        next_quantity = float(current["quantity"]) + direction * quantity
-        next_cash = float(account["cash"]) - direction * notional - fee
-        if next_quantity < 0 or next_cash < 0:
-            raise ValueError("paper order would create negative holdings or cash")
-        if next_quantity * price > float(lab["limits"]["max_position_notional"]):
-            raise ValueError("paper order exceeds max_position_notional")
-        identity = uuid.uuid4().hex
-        now = utc_now()
-        with transaction(self._connect(), immediate=True) as conn:
+            if account is None:
+                raise RuntimeError("paper account is missing")
+            next_quantity = (float(position["quantity"]) if position else 0.0) + direction * quantity
+            next_cash = float(account["cash"]) - direction * notional - fee
+            if next_quantity < 0 or next_cash < 0:
+                raise ValueError("paper order would create negative holdings or cash")
+            if next_quantity * price > float(limits["max_position_notional"]):
+                raise ValueError("paper order exceeds max_position_notional")
+            identity = uuid.uuid4().hex
+            now = utc_now()
             conn.execute(
                 "INSERT INTO trading_paper_orders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'filled', ?)",
                 (identity, lab_id, idempotency_key, asset, side, quantity, price, fill, fee,
@@ -367,10 +384,9 @@ class TradingLab:
             conn.execute(
                 "UPDATE trading_accounts SET cash = ?, updated_at = ? WHERE lab_id = ?",
                 (next_cash, now, lab_id))
-        with transaction(self._connect()) as conn:
-            row = conn.execute(
+            order = conn.execute(
                 "SELECT * FROM trading_paper_orders WHERE order_id = ?", (identity,)).fetchone()
-        return dict(row)
+        return dict(order)
 
     def positions(self, lab_id: str) -> list[dict[str, Any]]:
         lab = self.lab(lab_id)
