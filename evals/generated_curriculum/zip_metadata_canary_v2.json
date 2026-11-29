@@ -1,0 +1,77 @@
+[
+  {
+    "case_id": "canary-priority-v2",
+    "members": [
+      {
+        "name": "report/z.txt",
+        "text": "Z"
+      },
+      {
+        "name": "report/A.txt",
+        "text": "A"
+      },
+      {
+        "name": "Q0",
+        "text": "Q"
+      },
+      {
+        "name": "report/",
+        "text": ""
+      },
+      {
+        "name": "report/empty/",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "canary-nested-v2",
+    "members": [
+      {
+        "name": "delta/B/part.txt",
+        "text": "part"
+      },
+      {
+        "name": "delta/a/part.txt",
+        "text": "piece"
+      },
+      {
+        "name": "ROOT",
+        "text": "r"
+      },
+      {
+        "name": "delta/",
+        "text": ""
+      },
+      {
+        "name": "delta/a/",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "canary-hidden-v2",
+    "members": [
+      {
+        "name": "z/.hidden",
+        "text": "secret"
+      },
+      {
+        "name": ".root",
+        "text": "dot"
+      },
+      {
+        "name": "A/00",
+        "text": "00"
+      },
+      {
+        "name": "z/.config/",
+        "text": ""
+      },
+      {
+        "name": "A/",
+        "text": ""
+      }
+    ]
+  }
+]

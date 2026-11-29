@@ -11,6 +11,7 @@ from plugins.mission_control.learning_github_source import _check_cited_source
 from plugins.mission_control.study_checkpoint import initial_result, read_checkpoint, verify_evaluator_result
 from plugins.mission_control.study_cycle import StudyBudgetStop, StudyCycle, StudyEvaluator
 from plugins.mission_control.study_source_context import validate_source_context
+from plugins.mission_control.study_procedure_contract import check_procedure, validate_contract
 
 
 def _verify_contract(registry, lab, plan_id, request):
@@ -30,7 +31,7 @@ def _verify_contract(registry, lab, plan_id, request):
     return plan
 
 
-def _verify_attempts(lab, result):
+def _verify_attempts(lab, result, procedure_contract=None):
     for attempt in result["attempts"]:
         generation = read_checkpoint(attempt["generation_evidence"])
         candidate_id = attempt["candidate_id"]
@@ -38,6 +39,15 @@ def _verify_attempts(lab, result):
             candidate = json.loads(json.dumps(lab.load(candidate_id).to_dict()))
             if candidate != generation["candidate"]:
                 raise ValueError("study candidate changed since generation")
+            if procedure_contract is not None:
+                verdict = check_procedure(candidate["steps"], procedure_contract)
+                observed = attempt.get("procedure_preflight")
+                if observed is None and attempt["practice"]:
+                    raise ValueError("practice started without procedure preflight")
+                if observed is not None and observed != verdict:
+                    raise ValueError("procedure preflight changed since generation")
+                if not verdict["passed"] and attempt["practice"]:
+                    raise ValueError("failed procedure preflight cannot have practice results")
         for row in attempt["practice"]:
             verify_evaluator_result(row)
     for entry in result["evaluator_usage"]:
@@ -55,13 +65,14 @@ def _restore(registry, lab, llm, row, request):
     cycle.source_id, cycle.system = request["source_id"], request["system"]
     cycle.teaching_material = request.get("teaching_material")
     cycle.source_context = validate_source_context(request.get("source_context"))
+    cycle.procedure_contract = validate_contract(request.get("procedure_contract"))
     cycle.max_attempts, cycle.budget_usd = request["max_generation_calls"], request["budget_usd"]
     cycle.deadline = time.monotonic() + request["deadline_at"] - time.time()
     cycle.request_path, cycle.request_hash = Path(row["request"]["path"]), row["request"]["sha256"]
     cycle.cycle_id = row["cycle_id"]
     cycle.result = row["result"] or initial_result(
         cycle.cycle_id, cycle.plan.plan_id, cycle.source_id, cycle.request_path, cycle.request_hash)
-    _verify_attempts(lab, cycle.result)
+    _verify_attempts(lab, cycle.result, cycle.procedure_contract)
     by_id = {str(case["case_id"]): case for case in request["cases"]}
     cycle.development = [by_id[case_id] for case_id in cycle.plan.development_case_ids]
     cycle.evaluator = StudyEvaluator(

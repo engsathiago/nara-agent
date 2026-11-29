@@ -5,10 +5,46 @@ import tempfile
 import unittest
 
 from evals.generated_curriculum.run_zip_study import prepare_fixed_panel
-from plugins.mission_control.study_oracle_zip import build_archive, members, reference_manifest
+from plugins.mission_control.study_oracle_zip import build_archive, grade_manifest, members, reference_manifest
 
 
 class FixedPanelTests(unittest.TestCase):
+    def test_v2_cases_are_new_frozen_and_development_exposes_output_invariants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            generated = {"objective": "ZIP metadata", "curriculum": {"canary_evaluator": str(folder / "canary.py")}}
+            spec = prepare_fixed_panel(folder, generated, native_canary=True, version=2)
+            transfer = Path(spec["cases_file"]).read_bytes()
+            canary = Path(spec["skill_admission"]["cases_file"]).read_bytes()
+            self.assertEqual(hashlib.sha256(transfer).hexdigest(),
+                             "6e171ffed60ac0138fd7e6380e782dc54b2619befd87611b060d71b478ae3f23")
+            self.assertEqual(hashlib.sha256(canary).hexdigest(),
+                             "1313bc32f9246a8fc44a9265a642bde4db84f81c3ba8ff325222460306306ac9")
+            self.assertEqual(spec["development_case_ids"], ["development-schema-v2", "development-order-v2"])
+            self.assertEqual(spec["procedure_contract"]["output_fields"],
+                             ["files", "total_file_bytes", "directory_count"])
+            self.assertTrue(spec["skill_admission"]["evaluation_only"])
+            rows, canaries = json.loads(transfer), json.loads(canary)
+            old = json.loads(Path(__file__).parents[3].joinpath(
+                "evals/generated_curriculum/zip_metadata_panel_v1.json").read_text())
+            old += json.loads(Path(__file__).parents[3].joinpath(
+                "evals/generated_curriculum/zip_metadata_canary_v1.json").read_text())
+            old_names = {m["name"] for row in old for m in row["members"]}
+            new_names = {m["name"] for row in rows + canaries for m in row["members"]}
+            self.assertFalse(old_names & new_names)
+            self.assertEqual(len({row["case_id"] for row in rows + canaries}), 9)
+            for row in rows + canaries:
+                archive = build_archive(folder / "v2.zip", members({"members": row["members"]}))
+                truth = reference_manifest(archive)
+                self.assertEqual(grade_manifest(truth, truth), 1)
+                if row["case_id"] in spec["development_case_ids"]:
+                    self.assertNotEqual(truth["files"], [m["name"] for m in row["members"]
+                                                            if not m["name"].endswith("/")])
+                    self.assertEqual(grade_manifest({**truth, "files": list(reversed(truth["files"]))}, truth), 0)
+                    self.assertEqual(grade_manifest({"sorted_paths": truth["files"],
+                                                     "total_file_bytes": truth["total_file_bytes"],
+                                                     "directory_count": truth["directory_count"]}, truth), 0)
+
     def test_native_canary_is_frozen_disjoint_and_evaluation_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

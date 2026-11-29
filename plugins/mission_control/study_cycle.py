@@ -14,6 +14,7 @@ from plugins.mission_control.learning_github_source import _check_cited_source
 from plugins.mission_control.learning_runner import ProcessEvaluator, load_evaluation_cases
 from plugins.mission_control.learning_study import study_media
 from plugins.mission_control.study_source_context import validate_source_context
+from plugins.mission_control.study_procedure_contract import check_procedure, validate_contract
 from plugins.mission_control.study_checkpoint import initial_result, read_checkpoint, study_lock, verify_evaluator_result
 from plugins.mission_control.study_execution import _archive, execute_study, record_study_proof
 
@@ -82,7 +83,8 @@ class StudyCycle:
                  plan_id: str, source_id: str, *, cases_file: Path, evaluator_path: Path,
                  system: dict[str, Any], max_attempts: int = 3, max_seconds: float = 600,
                  timeout: float = 30.0, teaching_material: dict[str, Any] | None = None,
-                 source_context: dict[str, Any] | None = None):
+                 source_context: dict[str, Any] | None = None,
+                 procedure_contract: dict[str, Any] | None = None):
         if llm is None:
             raise ValueError("host model access is unavailable on this surface")
         self.registry, self.lab, self.llm = registry, lab, llm
@@ -90,6 +92,7 @@ class StudyCycle:
         self.source_id, self.system = source_id, system
         self.teaching_material = teaching_material
         self.source_context = validate_source_context(source_context)
+        self.procedure_contract = validate_contract(procedure_contract)
         self.max_attempts = max_attempts
         cases, source, self.budget_usd = _validate_protocol(
             registry, lab, self.plan, source_id, cases_file, system, max_attempts, max_seconds)
@@ -115,6 +118,8 @@ class StudyCycle:
             request["teaching_material"] = teaching_material
         if self.source_context is not None:
             request["source_context"] = self.source_context
+        if self.procedure_contract is not None:
+            request["procedure_contract"] = self.procedure_contract
         self.request_path, self.request_hash = _archive(lab, request)
         self.cycle_id = registry.claim_study_cycle(plan_id, {
             "path": str(self.request_path), "sha256": self.request_hash,
@@ -255,6 +260,16 @@ class StudyCycle:
             if candidate.steps in seen:
                 return self._finish("no_change")
             seen.add(candidate.steps)
+            if self.procedure_contract is not None:
+                verdict = check_procedure(candidate.steps, self.procedure_contract)
+                if attempt.get("procedure_preflight", verdict) != verdict:
+                    raise ValueError("procedure preflight changed since its checkpoint")
+                attempt["procedure_preflight"] = verdict
+                self._progress("studying")
+                if not verdict["passed"]:
+                    feedback = {"previous_steps": list(candidate.steps),
+                                "procedure_preflight": verdict}
+                    continue
             if self._practice(candidate, attempt):
                 return self._transfer(candidate.candidate_id, generation)
             feedback = {"previous_steps": list(candidate.steps), "cases": [
@@ -276,4 +291,5 @@ def run_study_cycle(registry, lab, llm, args):
             max_attempts=args.max_attempts, max_seconds=args.max_seconds, timeout=args.timeout,
             teaching_material=getattr(args, "teaching_material", None),
             source_context=getattr(args, "source_context", None),
+            procedure_contract=getattr(args, "procedure_contract", None),
         ).run()
