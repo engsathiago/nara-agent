@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "gate": "rea-b2-owned-capture-recovery-v1",
+  "date": "2026-11-29",
+  "rea_version": "6.7.0",
+  "status": "passed_local_increment",
+  "binary_hash_unchanged": true,
+  "known_evidence_case": {
+    "worker_exit_code": 87,
+    "capture_attempts": 1,
+    "receipt_status": "confirmed",
+    "mission_status": "completed",
+    "event_count_after_first_resume": 9,
+    "event_count_after_second_resume": 9,
+    "artifact_recorded": true
+  },
+  "missing_evidence_case": {
+    "worker_exit_code": 88,
+    "capture_attempts": 1,
+    "receipt_status": "unknown",
+    "mission_status": "needs_input",
+    "recovery_status": "reconcile_required",
+    "event_count_after_first_resume": 6,
+    "event_count_after_second_resume": 6
+  },
+  "verification": {
+    "focused_tests_passed": 2,
+    "focused_tests_failed": 0,
+    "ruff_and_health": "passed"
+  },
+  "scope": "owned local binary fixture only"
+}
