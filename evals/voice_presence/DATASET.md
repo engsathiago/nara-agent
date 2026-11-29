@@ -1,0 +1,81 @@
+# Dados privados para “Ei, Nara”
+
+Esta bancada reúne gravações **reais** e produz `holdout.json` para
+`evals.voice_presence.benchmark`. Não ativa o microfone sozinha, não treina
+um modelo e não muda a configuração de wake word da Nara. Todos os comandos
+exigem `--root`; use uma pasta privada **fora do checkout Git**. Os arquivos
+de áudio ficam em modo `0600` e a pasta em `0700`.
+
+## Gravar de modo explícito
+
+Use IDs fictícios para pessoa e sessão. Cada chamada `record` abre o microfone
+somente pelo tempo pedido (de 1 a 600 s) e grava mono PCM16 a 16 kHz. Para a
+frase positiva, diga “Ei, Nara” uma vez por arquivo. Para negativos, grave
+fala, ruído, TV e uso comum **sem** a frase. Revise e rotule manualmente os
+clipes; o script não identifica se a frase foi dita.
+
+```sh
+source ./activate
+python -m evals.voice_presence.dataset record \
+  --root "$HOME/Nara-Wake-Privado" --label positive \
+  --speaker pessoa-a --session sala-dia-01 --split development \
+  --scenario "perto do microfone" --seconds 4
+
+python -m evals.voice_presence.dataset record \
+  --root "$HOME/Nara-Wake-Privado" --label negative \
+  --speaker pessoa-b --session sala-dia-02 --split holdout \
+  --scenario "TV e conversa" --seconds 600
+```
+
+O caminho de captura usa `sounddevice.rec(..., blocking=True, dtype='int16')`,
+documentado pela [API oficial do python-sounddevice](https://python-sounddevice.readthedocs.io/en/latest/api/convenience-functions.html#sounddevice.rec).
+Ele reaproveita o carregamento lazy de `tools.voice_mode`, que habilita o extra
+opcional `audio-io` pelo gerenciador de pacotes da Nara. Se esse carregamento
+não puder ser feito no ambiente atual, execute `nara pm install --extra audio-io`
+e repita o comando; não use `pip` direto no ambiente gerenciado.
+Se o dispositivo não aceitar 16 kHz ou não houver permissão de microfone,
+o comando falha sem adicionar clipe ao catálogo. Não execute `record` em
+segundo plano como serviço.
+
+Também é possível importar um WAV já gravado, sem conversão silenciosa:
+
+```sh
+python -m evals.voice_presence.dataset add \
+  --root "$HOME/Nara-Wake-Privado" --file /caminho/clip.wav \
+  --label positive --speaker pessoa-c --session cozinha-dia-03 \
+  --split holdout --source-kind imported_real \
+  --scenario "distante com ruído"
+```
+
+`imported_real` é uma declaração do operador, não uma prova automática da
+origem. Use `synthetic` para TTS; clipes sintéticos podem apoiar desenvolvimento,
+mas bloqueiam o holdout real. O catálogo rejeita PCM duplicado, silêncio quase
+total, formato incorreto, hash alterado e caminhos que saiam da pasta privada.
+
+## Separar desenvolvimento e prova
+
+Escolha `development` ou `holdout` **antes** de experimentar modelos. Nenhum
+`speaker_id` ou `session_id` pode aparecer nos dois conjuntos. Isso exige
+pessoas e sessões diferentes para uma afirmação de generalização; com uma só
+voz, o relatório mostrará que falta essa prova. Varie distância, microfone,
+ambiente, ruído, pronúncia e horários. Áudio com a frase acidentalmente presente
+em negativos invalida a medição e deve ser removido manualmente.
+
+```sh
+python -m evals.voice_presence.dataset audit --root "$HOME/Nara-Wake-Privado"
+python -m evals.voice_presence.dataset export-holdout --root "$HOME/Nara-Wake-Privado"
+python -m evals.voice_presence.benchmark "$HOME/Nara-Wake-Privado/holdout.json"
+```
+
+`audit` só marca `promotion_dataset_ready` após pelo menos 100 positivos reais,
+8 horas de negativos reais e isolamento sem problemas. Ainda falta instalar
+um **detector próprio** e passar o benchmark de pelo menos 95% de detecção e
+até um falso disparo; o benchmark lê somente o holdout exportado. O SHA-256 de
+PCM em cada clipe permite revalidar bytes antes de qualquer medição.
+
+O [README oficial do openWakeWord](https://github.com/dscripka/openWakeWord/blob/main/README.md#training-new-models)
+descreve geração sintética de positivos e coleta de negativos para treinar.
+Na documentação consultada em 29/11/2026, o projeto declara suporte principal
+ao inglês, então gerar um `.tflite` com a string “Ei, Nara” **não** demonstra
+desempenho PT-BR. Treino, licença de redistribuição, compatibilidade com o
+runtime atual e validação no Mac real permanecem gates separados.

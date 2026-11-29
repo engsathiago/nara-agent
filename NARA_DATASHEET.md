@@ -181,6 +181,12 @@ acústico “Ei, Nara” continua deliberadamente não promovido até receber o 
 seção 22 e passar o benchmark no hardware real. O relatório de bancada v2 contabiliza todos os
 disparos separados e a duração de áudio negativo efetivamente processada; a promoção requer
 100 amostras positivas, 8 horas negativas, detecção de pelo menos 95% e até 1 falso disparo.
+O coletor opt-in `evals/voice_presence/dataset.py` agora grava somente por
+comando explícito ou importa WAV real para um catálogo privado fora do checkout.
+Ele valida PCM16/16 kHz, integridade, duplicatas e separação por pessoa/sessão,
+rejeita áudio sintético no holdout e exporta o manifesto do benchmark. Nenhum
+microfone foi aberto neste gate; ainda faltam as gravações reais PT-BR, o modelo
+acústico treinado e sua medição. Instruções: `evals/voice_presence/DATASET.md`.
 
 O primeiro incremento executável da Fase 2 está `verified`. O provedor
 `nara_temporal` foi mantido como extensão instalável independente, respeitando o limite do runtime
