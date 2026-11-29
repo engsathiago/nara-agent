@@ -5,6 +5,10 @@ especialistas em cada caso. Usa um perfil `NARA_HOME` descartável por caso,
 consulta o catálogo Legião local e registra modelo, escolha de especialista,
 resposta, nota, tempo e uso por sessão pai e filhos. Os casos são pequenos e
 congelados; o resultado não promove automaticamente uma equipe ou modelo.
+As instruções do especialista entram no `context` da tarefa pelo mesmo
+`_bind_task` usado pelo dispatch nativo. O `goal` conserva apenas a tarefa.
+Execuções anteriores que prefixavam as instruções no `goal` não são diretamente
+comparáveis com esta preparação; o relatório identifica `specialist_binding`.
 
 Na raiz do repositório, com Ollama e os modelos instalados:
 

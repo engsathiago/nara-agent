@@ -1,0 +1,120 @@
+{
+  "explanation": "No consistent gain; native-context run had one 300s timeout and one quality tie at higher time/tokens.",
+  "frozen_cases": [
+    "offer_margin",
+    "replenishment"
+  ],
+  "frozen_grader": "evals.dynamic_team_live.run.grade",
+  "kind": "nara.dynamic_team_same_model_gate",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "phase5_promotion_ready": false,
+  "runs": [
+    {
+      "binding": "legacy_goal_prefix",
+      "case_timeout_seconds": 300,
+      "cases": [
+        {
+          "case_id": "offer_margin",
+          "direct_score": 0.6666666666666666,
+          "direct_seconds": 19.329,
+          "direct_tokens": 2256,
+          "evidence_sha256": {
+            "direct.json": "eb779cd82a7fe12f9247f38fbed35a1bb1d73eba0a224a3842df49dd565354ad",
+            "team.json": "190780907a126923ae58effde49e3d597912deb0ccb3563d058c60cad3b0a58c"
+          },
+          "team_score": 0.6666666666666666,
+          "team_seconds": 56.866,
+          "team_tokens": 7226,
+          "verified_team": true
+        },
+        {
+          "case_id": "replenishment",
+          "direct_score": 0.6666666666666666,
+          "direct_seconds": 20.049,
+          "direct_tokens": 1820,
+          "evidence_sha256": {
+            "direct.json": "ece767c414cf9f97662181919717f9011c371bcb3aeb2d20a91827bb569477ea",
+            "team.json": "5fd67d8b5e17bf485f1414e155fa8cb95143200c2f76e1be07f16267aa17387a"
+          },
+          "team_score": 1.0,
+          "team_seconds": 31.529,
+          "team_tokens": 3897,
+          "verified_team": true
+        }
+      ],
+      "model": "qwen3.5:4b",
+      "report_sha256": "5bb0fed51c0c39c85b05a33582c15f3edce724caeaffe896f7e22a8f1d756a11",
+      "run": "goal_prefix_a",
+      "status": "completed_with_evidence"
+    },
+    {
+      "binding": "legacy_goal_prefix",
+      "case_timeout_seconds": 300,
+      "cases": [
+        {
+          "case_id": "offer_margin",
+          "direct_score": 0.6666666666666666,
+          "direct_seconds": 14.77,
+          "direct_tokens": 1564,
+          "evidence_sha256": {
+            "direct.json": "e986902876e84b6dd6eb9ae76293e99993ebe08488783786e7cc10c04068491a",
+            "team.json": "f4a270182138865dfb91bc8f54ddb0ec9b58ae81ec0f62c94d75a9208d0f02e5"
+          },
+          "team_score": 0.0,
+          "team_seconds": 103.113,
+          "team_tokens": 7734,
+          "verified_team": true
+        },
+        {
+          "case_id": "replenishment",
+          "direct_score": 0.6666666666666666,
+          "direct_seconds": 17.131,
+          "direct_tokens": 1019,
+          "evidence_sha256": {
+            "direct.json": "f5d7d77db4cab35940ea430001e790fb089c26bb69970adff7fbbf061c6136e1",
+            "team.json": "565fe00eb33fb3e40ce0122d7be41597e7e6ad6be340e162b148c6c788cbbadf"
+          },
+          "team_score": 0.6666666666666666,
+          "team_seconds": 48.908,
+          "team_tokens": 4451,
+          "verified_team": true
+        }
+      ],
+      "model": "qwen3.5:4b",
+      "report_sha256": "78cd54aaa4fec27d32f10680ae26d9f42878bb2a89a2441051f09a8814089a52",
+      "run": "goal_prefix_b",
+      "status": "completed_with_evidence"
+    },
+    {
+      "binding": "native_bind_task_context",
+      "case_timeout_seconds": 300,
+      "cases": [
+        {
+          "case_id": "offer_margin",
+          "error_type": "CaseTimeout",
+          "timeout_seconds": 300,
+          "verified_team": false
+        },
+        {
+          "case_id": "replenishment",
+          "direct_score": 0.6666666666666666,
+          "direct_seconds": 24.274,
+          "direct_tokens": 1229,
+          "evidence_sha256": {
+            "direct.json": "74c1cc89a889f5c0139b521ceaecb27f474a9812b4206f9682793ca894670777",
+            "team.json": "52f7387d467e8f94183fe3d6c4d7493ec87ef1099e0dd43217aec7a21e77764b"
+          },
+          "team_score": 0.6666666666666666,
+          "team_seconds": 37.378,
+          "team_tokens": 4105,
+          "verified_team": true
+        }
+      ],
+      "model": "qwen3.5:4b",
+      "report_sha256": "0a2691d6100fc88193378bbfd6acd87b8692de4e24c5688f31ac0f51dbf40b4d",
+      "run": "native_context_a",
+      "status": "incomplete"
+    }
+  ],
+  "schema_version": 1
+}

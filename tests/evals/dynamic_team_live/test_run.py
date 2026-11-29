@@ -1,11 +1,12 @@
 """Real delegation and receipt invariants for the opt-in live harness."""
 
+import hashlib
 import json
 
 import pytest
 
 from evals.dynamic_team_live.cases import CASES
-from evals.dynamic_team_live.run import grade, local_endpoint, run_case
+from evals.dynamic_team_live.run import _specialist_tasks, grade, local_endpoint, run_case
 from tests.fakes.fake_llm_provider import FakeLLMServer, Text
 
 
@@ -19,6 +20,28 @@ def test_grade_requires_parseable_evidence_and_all_frozen_claims():
     assert grade(case, json.dumps(answer))["score"] == pytest.approx(2 / 3)
     with pytest.raises(ValueError):
         local_endpoint("https://remote.example/api")
+
+
+def test_live_harness_places_specialist_in_native_context_not_goal():
+    instructions = "ESPECIALISTA-CONGELADO"
+    digest = hashlib.sha256(instructions.encode()).hexdigest()
+
+    class Resolver:
+        def resolve(self, _task, *, category, **_kwargs):
+            assert category == CASES[0]["category"]
+            return {"selected": {"source": "legiao", "specialist_id": "precificacao",
+                                 "prompt_hash": digest}, "decision_id": "decision-1", "model": {}}
+
+        def load_selected(self, _source, _specialist_id):
+            return {"instructions": instructions, "prompt_hash": digest}
+
+    tasks, receipts = _specialist_tasks(CASES[0], Resolver())
+    assert len(tasks) == len(receipts) == 2
+    for task, receipt in zip(tasks, receipts):
+        assert instructions not in task["goal"]
+        assert instructions in task["context"]
+        assert "[End Nara specialist instructions]" in task["context"]
+        assert receipt["context_sha256"] == hashlib.sha256(task["context"].encode()).hexdigest()
 
 
 def test_real_parent_child_route_and_legiao_receipts(tmp_path):
@@ -45,6 +68,9 @@ def test_real_parent_child_route_and_legiao_receipts(tmp_path):
     assert result["verified_team"], result
     assert result["direct_score"] == result["team_score"] == 1
     assert {row["model"] for row in requests} == {"leader-model", "worker-model"}
+    worker_requests = [row for row in requests if row["model"] == "worker-model"]
+    assert any("ESPECIALISTA-precificacao" in json.dumps(row["messages"])
+               for row in worker_requests)
     team = json.loads((tmp_path / "evidence" / "team.json").read_text())
     assert len(team["children"]) == 2
     assert all(row["route"]["backend"] == "nara-measured" for row in team["children"])
