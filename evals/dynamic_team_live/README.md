@@ -1,0 +1,35 @@
+# Comparação real: Nara direta versus equipe
+
+Bancada opt-in que chama o `AIAgent` real e a rota `delegate_task` com dois
+especialistas em cada caso. Usa um perfil `NARA_HOME` descartável por caso,
+consulta o catálogo Legião local e registra modelo, escolha de especialista,
+resposta, nota, tempo e uso por sessão pai e filhos. Os casos são pequenos e
+congelados; o resultado não promove automaticamente uma equipe ou modelo.
+
+Na raiz do repositório, com Ollama e os modelos instalados:
+
+```sh
+scripts/nara-python -m evals.dynamic_team_live.run --live \
+  --legiao-root /caminho/para/Legiao-Local \
+  --output /caminho/para/diretorio-novo
+```
+
+Os padrões são `qwen3.5:4b` para a líder, `llama3.2:3b` para os filhos e
+`http://127.0.0.1:11434` para o Ollama. `--model`, `--worker-model`, `--endpoint`
+e `--case-timeout` permitem ajustes. O prazo externo por caso é 300 segundos
+(aceita 120 a 900). Uma execução que excede o prazo ou não produz recibo
+fica incompleta; os arquivos de stdout e stderr do worker permanecem no
+diretório de saída.
+
+`report.json` traz a comparação e cada caso guarda `direct.json`, `team.json`,
+`outcome.json` e um perfil isolado. `verified_team` confirma apenas que a rota
+real de delegação terminou, não que o especialista era apropriado nem que a
+equipe superou a execução direta. A nota independente verifica os números e
+um requisito textual por caso. Falhas de idioma, omissões e maior custo
+permanecem visíveis.
+
+Teste local da bancada:
+
+```sh
+scripts/run_tests.sh tests/evals/dynamic_team_live/test_run.py
+```

@@ -1,0 +1,121 @@
+{
+  "aggregate": {
+    "auto_promoted": false,
+    "interpretation": "Small opt-in ZIP sample; no statistical model ranking or learned-skill claim.",
+    "models": [
+      {
+        "cases": 3,
+        "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+        "mean_terminal_calls_on_scored_cases": 4.666666666666667,
+        "model": "qwen3.5:4b",
+        "native_success_rate_on_scored_cases": 0.0,
+        "native_successes": 0,
+        "scored": 3,
+        "unscored": 0
+      }
+    ]
+  },
+  "protocol_sha256": "0b674fd56ea115ecac82e18c7ab40746e408bf53070bc44ce4e0c8ab8f7d1c8e",
+  "results": [
+    {
+      "case_id": "flat",
+      "completion_mode": "normal",
+      "cost_status": "unknown",
+      "elapsed_seconds": 47.243,
+      "estimated_cost_usd": null,
+      "evidence_sha256": {
+        "agent-tool-trace.json": "9dbb8fdf3d3872e31078066b55383cccb349b5152f5b41ba8bf6830a0e1f3da3",
+        "agent.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "agent.stdout": "61f4abfb607e940e55e20e226187c6094085d78ed9ab633114a2043acd2c3e73",
+        "evaluation.json": "39429bdc8abd0b5eb735724d1cc97cdb8dc9809b3472b3f69863d78d05d687bb",
+        "profile/oracle-gateway.json": "dae7da78f45caa5dcac82bf7f396341ee9a7b8be571e46007d512cd5a061b89c",
+        "profile/oracle-gateway.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.stdout": "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+        "request.json": "a7659dd15b60c31ff78c854d1e56a070a18fc7ee0fd11dde52ab0c9ba30bb358",
+        "source.zip": "6f5f18efdbba1686b4aa49a5d352dfa9f3b2dae7f3cf033abd5c48df26da5e93",
+        "usage.json": "8a04698eb49a276c54224cdd95fec835152e8f4a488c791cc1ab49d1c8b6e68d",
+        "worker-result.json": "b3e5048dc28c968ec715be4c309857f7cc373591771d9618824c36b238c692f7",
+        "worker.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "worker.stdout": "75cee9c5890d1788ac0ca46844fe6602600d1cf2379ebf7e0f383ba18bdb056e"
+      },
+      "model": "qwen3.5:4b",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "native_score": 0.0,
+      "oracle_score": 0.0,
+      "process_exit_code": 0,
+      "repeat": 1,
+      "status": "scored",
+      "terminal_calls": 3,
+      "tool_calls": 3,
+      "total_tokens": 18043,
+      "turn_exit_reason": "text_response(finish_reason=stop)"
+    },
+    {
+      "case_id": "nested_unicode",
+      "completion_mode": "normal",
+      "cost_status": "unknown",
+      "elapsed_seconds": 51.403,
+      "estimated_cost_usd": null,
+      "evidence_sha256": {
+        "agent-tool-trace.json": "a3de2f5f8447fb1f86633bb5555657eb576ad06e3210665f1433ea21c820b4eb",
+        "agent.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "agent.stdout": "2261ee9475859377965f717afb99323b73d384e820089c8642bea2c44889ccbf",
+        "evaluation.json": "a8209ebf5a23581b30f8b883297582463895d98f229d201537109075b13b94d7",
+        "manifest.json": "2ddf2fd771d11616496a3f5a2e2bb9cee53a03b928143155de55e1012b17b69a",
+        "profile/oracle-gateway.json": "07090116a24e64e409130afc4cd49b090ede6925700a2115b4e7d8b392a5b2f9",
+        "profile/oracle-gateway.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.stdout": "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+        "request.json": "8a3a266e02b5a39c632e329d7ef344c6495240e9a7d9db2258e4266263dfeef2",
+        "source.zip": "4650e1456c587af66a65fb352c085570ed11c441dc215512a70445729dbbcad2",
+        "usage.json": "178c95c70bfbfefe451b46851af7afa655c4c5efd5d22e7a739a9115b30f7a91",
+        "worker-result.json": "b3e5048dc28c968ec715be4c309857f7cc373591771d9618824c36b238c692f7",
+        "worker.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "worker.stdout": "75cee9c5890d1788ac0ca46844fe6602600d1cf2379ebf7e0f383ba18bdb056e"
+      },
+      "model": "qwen3.5:4b",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "native_score": 0.0,
+      "oracle_score": 0.0,
+      "process_exit_code": 0,
+      "repeat": 1,
+      "status": "scored",
+      "terminal_calls": 5,
+      "tool_calls": 5,
+      "total_tokens": 28620,
+      "turn_exit_reason": "text_response(finish_reason=stop)"
+    },
+    {
+      "case_id": "multiple_directories",
+      "completion_mode": "turn_limit_scored_by_artifact",
+      "cost_status": "unknown",
+      "elapsed_seconds": 54.118,
+      "estimated_cost_usd": null,
+      "evidence_sha256": {
+        "agent-tool-trace.json": "744ee67b5c3ed61c4095db602c1edbb87af2e548313f4c7682767f55a9fccfc6",
+        "agent.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "agent.stdout": "6ff3f2dd92c63231157fd142580b94909fcd66c327474062849782a4a5074e0d",
+        "evaluation.json": "3c7be8120004d05c08652497273b9be01b3031e645f7fbbb5d88dec3c45c483d",
+        "profile/oracle-gateway.json": "a5d09ab8ac9de31aee0dd51925918b5991304a656dc67c6823a95b55d967fd40",
+        "profile/oracle-gateway.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "profile/oracle-gateway.stdout": "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+        "request.json": "cc1feb2e4dcf82770eb78ee66b590f2591215244218fa39446a00f76b05c2ed2",
+        "source.zip": "98cfcf4f1125d3124fc8c985a946e3eea2c05801aaee1d28fff8d311a5e8a387",
+        "usage.json": "a63182be72ab2f0331aa0c9fba0a0c374bd431557fb8955b93c4003a8704a438",
+        "worker-result.json": "b3e5048dc28c968ec715be4c309857f7cc373591771d9618824c36b238c692f7",
+        "worker.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "worker.stdout": "75cee9c5890d1788ac0ca46844fe6602600d1cf2379ebf7e0f383ba18bdb056e"
+      },
+      "model": "qwen3.5:4b",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "native_score": 0.0,
+      "oracle_score": 0.0,
+      "process_exit_code": 0,
+      "repeat": 1,
+      "status": "scored",
+      "terminal_calls": 6,
+      "tool_calls": 6,
+      "total_tokens": 28803,
+      "turn_exit_reason": "max_iterations_reached(6/6)"
+    }
+  ]
+}

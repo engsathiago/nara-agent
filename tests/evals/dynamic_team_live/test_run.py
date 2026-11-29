@@ -1,0 +1,53 @@
+"""Real delegation and receipt invariants for the opt-in live harness."""
+
+import json
+
+import pytest
+
+from evals.dynamic_team_live.cases import CASES
+from evals.dynamic_team_live.run import grade, local_endpoint, run_case
+from tests.fakes.fake_llm_provider import FakeLLMServer, Text
+
+
+def test_grade_requires_parseable_evidence_and_all_frozen_claims():
+    case = CASES[0]
+    answer = {"margin_pct": 36, "gross_profit_brl": 540,
+              "customer_message": "O preço de cada unidade é R$ 125."}
+    assert grade(case, json.dumps(answer))["score"] == 1
+    assert grade(case, "margem 36%, lucro 540, preço 125")["score"] == 0
+    answer["gross_profit_brl"] = 450
+    assert grade(case, json.dumps(answer))["score"] == pytest.approx(2 / 3)
+    with pytest.raises(ValueError):
+        local_endpoint("https://remote.example/api")
+
+
+def test_real_parent_child_route_and_legiao_receipts(tmp_path):
+    legiao = tmp_path / "legiao" / "data"
+    legiao.mkdir(parents=True)
+    agents = [{"id": "precificacao", "nome": "Precificação", "categoria": "precificação",
+               "resumo": "especialista preço margem venda custo", "pedido": "calcule preço margem",
+               "orquestrador": False, "encadeia": []},
+              {"id": "comunicacao", "nome": "Comunicação", "categoria": "comunicação",
+               "resumo": "frase cliente comunicação oferta", "pedido": "escreva frase cliente",
+               "orquestrador": False, "encadeia": []}]
+    commands = [{"name": row["id"], "description": row["resumo"],
+                 "instructions": "ESPECIALISTA-" + row["id"]} for row in agents]
+    (legiao / "agents.json").write_text(json.dumps({"agents": agents}), encoding="utf-8")
+    (legiao / "commands.json").write_text(json.dumps({"commands": commands}), encoding="utf-8")
+    answer = json.dumps({"margin_pct": 36, "gross_profit_brl": 540,
+                         "customer_message": "O preço é R$ 125 por unidade."})
+    with FakeLLMServer(default_text=answer, aux=lambda _request: Text(answer)) as server:
+        endpoint = server.base_url.removesuffix("/v1")
+        result = run_case(CASES[0], tmp_path / "evidence", model="leader-model",
+                          worker_model="worker-model", endpoint=endpoint,
+                          legiao_root=legiao.parent)
+        requests = server.main_requests() + server.aux_requests()
+    assert result["verified_team"], result
+    assert result["direct_score"] == result["team_score"] == 1
+    assert {row["model"] for row in requests} == {"leader-model", "worker-model"}
+    team = json.loads((tmp_path / "evidence" / "team.json").read_text())
+    assert len(team["children"]) == 2
+    assert all(row["route"]["backend"] == "nara-measured" for row in team["children"])
+    assert all(row["specialist"]["source"] == "legiao"
+               for row in team["specialist_decisions"])
+    assert team["usage"]["api_calls"] >= 3
