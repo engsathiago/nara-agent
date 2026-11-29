@@ -865,6 +865,15 @@ locais; mouse global, sites externos, LLM e recuperação do processo principal
 permanecem sem prova neste gate. Recibo:
 `research/NARA_COMPUTER_CONTROL_GATE_2026-11-29.md`.
 
+Um segundo gate macOS executou `computer_use` real numa janela AppKit de teste
+própria. A Nara encontrou a janela por PID/título, capturou o botão na árvore
+AX e acionou `click(element=1)`; o próprio aplicativo gravou o estado
+`clicked`, verificado fora do driver em duas execuções locais. O driver não
+verificou o efeito (`effect: unverifiable`); a prova vem do aplicativo. Este
+gate comprova o clique AX nesse alvo acessível, não clique por pixel,
+apps arbitrários ou controle sem permissões do macOS. Recibo:
+`evals/computer_use_ax_gate/README.md`.
+
 ### 7.16 Voz e palavra de ativação
 
 **Objetivo:** permitir conversa natural semelhante a um assistente sempre disponível.
