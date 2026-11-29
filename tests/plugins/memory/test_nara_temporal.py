@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from extensions.nara_temporal_memory.nara_temporal import (
@@ -29,6 +31,27 @@ def test_correction_supersedes_current_fact_but_keeps_history(tmp_path):
         "The deployment region is us-east-1", "The deployment region is sa-east-1",
     }
     assert store.get(old["memory_id"])["valid_to"] is not None
+
+
+def test_agent_can_propose_a_correction_to_shared_project_memory(tmp_path):
+    provider = NaraTemporalMemoryProvider()
+    provider.initialize("session:review", nara_home=tmp_path)
+    store = provider.store
+    original = store.add("The staging region is Ohio", layer="semantic", source_type="user",
+                         source_ref="document:1", scope="project:nara", status="active")
+    correction = json.loads(provider.handle_tool_call("nara_memory_correct", {
+        "memory_id": original["memory_id"], "content": "The staging region is Oregon",
+        "source_type": "operator", "source_ref": "document:2",
+    }))
+    assert "error" not in correction, correction
+    assert correction["scope"] == original["scope"]
+    assert correction["status"] == "candidate"
+    assert correction["supersedes_id"] == original["memory_id"]
+    assert store.get(original["memory_id"])["valid_to"] is None
+    store.promote(correction["memory_id"])
+    current = store.search("staging region", scope="project:nara")["items"]
+    assert [item["memory_id"] for item in current] == [correction["memory_id"]]
+    assert store.get(original["memory_id"])["content"] == "The staging region is Ohio"
 
 
 def test_only_one_correction_of_a_fact_can_become_current(tmp_path):
