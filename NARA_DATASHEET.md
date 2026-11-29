@@ -153,6 +153,12 @@ missão não terminal por sessão. O registro de ferramentas real persiste o goa
 sem evento duplicado. O gate cobre a chamada local da ferramenta; não cobre ainda um turno
 real em mensageiro nem a ação correspondente no Electron. Recibo:
 `research/NARA_MISSION_GATEWAY_RESUME_2026-11-29.md`.
+A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
+local autenticada, usando a mesma projeção do Mission Store. Cada ação exige
+versão esperada e ID idempotente; versões antigas recebem 409. Cancelar preserva
+receipts pendentes ou desconhecidos e exibe aviso de reconciliação. O teste
+vertical cobre API e estado persistido, não um clique visual nem uma tela
+nativa do Electron. Recibo: `research/NARA_OFFICE_ACTION_GATE_2026-11-29.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
 

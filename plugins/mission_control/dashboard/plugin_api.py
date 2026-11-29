@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
 from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.evolution import EvolutionLab
@@ -12,7 +13,11 @@ from plugins.mission_control.fleet import FleetCoordinator
 from plugins.mission_control.policy import PolicyEngine
 from plugins.mission_control.privacy import PrivacyControl
 from plugins.mission_control.reverse_lab import ReverseEngineeringLab
-from plugins.mission_control.store import MissionStore
+from plugins.mission_control.contracts import MissionStatus
+from plugins.mission_control.store import (
+    IdempotencyConflictError, MissionNotFoundError, MissionStore, MissionStoreError,
+    MissionVersionConflictError,
+)
 from plugins.mission_control.trading_lab import TradingLab
 
 
@@ -21,6 +26,7 @@ router = APIRouter()
 
 def _mission_row(mission) -> dict[str, Any]:
     leases = list(mission.leases.values())
+    receipt_counts = _counts(item.get("effect_status") for item in mission.receipts.values())
     return {
         "mission_id": mission.mission_id, "objective": mission.objective,
         "status": mission.status.value, "version": mission.version,
@@ -31,7 +37,8 @@ def _mission_row(mission) -> dict[str, Any]:
             "task_id": item.get("task_id"), "status": item.get("status"),
             "model": item.get("model"), "provider": item.get("provider"),
         } for item in leases],
-        "receipt_counts": _counts(item.get("effect_status") for item in mission.receipts.values()),
+        "receipt_counts": receipt_counts,
+        "unresolved_effect_count": receipt_counts.get("pending", 0) + receipt_counts.get("unknown", 0),
         "artifact_count": len(mission.artifacts),
         "verification_counts": _counts(item.get("status") for item in mission.verifications.values()),
         "diagnostics": list(mission.diagnostics.values()),
@@ -106,3 +113,38 @@ def get_mission(mission_id: str) -> dict[str, Any]:
         "mission": mission.to_dict(),
         "events": [event.to_dict() for event in store.events(mission_id)],
     }
+
+
+class MissionAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["resume", "cancel"]
+    expected_version: int = Field(ge=1)
+    request_id: str = Field(min_length=8, max_length=128)
+
+
+@router.post("/missions/{mission_id}/actions")
+def act_on_mission(mission_id: str, body: MissionAction) -> dict[str, Any]:
+    """Apply an explicit Office action to the canonical mission, fenced by version."""
+    store = MissionStore.open_default()
+    mission = store.get(mission_id)
+    if mission is None:
+        raise HTTPException(status_code=404, detail="mission not found")
+    if body.action == "resume" and mission.status is MissionStatus.NEEDS_INPUT:
+        raise HTTPException(status_code=409, detail="mission needs reconciliation before resume")
+    target = MissionStatus.RUNNING if body.action == "resume" else MissionStatus.CANCELLED
+    try:
+        changed = store.transition(
+            mission_id, target, actor_id="nara-office-user",
+            reason=f"nara-office:{body.action}",
+            idempotency_key=f"office:{body.request_id}",
+            expected_version=body.expected_version,
+        )
+    except MissionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="mission not found") from exc
+    except (MissionVersionConflictError, IdempotencyConflictError, MissionStoreError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    row = _mission_row(changed)
+    return {"mission": row, "event_count": len(store.events(mission_id)),
+            "effect_warning": ("Pending or unknown external effects still require reconciliation"
+                               if row["unresolved_effect_count"] else None)}
