@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 from plugins.mission_control.contracts import Mission, MissionStatus
+from plugins.mission_control.mission_surface import pre_llm_mission_context
 from plugins.mission_control.store import MissionStore, MissionStoreError
 
 
@@ -119,3 +120,44 @@ def test_runtime_registry_resume_binds_only_calling_session(tmp_path, monkeypatc
     assert [event.event_type for event in store.events("gateway-mission")] == [
         "mission.created", "mission.goal_bound", "mission.status_changed", "mission.status_changed",
     ]
+
+
+def test_continuation_context_uses_exact_existing_mission_without_changing_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id="my-mission-42", objective="Make a plan",
+                         completion_criteria=["plan exists"]))
+    message = "Continue a missão my-mission-42 que eu criei antes nesta conversa."
+    hint = pre_llm_mission_context(message, session_id="real-session")
+
+    assert hint is not None and "nara_mission_resume" in hint["context"]
+    assert "my-mission-42" in hint["context"]
+    assert [event.event_type for event in store.events("my-mission-42")] == ["mission.created"]
+    assert pre_llm_mission_context("Liste a missão my-mission-42", session_id="real-session") is None
+    assert pre_llm_mission_context("Continue a missão unknown-id", session_id="real-session") is None
+
+
+def test_portuguese_continuation_query_discovers_resume_tool(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from nara_cli.plugins import discover_plugins
+    from model_tools import handle_function_call
+
+    discover_plugins(force=True)
+    found = json.loads(handle_function_call(
+        "tool_search", {"queries": ["continuar missão pelo ID"]},
+        session_id="catalog-session", enabled_toolsets=["mission_control"]))
+    assert "nara_mission_resume" in found["results"][0]["matches"]
+
+
+def test_continuation_context_does_not_offer_foreign_or_terminal_mission(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id="foreign-42", objective="Make a plan",
+                         completion_criteria=["plan exists"]))
+    store.bind_goal("foreign-42", {"session_id": "other-session"})
+    store.create(Mission(mission_id="finished-42", objective="Make a plan",
+                         completion_criteria=["plan exists"]))
+    store.transition("finished-42", MissionStatus.CANCELLED)
+
+    assert pre_llm_mission_context("Retome a missão foreign-42", session_id="caller-session") is None
+    assert pre_llm_mission_context("Retome a missão finished-42", session_id="caller-session") is None

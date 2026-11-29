@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "gate": "api-chat-to-mission-resume",
+  "profile_scope": "isolated_local",
+  "cases": [
+    {
+      "mode": "scripted_local_model",
+      "status": "passed",
+      "gateway_chat_turns": 2,
+      "mission_event_count": 4,
+      "duplicate_goal_bound_events": 0,
+      "receipt_sha256": "474fe64aafac53ff442763f212f567dd063483c79447494f547405cd0f9e494e"
+    },
+    {
+      "mode": "qwen3.5:4b_explicit_tool_request",
+      "status": "passed",
+      "mission_event_count": 4,
+      "receipt_sha256": "c85699e98278d984836912ec843a74283150c47bb0617810b309bca0ba8dfde6"
+    },
+    {
+      "mode": "qwen3.5:4b_natural_before_plugin_context",
+      "status": "blocked",
+      "mission_event_count": 1,
+      "failure": "model queried fleet and memory tools, then claimed the mission was unavailable",
+      "receipt_sha256": "374d849fc1a0c7b143c506d365a5e9324d63fcc051d505b91484fbf928ab70f7"
+    },
+    {
+      "mode": "qwen3.5:4b_natural_after_plugin_context",
+      "status": "passed",
+      "gateway_chat_turns": 2,
+      "mission_event_count": 4,
+      "duplicate_goal_bound_events": 0,
+      "plugin_context_guided": true,
+      "unassisted_model_selection_proven": false,
+      "receipt_sha256": "0e16a9fe25fe9f71438713899c79e924f36125fdb09b73ef6729b47063835e12"
+    }
+  ],
+  "messaging_adapter_exercised": false,
+  "electron_client_exercised": false
+}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from nara_cli.goals import load_goal
@@ -13,8 +14,9 @@ from plugins.mission_control.store import MissionStore, MissionStoreError
 MISSION_RESUME_SCHEMA = {
     "name": "nara_mission_resume",
     "description": (
-        "Resume an existing Nara mission in this conversation. Use its mission_id; "
-        "the runtime supplies the current session identity."
+        "Mission Control status and continuation: resume or continue an existing mission by "
+        "mission_id. Retomar ou continuar missão existente pelo ID e consultar seu estado na "
+        "sessão atual. The runtime supplies the session identity."
     ),
     "parameters": {
         "type": "object",
@@ -23,6 +25,35 @@ MISSION_RESUME_SCHEMA = {
         "additionalProperties": False,
     },
 }
+
+
+_CONTINUATION_INTENT = re.compile(
+    r"\b(?:continue|continuar|continua|retome|retomar|retoma|prossiga|prosseguir|"
+    r"resume|resuming)\b", re.IGNORECASE)
+_MISSION_WORD = re.compile(r"\b(?:miss[aã]o|mission)\b", re.IGNORECASE)
+_ID_TOKEN = re.compile(r"(?<![\w.-])[\w][\w.:-]{2,127}(?![\w.-])")
+
+
+def pre_llm_mission_context(user_message: Any = "", session_id: str = "", **_: Any) -> dict[str, str] | None:
+    """Point a continuation request to the durable mission store only for an exact known ID."""
+    text = user_message if isinstance(user_message, str) else ""
+    if not session_id or not _CONTINUATION_INTENT.search(text) or not _MISSION_WORD.search(text):
+        return None
+    store = MissionStore.open_default()
+    for candidate in _ID_TOKEN.findall(text):
+        mission = store.get(candidate)
+        if mission is None or mission.status in TERMINAL_MISSION_STATUSES:
+            continue
+        bound = str(mission.goal_ref.get("session_id") or "")
+        if bound and bound != session_id:
+            continue
+        return {"context": (
+            f"[Nara Mission Control: existing mission_id={candidate}]\n"
+            "This mission is stored in Mission Control, independently of the memory provider. "
+            "To continue it in this session, call nara_mission_resume through tool_call "
+            f"with mission_id={candidate}. Read the tool result before describing its status."
+        )}
+    return None
 
 
 def resume_mission_tool(mission_id: str, *, session_id: str = "", **_: Any) -> dict[str, Any]:
