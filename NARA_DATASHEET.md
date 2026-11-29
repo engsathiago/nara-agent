@@ -849,6 +849,16 @@ Escopo planejado:
 
 O sistema observará novamente o alvo depois de ações com efeito para confirmar o resultado.
 
+Em 29/11/2026, um gate local acionou as ferramentas reais `terminal` e
+`browser_exec` por `model_tools.handle_function_call` em perfil temporário:
+o terminal calculou o hash de uma página própria, o browser submeteu um
+formulário em loopback e uma verificação HTTP separada confirmou exatamente
+um POST antes e depois de reiniciar a sessão do browser. Missão, recibos e
+artefato ficaram ligados no Event Log. Isso demonstra terminal e navegador
+locais; mouse global, sites externos, LLM e recuperação do processo principal
+permanecem sem prova neste gate. Recibo:
+`research/NARA_COMPUTER_CONTROL_GATE_2026-11-29.md`.
+
 ### 7.16 Voz e palavra de ativação
 
 **Objetivo:** permitir conversa natural semelhante a um assistente sempre disponível.

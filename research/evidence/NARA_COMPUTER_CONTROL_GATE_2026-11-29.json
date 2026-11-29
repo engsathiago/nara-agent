@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "fixture_sha256": "7d2128d7155a0ac0f68157f70023ae9feb5fdd49d1a4347e5ab25a490e4001e3",
+  "terminal_tool": "terminal",
+  "browser_tool": "browser_exec",
+  "independent_submissions": 1,
+  "browser_restart_verified": true,
+  "mission_status": "completed",
+  "event_count": 11,
+  "artifact_id": "sha256:cbbf69218d71dc6628308953d25ce75c1fcf53f8bc1d3b9a7044bede1c58ec82",
+  "date": "2026-11-29",
+  "scope": "owned loopback page and isolated local profile only",
+  "focused_tests_passed": 2,
+  "focused_tests_failed": 0,
+  "health_ruff": "passed",
+  "llm_used": false,
+  "external_accounts_used": false
+}
