@@ -1,0 +1,118 @@
+{
+  "kind": "nara.voice.synthetic_asr",
+  "model_snapshot": "536b0662742c02347bc0e980a01041f333bce120",
+  "positive_clips": 4,
+  "positive_matches": 1,
+  "negative_clips": 8,
+  "false_matches": 0,
+  "results": [
+    {
+      "voice": "Luciana",
+      "phrase": "Ei, Nara!",
+      "expected": true,
+      "transcript": "E, nada.",
+      "matched": false,
+      "audio_seconds": 0.985,
+      "asr_seconds": 1.0150553329149261
+    },
+    {
+      "voice": "Luciana",
+      "phrase": "Ei, Nara, que horas são?",
+      "expected": true,
+      "transcript": "Ei, Nara, que horas são?",
+      "matched": true,
+      "audio_seconds": 2.0415,
+      "asr_seconds": 0.9670021669007838
+    },
+    {
+      "voice": "Luciana",
+      "phrase": "Oi, Lara!",
+      "expected": false,
+      "transcript": "Oi, Lara.",
+      "matched": false,
+      "audio_seconds": 1.0083125,
+      "asr_seconds": 0.8612457090057433
+    },
+    {
+      "voice": "Luciana",
+      "phrase": "Ei, Mara!",
+      "expected": false,
+      "transcript": "Ei, Mara.",
+      "matched": false,
+      "audio_seconds": 0.985,
+      "asr_seconds": 0.849981667008251
+    },
+    {
+      "voice": "Luciana",
+      "phrase": "Nara, que horas são?",
+      "expected": false,
+      "transcript": "Nara, que horas são?",
+      "matched": false,
+      "audio_seconds": 1.5419375,
+      "asr_seconds": 0.8665042920038104
+    },
+    {
+      "voice": "Luciana",
+      "phrase": "A previsão é de chuva.",
+      "expected": false,
+      "transcript": "A previsão é de chuva.",
+      "matched": false,
+      "audio_seconds": 1.5683125,
+      "asr_seconds": 0.8934993330622092
+    },
+    {
+      "voice": "Eddy (Português (Brasil))",
+      "phrase": "Ei, Nara!",
+      "expected": true,
+      "transcript": "E... NERA!",
+      "matched": false,
+      "audio_seconds": 1.3105625,
+      "asr_seconds": 0.8564222500426695
+    },
+    {
+      "voice": "Eddy (Português (Brasil))",
+      "phrase": "Ei, Nara, que horas são?",
+      "expected": true,
+      "transcript": "E lá, purezo!",
+      "matched": false,
+      "audio_seconds": 2.2865625,
+      "asr_seconds": 0.8568172920495272
+    },
+    {
+      "voice": "Eddy (Português (Brasil))",
+      "phrase": "Oi, Lara!",
+      "expected": false,
+      "transcript": "Lá!",
+      "matched": false,
+      "audio_seconds": 1.3104375,
+      "asr_seconds": 0.8450768750626594
+    },
+    {
+      "voice": "Eddy (Português (Brasil))",
+      "phrase": "Ei, Mara!",
+      "expected": false,
+      "transcript": "e bora!",
+      "matched": false,
+      "audio_seconds": 1.3105625,
+      "asr_seconds": 0.857380541972816
+    },
+    {
+      "voice": "Eddy (Português (Brasil))",
+      "phrase": "Nara, que horas são?",
+      "expected": false,
+      "transcript": "Não, pureu, sonho!",
+      "matched": false,
+      "audio_seconds": 1.8064375,
+      "asr_seconds": 0.8739307079231367
+    },
+    {
+      "voice": "Eddy (Português (Brasil))",
+      "phrase": "A previsão é de chuva.",
+      "expected": false,
+      "transcript": "A previsão é de chuva.",
+      "matched": false,
+      "audio_seconds": 1.9185625,
+      "asr_seconds": 0.8780513749225065
+    }
+  ]
+}
