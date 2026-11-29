@@ -879,6 +879,12 @@ verificou o efeito (`effect: unverifiable`); a prova vem do aplicativo. Este
 gate comprova o clique AX nesse alvo acessível, não clique por pixel,
 apps arbitrários ou controle sem permissões do macOS. Recibo:
 `evals/computer_use_ax_gate/README.md`.
+A bancada opt-in de coordenadas permanece `blocked`: a janela própria foi
+listada, mas a captura retornou `0×0`; nenhum clique foi despachado. Uma
+captura anterior revelou diferença entre pontos AX e pixels locais Retina,
+sem prova de efeito após conversão. O gate exige captura válida e estado
+observado no próprio aplicativo antes de passar. Diagnóstico:
+`evals/computer_use_coordinate_gate/README.md`.
 
 ### 7.16 Voz e palavra de ativação
 
