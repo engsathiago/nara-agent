@@ -1020,6 +1020,13 @@ captura anterior revelou diferença entre pontos AX e pixels locais Retina,
 sem prova de efeito após conversão. O gate exige captura válida e estado
 observado no próprio aplicativo antes de passar. Diagnóstico:
 `evals/computer_use_coordinate_gate/README.md`.
+Uma nova bancada macOS usou `model_tools` → `computer_use` → `cua-driver`
+em janela AppKit própria. Calculou o centro do campo em pixels locais,
+clicou, digitou com leitura de volta confirmada e pressionou o botão AX.
+O arquivo gravado pela janela confirmou o efeito fora do driver; missão,
+dois recibos e verificação terminaram confirmados. A prova cobre apenas
+esse alvo controlado, sem seleção autônoma por LLM ou apps arbitrários.
+Recibo: `research/NARA_NATIVE_MOUSE_TEXT_GATE_2026-11-29.md`.
 
 ### 7.16 Voz e palavra de ativação
 

@@ -1,0 +1,44 @@
+{
+  "button_effect": "unverifiable",
+  "cleanup": {
+    "driver_session": "released",
+    "fixture_process": "terminated"
+  },
+  "driver_doctor": {
+    "accessibility": "pass",
+    "health_report_app_version": "0.23.2",
+    "nara_cli_version": "0.21.0",
+    "overall": "ok",
+    "screen_recording": "pass",
+    "version_mismatch": true
+  },
+  "event_count": 11,
+  "evidence_artifact_id": "sha256:1183bbce08a8b1fc4f4e1354d8b60292bcc20a1ee53cad414865ce0262267201",
+  "field_coordinate": [
+    400,
+    294
+  ],
+  "fixture_sha256": "b17aa60fb44e1b5d4e61048940213cd1b35cf4a22fb31c6b1b933ea3d7134ca5",
+  "gate": "owned_native_mouse_text_v1",
+  "initial_manual_probe": {
+    "ax_text_field_press": "failed -25206",
+    "corrected_pixel": "delivered unverified; subsequent text readback confirmed",
+    "first_pixel": "refused outside window"
+  },
+  "limits": [
+    "owned AppKit fixture only",
+    "no autonomous LLM target choice",
+    "no arbitrary app or cross-machine proof"
+  ],
+  "marker_sha256": "d334ae2951bd37f065b26a601f6b347bc9f8f301ffdb7ece6280e39fbbb3e577",
+  "mission_status": "completed",
+  "receipt_effects": {
+    "button-record": "confirmed",
+    "text-entry": "confirmed"
+  },
+  "source_commit": "b2603cab4b9322163772b2895701f24ad27eff98",
+  "status": "passed",
+  "text_effect": "confirmed",
+  "tool": "computer_use via model_tools",
+  "verification": "pass"
+}
