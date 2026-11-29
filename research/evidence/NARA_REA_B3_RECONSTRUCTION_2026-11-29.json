@@ -1,0 +1,136 @@
+{
+  "cases_sha256": "53e1b74fb167faf80d85f962853c7f132406bcb79b1453ea0f53eba11a32cad5",
+  "claim_scope": "reachable_cli_behavior_only",
+  "cli_observations": [
+    {
+      "arguments": [],
+      "id": "default",
+      "original": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "passed": true,
+      "reconstruction": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "working_directory": "root"
+    },
+    {
+      "arguments": [
+        "17"
+      ],
+      "id": "ignored_numeric_argument",
+      "original": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "passed": true,
+      "reconstruction": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "working_directory": "root"
+    },
+    {
+      "arguments": [
+        "--unexpected"
+      ],
+      "id": "ignored_flag",
+      "original": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "passed": true,
+      "reconstruction": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "working_directory": "root"
+    },
+    {
+      "arguments": [],
+      "id": "different_directory",
+      "original": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "passed": true,
+      "reconstruction": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "working_directory": "child"
+    },
+    {
+      "arguments": [],
+      "id": "different_environment",
+      "original": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "passed": true,
+      "reconstruction": {
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": "nara-fixture:38\n"
+      },
+      "working_directory": "root"
+    }
+  ],
+  "gate": "B3 reconstruction of owned fixture CLI behavior",
+  "original_sha256_after": "daf2283f28e4749b2d6dd5e2bd50de62e91ea7eee5f2a26b86dc337e72ee7bbd",
+  "provenance": {
+    "b2_evidence_id": "ev_f7b4a5f82f4d40044b7a02de8cb07e9cc7f81f2622e4ae7887e06af9355651c5",
+    "b2_evidence_sha256": "d4bf5e4d9fab040e8c8d08fe0b1adfe3f90e5d76e33527d21816d4961cd8af32",
+    "b2_result_sha256": "3ef4325b31e81f0da86d96b9db454a1c13325f731ecba14241107ed1aeba646d",
+    "original_sha256": "daf2283f28e4749b2d6dd5e2bd50de62e91ea7eee5f2a26b86dc337e72ee7bbd"
+  },
+  "reason": "frozen reachable CLI cases matched original and reconstruction",
+  "reconstruction_sha256": "b4565b9c035bf07bd8e59bd674d867a4de4a3a1ba7ed9f2c938157b4aaf23e88",
+  "reconstruction_sha256_after": "b4565b9c035bf07bd8e59bd674d867a4de4a3a1ba7ed9f2c938157b4aaf23e88",
+  "static_reference": "evals/reverse_engineering/README.md",
+  "static_reference_sha256": "49041d39d2cc5dcedd1bc335fbad0046f18db901ad428a0447020399f38addb3",
+  "static_transform_observations": [
+    {
+      "expected": -67,
+      "input": -10,
+      "observed": -67
+    },
+    {
+      "expected": 3,
+      "input": 0,
+      "observed": 3
+    },
+    {
+      "expected": 10,
+      "input": 1,
+      "observed": 10
+    },
+    {
+      "expected": 38,
+      "input": 5,
+      "observed": 38
+    },
+    {
+      "expected": 122,
+      "input": 17,
+      "observed": 122
+    }
+  ],
+  "status": "passed",
+  "unproved": [
+    "original transform for inputs other than its internal constant 5",
+    "general reverse engineering of other binaries",
+    "B2 interruption recovery and Android/firmware providers"
+  ]
+}

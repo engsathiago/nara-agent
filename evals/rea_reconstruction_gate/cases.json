@@ -1,0 +1,24 @@
+{
+  "schema": "nara-rea-b3-owned-fixture-v1",
+  "scope": "Reachable CLI behavior of the owned fixture; internal transform has only one reachable input",
+  "evidence": {
+    "static_reference": "evals/reverse_engineering/README.md",
+    "static_finding": "Ghidra via REA recovered the transform as input * 7 + 3",
+    "dynamic_reference": "REA B2 capture-evidence.json supplied to the gate",
+    "dynamic_finding": "The owned executable exits zero and prints nara-fixture:38 for its default invocation"
+  },
+  "cli_cases": [
+    {"id": "default", "arguments": [], "working_directory": "root", "environment": {}, "expected_stdout": "nara-fixture:38\n", "expected_exit_code": 0},
+    {"id": "ignored_numeric_argument", "arguments": ["17"], "working_directory": "root", "environment": {}, "expected_stdout": "nara-fixture:38\n", "expected_exit_code": 0},
+    {"id": "ignored_flag", "arguments": ["--unexpected"], "working_directory": "root", "environment": {}, "expected_stdout": "nara-fixture:38\n", "expected_exit_code": 0},
+    {"id": "different_directory", "arguments": [], "working_directory": "child", "environment": {}, "expected_stdout": "nara-fixture:38\n", "expected_exit_code": 0},
+    {"id": "different_environment", "arguments": [], "working_directory": "root", "environment": {"NARA_RECON_PROBE": "changed"}, "expected_stdout": "nara-fixture:38\n", "expected_exit_code": 0}
+  ],
+  "static_transform_cases": [
+    {"input": -10, "expected": -67},
+    {"input": 0, "expected": 3},
+    {"input": 1, "expected": 10},
+    {"input": 5, "expected": 38},
+    {"input": 17, "expected": 122}
+  ]
+}
