@@ -17,18 +17,26 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def prepare_fixed_panel(folder, generated):
-    """Freeze a human-authored transfer-only panel using the existing calibrated grader."""
+def prepare_fixed_panel(folder, generated, *, native_canary=False):
+    """Freeze human-authored transfer and optional disjoint native-skill canary cases."""
     panel = Path(__file__).with_name("zip_metadata_panel_v1.json")
     cases = folder / "zip_metadata_panel_v1.json"
     shutil.copyfile(panel, cases)
-    return {**{key: value for key, value in generated.items() if key != "curriculum"},
+    protocol = {**{key: value for key, value in generated.items() if key != "curriculum"},
             "domains": ["docs.python.org", "raw.githubusercontent.com"],
             "source_urls": ["https://raw.githubusercontent.com/python/cpython/v3.14.0/Doc/library/zipfile.rst",
                             "https://docs.python.org/3.14/library/zipfile.html",
                             "https://docs.python.org/3.6/library/zipfile.html"],
             "cases_file": str(cases), "development_case_ids": ["development"],
             "minimum_candidate_score": 1.0}
+    if native_canary:
+        canary = folder / "zip_metadata_canary_v1.json"
+        shutil.copyfile(Path(__file__).with_name("zip_metadata_canary_v1.json"), canary)
+        protocol["skill_admission"] = {
+            "cases_file": str(canary), "evaluator": generated["curriculum"]["canary_evaluator"],
+            "minimum_score": 1.0, "minimum_gain": 0.1, "evaluation_only": True}
+        protocol["max_seconds"] = 2400
+    return protocol
 
 
 def cli(repo, root, env, label, *args):
@@ -42,8 +50,8 @@ def cli(repo, root, env, label, *args):
     return json.loads(result.stdout)
 
 
-def work(repo, root, env):
-    deadline = time.monotonic() + 1500
+def work(repo, root, env, *, native_canary=False):
+    deadline = time.monotonic() + (2700 if native_canary else 1500)
     with (root / "work.stdout").open("w", encoding="utf-8") as stdout, (root / "work.stderr").open("w", encoding="utf-8") as stderr:
         child = subprocess.Popen([sys.executable, "-m", "nara_cli.main", "mission", "study-work"],
                                  cwd=repo, env=env, stdout=stdout, stderr=stderr)
@@ -74,6 +82,8 @@ def main():
                         help="Reasoning effort for curriculum generation only; other auxiliary tasks stay at none")
     parser.add_argument("--fixed-panel", action="store_true",
                         help="Use the pre-authored four-case transfer panel without native skill admission")
+    parser.add_argument("--fixed-panel-native-canary", action="store_true",
+                        help="Add separate pre-authored native canaries in a disposable profile; rollback any activation")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
     with urlopen("http://127.0.0.1:11434/api/tags", timeout=10) as response:
@@ -98,10 +108,11 @@ def main():
     env["NARA_HOME"] = str(root)
     prepared = cli(repo, root, env, "prepare", "study-oracle-prepare", "zip-manifest",
                    str(root / "protocol"), "--model", args.model)
-    if args.fixed_panel:
+    if args.fixed_panel or args.fixed_panel_native_canary:
         original = json.loads(Path(prepared["protocol_file"]).read_text(encoding="utf-8"))
         panel_protocol = root / "panel-protocol.json"
-        write_json(panel_protocol, prepare_fixed_panel(root, original))
+        write_json(panel_protocol, prepare_fixed_panel(root, original,
+                                                      native_canary=args.fixed_panel_native_canary))
         prepared["protocol_file"] = str(panel_protocol)
     gap = cli(repo, root, env, "gap", "gap-record", "archive.zip-manifest",
               "ZIP manifest learning not yet demonstrated",
@@ -114,7 +125,7 @@ def main():
                                      "study_config_sha256": hashlib.sha256((root / "config.yaml").read_bytes()).hexdigest(),
                                      "auxiliary_reasoning_effort": {"nara_source_selection": "none",
                                         "nara_curriculum": args.curriculum_reasoning, "nara_media_study": "none"}})
-    code = work(repo, root, env)
+    code = work(repo, root, env, native_canary=args.fixed_panel_native_canary)
     jobs = cli(repo, root, env, "jobs", "study-jobs")
     current = next(row for row in jobs if row["job_id"] == job["mission_id"])
     activated = bool(list((root / "skills").glob("nara-learned-*")))

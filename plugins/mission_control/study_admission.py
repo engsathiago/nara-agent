@@ -168,7 +168,7 @@ class StudyAdmission:
         return self._receipt()
 
     def run(self, transfer):
-        if self.state["status"] in {"failed", "reconciliation_required", "rolled_back"}:
+        if self.state["status"] in {"failed", "reconciliation_required", "rolled_back", "evaluated"}:
             return self._receipt()
         destination, content = self._prepare(transfer)
         if self.state["pending_call"]:
@@ -179,6 +179,10 @@ class StudyAdmission:
             self._observe(content)
             self._evaluate()
         if self.state["status"] == "failed":
+            return self._receipt()
+        if self.spec.get("evaluation_only"):
+            self.state["status"] = "evaluated"
+            self._save()
             return self._receipt()
         if self.state["status"] == "active":
             self._confirm(destination, content)

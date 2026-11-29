@@ -66,6 +66,25 @@ def test_study_activates_exact_native_skill_after_reserved_canary(admission_job,
     assert open_learning_lab().verified_evaluation(admission["candidate_id"])["passed"]
 
 
+def test_evaluation_only_canary_proves_transfer_without_publishing(admission_job, capsys):
+    home, parser, _, _, spec, path, ctx, _, _ = admission_job
+    spec["skill_admission"]["evaluation_only"] = True
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    job = enqueue(admission_job, capsys)
+    assert len(job["completion_criteria"]) == 1
+    code, result = command(ctx, parser, capsys, "study-work")
+    assert code == 0 and result["status"] == "completed", result
+    mission = MissionStore.open_default().get(job["mission_id"])
+    admission = mission.diagnostics["skill_admission"]
+    assert admission["status"] == "evaluated"
+    assert admission["evaluation"]["passed"] is True
+    assert len(admission["observations"]) == 2
+    assert not list((home / "skills").glob("nara-learned-*/SKILL.md"))
+    assert EvolutionLab.open_default().active_variant(admission["experiment_id"]) == admission["experiment_id"] + ":baseline"
+    assert open_learning_lab().load(admission["candidate_id"]).status == "candidate"
+    assert "skill-proof" not in mission.verifications
+
+
 def test_failed_canary_never_publishes_native_skill(admission_job, capsys):
     home, parser, registry, plan, spec, _, ctx, _, _ = admission_job
     canary = Path(spec["skill_admission"]["cases_file"])

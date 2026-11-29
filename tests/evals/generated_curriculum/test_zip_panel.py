@@ -9,6 +9,31 @@ from plugins.mission_control.study_oracle_zip import build_archive, members, ref
 
 
 class FixedPanelTests(unittest.TestCase):
+    def test_native_canary_is_frozen_disjoint_and_evaluation_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            generated = {"objective": "ZIP metadata", "curriculum": {"canary_evaluator": str(folder / "canary.py")}}
+            spec = prepare_fixed_panel(folder, generated, native_canary=True)
+            admission = spec["skill_admission"]
+            self.assertTrue(admission["evaluation_only"])
+            self.assertEqual(admission["minimum_score"], 1)
+            self.assertGreater(admission["minimum_gain"], 0)
+            self.assertEqual(admission["evaluator"], generated["curriculum"]["canary_evaluator"])
+            raw = Path(admission["cases_file"]).read_bytes()
+            self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                             "7fe94f275d6a717fd906fdf51c99f2e134e7b60b874ecdbc828d419eee8cce08")
+            transfer = json.loads(Path(spec["cases_file"]).read_text())
+            canaries = json.loads(raw)
+            self.assertEqual(len(canaries), 3)
+            self.assertFalse({c["case_id"] for c in transfer} & {c["case_id"] for c in canaries})
+            public = json.dumps({k: v for k, v in spec.items() if k not in {"cases_file", "skill_admission"}})
+            for case in canaries:
+                for member in case["members"]:
+                    self.assertNotIn(member["name"], public)
+                archive = build_archive(folder / "canary.zip", members({"members": case["members"]}))
+                self.assertEqual(len(reference_manifest(archive)["files"]),
+                                 sum(not m["name"].endswith("/") for m in case["members"]))
+
     def test_archive_truth_and_reserved_boundary(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

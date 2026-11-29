@@ -20,4 +20,8 @@ def freeze_admission(root, spec, occupied, freeze_inputs):
     gain = validate_minimum_score(spec.get("minimum_gain", 0.01))
     if minimum <= 0 or gain <= 0:
         raise ValueError("skill canary requires positive correctness and improvement floors")
-    return {"files": files, "case_ids": identities, "minimum_score": minimum, "minimum_gain": gain}
+    evaluation_only = spec.get("evaluation_only", False)
+    if not isinstance(evaluation_only, bool):
+        raise ValueError("skill canary evaluation_only must be boolean")
+    return {"files": files, "case_ids": identities, "minimum_score": minimum, "minimum_gain": gain,
+            "evaluation_only": evaluation_only}
