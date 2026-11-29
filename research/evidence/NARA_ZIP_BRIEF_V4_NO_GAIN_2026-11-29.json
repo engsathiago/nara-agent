@@ -1,0 +1,194 @@
+{
+  "paired_generator_comparison": [
+    {
+      "summary_sha256": "33e31bf032761ffdb33a79821b99cc1abe24ddb0c4704ecd7381be5d4b3231b1",
+      "brief_version": 3,
+      "performance": [
+        {
+          "benchmark_scope": "a7eec2bdd29f9fb0ee821cc7c305defcf16ff2e1c2583f842055e0354ba51a3d",
+          "call_failure_count": 0,
+          "category": "curriculum.zip-manifest",
+          "evidence_missions": [
+            "model-benchmark-3fefc58f1082418081de184f24fae1a0"
+          ],
+          "graded_count": 1,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 27376.0,
+          "mean_score": 1.0,
+          "model": "qwen3.5:4b",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 1,
+          "success_rate": 1.0
+        }
+      ],
+      "profile_directory_name": "nara-live-model-comparison-nnsp84v7"
+    },
+    {
+      "summary_sha256": "649cd92abd623e36c7d25291082a7e815cdca71c95e1375acced584855d0e972",
+      "brief_version": 4,
+      "performance": [
+        {
+          "benchmark_scope": "d50f1c0405e12eeccd916275a21572239bda6f7899461fddf04e6f86986edd3a",
+          "call_failure_count": 0,
+          "category": "curriculum.zip-manifest",
+          "evidence_missions": [
+            "model-benchmark-8162cbaf13664069b86b878f8f1e8247"
+          ],
+          "graded_count": 1,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 29637.0,
+          "mean_score": 1.0,
+          "model": "qwen3.5:4b",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 1,
+          "success_rate": 1.0
+        }
+      ],
+      "profile_directory_name": "nara-live-model-comparison-gctcrpm3"
+    }
+  ],
+  "full_cycles": [
+    {
+      "job_id": "study-job-77e161b3bf431d6328c936e0",
+      "summary_sha256": "871abb55b146d472079ce7b0e2c31fcd3c49d6db3972d4f0df0e657088bfc435",
+      "frozen_sha256": "60529e9941ad2cfb928f3cf1b987b394e57ad4cafff181b62380c7754f08002f",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "status": "failed",
+      "source_hashes": [
+        "835e47985e119638448f1fd3228b48cc7e6feef0c97931b738712465220dbe21"
+      ],
+      "result": {
+        "error_type": "ValueError",
+        "reason": "curriculum correction exhausted 3 generations: curriculum validator rejected the proposed teaching material or exercises",
+        "status": "failed"
+      },
+      "rejections": [
+        {
+          "attempt": 1,
+          "feedback": "ZIP topology repeats across development and reserved splits",
+          "receipt_sha256": "e2b19515625834d232825dcf34b30f5af8f78a06e951a7a60cdb7929bf8dd649"
+        },
+        {
+          "attempt": 2,
+          "feedback": "ZIP development case needs an explicit directory and nested regular member",
+          "receipt_sha256": "dbb3132d20d27280d7f32aec603aba5e81755c1b0fe0fedabf59e8ced148729b"
+        },
+        {
+          "attempt": 3,
+          "feedback": "ZIP development case needs an explicit directory and nested regular member",
+          "receipt_sha256": "1a280b4ae2228871f0caf0b89c2393d05557c714d640da5027ec7277e452b978"
+        }
+      ],
+      "skill_activated": false,
+      "profile_directory_name": "nara-live-zip-study-73fre5cz"
+    },
+    {
+      "job_id": "study-job-2131747cf5ebbeb831539663",
+      "summary_sha256": "cf6ebcef911d6af9501f4d37d11253ead6b95060123950c947591caa6329bd3e",
+      "frozen_sha256": "0efd53603d4ccd885e6e8ebf52504e25fc351861657448d1ea465b01bac0aa50",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "status": "failed",
+      "source_hashes": [
+        "5f740b7afc8edfb17425266ac6547c51ae12dd06789aef4789476cd06c4ce271"
+      ],
+      "result": {
+        "error_type": "ValueError",
+        "reason": "acquired sources lack required evidence: is_dir",
+        "status": "failed"
+      },
+      "rejections": [],
+      "skill_activated": false,
+      "profile_directory_name": "nara-live-zip-study-l2f83pxi"
+    },
+    {
+      "job_id": "study-job-080b7c414cc603045c135db9",
+      "summary_sha256": "e2a0f57d4e94c21d1ffc91cbc3b80b0e9f83c58600273b3cc6178847783b7b64",
+      "frozen_sha256": "8338530c7b5a55216c1c56b420670cc46a1ae9c7f595fe29a7bc463da855f05c",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "status": "failed",
+      "source_hashes": [],
+      "result": {
+        "error_type": "ValueError",
+        "reason": "research did not acquire a usable source",
+        "status": "failed"
+      },
+      "rejections": [],
+      "skill_activated": false,
+      "profile_directory_name": "nara-live-zip-study-xptuu4co"
+    },
+    {
+      "job_id": "study-job-97ef8f4e6aaba5501c1fe8ab",
+      "summary_sha256": "c89ee3c1562ea198684071a7af5abb20f4f6746c2a56ffeddec6408af6a8af6a",
+      "frozen_sha256": "e524e7da77253e15b6c3342171c49dca49a5862c219492aeabd346aa9f806982",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "status": "failed",
+      "source_hashes": [
+        "903d6c6a72e1971b0760a9fe32541ba963143ad7ec9bd97424a979ee078701d3"
+      ],
+      "result": {
+        "error_type": "ValueError",
+        "reason": "acquired sources lack required evidence: file_size, is_dir",
+        "status": "failed"
+      },
+      "rejections": [],
+      "skill_activated": false,
+      "profile_directory_name": "nara-live-zip-study-9uyli0fe"
+    },
+    {
+      "job_id": "study-job-1f4d8f27871f924a0e997dcd",
+      "summary_sha256": "acaf1fd1441b8bc9c5be00264c2d0106fafc8b8a1c9a966c7338c7ba63dd4fe8",
+      "frozen_sha256": "6520080343930d984bf5b66f165babc1dfaea912cd674e8504363b352230a303",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "status": "failed",
+      "source_hashes": [
+        "835e47985e119638448f1fd3228b48cc7e6feef0c97931b738712465220dbe21"
+      ],
+      "result": {
+        "error_type": "ValueError",
+        "reason": "curriculum correction exhausted 3 generations: curriculum validator rejected the proposed teaching material or exercises",
+        "status": "failed"
+      },
+      "rejections": [
+        {
+          "attempt": 1,
+          "feedback": "ZIP topology repeats across development and reserved splits",
+          "receipt_sha256": "016d361862d5c0224adb66963c4eccc9e8f60116a91a3586834e9dc81c0483c1",
+          "member_counts": {
+            "development": 3,
+            "transfer": 3,
+            "canary": 3
+          }
+        },
+        {
+          "attempt": 2,
+          "feedback": "ZIP topology repeats across development and reserved splits",
+          "receipt_sha256": "86009691b65b8260fc81ea4546826db1b8ccafb68408cd6da9b195a57ddf4752",
+          "member_counts": {
+            "development": 2,
+            "transfer": 2,
+            "canary": 2
+          }
+        },
+        {
+          "attempt": 3,
+          "feedback": "ZIP topology repeats across development and reserved splits",
+          "receipt_sha256": "3154a2f3560463a5d23db76182db9c7c01aaa00bcd98e48d3b6bdd84674616cb",
+          "member_counts": {
+            "development": 2,
+            "transfer": 2,
+            "canary": 2
+          }
+        }
+      ],
+      "skill_activated": false,
+      "profile_directory_name": "nara-live-zip-study-n0cfezdj"
+    }
+  ],
+  "focused_oracle_tests_passed": 22,
+  "patch_sha256": "d932ffd31d2d49a79d61ba7a019ae4b4db155793c92bd71348900bb3ccfe98ee",
+  "decision": "Discard candidate brief. No full-study admission or transfer gain."
+}

@@ -79,3 +79,23 @@ Na documentação consultada em 29/11/2026, o projeto declara suporte principal
 ao inglês, então gerar um `.tflite` com a string “Ei, Nara” **não** demonstra
 desempenho PT-BR. Treino, licença de redistribuição, compatibilidade com o
 runtime atual e validação no Mac real permanecem gates separados.
+
+## Ensaio sintético local de reconhecimento de fala
+
+O ensaio exige macOS com uma voz pt_BR instalada, ffmpeg no PATH, o pacote
+Python opcional faster-whisper e um snapshot CTranslate2 já disponível.
+Para instalar a dependência de ASR no ambiente da Nara, execute
+`nara pm install --extra stt-whisper`. Com os pré-requisitos em disco,
+rode sem microfone, conexão ou credenciais:
+
+```sh
+scripts/nara-python -m evals.voice_presence.synthetic_asr --model-dir /caminho/snapshot \
+  --voice Luciana --voice 'Eddy (Português (Brasil))'
+```
+
+O ensaio sintetiza duas falas positivas e quatro negativas por voz, inclui
+nomes parecidos e registra a transcrição, o tempo de processamento de cada
+arquivo e a correspondência das duas primeiras palavras com “Ei, Nara”.
+O áudio temporário é descartado. O resultado caracteriza o reconhecimento
+de fala de arquivos completos. A promoção do detector acústico contínuo
+depende do holdout real acima.

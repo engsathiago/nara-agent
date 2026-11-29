@@ -207,6 +207,11 @@ acústico “Ei, Nara” continua deliberadamente não promovido até receber o 
 seção 22 e passar o benchmark no hardware real. O relatório de bancada v2 contabiliza todos os
 disparos separados e a duração de áudio negativo efetivamente processada; a promoção requer
 100 amostras positivas, 8 horas negativas, detecção de pelo menos 95% e até 1 falso disparo.
+Um baseline offline de ASR com duas vozes sintéticas pt-BR e faster-whisper
+Small reconheceu 1/4 frases positivas e 0/8 controles negativos; as duas
+frases isoladas falharam. É diagnóstico de transcrição em arquivos, não
+benchmark do detector contínuo. Recibo:
+`research/NARA_SYNTHETIC_ASR_AND_ZIP_BRIEF_GATE_2026-11-29.md`.
 O coletor opt-in `evals/voice_presence/dataset.py` agora grava somente por
 comando explícito ou importa WAV real para um catálogo privado fora do checkout.
 Ele valida PCM16/16 kHz, integridade, duplicatas e separação por pessoa/sessão,
@@ -409,6 +414,11 @@ Duas fontes passaram a ser obtidas; a comparação de duas fontes excedeu o
 prazo. Com uma fonte oficial, o Ollama 4B gerou três currículos, todos
 rejeitados pelo validador ZIP congelado. Não houve holdout nem promoção.
 Evidência: `research/evidence/NARA_ZIP_EXTRACT_ROUTING_2026-11-29.json`.
+Um enunciado experimental posterior melhorou um requisito formal, mas repetiu
+a topologia dos grupos nos três currículos de um estudo completo. O comparador
+curto empatou 1/1 com a versão anterior e não previu a rejeição. O ajuste foi
+descartado, sem avaliar transferência ou promover skill. Recibo:
+`research/NARA_SYNTHETIC_ASR_AND_ZIP_BRIEF_GATE_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
