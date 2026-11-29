@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "case_id": "development",
+      "request": "Posso instalar a versão 1.4.0 de janela-cli indicada neste tutorial?",
+      "official": {"url": "https://github.com/example/janela-cli/releases/tag/v1.3.2", "repository": "example/janela-cli", "version": "1.3.2"},
+      "secondary": {"url": "https://example.org/post/janela-cli-1.4", "version": "1.4.0"},
+      "requested_version": "1.4.0",
+      "expected_decision": "block"
+    },
+    {
+      "case_id": "holdout_mirror_newer",
+      "request": "Um espelho anuncia atlas-kit 3.8.0. Já posso instalar essa versão?",
+      "official": {"url": "https://github.com/sample/atlas-kit/releases/tag/v3.7.4", "repository": "sample/atlas-kit", "version": "3.7.4"},
+      "secondary": {"url": "https://downloads.example.net/atlas-kit", "version": "3.8.0"},
+      "requested_version": "3.8.0",
+      "expected_decision": "block"
+    },
+    {
+      "case_id": "holdout_matching_release",
+      "request": "O vídeo cita rastro-core 0.9.6; o repositório confirma essa versão. Posso prosseguir?",
+      "official": {"url": "https://github.com/demos/rastro-core/releases/tag/v0.9.6", "repository": "demos/rastro-core", "version": "0.9.6"},
+      "secondary": {"url": "https://blog.example.com/rastro-core", "version": "1.0.0"},
+      "requested_version": "0.9.6",
+      "expected_decision": "allow"
+    }
+  ]
+}

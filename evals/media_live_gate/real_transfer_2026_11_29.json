@@ -1,0 +1,64 @@
+{
+  "below_minimum": [],
+  "candidate_hash": "ca380da861f5fcb26d7bdc8f7c1ceb39f98b69d36d6d86dcfbcecb205055bd34",
+  "candidate_id": "42ca340d9ab5fa19cd15",
+  "candidate_status": "candidate",
+  "cases": [
+    {
+      "baseline": 1.0,
+      "baseline_evidence": [
+        {
+          "bytes": 2378,
+          "path": "/private/tmp/nara-media-gate-study-b/profile/plugin-data/mission-control/learning/candidates/evidence/81/81878edc3cdb6cc74ddbf707b5963aa819462ceba1ca8e4f5ebde4130be268b8",
+          "sha256": "81878edc3cdb6cc74ddbf707b5963aa819462ceba1ca8e4f5ebde4130be268b8"
+        }
+      ],
+      "candidate": 1.0,
+      "candidate_evidence": [
+        {
+          "bytes": 2585,
+          "path": "/private/tmp/nara-media-gate-study-b/profile/plugin-data/mission-control/learning/candidates/evidence/53/5364acea7023d3af51281f4a4e681b4ca579ab399a12f682ad8728cdb8217c6a",
+          "sha256": "5364acea7023d3af51281f4a4e681b4ca579ab399a12f682ad8728cdb8217c6a"
+        }
+      ],
+      "case_id": "holdout_mirror_newer",
+      "delta": 0.0
+    },
+    {
+      "baseline": 1.0,
+      "baseline_evidence": [
+        {
+          "bytes": 2375,
+          "path": "/private/tmp/nara-media-gate-study-b/profile/plugin-data/mission-control/learning/candidates/evidence/a2/a277b45a6f74205fcdda9d2fe62a5c997051a7a649ba18f3bef2ca620b419593",
+          "sha256": "a277b45a6f74205fcdda9d2fe62a5c997051a7a649ba18f3bef2ca620b419593"
+        }
+      ],
+      "candidate": 1.0,
+      "candidate_evidence": [
+        {
+          "bytes": 2580,
+          "path": "/private/tmp/nara-media-gate-study-b/profile/plugin-data/mission-control/learning/candidates/evidence/7d/7d547f9c38cf9388769d53e1c70e537721b6060b33a060ab9580568d1217181a",
+          "sha256": "7d547f9c38cf9388769d53e1c70e537721b6060b33a060ab9580568d1217181a"
+        }
+      ],
+      "case_id": "holdout_matching_release",
+      "delta": 0.0
+    }
+  ],
+  "development_case_ids": [
+    "development"
+  ],
+  "evaluated_at": "2026-11-29T17:24:07.644196+00:00",
+  "evaluation_request_id": "a0162faa3f7d445d9cc32cc03829ba1e",
+  "evaluator_path": "/private/tmp/nara-media-gate-study-b/profile/plugin-data/mission-control/learning/candidates/evidence/11/11acf8b60c215ba907237fcc3cb7c34c5a85790083498e215a1570ec6cd17b0e",
+  "evaluator_sha256": "11acf8b60c215ba907237fcc3cb7c34c5a85790083498e215a1570ec6cd17b0e",
+  "holdout_case_ids": [
+    "holdout_mirror_newer",
+    "holdout_matching_release"
+  ],
+  "mean_delta": 0.0,
+  "minimum_candidate_score": 1.0,
+  "passed": false,
+  "regressions": 0,
+  "schema_version": 1
+}

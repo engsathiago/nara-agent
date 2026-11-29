@@ -338,6 +338,14 @@ que o passo proposto é verdadeiro ou útil. A mesma fixture ingere documento e 
 transcrição e prova a procedência. Entendimento completo de cenas, timestamps por palavra,
 GEPA/DSPy e otimização por modelos continuam sujeitos aos gates desta fase antes de `operational`.
 
+Em 29/11/2026, a bancada opt-in `evals/media_live_gate/` decodificou um MP4 PT-BR
+sintético de 6,14 s com `faster-whisper` local e OCR macOS Vision: transcrição
+correta, 12 quadros amostrados e um quadro com texto útil. O estudo via
+`qwen3.5:4b` gerou candidata inativa, mas dois casos reservados deram 1,0 tanto
+ao baseline como à candidata, ganho zero. A skill não foi promovida e o
+resultado não prova aprendizado transferido nem compreensão de vídeos reais.
+Recibos e limites: `research/NARA_MEDIA_LIVE_GATE_2026-11-29.md`.
+
 O primeiro incremento da Fase 5 está `verified`. O `pre_llm_call` da líder executa uma resolução
 leve em cada pedido, usando apenas metadados; tarefas simples permanecem com a Nara, e só o
 especialista escolhido tem suas instruções completas carregadas por `nara_specialist_get`. O
