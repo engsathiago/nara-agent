@@ -29,11 +29,11 @@ def bind_mission_goal(store: MissionStore, mission_id: str, session_id: str) -> 
         ),
         subgoals=list(mission.completion_criteria),
     )
-    save_goal(session_id, state)
     store.bind_goal(mission_id, {
         "session_id": session_id,
         "goal": state.goal,
         "criteria": list(mission.completion_criteria),
         "authority": "mission_control",
     })
+    save_goal(session_id, state)
     return state

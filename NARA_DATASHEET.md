@@ -147,6 +147,12 @@ pela CLI, leu-a por duas instâncias HTTP autenticadas do dashboard e confirmou 
 mesmos dois eventos após transição, sem duplicata; acesso sem token recebeu 401.
 Isso prova a projeção compartilhada CLI/API em perfil temporário, não o cliente
 Electron nem retomada pelo gateway. Recibo: `research/NARA_MISSION_SURFACE_GATE_2026-11-29.md`.
+A ferramenta pública `nara_mission_resume` agora vincula atomicamente uma missão à sessão
+fornecida pelo runtime; testes concorrentes mostram um único vínculo por missão e uma única
+missão não terminal por sessão. O registro de ferramentas real persiste o goal e retoma a missão
+sem evento duplicado. O gate cobre a chamada local da ferramenta; não cobre ainda um turno
+real em mensageiro nem a ação correspondente no Electron. Recibo:
+`research/NARA_MISSION_GATEWAY_RESUME_2026-11-29.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
 

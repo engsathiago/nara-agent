@@ -15,6 +15,7 @@ from plugins.mission_control.contracts import (
     Mission,
     MissionEvent,
     MissionStatus,
+    TERMINAL_MISSION_STATUSES,
     Receipt,
     Verification,
     VerificationStatus,
@@ -336,10 +337,41 @@ class MissionStore:
 
     def bind_goal(self, mission_id: str, goal_ref: dict[str, Any]) -> Mission:
         session_id = str(goal_ref.get("session_id") or "")
-        return self._append(
-            mission_id, "mission.goal_bound", goal_ref, actor_id="mission-leader",
-            idempotency_key=f"goal-bind:{session_id}",
-        )
+        if not session_id:
+            raise MissionStoreError("session_id is required to bind a mission goal")
+        # The claim and projection check must share one write transaction: two
+        # gateway turns may try to resume the same unbound mission concurrently.
+        with transaction(self._connect(), immediate=True) as conn:
+            current = self._projection(conn, mission_id)
+            if current is None:
+                raise MissionNotFoundError(mission_id)
+            bound_session = str(current.goal_ref.get("session_id") or "")
+            if bound_session and bound_session != session_id:
+                raise MissionStoreError("mission belongs to another session")
+            if bound_session == session_id:
+                return current
+            # A session may run only one nonterminal mission. This scan shares
+            # the write transaction with the claim, so another mission cannot
+            # bind the same session between the check and the event append.
+            rows = conn.execute(
+                "SELECT * FROM missions WHERE mission_id != ?", (mission_id,),
+            ).fetchall()
+            for row in rows:
+                other = _mission_from_row(row)
+                if (other.status not in TERMINAL_MISSION_STATUSES
+                        and str(other.goal_ref.get("session_id") or "") == session_id):
+                    raise MissionStoreError(
+                        f"session already belongs to active mission {other.mission_id}")
+            event = MissionEvent(
+                event_id=uuid.uuid4().hex, mission_id=mission_id,
+                sequence=self._last_sequence(conn, mission_id) + 1,
+                event_type="mission.goal_bound", actor_id="mission-leader",
+                payload=goal_ref, idempotency_key=f"goal-bind:{session_id}",
+            )
+            projected = reduce_event(current, event)
+            self._insert_event(conn, event)
+            self._write_projection(conn, projected, event.sequence)
+            return projected
 
     def request_schedule(
         self, mission_id: str, schedule_key: str, spec: dict[str, Any], *, idempotency_key: str,
