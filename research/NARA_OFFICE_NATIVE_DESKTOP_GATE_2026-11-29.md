@@ -14,4 +14,4 @@ A chave da consulta inclui conexão e perfil do gateway ativo. Trocar de perfil 
 
 ## Limite
 
-O teste Electron comprova navegação, leitura e ação pelo gateway local até a autoridade persistida. Ele não exercita um turno LLM/mensageiro, reconexão WebSocket ou cancelamento de um worker já em execução. A consulta de três segundos é o mecanismo atual de atualização da página; um worker já em execução pode continuar até o próximo checkpoint após cancelamento.
+O teste Electron desta etapa comprova navegação, leitura e ação pelo gateway local até a autoridade persistida. O gate posterior em `research/NARA_CLI_ELECTRON_GATEWAY_CONTINUITY_GATE_2026-11-29.md` também passou pelo chat HTTP do gateway e reinício desse processo, com modelo controlado. Ainda não há reconexão WebSocket ao vivo nem prova de cancelamento de um worker já em execução. A consulta de três segundos é o mecanismo atual de atualização da página; um worker já em execução pode continuar até o próximo checkpoint após cancelamento.

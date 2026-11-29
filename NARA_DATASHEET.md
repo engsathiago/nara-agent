@@ -170,8 +170,14 @@ A Nara Office agora também tem rota nativa no Electron com navegação lateral,
 consulta por conexão/perfil e ações versionadas na mesma API. Um teste Playwright
 abriu janela e gateway isolados, mostrou missão criada pela CLI, clicou em
 **Retomar** e confirmou pela CLI a missão `running` com os três eventos
-esperados. Ainda falta um único ensaio que atravesse CLI → Electron → turno
-LLM/mensageiro com a mesma sessão lógica, além de reconexão ao vivo. Recibo:
+esperados. O gate integrado agora atravessa CLI → Electron → chat HTTP real do
+gateway com modelo local controlado: `nara_mission_resume` vinculou a missão a
+uma única sessão, persistiu o goal e não criou missão ou evento extra após
+reiniciar o processo HTTP de teste e continuar o chat no mesmo ID. Isso
+comprova o caminho de execução e essa recuperação local; não demonstra a
+reconexão do daemon usado pela janela, nem escolha espontânea por um LLM,
+mensageiro externo nem atualização WebSocket ao vivo. Recibos:
+`research/NARA_CLI_ELECTRON_GATEWAY_CONTINUITY_GATE_2026-11-29.md` e
 `research/NARA_OFFICE_NATIVE_DESKTOP_GATE_2026-11-29.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.

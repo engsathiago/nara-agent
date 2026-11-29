@@ -1,14 +1,76 @@
-/** A CLI mission is the same durable mission the native Desktop page resumes. */
-import { execFileSync } from 'node:child_process'
+/** One durable mission and one logical session across CLI, Electron, and gateway HTTP. */
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
+import net from 'node:net'
 import path from 'node:path'
 
-import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
+import { buildAppEnv, type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
 import { expect, test } from './test'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..')
 const CLI_PYTHON = path.join(REPO_ROOT, 'scripts/nara-python')
+const API_KEY = 'nara-office-e2e-local-key'
 let fixture: MockBackendFixture | null = null
 const previousPython = process.env.NARA_DESKTOP_PYTHON
+let python = ''
+let gatewayPort = 0
+let gateway: ChildProcess | null = null
+let gatewayLog = ''
+
+async function freePort(): Promise<number> {
+  const server = net.createServer()
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+
+  if (!address || typeof address === 'string') {throw new Error('No loopback port')}
+  await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+
+  return address.port
+}
+
+async function api(pathname: string, method = 'GET', body?: unknown): Promise<Response> {
+  return fetch(`http://127.0.0.1:${gatewayPort}${pathname}`, {
+    method, headers: { Authorization: `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  })
+}
+
+async function startGateway(): Promise<void> {
+  const sandbox = fixture!.sandbox
+  gatewayLog = ''
+  gateway = spawn(python, ['-m', 'gateway.run'], {
+    cwd: REPO_ROOT,
+    env: { ...buildAppEnv(sandbox), PYTHONPATH: REPO_ROOT,
+      OPENAI_API_KEY: 'loopback-only', PYTHONUNBUFFERED: '1' },
+    stdio: ['ignore', 'pipe', 'pipe']
+  })
+  gateway.stdout?.on('data', chunk => {gatewayLog += String(chunk)})
+  gateway.stderr?.on('data', chunk => {gatewayLog += String(chunk)})
+  const deadline = Date.now() + 120_000
+
+  while (Date.now() < deadline && gateway.exitCode === null && gateway.signalCode === null) {
+    try {
+      const response = await api('/health')
+
+      if (response.ok) {return}
+    } catch { /* listener is still booting */ }
+
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
+
+  throw new Error(`Gateway did not start: ${gatewayLog.slice(-4_000)}`)
+}
+
+async function stopGateway(): Promise<void> {
+  const child = gateway
+  gateway = null
+
+  if (!child || child.exitCode !== null || child.signalCode !== null) {return}
+  const exited = new Promise<void>(resolve => child.once('exit', () => resolve()))
+  child.kill('SIGTERM')
+  await Promise.race([exited, new Promise<void>(resolve => setTimeout(resolve, 5_000))])
+
+  if (child.exitCode === null && child.signalCode === null) {child.kill('SIGKILL'); await exited}
+}
 
 function selectedPython(): string {
   return execFileSync(CLI_PYTHON, ['-c', `from pathlib import Path
@@ -26,19 +88,35 @@ function missionCli(...args: string[]): Record<string, unknown> {
   const output = execFileSync(CLI_PYTHON, ['nara', 'mission', ...args], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
-    env: { ...process.env, HOME: sandbox.root, NARA_HOME: sandbox.naraHome }
+    env: buildAppEnv(sandbox)
   })
 
   return JSON.parse(output) as Record<string, unknown>
 }
 
+function persistedGoal(sessionId: string): { goal: string; status: string } | null {
+  const sandbox = fixture!.sandbox
+
+  const output = execFileSync(CLI_PYTHON, ['-c',
+    'import sys; from nara_cli.goals import load_goal; goal = load_goal(sys.argv[1]); print(goal.to_json() if goal else "null")',
+    sessionId], {
+    cwd: REPO_ROOT, encoding: 'utf8',
+    env: buildAppEnv(sandbox)
+  })
+
+  return JSON.parse(output) as { goal: string; status: string } | null
+}
+
 test.beforeAll(async () => {
   // PM keeps its venv outside the checkout; point the source backend at that selected interpreter.
-  process.env.NARA_DESKTOP_PYTHON = selectedPython()
-  fixture = await setupMockBackend()
+  python = selectedPython()
+  process.env.NARA_DESKTOP_PYTHON = python
+  gatewayPort = await freePort()
+  fixture = await setupMockBackend({ extraConfig: `platforms:\n  api_server:\n    enabled: true\n    extra:\n      host: 127.0.0.1\n      port: ${gatewayPort}\n      key: ${API_KEY}\nplatform_toolsets:\n  api_server: [mission_control]\n` })
 })
 
 test.afterAll(async () => {
+  await stopGateway()
   await fixture?.cleanup()
   fixture = null
 
@@ -46,7 +124,8 @@ test.afterAll(async () => {
   else {process.env.NARA_DESKTOP_PYTHON = previousPython}
 })
 
-test('CLI-created mission resumes from the native Office page with one event', async () => {
+test('CLI mission continues through native Office and a durable gateway chat', async () => {
+  test.setTimeout(180_000)
   const { page } = fixture!
 
   await waitForAppReady(fixture!, 120_000)
@@ -65,4 +144,52 @@ test('CLI-created mission resumes from the native Office page with one event', a
   expect((persisted.events as Array<{ event_type: string }>).map(event => event.event_type)).toEqual([
     'mission.created', 'mission.status_changed', 'mission.status_changed'
   ])
+
+  await startGateway()
+  const createdResponse = await api('/api/sessions', 'POST', { id: 'api-office-proof', title: 'Mission continuation' })
+  expect(createdResponse.status).toBe(201)
+  const created = await createdResponse.json() as { session: { id: string } }
+  const sessionId = created.session.id
+  expect(sessionId).toBe('api-office-proof')
+
+  const firstResponse = await api(`/api/sessions/${sessionId}/chat`, 'POST', {
+    message: 'Continue a missão native-office-proof E2E_CALL(tool_call)[{"calls":[{"name":"nara_mission_resume","arguments":{"mission_id":"native-office-proof"}}]}]'
+  })
+
+  expect(firstResponse.status).toBe(200)
+  const first = await firstResponse.json() as { session_id: string; message: { content: string } }
+  expect(first.session_id).toBe(sessionId)
+  expect(first.message.content).toContain('E2E_CALL_RESULT:')
+  expect(first.message.content).toContain('"mission_id": "native-office-proof"')
+  expect(first.message.content).toContain('"session_id": "api-office-proof"')
+
+  const bound = missionCli('show', 'native-office-proof', '--events')
+  expect((bound.goal_ref as { session_id: string; goal: string }).session_id).toBe(sessionId)
+  expect((bound.goal_ref as { session_id: string; goal: string }).goal).toBe('Native mission proof')
+  expect(persistedGoal(sessionId)?.goal).toBe('Native mission proof')
+  expect((bound.events as Array<{ event_type: string }>).map(event => event.event_type)).toEqual([
+    'mission.created', 'mission.status_changed', 'mission.status_changed', 'mission.goal_bound'
+  ])
+
+  await stopGateway()
+  await startGateway()
+
+  const followResponse = await api(`/api/sessions/${sessionId}/chat`, 'POST', {
+    message: 'Continue a missão native-office-proof depois da reconexão.'
+  })
+
+  expect(followResponse.status).toBe(200)
+  const follow = await followResponse.json() as { session_id: string }
+  expect(follow.session_id).toBe(sessionId)
+  const recovered = missionCli('show', 'native-office-proof', '--events')
+  expect((recovered.goal_ref as { session_id: string }).session_id).toBe(sessionId)
+  expect((recovered.events as Array<unknown>).length).toBe(4)
+  expect(persistedGoal(sessionId)?.goal).toBe('Native mission proof')
+  const allMissions = missionCli('list') as unknown as Array<{ mission_id: string }>
+  expect(allMissions.map(mission => mission.mission_id)).toEqual(['native-office-proof'])
+  const transcriptResponse = await api(`/api/sessions/${sessionId}/messages`)
+  expect(transcriptResponse.status).toBe(200)
+  const transcript = await transcriptResponse.json() as { session_id: string; data: Array<{ role: string; content?: string }> }
+  expect(transcript.session_id).toBe(sessionId)
+  expect(transcript.data.some(message => message.role === 'tool' && message.content?.includes('native-office-proof'))).toBe(true)
 })
