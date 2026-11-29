@@ -43,6 +43,10 @@ class IdempotencyConflictError(MissionStoreError):
     pass
 
 
+class MissionVersionConflictError(MissionStoreError):
+    pass
+
+
 def default_store_path() -> Path:
     return plugin_data_dir(PLUGIN_DATA_NAME) / "missions.db"
 
@@ -272,11 +276,12 @@ class MissionStore:
         actor_id: str = "user",
         reason: str | None = None,
         idempotency_key: str | None = None,
+        expected_version: int | None = None,
     ) -> Mission:
         return self._append(
             mission_id, "mission.status_changed",
             {"status": MissionStatus(target).value, "reason": reason},
-            actor_id=actor_id, idempotency_key=idempotency_key,
+            actor_id=actor_id, idempotency_key=idempotency_key, expected_version=expected_version,
         )
 
     def request_task(
@@ -421,7 +426,7 @@ class MissionStore:
 
     def _append(
         self, mission_id: str, event_type: str, payload: dict[str, Any], *, actor_id: str,
-        idempotency_key: str | None,
+        idempotency_key: str | None, expected_version: int | None = None,
     ) -> Mission:
         with transaction(self._connect(), immediate=True) as conn:
             current = self._projection(conn, mission_id)
@@ -438,6 +443,9 @@ class MissionStore:
                 if projected is None:
                     raise MissionStoreError("idempotent event has no projection")
                 return projected
+            if expected_version is not None and current.version != expected_version:
+                raise MissionVersionConflictError(
+                    f"mission version changed: expected {expected_version}, current {current.version}")
             projected = reduce_event(current, event)
             self._insert_event(conn, event)
             self._write_projection(conn, projected, event.sequence)
