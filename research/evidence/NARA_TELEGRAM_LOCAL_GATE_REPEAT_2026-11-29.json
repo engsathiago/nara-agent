@@ -1,0 +1,41 @@
+{
+  "status": "passed",
+  "turns": [
+    {
+      "turn": 1,
+      "gateway_pid": 24135,
+      "bot_methods": [
+        "deleteWebhook",
+        "getMe",
+        "getUpdates",
+        "sendChatAction",
+        "sendMessage",
+        "setMyCommands"
+      ],
+      "model_requests": 4,
+      "session_id": "20261129_193806_2ee01d60",
+      "goal_created_at": 1795991888.80921
+    },
+    {
+      "turn": 2,
+      "gateway_pid": 24186,
+      "bot_methods": [
+        "deleteWebhook",
+        "getMe",
+        "getUpdates",
+        "sendMessage",
+        "setMyCommands"
+      ],
+      "model_requests": 3,
+      "session_id": "20261129_193806_2ee01d60",
+      "goal_created_at": 1795991888.80921
+    }
+  ],
+  "mission_id": "gateway-turn-mission",
+  "event_ids": [
+    "70e9bce250a84c64aa072f4f372d2874",
+    "2466e03761aa49ffaffd23bc008c9f29",
+    "81567efb0bde4e2592c971ea5eb1279b",
+    "5c827bbfaf69497ea845536c9e1ff610"
+  ]
+}

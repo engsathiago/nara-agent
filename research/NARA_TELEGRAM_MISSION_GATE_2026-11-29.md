@@ -1,0 +1,7 @@
+# Missão pelo adaptador Telegram local — 29/11/2026
+
+A bancada `evals/telegram_mission_gate/` cria uma missão pelo CLI e inicia dois processos distintos de `nara gateway run` com o mesmo perfil descartável. O adaptador Telegram de produção usa polling HTTP contra uma API de bot simulada em loopback, token fictício e modelo controlado. Cada mensagem privada alcança o modelo e `nara_mission_resume`, e o peer observa a resposta.
+
+Os PIDs foram 22665 e 22726. A sessão `20261129_193356_f6944ae4`, o horário de criação do goal e os quatro IDs de evento permaneceram iguais após o reinício; há um `mission.goal_bound`. A leitura independente do SQLite encontrou duas mensagens de usuário distintas e dois resultados de ferramenta da mesma missão, sessão e contagem de eventos. O runner oficial passou dois testes, inclusive a rejeição de recibo atribuído a outra sessão. A repetição independente no checkout principal, com o Python e o extra Telegram incluídos no pacote macOS, passou com PIDs 24135 e 24186 e outra sessão estável; os 16 checks oficiais passaram. Resultados compactos: `research/evidence/NARA_TELEGRAM_LOCAL_GATE_2026-11-29.json` e `research/evidence/NARA_TELEGRAM_LOCAL_GATE_REPEAT_2026-11-29.json`.
+
+O ensaio não usa a infraestrutura pública do Telegram, não prova redelivery de update repetido, não mede inferência por LLM real nem escolha espontânea da ferramenta. Conta e credenciais externas seguem um gate separado.
