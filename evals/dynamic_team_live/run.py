@@ -25,6 +25,7 @@ import uuid
 import nara_yaml as yaml
 
 from evals.dynamic_team_live.cases import CASES
+from evals.dynamic_team_live.receipts import export_receipt
 
 
 def local_endpoint(value: str) -> str:
@@ -278,6 +279,7 @@ def main() -> int:
     parser.add_argument("--worker-model", default="llama3.2:3b")
     parser.add_argument("--legiao-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--receipt-dir", type=Path, help="archive compact evidence outside the raw run")
     parser.add_argument("--case-timeout", type=int, default=300,
                         help="outer deadline per case in seconds (120-900)")
     parser.add_argument("--worker-case", choices=[case['id'] for case in CASES],
@@ -314,9 +316,12 @@ def main() -> int:
               "worker_input": "case_request_and_assigned_goal",
               "status": "completed_with_evidence"
               if all(row.get("verified_team") for row in rows) else "incomplete",
+              "model": args.model, "worker_model": args.worker_model,
               "models": digests, "cases": rows, "case_timeout_seconds": args.case_timeout,
               "interpretation": "A comparison only; no automatic phase promotion or model selection."}
     _json(output / "report.json", report)
+    if args.receipt_dir:
+        print(export_receipt(output, args.receipt_dir), file=sys.stderr)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["status"] == "completed_with_evidence" else 1
 

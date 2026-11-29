@@ -1,0 +1,61 @@
+{
+  "case_timeout_seconds": 300,
+  "cases": [
+    {
+      "case_id": "offer_margin",
+      "direct": {
+        "grade": null,
+        "sha256": "881f515e61102918aa3065a82bd96c66b19e6855bfba44d00a66382c53fe9f4a"
+      },
+      "error_type": "CaseTimeout",
+      "team": {
+        "grade": null
+      },
+      "timeout_seconds": 300,
+      "verified_team": false
+    },
+    {
+      "case_id": "replenishment",
+      "direct": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "coverage_days": true,
+            "recommendation": false,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "seconds": 51.206,
+        "sha256": "1acb3d1c10626f4123cd292272d7fedacca3d1fabd0510a7ae9d8513b9df5d9d",
+        "tokens": 1576
+      },
+      "team": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "coverage_days": true,
+            "recommendation": false,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "seconds": 107.356,
+        "sha256": "66ea26fc56ab3bd52c2b9fa0a64b9e6448041a19d76eb6a92f97c9aa8bf29e10",
+        "tokens": 4394
+      },
+      "verified_team": true
+    }
+  ],
+  "kind": "dynamic_team_live_receipt",
+  "models": {
+    "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+  },
+  "report_sha256": "da4d48aaad1689cab5f758dadd72e6b9532a62db32293e3ef825949731cd8bac",
+  "schema_version": 1,
+  "specialist_binding": "mission_control.specialist_dispatch._bind_task",
+  "status": "incomplete",
+  "worker_input": "case_request_and_assigned_goal"
+}

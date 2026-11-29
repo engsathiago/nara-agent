@@ -37,3 +37,18 @@ Teste local da bancada:
 ```sh
 scripts/run_tests.sh tests/evals/dynamic_team_live/test_run.py
 ```
+
+Use `--receipt-dir /caminho/permanente` para guardar um recibo compacto
+junto com cada execução, inclusive se houver timeout. Para arquivar uma
+execução existente, sem chamar os modelos:
+
+```sh
+scripts/nara-python -m evals.dynamic_team_live.receipts \
+  --output /caminho/da/execucao --receipt-dir /caminho/permanente
+```
+
+O nome do arquivo é o SHA-256 dos seus bytes. Ele preserva o hash do relatório
+original, os hashes das respostas, a configuração registrada e o resultado por
+critério de cada braço pontuado. Casos interrompidos preservam o motivo e a
+impressão digital das respostas parciais disponíveis, com nota nula. Os perfis,
+o texto das respostas e os logs permanecem no diretório da execução.

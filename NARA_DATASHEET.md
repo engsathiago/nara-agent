@@ -171,8 +171,10 @@ Um gate adicional atravessou o adaptador IRC de produção com dois ingressos
 turnos do agente e `nara_mission_resume`. A mesma missão, sessão, goal e quatro
 eventos duraram entre as conexões; um único `mission.goal_bound` foi gravado.
 Isso valida a superfície de mensagem local com modelo controlado, não uma conta
-IRC externa nem reinício do processo do sistema. Recibo:
-`research/NARA_IRC_MISSION_GATE_2026-11-29.md`.
+IRC externa. O gate seguinte matou e reiniciou dois processos distintos do gateway
+com o mesmo perfil descartável; ambas as mensagens retomaram a mesma missão, sem
+evento duplicado. Recibos: `research/NARA_IRC_MISSION_GATE_2026-11-29.md` e
+`research/NARA_IRC_PROCESS_RESTART_GATE_2026-11-29.md`.
 A Nara Office agora também tem rota nativa no Electron com navegação lateral,
 consulta por conexão/perfil e ações versionadas na mesma API. Um teste Playwright
 abriu janela e gateway isolados, mostrou missão criada pela CLI, clicou em
@@ -482,7 +484,8 @@ O contexto dos filhos da bancada agora inclui a solicitação original com os
 dados necessários à tarefa. No ensaio com `qwen3.5:4b`, margem excedeu
 300 s; em reposição, a equipe empatou em 2/3 com a execução direta, porém
 levou 107,4 s e 4.394 tokens contra 51,2 s e 1.576 tokens. O gate segue
-aberto, sem evidência de ganho medido. Recibo:
+aberto, sem evidência de ganho medido. Recibos compactos por hash preservam
+os critérios pontuados e deixam o timeout sem nota. Recibo:
 `research/NARA_TEAM_WORKER_FACTS_GATE_2026-11-29.md`.
 
 O gate local da Fase 6 está `verified`. O Fleet Registry registra ambiente, endpoint, capacidades e
