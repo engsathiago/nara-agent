@@ -86,7 +86,8 @@ class LegiaoCatalog:
     def search(self, task: str, *, limit: int = 5) -> list[SpecialistCandidate]:
         if not self.available():
             return []
-        query = _tokens(task)
+        # A role word describes the caller's request, not the specialist's domain.
+        query = _tokens(task) - {"especialista", "especialistas", "agente", "agentes", "assistente"}
         agents, commands = self._data()
         candidates = []
         for agent in agents:
@@ -96,11 +97,25 @@ class LegiaoCatalog:
             haystack = " ".join(str(agent.get(key) or "") for key in (
                 "nome", "categoria", "especialista", "resumo", "pedido"))
             terms = _tokens(haystack)
-            overlap = len(query & terms)
-            phrase_bonus = sum(token in haystack.casefold() for token in query) * 0.15
-            score = overlap / max(1, len(query)) + phrase_bonus
-            if score <= 0:
+            overlap = query & terms
+            # A single incidental word in a long summary is insufficient. In
+            # the real Legiao catalog, "conta" in a traffic campaign summary
+            # matched an inventory coverage calculation, and substring "dia"
+            # matched "midia". Exact terms plus an intent field avoid that.
+            intent_terms = _tokens(" ".join(str(agent.get(key) or "") for key in (
+                "nome", "categoria", "pedido")))
+            intent_overlap = overlap & intent_terms
+            if not overlap or (not intent_overlap and len(overlap) < 2):
                 continue
+            score = len(overlap) / max(1, len(query)) + (0.15 if intent_overlap else 0)
+            # The task can be long while a precise specialist title is short.
+            # Give an exact, distinctive title term its own denominator instead
+            # of diluting it by every number and instruction in the request.
+            title_terms = _tokens(str(agent.get("nome") or "")) - {
+                "especialista", "especialistas", "agente", "agentes", "assistente"}
+            title_overlap = overlap & title_terms
+            if any(len(term) >= 8 for term in title_overlap):
+                score = max(score, len(title_overlap) / max(1, len(title_terms)))
             instructions = str(command.get("instructions") or "")
             candidates.append(SpecialistCandidate(
                 specialist_id=str(agent["id"]), name=str(agent.get("nome") or agent["id"]),

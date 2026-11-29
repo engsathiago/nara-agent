@@ -52,3 +52,39 @@ qwen3.5:4b --repeats 1 --case-timeout 180 --output
 **Conclusão:** `qwen3.5:4b` nesta configuração não demonstrou capacidade
 confiável de concluir a tarefa ZIP. A bancada não classifica modelos em geral;
 outra amostra e outros modelos devem ser medidos antes de escolher uma rota.
+
+## Repetições e ajuste do resolver
+
+A primeira correção do resolver removeu combinações por substring e palavras
+incidentais. A repetição `/private/tmp/nara-team-live-20261129-b` não escolheu
+mais o especialista de tráfego para estoque, mas também não escolheu o
+especialista de precificação numa consulta longa. O segundo ajuste pontuou um
+termo distintivo exato no nome e manteve a margem entre candidatos.
+
+No catálogo real desta máquina, sem LLM, o pedido longo de margem agora escolhe
+`precificacao` (score 0,5), enquanto `negociacao` fica em 0,303846; estoque
+permanece com a líder, e um pedido de campanha escolhe `campanha_trafego`.
+
+A medição final `/private/tmp/nara-team-live-20261129-c` confirmou a seleção
+`precificacao` no caso de margem e abstenção no caso de estoque. Porém, a
+qualidade não melhorou de forma consistente:
+
+- Margem: direto 2/3, equipe 0/3; 16,898 s versus 154,3 s; 2.127 versus
+  9.391 tokens.
+- Reposição: direto 0/3, equipe 1/3; 17,125 s versus 31,854 s; 2.194 versus
+  4.079 tokens.
+
+O recibo resumido está em `research/evidence/NARA_DYNAMIC_TEAM_POST_ROUTING_2026-11-29.json`.
+Estes dois casos e uma execução por caso não provam benefício líquido nem
+justificam delegação automática para essa combinação de modelos/prompts.
+
+## Modelo local de 27B
+
+`qwen38-unc-64k:latest` foi medido na mesma bancada ZIP em
+`/private/tmp/nara-native-model-27b-20261129-a`. Seu runner ocupou cerca de
+21 GB e dividiu CPU/GPU neste Mac. Os três casos excederam os 110 segundos do
+oráculo interno antes de qualquer chamada ao terminal e ficaram **sem nota**.
+O limite externo de 240 segundos por caso não altera o prazo interno do oráculo.
+O recibo está em `research/evidence/NARA_NATIVE_MODEL_27B_2026-11-29.json`.
+Isso mede inviabilidade prática desta configuração e prazo neste hardware;
+não é uma nota zero de qualidade do modelo.

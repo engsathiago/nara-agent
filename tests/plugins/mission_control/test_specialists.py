@@ -116,3 +116,88 @@ def test_pre_llm_hook_stays_out_of_simple_leader_turns(monkeypatch):
 
     assert pre_llm_specialist_context(
         user_message="Responda somente: NARA_OK") is None
+
+
+def test_inventory_request_does_not_bind_unrelated_traffic_or_onboarding_prompt(tmp_path):
+    """A single summary word or substring must not turn marketing into stock expertise."""
+    catalog = _legiao(tmp_path)
+    agents = json.loads(catalog.agents_path.read_text())
+    commands = json.loads(catalog.commands_path.read_text())
+    agents["agents"].extend([
+        {"id": "campanha_trafego", "nome": "Campanha de Tráfego Completa",
+         "categoria": "Orquestradores", "especialista": "Especialista de mídia",
+         "resumo": "Audita a conta, diagnostica métricas e prepara campanha de mídia.",
+         "pedido": "quero subir uma campanha de tráfego"},
+        {"id": "onboarding_cliente", "nome": "Onboarding de Cliente",
+         "categoria": "Retenção", "resumo": "Desenha os primeiros 30 dias do cliente.",
+         "pedido": "cliente novo cancela cedo"},
+    ])
+    commands["commands"].extend([
+        {"name": "campanha_trafego", "instructions": "WRONG-TRAFFIC-PROMPT"},
+        {"name": "onboarding_cliente", "instructions": "WRONG-ONBOARDING-PROMPT"},
+    ])
+    catalog.agents_path.write_text(json.dumps(agents))
+    catalog.commands_path.write_text(json.dumps(commands))
+    resolver = SpecialistResolver(
+        legiao=catalog, skills=SkillCatalog(tmp_path / "skills"),
+        competence=CompetenceRegistry(tmp_path / "competence.db"), models=_models())
+
+    decision = resolver.resolve(
+        "Especialista de dados: calcule os dias de cobertura de 28 unidades com saída de 7 por dia. Mostre a conta.")
+
+    assert decision["decision"] == "leader"
+    assert decision["selected"] is None
+    assert {item["specialist_id"] for item in decision["candidates"]}.isdisjoint(
+        {"campanha_trafego", "onboarding_cliente"})
+
+
+def test_explicit_campaign_intent_still_selects_traffic_specialist(tmp_path):
+    catalog = _legiao(tmp_path)
+    agents = json.loads(catalog.agents_path.read_text())
+    commands = json.loads(catalog.commands_path.read_text())
+    agents["agents"].append({
+        "id": "campanha_trafego", "nome": "Campanha de Tráfego Completa",
+        "categoria": "Marketing", "resumo": "Cria criativos e mede a campanha.",
+        "pedido": "quero subir uma campanha de tráfego"})
+    commands["commands"].append({"name": "campanha_trafego",
+                                   "instructions": "TRAFFIC-PROMPT"})
+    catalog.agents_path.write_text(json.dumps(agents))
+    catalog.commands_path.write_text(json.dumps(commands))
+    resolver = SpecialistResolver(
+        legiao=catalog, skills=SkillCatalog(tmp_path / "skills"),
+        competence=CompetenceRegistry(tmp_path / "competence.db"), models=_models())
+
+    decision = resolver.resolve("Criar campanha de tráfego completa com criativos e métricas")
+
+    assert decision["decision"] == "specialist"
+    assert decision["selected"]["specialist_id"] == "campanha_trafego"
+
+
+def test_long_margin_request_selects_exact_precification_title(tmp_path):
+    catalog = _legiao(tmp_path)
+    agents = json.loads(catalog.agents_path.read_text())
+    agents["agents"][1].update({
+        "nome": "Engenheiro de Precificação", "categoria": "Ofertas & Monetização",
+        "resumo": "Define preço por valor percebido e ancoragem, não por custo.",
+        "pedido": "acho que cobro barato demais, como precifico?"})
+    agents["agents"].append({
+        "id": "negociacao", "nome": "Negociador de Preço e Reunião",
+        "categoria": "Vendas & Fechamento",
+        "resumo": "Conduz a negociação final protegendo a margem, sem dar desconto.",
+        "pedido": "fecho a venda mas dou desconto e perco margem"})
+    catalog.agents_path.write_text(json.dumps(agents))
+    commands = json.loads(catalog.commands_path.read_text())
+    commands["commands"].append({"name": "negociacao", "instructions": "NEGOTIATION-PROMPT"})
+    catalog.commands_path.write_text(json.dumps(commands))
+    resolver = SpecialistResolver(
+        legiao=catalog, skills=SkillCatalog(tmp_path / "skills"),
+        competence=CompetenceRegistry(tmp_path / "competence.db"), models=_models())
+
+    decision = resolver.resolve(
+        "Especialista de precificação: calcule a margem bruta percentual sobre a venda "
+        "e o lucro bruto total para 12 unidades. Mostre as contas.")
+
+    assert decision["decision"] == "specialist"
+    assert decision["selected"]["specialist_id"] == "precificacao"
+    scores = {row["specialist_id"]: row["score"] for row in decision["candidates"]}
+    assert scores["precificacao"] - scores["negociacao"] >= 0.15

@@ -1,0 +1,41 @@
+{
+  "case_timeout_seconds": 300,
+  "cases": [
+    {
+      "case_id": "offer_margin",
+      "direct_score": 0.6666666666666666,
+      "direct_seconds": 16.898,
+      "direct_tokens": 2127,
+      "evidence_sha256": {
+        "direct.json": "72e65a1acd6fb9cf7c1171730535814df709eda795ab19ec893dd7f45c44b135",
+        "team.json": "7e97a815ea7005244cf37bb7b92de48197f4a6786c9ca0133aa5a0d5a3034fb0"
+      },
+      "team_score": 0.0,
+      "team_seconds": 154.3,
+      "team_tokens": 9391,
+      "verified_team": true
+    },
+    {
+      "case_id": "replenishment",
+      "direct_score": 0.0,
+      "direct_seconds": 17.125,
+      "direct_tokens": 2194,
+      "evidence_sha256": {
+        "direct.json": "7f7234cef4b29af70ebc59e71c2ea28243a7d6259540997a15e7bb0f87c241c9",
+        "team.json": "09ce9762e60cb1222ed8bf05869a199a34cd543aedec156985e35f80ded020b6"
+      },
+      "team_score": 0.3333333333333333,
+      "team_seconds": 31.854,
+      "team_tokens": 4079,
+      "verified_team": true
+    }
+  ],
+  "interpretation": "A comparison only; no automatic phase promotion or model selection.",
+  "kind": "dynamic_team_live",
+  "models": {
+    "llama3.2:3b": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+    "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+  },
+  "schema_version": 1,
+  "status": "completed_with_evidence"
+}
