@@ -174,10 +174,14 @@ esperados. O gate integrado agora atravessa CLI → Electron → chat HTTP real 
 gateway com modelo local controlado: `nara_mission_resume` vinculou a missão a
 uma única sessão, persistiu o goal e não criou missão ou evento extra após
 reiniciar o processo HTTP de teste e continuar o chat no mesmo ID. Isso
-comprova o caminho de execução e essa recuperação local; não demonstra a
-reconexão do daemon usado pela janela, nem escolha espontânea por um LLM,
-mensageiro externo nem atualização WebSocket ao vivo. Recibos:
-`research/NARA_CLI_ELECTRON_GATEWAY_CONTINUITY_GATE_2026-11-29.md` e
+comprova o caminho de execução e essa recuperação local; por si só, não
+mede a reconexão do daemon usado pela janela. Um gate separado matou esse
+daemon local e observou outro PID com a mesma janela aberta. A Office releu
+a missão alterada de `running` para `waiting`, sem duplicar sessão, goal,
+missão ou evento. A queda ocorreu entre turnos concluídos; frames WebSocket
+em voo, mensageiro externo e escolha espontânea pelo LLM seguem sem prova.
+Recibos: `research/NARA_CLI_ELECTRON_GATEWAY_CONTINUITY_GATE_2026-11-29.md`,
+`research/NARA_OFFICE_BACKEND_RECONNECT_GATE_2026-11-29.md` e
 `research/NARA_OFFICE_NATIVE_DESKTOP_GATE_2026-11-29.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
