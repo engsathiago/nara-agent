@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "status": "mechanism_passed",
+  "source": "synthetic_fixture",
+  "clock": "virtual_replay_utc",
+  "protocol_sha256": "dc452ced1404562bd0d1fb081aed5c0434918e8d480274223c61d0d30ea7f1ae",
+  "feed_sha256": "273aeae3ffc53d180e762dfaf50e249b651a4bc1ed6390f9cd667dc75dbe4107",
+  "tick_count": 4,
+  "in_session_tick_count": 2,
+  "decisions": [
+    "outside_session",
+    "risk_blocked",
+    "paper_filled",
+    "outside_session"
+  ],
+  "replay_decision": "no_signal",
+  "order_count_before_replay": 1,
+  "order_count_after_replay": 1,
+  "ledger": {
+    "cash": 919.87996,
+    "order_count": 1,
+    "quantity": 1.0
+  },
+  "future_period_proven": false,
+  "real_broker_adapter_used": false,
+  "real_order_sent": false,
+  "date": "2026-11-29",
+  "gate": "paper_prospective_mechanism_v1",
+  "worker_visible_dataset_rows": 0
+}
