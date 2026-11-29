@@ -166,6 +166,13 @@ natural falhou; uma descrição bilíngue e contexto seletivo do plugin corrigir
 essa frase no ensaio seguinte. Isso demonstra roteamento guiado pelo plugin em
 perfil local, não seleção sem auxílio, mensageiros externos ou Electron.
 Recibo: `research/NARA_GATEWAY_TURN_CONTINUITY_2026-11-29.md`.
+Um gate adicional atravessou o adaptador IRC de produção com dois ingressos
+`PRIVMSG` por TCP loopback, duas instâncias reconstruídas do GatewayRunner,
+turnos do agente e `nara_mission_resume`. A mesma missão, sessão, goal e quatro
+eventos duraram entre as conexões; um único `mission.goal_bound` foi gravado.
+Isso valida a superfície de mensagem local com modelo controlado, não uma conta
+IRC externa nem reinício do processo do sistema. Recibo:
+`research/NARA_IRC_MISSION_GATE_2026-11-29.md`.
 A Nara Office agora também tem rota nativa no Electron com navegação lateral,
 consulta por conexão/perfil e ações versionadas na mesma API. Um teste Playwright
 abriu janela e gateway isolados, mostrou missão criada pela CLI, clicou em
@@ -243,6 +250,13 @@ candidata ficou inativa. A avaliação agora permite declarar nota mínima por
 caso (`--minimum-candidate-score`), conferida novamente na promoção. O ganho
 parcial não atende ao critério de acerto completo desse ensaio; ver
 `research/NARA_MODEL_STUDY_SPANS_2026-11-26.md`.
+
+Um cliente Codex CLI real conectou-se por MCP autenticado em loopback ao
+Nara Memory Gateway isolado. `memory_search`, `memory_get` e `memory_receipt`
+retornaram o mesmo fato e recibo reabertos no armazenamento canônico. Isso
+prova esta integração local com Codex; outros clientes e ambientes remotos
+ainda exigem seus próprios gates. Recibo:
+`research/NARA_CODEX_MEMORY_CLIENT_GATE_2026-11-29.md`.
 
 A recuperação atual também reúne conteúdos exatamente idênticos dentro da mesma camada e escopo,
 mantendo os IDs das fontes originais no recibo. Após uma correção explícita, cópias idênticas do
