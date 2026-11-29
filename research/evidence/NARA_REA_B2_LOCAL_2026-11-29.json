@@ -1,0 +1,51 @@
+{
+  "binary_sha256_after": "daf2283f28e4749b2d6dd5e2bd50de62e91ea7eee5f2a26b86dc337e72ee7bbd",
+  "binary_sha256_before": "daf2283f28e4749b2d6dd5e2bd50de62e91ea7eee5f2a26b86dc337e72ee7bbd",
+  "comparison": {
+    "exit": "unchanged",
+    "filesystem": "unchanged",
+    "interaction": "unchanged",
+    "process": "unknown",
+    "status": "unknown",
+    "terminal": "unchanged"
+  },
+  "gate": "B2 controlled runtime on owned local binary",
+  "limitations": [
+    "The executable digest is a prelaunch file sample; matching path metadata immediately after spawn does not prove an atomic operating-system image binding.",
+    "Process trees are sampled and may omit short-lived descendants.",
+    "Filesystem observations are before/after snapshots, not syscall traces.",
+    "Inherited host environment variables are not recorded and may affect results.",
+    "The executable digest is a prelaunch file sample; matching path metadata immediately after spawn does not prove an atomic operating-system image binding.",
+    "Process trees are sampled and may omit short-lived descendants.",
+    "Filesystem observations are before/after snapshots, not syscall traces.",
+    "Inherited host environment variables are not recorded and may affect results.",
+    "Process trees are sampled and may omit short-lived descendants.",
+    "The executable digest is a prelaunch file sample; operating-system image binding is not atomically observed.",
+    "Inherited host environment variables are not recorded.",
+    "Network activity is not observed by this capture.",
+    "Process trees are sampled and may omit short-lived descendants.",
+    "The executable digest is a prelaunch file sample; operating-system image binding is not atomically observed.",
+    "Inherited host environment variables are not recorded.",
+    "Network activity is not observed by this capture."
+  ],
+  "local_smoke": {
+    "exit_code": 0,
+    "stdout": "nara-fixture:38"
+  },
+  "rea_evidence_id": "ev_f7b4a5f82f4d40044b7a02de8cb07e9cc7f81f2622e4ae7887e06af9355651c5",
+  "rea_exit_code": 0,
+  "rea_module_cache_path": "/private/tmp/nara-rea-b2-gate-unsandboxed-20261129d/rea-module-cache",
+  "rea_version": "6.7.0",
+  "reason": "bounded local observation verified; unknown process coverage is recorded",
+  "routing": {
+    "investigation_id": "34443dbcd9c2489cb8109316f2e12c43",
+    "read_only": true,
+    "route": "ghidra_static",
+    "target_type": "native_binary"
+  },
+  "scenario_sha256": "79d5a0d919482ce47f1afe81953235754edb54df9b9df34191bfc8e5cffad234",
+  "source": "/Users/fate/Desktop/Nara/evals/reverse_engineering/fixture.c",
+  "source_sha256_after": "4b6d0611c1af067bc34d0216646bd5db74b20598ed5dedf9c2f1fea6904910fa",
+  "source_sha256_before": "4b6d0611c1af067bc34d0216646bd5db74b20598ed5dedf9c2f1fea6904910fa",
+  "status": "passed"
+}
