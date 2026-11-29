@@ -166,6 +166,13 @@ natural falhou; uma descrição bilíngue e contexto seletivo do plugin corrigir
 essa frase no ensaio seguinte. Isso demonstra roteamento guiado pelo plugin em
 perfil local, não seleção sem auxílio, mensageiros externos ou Electron.
 Recibo: `research/NARA_GATEWAY_TURN_CONTINUITY_2026-11-29.md`.
+A Nara Office agora também tem rota nativa no Electron com navegação lateral,
+consulta por conexão/perfil e ações versionadas na mesma API. Um teste Playwright
+abriu janela e gateway isolados, mostrou missão criada pela CLI, clicou em
+**Retomar** e confirmou pela CLI a missão `running` com os três eventos
+esperados. Ainda falta um único ensaio que atravesse CLI → Electron → turno
+LLM/mensageiro com a mesma sessão lógica, além de reconexão ao vivo. Recibo:
+`research/NARA_OFFICE_NATIVE_DESKTOP_GATE_2026-11-29.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
 
