@@ -2,9 +2,14 @@
 
 import json
 from pathlib import Path
+import zipfile
+
+import pytest
 
 from evals.native_agent_model_benchmark.cases import CASES, validate_cases
+from evals.native_agent_model_benchmark.import_gaps import CATEGORY, audit_failures, import_gaps
 from evals.native_agent_model_benchmark.run import audit_case, digest, summarize, verify_archive
+from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.study_oracle_zip import build_archive, reference_manifest
 
 
@@ -60,3 +65,66 @@ def test_bounded_task_failure_is_zero_but_missing_worker_is_unscored(tmp_path):
     assert aggregate['models'][0]['scored'] == 1 and aggregate['models'][0]['unscored'] == 1
     assert aggregate['models'][0]['native_success_rate_on_scored_cases'] == 0.0
     assert aggregate['auto_promoted'] is False
+
+
+def _audited_suite(root):
+    root.mkdir()
+    cases = validate_cases(CASES)
+    models = [{'name': 'fixture-model', 'digest': 'digest-a'}]
+    protocol = {'schema_version': 1, 'task_family': 'zip-manifest', 'cases': cases,
+                'models': models, 'repeats': 1, 'calibration': {'passed': True}}
+    (root / 'protocol.json').write_text(json.dumps(protocol))
+    rows = []
+    for index, case in enumerate(cases):
+        folder = root / 'model-00' / 'repeat-01' / f'case-{index:02d}'
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        request, worker = _receipt(folder, case, observed=None, score=0.0)
+        (folder / 'request.json').write_text(json.dumps(request))
+        if index == 2:
+            # A missing worker receipt is not a measured failure.
+            row = audit_case(folder, request, None, elapsed_seconds=1.0, process_exit_code=-15)
+        else:
+            (folder / 'worker-result.json').write_text(json.dumps(worker))
+            row = audit_case(folder, request, worker, elapsed_seconds=1.0, process_exit_code=0)
+        rows.append(row)
+    (root / 'summary.json').write_text(json.dumps({
+        'protocol_sha256': digest(root / 'protocol.json'), 'results': rows,
+        'aggregate': summarize(rows, models)}))
+    return root
+
+
+def test_import_only_audited_failures_into_isolated_profile_and_dedupe(tmp_path):
+    root = _audited_suite(tmp_path / 'benchmark')
+    assert len(audit_failures(root)) == 2
+
+    first = import_gaps(root)
+    second = import_gaps(root)
+
+    registry = CompetenceRegistry(root / 'competence-profile' / 'plugin-data' /
+                                  'mission-control' / 'competence.db')
+    gaps = registry.gaps('open')
+    assert first['category'] == CATEGORY and len(first['imported_gap_ids']) == 2
+    assert second['imported_gap_ids'] == [] and len(second['existing_gap_ids']) == 2
+    assert len(gaps) == 2 and registry.current() == []
+    assert all(gap['evidence_artifact_ids'] for gap in gaps)
+    assert first['study_started'] is False and first['skills_activated'] is False
+    artifacts = root / 'competence-profile' / 'plugin-data' / 'mission-control' / 'artifacts'
+    for gap in gaps:
+        evidence = gap['evidence_artifact_ids'][0].split(':', 1)[1]
+        with zipfile.ZipFile(artifacts / evidence[:2] / evidence) as archive:
+            assert 'protocol.json' in archive.namelist()
+            assert 'repeat-01/agent-tool-trace.json' in archive.namelist()
+
+
+def test_import_rejects_changed_evidence_before_writing_profile(tmp_path, monkeypatch):
+    root = _audited_suite(tmp_path / 'benchmark')
+    archive = root / 'model-00' / 'repeat-01' / 'case-00' / 'source.zip'
+    archive.write_bytes(b'changed')
+
+    monkeypatch.setenv('NARA_HOME', str(root / 'competence-profile'))
+    with pytest.raises(ValueError, match='active Nara profile'):
+        import_gaps(root)
+    monkeypatch.delenv('NARA_HOME')
+    with pytest.raises(ValueError, match='evidence changed|summary was edited'):
+        import_gaps(root)
+    assert not (root / 'competence-profile').exists()
