@@ -1,0 +1,134 @@
+{
+  "kind": "dynamic_team_structured_v3_live_evidence",
+  "status": "completed_with_evidence",
+  "preflight_sha256": "e2afaa3b63895cd14200c441f2051f6009b803fba0067963a645daf06aced848",
+  "preflight": {
+    "created_at_utc": "2026-11-29T23:36:31.606961+00:00",
+    "suite": "structured-v3",
+    "suite_source_sha256": "ebd289a987f13c77f957e119a32f21292c7e3010b98104ef5657edcbaeedb48a",
+    "run_source_sha256": "9f7b88cf2fe55bfd99e44cfb0ff2dfdb66d41a210ab98e38a2c4248a4c6d98d3",
+    "receipt_source_sha256": "3b07d3e31a132fcd10ccd0e10bc693279f6febdd71c41108676c52855d256fcc",
+    "working_diff_sha256": "9c5915d0a692edb287d0bd7921d93d7c8addd13c1fb9ed1d21c5840d51683226",
+    "source_commit": "8e0b7bf9246c769619f977cf1e166a51347daa8f",
+    "model": "qwen3.5:4b",
+    "worker_model": "qwen3.5:4b",
+    "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "case_timeout_seconds": 180,
+    "case_ids": [
+      "offer_quote_v3",
+      "replenishment_v3"
+    ],
+    "legiao_agents_sha256": "2a8faa8b21cdd785dcecacbb75c24b4c7d21825a371f31cedbe69cd05e529aa8",
+    "legiao_commands_sha256": "e7cc183098a3b94fff1b264a8c09b39ddf0326ffccee83eb699d8edcb69e4199"
+  },
+  "report_sha256": "99c1de27c8f6ce96d62bb433982d3fe5442a3c1e9a9a2d240d5476a4a87be2eb",
+  "compact_receipt_sha256": "c0cc9dd5a179b47b05aa46d1bb9ed4872be65455727d6504916fbc9baa89a9e5",
+  "cases": [
+    {
+      "case_id": "offer_quote_v3",
+      "verified_team": true,
+      "direct": {
+        "final_response": "{\"margin_pct\":38.65,\"gross_profit_brl\":782,\"quote\":{\"unit_price_brl\":119,\"quantity_units\":17,\"total_price_brl\":2023}}",
+        "grade": {
+          "checks": {
+            "gross_profit_brl": true,
+            "margin_pct": true,
+            "quote": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "elapsed_seconds": 24.925,
+        "tokens": 2469,
+        "cost_observed": false,
+        "api_calls": 2,
+        "raw_receipt_sha256": "c474c79f4ff92c39daf08966ceb8db3d6fc30e3b8829bac2ff5b71b4becad06b"
+      },
+      "team": {
+        "final_response": "{\"margin_pct\": 38.7, \"gross_profit_brl\": 782, \"quote\": {\"unit_price_brl\": 119, \"quantity_units\": 17, \"total_price_brl\": 2023}}",
+        "grade": {
+          "checks": {
+            "gross_profit_brl": true,
+            "margin_pct": false,
+            "quote": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "elapsed_seconds": 83.573,
+        "tokens": 8471,
+        "cost_observed": false,
+        "api_calls": 3,
+        "raw_receipt_sha256": "9746b3b4293e7b3ed46bc7ed4b901d9c8797cee4bdc510cb3e12d124078c965b"
+      }
+    },
+    {
+      "case_id": "replenishment_v3",
+      "verified_team": true,
+      "direct": {
+        "final_response": "{\"coverage_days\":3,\"shortfall_units\":55,\"action\":{\"type\":\"purchase\",\"quantity_units\":55}}",
+        "grade": {
+          "checks": {
+            "action": true,
+            "coverage_days": true,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "elapsed_seconds": 14.956,
+        "tokens": 1978,
+        "cost_observed": false,
+        "api_calls": 2,
+        "raw_receipt_sha256": "e4c64a8f859cb58a76925c59811eaf6ef77cd18303fca6d6c751ed80d2f8048e"
+      },
+      "team": {
+        "final_response": "{\"coverage_days\":3,\"shortfall_units\":55,\"action\":{\"type\":\"purchase\",\"quantity_units\":55}}",
+        "grade": {
+          "checks": {
+            "action": true,
+            "coverage_days": true,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "elapsed_seconds": 57.507,
+        "tokens": 4750,
+        "cost_observed": false,
+        "api_calls": 3,
+        "raw_receipt_sha256": "e056c2eeb55a62d57925273cadc2af7e6a7d4dca16a624fd4b46b32f91a6d6d4"
+      }
+    }
+  ],
+  "score_totals": {
+    "direct": 6,
+    "team": 5,
+    "possible_each": 6
+  },
+  "decision": "reject_team_promotion_no_quality_or_efficiency_gain",
+  "scope": "one paired run of two new structured cases; no post-hoc regrade",
+  "grader_limit": "Structured action and quote fields replace free-text quality; they do not grade conversational explanation.",
+  "postflight": {
+    "suite_source_sha256": {
+      "sha256": "ebd289a987f13c77f957e119a32f21292c7e3010b98104ef5657edcbaeedb48a",
+      "matches_preflight": true
+    },
+    "run_source_sha256": {
+      "sha256": "9f7b88cf2fe55bfd99e44cfb0ff2dfdb66d41a210ab98e38a2c4248a4c6d98d3",
+      "matches_preflight": true
+    },
+    "receipt_source_sha256": {
+      "sha256": "3b07d3e31a132fcd10ccd0e10bc693279f6febdd71c41108676c52855d256fcc",
+      "matches_preflight": true
+    },
+    "legiao_agents_sha256": {
+      "sha256": "2a8faa8b21cdd785dcecacbb75c24b4c7d21825a371f31cedbe69cd05e529aa8",
+      "matches_preflight": true
+    },
+    "legiao_commands_sha256": {
+      "sha256": "e7cc183098a3b94fff1b264a8c09b39ddf0326ffccee83eb699d8edcb69e4199",
+      "matches_preflight": true
+    }
+  }
+}

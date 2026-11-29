@@ -8,6 +8,11 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from evals.dynamic_team_live.cases import CASES
+from evals.dynamic_team_live import structured_v3
+
+
+SUITES = {"legacy-v1": CASES, structured_v3.SUITE: structured_v3.CASES}
+STRUCTURED_V3_SHA256 = "ebd289a987f13c77f957e119a32f21292c7e3010b98104ef5657edcbaeedb48a"
 
 
 def _case_receipt(output, row):
@@ -44,10 +49,19 @@ def export_receipt(output: Path, archive: Path) -> Path:
     report = json.loads(raw)
     if report.get("kind") != "dynamic_team_live" or report.get("schema_version") != 1:
         raise ValueError("Unsupported dynamic_team_live report")
-    if [row["case_id"] for row in report["cases"]] != [case["id"] for case in CASES]:
+    suite = report.get("suite", "legacy-v1")
+    if suite not in SUITES:
+        raise ValueError("Unknown frozen benchmark suite")
+    if suite == structured_v3.SUITE and (
+            report.get("suite_source_sha256") != STRUCTURED_V3_SHA256
+            or hashlib.sha256(Path(structured_v3.__file__).read_bytes()).hexdigest()
+            != STRUCTURED_V3_SHA256):
+        raise ValueError("Frozen benchmark suite source changed")
+    if [row["case_id"] for row in report["cases"]] != [case["id"] for case in SUITES[suite]]:
         raise ValueError("Expected one report row for each frozen benchmark case, in order")
     receipt = {key: report[key] for key in ("status", "models", "case_timeout_seconds",
-               "specialist_binding", "worker_input", "model", "worker_model") if key in report}
+               "specialist_binding", "worker_input", "model", "worker_model",
+               "suite", "suite_source_sha256") if key in report}
     receipt.update(kind="dynamic_team_live_receipt", schema_version=1,
                    report_sha256=hashlib.sha256(raw).hexdigest(),
                    cases=[_case_receipt(output, row) for row in report["cases"]])

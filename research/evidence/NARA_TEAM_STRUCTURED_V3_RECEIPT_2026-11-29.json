@@ -1,0 +1,86 @@
+{
+  "case_timeout_seconds": 180,
+  "cases": [
+    {
+      "case_id": "offer_quote_v3",
+      "direct": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "gross_profit_brl": true,
+            "margin_pct": true,
+            "quote": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "seconds": 24.925,
+        "sha256": "c474c79f4ff92c39daf08966ceb8db3d6fc30e3b8829bac2ff5b71b4becad06b",
+        "tokens": 2469
+      },
+      "team": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "gross_profit_brl": true,
+            "margin_pct": false,
+            "quote": true
+          },
+          "parseable": true,
+          "score": 0.6666666666666666
+        },
+        "seconds": 83.573,
+        "sha256": "9746b3b4293e7b3ed46bc7ed4b901d9c8797cee4bdc510cb3e12d124078c965b",
+        "tokens": 8471
+      },
+      "verified_team": true
+    },
+    {
+      "case_id": "replenishment_v3",
+      "direct": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "action": true,
+            "coverage_days": true,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "seconds": 14.956,
+        "sha256": "e4c64a8f859cb58a76925c59811eaf6ef77cd18303fca6d6c751ed80d2f8048e",
+        "tokens": 1978
+      },
+      "team": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "action": true,
+            "coverage_days": true,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "seconds": 57.507,
+        "sha256": "e056c2eeb55a62d57925273cadc2af7e6a7d4dca16a624fd4b46b32f91a6d6d4",
+        "tokens": 4750
+      },
+      "verified_team": true
+    }
+  ],
+  "kind": "dynamic_team_live_receipt",
+  "model": "qwen3.5:4b",
+  "models": {
+    "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+  },
+  "report_sha256": "99c1de27c8f6ce96d62bb433982d3fe5442a3c1e9a9a2d240d5476a4a87be2eb",
+  "schema_version": 1,
+  "specialist_binding": "mission_control.specialist_dispatch._bind_task",
+  "status": "completed_with_evidence",
+  "suite": "structured-v3",
+  "suite_source_sha256": "ebd289a987f13c77f957e119a32f21292c7e3010b98104ef5657edcbaeedb48a",
+  "worker_input": "case_request_and_assigned_goal",
+  "worker_model": "qwen3.5:4b"
+}
