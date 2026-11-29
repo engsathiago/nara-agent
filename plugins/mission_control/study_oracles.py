@@ -7,6 +7,7 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
+from plugins.mission_control.study_curriculum_schema import zip_compiler_identity
 from nara_cli.config import get_project_root
 from plugins.mission_control import study_oracle_zip
 
@@ -31,22 +32,16 @@ def _runtime(root):
 
 
 def _brief():
-    return {"task_family": FAMILY, "version": 3,
+    return {"task_family": FAMILY, "version": 6,
             "teaching_schema": {"mode": "source-span-v1", "questions": list(study_oracle_zip.QUESTIONS)},
-            "payload_schema": {"type": "object", "additionalProperties": False, "required": ["members"],
-                "properties": {"members": {"type": "array", "minItems": 0, "maxItems": 8,
-                    "items": {"type": "object", "additionalProperties": False, "required": ["name", "text"],
-                        "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 160},
-                                       "text": {"type": "string", "minLength": 0, "maxLength": 4096}}}}}},
-            "case_contract": {"members": [{"name": "relative ZIP member path, trailing / denotes directory",
-                                            "text": "UTF-8 contents; empty for directory entries"}]},
-            "bounds": "Exactly one development, one transfer and one canary case. Each has 0-8 unique relative members; "
-                      "name <=160 chars, text <=4096 UTF-8 bytes, total content <=16384 bytes. No . or .. path parts.",
-            "independence": "Use genuinely different member topologies in each split: member path depth, "
-                            "directory/file kind, and presence of non-ASCII names. Renaming otherwise identical "
-                            "archives or group IDs is not independent. The development case must contain an "
-                            "explicit directory entry and a nested regular member; reserved cases must use "
-                            "different topologies.",
+            "case_compiler": zip_compiler_identity(),
+            "payload_schema": {"type": "object", "additionalProperties": False, "required": ["label", "content"],
+                               "properties": {"label": {"type": "string", "minLength": 1, "maxLength": 40},
+                                              "content": {"type": "string", "minLength": 1, "maxLength": 100}}},
+            "case_contract": "Invent distinct short labels and UTF-8 file contents for development, "
+                             "transfer and canary. Use a distinct case_id and group_id for each. Within each split the runtime selects the least canonical JSON seed by sorted keys and ASCII escaping. It "
+                             "builds the archives using independent structural families. Keep the labels and "
+                             "contents out of teaching material.",
             "questions": list(study_oracle_zip.QUESTIONS),
             "teaching_contract": "Choose 1-3 questions from the provided wording. Answer with the Python API "
                                  "method or attribute name, using the source, and cite its supporting span. "

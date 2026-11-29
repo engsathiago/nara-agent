@@ -31,7 +31,7 @@ def resolve_proposal(parsed, expected):
     contract = payload_schema(expected["brief"])
     reason = parsed.get("decline_reason") if isinstance(parsed, dict) else None
     try:
-        return resolve_curriculum(parsed, expected["source"]["spans"], contract, teaching_schema(expected["brief"]))
+        return resolve_curriculum(parsed, expected["source"]["spans"], contract, teaching_schema(expected["brief"]), expected["brief"].get("case_compiler"))
     except ValueError as exc:
         # Abstention is a source suitability decision, not a format error to repair.
         if isinstance(reason, str) and reason.strip():

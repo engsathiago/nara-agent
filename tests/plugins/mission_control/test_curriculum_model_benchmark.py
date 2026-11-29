@@ -17,6 +17,15 @@ def examples(source_span=False):
     quote = 'ZipFile.infolist returns member metadata. ZipInfo.is_dir identifies directories. ZipInfo.file_size is uncompressed bytes.'
     source = {'spans': [{'id': 's0001', 'text': quote, 'start': 0, 'end': len(quote)}]}
     brief = _brief()
+    # Exercise archived raw-member proposals independently of the current compiler.
+    brief.pop('case_compiler')
+    brief['version'] = 3
+    text = {'type': 'string', 'minLength': 0, 'maxLength': 4096}
+    member = {'type': 'object', 'additionalProperties': False, 'required': ['name', 'text'],
+              'properties': {'name': {**text, 'minLength': 1, 'maxLength': 160}, 'text': text}}
+    brief['payload_schema'] = {'type': 'object', 'additionalProperties': False, 'required': ['members'],
+                               'properties': {'members': {'type': 'array', 'minItems': 0, 'maxItems': 8,
+                                                          'items': member}}}
     if not source_span:
         brief.pop('teaching_schema')
         brief['teaching_contract'] = 'Quote one relevant supplied span exactly; use the listed questions.'

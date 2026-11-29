@@ -1,5 +1,9 @@
 """Bound generated teaching material and keep exercise groups out of reserved splits."""
 
+import hashlib
+from pathlib import Path
+from plugins.mission_control import study_zip_seed_compiler
+from plugins.mission_control.study_zip_seed_compiler import compile_zip_seeds
 import json
 
 from plugins.mission_control.learning_acceptance import validate_minimum_score
@@ -149,7 +153,12 @@ def _cases(items, payload_contract=None):
     return resolved
 
 
-def resolve_curriculum(parsed, spans, payload_contract=None, teaching_contract=None):
+def zip_compiler_identity():
+    digest = hashlib.sha256(Path(study_zip_seed_compiler.__file__).read_bytes()).hexdigest()
+    return {"version": "zip-strata-v2", "sha256": digest}
+
+
+def resolve_curriculum(parsed, spans, payload_contract=None, teaching_contract=None, case_compiler=None):
     parsed = resolve_teaching(parsed, spans, teaching_contract)
     if not isinstance(parsed, dict) or set(parsed) != {"explanation", "questions", "cases", "decline_reason"}:
         raise ValueError("curriculum requires explanation, questions, cases and decline_reason")
@@ -162,4 +171,9 @@ def resolve_curriculum(parsed, spans, payload_contract=None, teaching_contract=N
                 "questions": _questions(parsed["questions"], spans)}
     if len(json.dumps(material, ensure_ascii=False)) > 16000:
         raise ValueError("curriculum teaching material exceeds 16000 characters")
-    return {"teaching_material": material, "cases": _cases(parsed["cases"], payload_contract)}
+    cases = _cases(parsed["cases"], payload_contract)
+    if case_compiler is not None:
+        if case_compiler != zip_compiler_identity():
+            raise ValueError("unknown curriculum case compiler")
+        cases = compile_zip_seeds(cases)
+    return {"teaching_material": material, "cases": cases}

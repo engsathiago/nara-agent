@@ -127,17 +127,17 @@ def test_zip_export_drives_nested_typed_payload_and_retains_domain_oracle(tmp_pa
               'questions': [{'question': row['question'], 'answer': row['answer'],
                              'source_span_ids': [span['id'] for span in row['citations']]}
                             for row in package['teaching_material']['questions']], 'cases': package['cases']}
+    for row in parsed['cases']:
+        row['payload'] = {'label': row['case_id'], 'content': 'conteudo-' + row['case_id']}
     schema = curriculum_schema(spans, contract)
     assert schema['properties']['cases']['items']['properties']['payload'] == contract
-    resolved = resolve_curriculum(parsed, spans, contract)
+    assert brief['case_compiler']['version'] == 'zip-strata-v2'
+    resolved = resolve_curriculum(parsed, spans, contract, case_compiler=brief['case_compiler'])
     evaluator = ProcessEvaluator(protocol['curriculum']['validator'], tmp_path / 'evidence')
     assert evaluator(None, {**case, 'curriculum': resolved})['score'] == 1.0
-    parsed['cases'][0]['payload']['members'][0]['text'] = 12
-    with pytest.raises(ValueError, match='payload'):
-        resolve_curriculum(parsed, spans, contract)
-    parsed['cases'][0]['payload']['members'] = [{}] * 9
-    with pytest.raises(ValueError, match='array bounds'):
-        resolve_curriculum(parsed, spans, contract)
-    parsed['cases'][0]['payload'] = '{members: []}'
-    with pytest.raises(ValueError, match='payload'):
-        resolve_curriculum(parsed, spans, contract)
+    original = parsed['cases'][0]['payload']
+    for invalid in ({**original, 'content': 12}, {**original, 'label': 'x' * 41},
+                    {**original, 'extra': 'unexpected'}, '{label: bad}'):
+        parsed['cases'][0]['payload'] = invalid
+        with pytest.raises(ValueError, match='payload'):
+            resolve_curriculum(parsed, spans, contract, case_compiler=brief['case_compiler'])
