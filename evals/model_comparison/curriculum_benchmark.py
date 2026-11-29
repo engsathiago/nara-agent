@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 MODULES = ('learning_acceptance', 'study_checkpoint', 'study_payload_schema',
-           'study_curriculum_schema', 'study_teaching_schema', 'study_oracle_zip')
+           'study_curriculum_schema', 'study_zip_seed_compiler', 'study_teaching_schema', 'study_oracle_zip')
 
 GRADER = '''
 import base64
@@ -38,7 +38,7 @@ def main():
             raise ValueError('frozen ZIP oracle failed calibration')
         supplied = case['input']
         try:
-            package = resolve_curriculum(case['response'], supplied['source']['spans'], payload_schema(supplied['brief']), teaching_schema(supplied['brief']))
+            package = resolve_curriculum(case['response'], supplied['source']['spans'], payload_schema(supplied['brief']), teaching_schema(supplied['brief']), supplied['brief'].get('case_compiler'))
             validation = validate_curriculum({'curriculum': package, 'source': supplied['source']})
             result = {'score': 1, 'validation': validation}
         except (ValueError, TypeError, KeyError) as exc:

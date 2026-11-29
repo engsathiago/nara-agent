@@ -433,6 +433,11 @@ Um compilador experimental de casos estruturais também foi rejeitado no ciclo
 real: o modelo gerou 3/2/3 casos por divisão quando o contrato congelado exige
 1/1/1. O patch ficou fora da main; não houve transferência nem skill ativada.
 Recibo: `research/NARA_NEGATIVE_LEARNING_TEAM_GATES_2026-11-29.md`.
+Uma correção versionada selecionou deterministicamente uma semente válida por
+divisão e construiu ZIPs estruturalmente distintos; o hash do compilador fica
+no brief congelado. No estudo real, o currículo foi aceito e chegou ao holdout:
+baseline 1/1, candidata 1/1, ganho zero. A skill permaneceu inativa.
+Recibo: `research/NARA_ZIP_COMPILER_V6_GATE_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;

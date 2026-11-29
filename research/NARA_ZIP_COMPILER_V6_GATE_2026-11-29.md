@@ -1,0 +1,7 @@
+# Currículo ZIP versionado até o holdout — 29/11/2026
+
+A correção v6 separa a autoria do conteúdo do exercício pelo LLM da construção estrutural do ZIP. O modelo fornece sementes de cada divisão; todos os IDs, grupos e payloads são validados. Um compilador determinístico seleciona o menor payload canônico de cada divisão e constrói um caso estruturalmente distinto para desenvolvimento, transferência e canário. O brief congelado antes da pesquisa registra versão e SHA-256 dos bytes do compilador; mudança posterior interrompe a resolução. O validador de currículo e a avaliação ZIP reservada mantêm seus critérios.
+
+Dois testes falharam na base original; 34 testes focados passaram com a correção e os 16 checks oficiais passaram no checkout isolado. No ciclo real descartável com documentação oficial do Python e `qwen3.5:4b`, o modelo propôs 3/3/3 sementes. O compilador apresentou 1/1/1 ao validador, que aceitou o currículo. A avaliação reservada executou baseline e candidata no caso `trf_01_zip_iter`: ambos acertaram 1/1, ganho zero, estado `holdout_failed`. Nenhuma skill foi ativada. Recibo compacto, hashes e decisão: `research/evidence/NARA_ZIP_COMPILER_V6_HOLDOUT_2026-11-29.json`.
+
+As famílias estruturais do compilador são públicas e fixas; as sementes e respostas reservadas não entram no material de ensino. Isso prova a passagem controlada pelo oráculo em uma família ZIP, não melhora geral, autonomia de aprendizado nem segredo criptográfico do design da prova.

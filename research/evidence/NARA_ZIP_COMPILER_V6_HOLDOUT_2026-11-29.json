@@ -1,0 +1,48 @@
+{
+  "base": "d7401211af80b906723a9e7f8fab6ee22496e7af",
+  "snapshot": "git archive; runtime commit null",
+  "red_clean": "2 failed",
+  "red_v5": "1 failed, 1 passed",
+  "green": "34 passed",
+  "patch_sha256": "b4d80193d877caa14d1774b3fe81d1878ae480f77b29819753e5c1ecd0c16c46",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "compiler": {
+    "version": "zip-strata-v2",
+    "sha256": "e13a063ed701b68f6ee04ec83430413c44f9ef9e2ff07a82b07a6bdbecc9fffc"
+  },
+  "generation_counts": [
+    {
+      "development": 3,
+      "transfer": 3,
+      "canary": 3
+    }
+  ],
+  "validation": {
+    "generation_artifact_id": "sha256:7b19c60f2d5d7d3d707bbffb2625de862494741b8bbcdd7f8444e53208ba7e18",
+    "request_artifact_id": "sha256:66dbb21efd7f75cc1ae5d931751a49f8c7e28078f9d8ce83323ac0ddaa149a3f",
+    "result": {
+      "cost_usd": 0.0,
+      "evidence": [
+        {
+          "bytes": 675,
+          "sha256": "ab1a393363599f0b9fc6a0f35d525b1e965ef950890cb5e6e92081e322f5d932"
+        }
+      ],
+      "feedback": "ZIP cases and source-cited facts passed the calibrated oracle",
+      "score": 1.0
+    },
+    "validator_sha256": "76ff55d00222f191f7b54f1b08e6f3680abf075ad007ae27f4ddd68ec77f6bf8"
+  },
+  "holdout": {
+    "case": "trf_01_zip_iter",
+    "baseline": 1,
+    "candidate": 1,
+    "gain": 0,
+    "status": "holdout_failed",
+    "receipt": "a52ca8f78208fe5f182c7b3d1e80d65fd03fd6c68ec1829d1f33842cec54a7d4"
+  },
+  "activated": false,
+  "applies_to": "e1bb34c35e",
+  "checks_exit": 0,
+  "summary_sha256": "63f860326ef0f50d65ea565b1ac48549c9a0ff8b7792a403124c2bbc3fe8feac"
+}
