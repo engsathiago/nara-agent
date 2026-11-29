@@ -35,8 +35,8 @@ def protocol(models):
         'minimum_score': 1, 'max_tokens': 768, 'timeout': 120, 'max_seconds': 600}
 
 
-def execute(repo, root, env, identity):
-    deadline = time.monotonic() + 630
+def execute(repo, root, env, identity, max_seconds):
+    deadline = time.monotonic() + max_seconds + 30
     with (root / 'run.stdout').open('w', encoding='utf-8') as stdout, (root / 'run.stderr').open('w', encoding='utf-8') as stderr:
         child = subprocess.Popen([sys.executable, '-m', 'nara_cli.main', 'mission', 'model-benchmark-run', identity],
                                  cwd=repo, env=env, stdout=stdout, stderr=stderr)
@@ -77,9 +77,13 @@ def main():
     parser.add_argument('--current-curriculum-contract', action='store_true',
                         help='Use current generator instructions and schema with the archived source')
     parser.add_argument('--max-output-tokens', type=int, help='Freeze a local output cap of 16-8192 tokens for every route')
+    parser.add_argument('--request-timeout', type=int,
+                        help='Freeze a per-model call limit of 1-600 seconds; distinct budgets are separate cohorts')
     args = parser.parse_args()
     if args.max_output_tokens is not None and not 16 <= args.max_output_tokens <= 8192:
         parser.error('--max-output-tokens must be from 16 to 8192')
+    if args.request_timeout is not None and not 1 <= args.request_timeout <= 600:
+        parser.error('--request-timeout must be from 1 to 600 seconds')
     if args.current_curriculum_contract and not args.curriculum_request:
         parser.error('--current-curriculum-contract requires --curriculum-request')
     models = args.model or ['qwen3.5:4b']
@@ -99,6 +103,11 @@ def main():
         spec = protocol(models)
     if args.max_output_tokens is not None:
         spec['max_tokens'] = args.max_output_tokens
+    if args.request_timeout is not None:
+        spec['timeout'] = args.request_timeout
+        spec['max_seconds'] = max(spec['max_seconds'], args.request_timeout * len(models) * len(spec['cases']) + 60)
+        if spec['max_seconds'] > 3600:
+            parser.error('requested route/case matrix exceeds the 3600-second benchmark limit')
     write_profile(root, models, inventory, spec['max_tokens'])
     write_json(root / 'comparison.json', spec)
     env = {key: value for key, value in os.environ.items() if key in {'PATH', 'PYTHONPATH', 'SYSTEMROOT', 'WINDIR', 'TZ', 'LANG'}}
@@ -106,7 +115,7 @@ def main():
     job = cli(repo, root, env, 'enqueue', 'model-benchmark-enqueue', '--protocol-file', str(root / 'comparison.json'))
     write_json(root / 'frozen.json', {'mission_id': job['mission_id'], 'constraints': job['constraints'], 'models': inventory,
                                      'source_request_sha256': spec.get('source_request_sha256')})
-    code = execute(repo, root, env, job['mission_id'])
+    code = execute(repo, root, env, job['mission_id'], spec['max_seconds'])
     scores = cli(repo, root, env, 'performance', 'model-performance', spec['category'])
     summary = {'profile': str(root), 'mission_id': job['mission_id'], 'exit_code': code, 'performance': scores,
                'run_stdout_sha256': hashlib.sha256((root / 'run.stdout').read_bytes()).hexdigest()}

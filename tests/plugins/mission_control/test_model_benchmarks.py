@@ -75,3 +75,21 @@ def test_corrupt_grading_evidence_cannot_influence_routing(benchmark):
     Path(result['rows'][0]['evaluation']['evidence'][0]['path']).write_bytes(b'changed')
     with pytest.raises(ValueError, match='evidence'):
         ModelPerformance.open_default().summaries('structured.count', result['benchmark_scope'])
+
+
+def test_slower_local_route_has_frozen_distinct_budget_cohort(benchmark):
+    from plugins.mission_control.model_benchmark_schema import prepare
+    from plugins.mission_control.model_benchmarks import ModelBenchmarks
+
+    spec, llm, calls = benchmark
+    standard, _ = prepare(spec)
+    slower, _ = prepare({**spec, 'timeout': 300, 'max_seconds': 660})
+    assert slower['timeout'] == 300
+    assert slower['benchmark_scope'] != standard['benchmark_scope']
+    runner = ModelBenchmarks.open_default(llm)
+    completed = runner.run(runner.enqueue({**spec, 'timeout': 300, 'max_seconds': 660})['mission_id'])
+    assert completed['status'] == 'completed'
+    assert all(row['status'] == 'graded' for row in completed['rows'])
+    assert all(call['timeout'] > 120 for call in calls)
+    with pytest.raises(ValueError, match='timeout'):
+        prepare({**spec, 'timeout': 601})

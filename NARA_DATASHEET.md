@@ -341,6 +341,16 @@ acionou fallback para 4B e foi corretamente registrada como troca de rota, sem a
 resposta ao modelo solicitado. Ainda não há resultado válido de qualidade para essa rota maior
 nem ganho de aprendizado. Evidências: `research/NARA_LARGE_LOCAL_CURRICULUM_PROBE_2026-11-27.md`.
 
+Em nova medição opt-in do 27B local, a bancada congelou até 300 s para a chamada
+sem alterar o oráculo nem a nota. Com teto de 8.192 tokens, a rota excedeu o
+prazo sem resposta. Com teto de 1.536, gerou 553 tokens em 203 s, mas a missão
+da bancada encontrou um bug no limite do avaliador; o teste o reproduziu e
+o código agora mantém 120 s para o grader separadamente. A resposta arquivada
+foi graduada offline pelo verificador congelado, sem nova inferência: nota 0
+porque uma pergunta sobre `is_dir` não tinha suporte no trecho citado. Não
+houve currículo aprovado, prática, transferência ou skill promovida. Recibo:
+`research/NARA_CURRICULUM_27B_BUDGET_GATE_2026-11-29.md`.
+
 A publicação de skills avaliadas agora suporta repetição e recuperação após queda do processo.
 A prova continua válida após mudanças de status; arquivos editados não são sobrescritos, e o
 rollback retira a skill da descoberta do runtime antes de rejeitar sua memória. Testes com
