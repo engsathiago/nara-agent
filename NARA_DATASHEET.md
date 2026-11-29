@@ -175,6 +175,11 @@ IRC externa. O gate seguinte matou e reiniciou dois processos distintos do gatew
 com o mesmo perfil descartável; ambas as mensagens retomaram a mesma missão, sem
 evento duplicado. Recibos: `research/NARA_IRC_MISSION_GATE_2026-11-29.md` e
 `research/NARA_IRC_PROCESS_RESTART_GATE_2026-11-29.md`.
+O adaptador Telegram também atravessou dois turnos e dois processos reais do
+gateway com API de bot simulada em loopback. A missão, sessão, goal e quatro
+eventos sobreviveram; o SQLite contém duas mensagens e dois resultados de
+ferramenta coerentes. Isso ainda não comprova entrega pelo Telegram público.
+Recibo: `research/NARA_TELEGRAM_MISSION_GATE_2026-11-29.md`.
 A Nara Office agora também tem rota nativa no Electron com navegação lateral,
 consulta por conexão/perfil e ações versionadas na mesma API. Um teste Playwright
 abriu janela e gateway isolados, mostrou missão criada pela CLI, clicou em
