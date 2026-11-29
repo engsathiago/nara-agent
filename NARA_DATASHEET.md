@@ -142,7 +142,12 @@ sessão, ao Capability Router, ao cron canônico, ao supervisor, aos leases reai
 Experience Ledger. A aceitação manual `nara-local-acceptance-20261123` percorreu sete eventos
 duráveis, anexou o manifesto de release por conteúdo, exigiu verificador diferente do executor e
 terminou `completed` com a verificação `pass`. A conversa textual e uma chamada real de ferramenta
-também passaram com o provider Ollama. Voz acústica, gateways de contas externas e frota remota não
+também passaram com o provider Ollama. Em 29/11/2026, um gate adicional criou a missão
+pela CLI, leu-a por duas instâncias HTTP autenticadas do dashboard e confirmou os
+mesmos dois eventos após transição, sem duplicata; acesso sem token recebeu 401.
+Isso prova a projeção compartilhada CLI/API em perfil temporário, não o cliente
+Electron nem retomada pelo gateway. Recibo: `research/NARA_MISSION_SURFACE_GATE_2026-11-29.md`.
+Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
 
 O Experience Ledger local registra fatos de tool calls e LLM calls por missão, tarefa, agente,
