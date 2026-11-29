@@ -1,0 +1,126 @@
+{
+  "base": "8ae60873c3ba1bb124929a9869b8963d2febf42c",
+  "scope": "Human-authored panel, existing native study worker and exact ZIP grader. Fixed inputs with four independent archives and one development case. No generated curriculum and no native skill admission.",
+  "model": {
+    "name": "qwen3.5:4b",
+    "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "size": 3973305013
+  },
+  "panel_sha256": "539ce700c7186dac5e3916d7932b07c0a74173c5f10759a0f81016f6a773620f",
+  "grader_source_sha256": "a60e86854b8f5ac4d1f871ec6a870aa6f638dc376f35cb905a07ecfa2872bec8",
+  "patch_sha256": "df1a75f161d0d29df566e6d7fb8786cf718ac52fc12da9d39249d6d92bab5d1b",
+  "preregistration": "Frozen before any study/model run. Panel SHA pinned in test and verified against enqueued payload.",
+  "frozen_inputs": {
+    "sha256": "d3631e5d6fcedf8edc598b81251737e4c9eef6fcc105390cf225f83dd2c42734",
+    "file_name": "d3631e5d6fcedf8edc598b81251737e4c9eef6fcc105390cf225f83dd2c42734.json"
+  },
+  "contract_red": "ImportError: cannot import name prepare_fixed_panel",
+  "contract_green": "1 passed",
+  "regression_tests": "22 passed, 1 failed on process ownership guard. Elevated retest rejected by automatic approval review.",
+  "generation_requests": [
+    {
+      "request_sha256": "af05ccb378648a308eb4fd773d030c654dff434a44fc57e1b8b5e3b08d62f8a1",
+      "input_keys": [
+        "objective",
+        "source_context",
+        "source_spans"
+      ],
+      "matching_reserved_member_names": []
+    }
+  ],
+  "status": "completed",
+  "holdout_started": true,
+  "pending": null,
+  "generation_calls": 1,
+  "receipt_sha256": "a943b1f7ff0099c55f51e84b67382abaed01e95f7bf8761d4901722d3db550a5",
+  "error": null,
+  "scored": [
+    {
+      "case": "development",
+      "phase": "development",
+      "variant": "candidate",
+      "score": 1.0
+    },
+    {
+      "case": "export",
+      "phase": "holdout",
+      "variant": "baseline",
+      "score": 0.0
+    },
+    {
+      "case": "export",
+      "phase": "holdout",
+      "variant": "candidate",
+      "score": 1.0
+    },
+    {
+      "case": "handover",
+      "phase": "holdout",
+      "variant": "baseline",
+      "score": 1.0
+    },
+    {
+      "case": "handover",
+      "phase": "holdout",
+      "variant": "candidate",
+      "score": 1.0
+    },
+    {
+      "case": "empty-export",
+      "phase": "holdout",
+      "variant": "baseline",
+      "score": 1.0
+    },
+    {
+      "case": "empty-export",
+      "phase": "holdout",
+      "variant": "candidate",
+      "score": 1.0
+    },
+    {
+      "case": "snapshot",
+      "phase": "holdout",
+      "variant": "baseline",
+      "score": 0.0
+    },
+    {
+      "case": "snapshot",
+      "phase": "holdout",
+      "variant": "candidate",
+      "score": 1.0
+    }
+  ],
+  "native_skill_remaining": false,
+  "summary_sha256": "748df0f565d9103da40992cc57bde980697194fa02f95833f1818ac105b4c387",
+  "competence": {
+    "passed": true,
+    "mean_delta": 0.5,
+    "regressions": 0
+  },
+  "additional_safe_tests": "22 passed with the process-ownership case deselected. Simulated process cleanup and receipt succeeded without OS signals.",
+  "paired_scores": {
+    "export": [
+      0.0,
+      1.0
+    ],
+    "handover": [
+      1.0,
+      1.0
+    ],
+    "empty-export": [
+      1.0,
+      1.0
+    ],
+    "snapshot": [
+      0.0,
+      1.0
+    ]
+  },
+  "native_activation": false,
+  "interpretation": "Single paired run on four archives of one task family. No canary or native admission. The export baseline missed both implicit-directory members while computing correct byte and directory totals.",
+  "profile_directory_name": "nara-live-zip-study-_lpg9jpe",
+  "previous_acquisition_only_profile_names": [
+    "nara-live-zip-study-hfqiww_w",
+    "nara-live-zip-study-7rmj99_g"
+  ]
+}
