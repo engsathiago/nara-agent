@@ -1,0 +1,99 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+// Use the app's real profile/connection atoms, so Office's query keys follow the owner.
+// eslint-disable-next-line no-restricted-imports
+import { registerPluginLocales } from '@/i18n/plugin-i18n'
+// eslint-disable-next-line no-restricted-imports
+import { $activeGatewayProfile } from '@/store/profile'
+// eslint-disable-next-line no-restricted-imports
+import { setConnection } from '@/store/session'
+
+import type { MissionRow, OfficeRest, OfficeState } from './api'
+import { OFFICE_LOCALES } from './i18n'
+import { OfficePage } from './page'
+
+const mission = (status: string, version: number): MissionRow => ({
+  artifact_count: 0, mission_id: 'office-one', objective: 'Finish report',
+  receipt_counts: {}, status, tasks: [], unresolved_effect_count: 0,
+  updated_at: '2026-11-29T00:00:00Z', verification_counts: {}, version, workers: []
+})
+
+const state = (row: MissionRow): OfficeState => ({
+  authority: 'mission_control', missions: [row],
+  summary: { active: row.status === 'running' ? 1 : 0, artifacts: 0, missions: 1, workers: 0 }
+})
+
+let disposeLocales: () => void
+
+beforeEach(() => {
+  $activeGatewayProfile.set('default')
+  setConnection(null)
+  disposeLocales = registerPluginLocales('mission-control', OFFICE_LOCALES)
+})
+
+afterEach(() => {
+  cleanup()
+  disposeLocales()
+  $activeGatewayProfile.set('default')
+  setConnection(null)
+  vi.restoreAllMocks()
+})
+
+const mount = (rest: OfficeRest) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <OfficePage rest={rest} />
+  </QueryClientProvider>
+)
+
+it('reads the canonical mission and resumes through the versioned plugin REST door', async () => {
+  let current = mission('planned', 2)
+  const calls: Array<{ path: string; options: unknown }> = []
+
+  const rest: OfficeRest = async (path, options) => {
+    calls.push({ path, options })
+
+    if (!options) {return state(current) as never}
+    expect(options).toMatchObject({ method: 'POST', body: { action: 'resume', expected_version: 2 } })
+    current = mission('running', 3)
+
+    return { mission: current, event_count: 3, effect_warning: null } as never
+  }
+
+  mount(rest)
+  expect(await screen.findByText('Finish report')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+  expect(await screen.findByText('Mission office-one: running')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull()
+  expect(calls.some(call => call.path === '/missions/office-one/actions')).toBe(true)
+  expect(calls.filter(call => call.path === '/state').length).toBeGreaterThanOrEqual(2)
+})
+
+it('refetches after a version conflict and keeps profiles in separate caches', async () => {
+  let current = mission('planned', 2)
+  const reads: string[] = []
+
+  const rest: OfficeRest = async (_path, options) => {
+    const profile = $activeGatewayProfile.get()
+
+    if (!options) {
+      reads.push(profile)
+
+      return state(profile === 'other' ? mission('waiting', 9) : current) as never
+    }
+
+    current = mission('running', 3)
+    throw new Error('409: {"detail":"mission version changed"}')
+  }
+
+  mount(rest)
+  expect(await screen.findByText('Finish report')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+  expect(await screen.findByText(/Action not applied: mission version changed/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull()
+  await act(async () => { $activeGatewayProfile.set('other') })
+  expect(await screen.findByRole('button', { name: 'Resume' })).toBeTruthy()
+  expect(reads).toContain('default')
+  expect(reads).toContain('other')
+})

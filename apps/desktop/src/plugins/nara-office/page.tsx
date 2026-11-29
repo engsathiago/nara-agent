@@ -1,0 +1,105 @@
+import './office.css'
+
+import { host, randomUuid, useQuery, useQueryClient, useValue } from '@nara/plugin-sdk'
+import { useState } from 'react'
+
+import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest } from './api'
+import { useOfficeText } from './i18n'
+
+const RESUMABLE = new Set(['planned', 'waiting'])
+const CANCELLABLE = new Set(['draft', 'planned', 'running', 'waiting', 'needs_input'])
+
+function errorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error)
+  const json = message.indexOf('{')
+
+  if (json !== -1) {
+    try {
+      const detail = (JSON.parse(message.slice(json)) as { detail?: string }).detail
+
+      if (detail) {
+        return detail
+      }
+    } catch {
+      // The gateway returned plain text.
+    }
+  }
+
+  return message
+}
+
+function OfficeView({ connection, profile, rest }: { connection: null | string; profile: string; rest: OfficeRest }) {
+  const t = useOfficeText()
+  const queryClient = useQueryClient()
+  const key = officeKey(connection, profile)
+
+  const { data, error, isPending } = useQuery({
+    queryFn: () => fetchOffice(rest),
+    queryKey: key,
+    refetchInterval: 3_000
+  })
+
+  const [busyId, setBusyId] = useState<null | string>(null)
+  const [notice, setNotice] = useState('')
+
+  const act = async (mission: MissionRow, action: 'cancel' | 'resume') => {
+    if (busyId !== null) {
+      return
+    }
+
+    if (action === 'cancel' && !window.confirm(t('cancelConfirm', mission.mission_id, mission.unresolved_effect_count))) {
+      return
+    }
+
+    setBusyId(mission.mission_id)
+    setNotice('')
+
+    try {
+      const result = await applyOfficeAction(rest, mission, action, randomUuid())
+      setNotice(`${t('actionDone', mission.mission_id, result.mission.status)}${result.effect_warning ? ` · ${t('unresolved', result.mission.unresolved_effect_count)}` : ''}`)
+    } catch (failure) {
+      setNotice(t('actionFailed', errorText(failure)))
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: key })
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <div className="nara-office-native">
+      <header>
+        <div><h1>{t('title')}</h1><p>{t('subtitle')}</p></div>
+        <span>{t('updated')}</span>
+      </header>
+      {notice && <p aria-live="polite" className="office-notice">{notice}</p>}
+      {error && <div className="office-error" role="alert">{t('unavailable')} {errorText(error)} <button onClick={() => void queryClient.invalidateQueries({ queryKey: key })} type="button">{t('retry')}</button></div>}
+      {isPending && !data && <p className="office-empty">{t('pending')}</p>}
+      {data && <>
+        <div aria-label={t('missions')} className="office-summary">
+          {([['missions', data.summary.missions], ['active', data.summary.active], ['workers', data.summary.workers], ['artifacts', data.summary.artifacts]] as const).map(([name, value]) =>
+            <div key={name}><strong>{value}</strong><span>{t(name)}</span></div>)}
+        </div>
+        <section aria-label={t('missions')} className="office-missions">
+          {data.missions.length === 0 && <p className="office-empty">{t('noMissions')}</p>}
+          {data.missions.map(mission => <article className="office-mission" key={mission.mission_id}>
+            <div className="office-mission-head"><div><small>{mission.mission_id}</small><h2>{mission.objective}</h2></div><span className="office-status">{mission.status}</span></div>
+            <div className="office-meta"><span>{t('tasks', mission.tasks.length)}</span><span>{mission.artifact_count} {t('artifacts')}</span></div>
+            {mission.unresolved_effect_count > 0 && <p className="office-warning">{t('unresolved', mission.unresolved_effect_count)}</p>}
+            <div className="office-actions">
+              {RESUMABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'resume')} type="button">{t('resume')}</button>}
+              {CANCELLABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'cancel')} type="button">{t('cancel')}</button>}
+            </div>
+          </article>)}
+        </section>
+      </>}
+    </div>
+  )
+}
+
+export function OfficePage({ rest }: { rest: OfficeRest }) {
+  const connection = useValue(host.state.connectionId)
+  const profile = useValue(host.state.profile)
+
+  // A scope change remounts local interaction state; query cache still keeps each gateway/profile separate.
+  return <OfficeView connection={connection} key={`${connection ?? 'local'}\0${profile}`} profile={profile} rest={rest} />
+}
