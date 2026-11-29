@@ -163,6 +163,10 @@ def test_source_comparison_uses_bounded_views_with_original_citations(job_profil
         sources = json.loads(kwargs['input'][0]['text'])['sources']
         assert sources[0]['source_context']['missing_required_terms'] == ['commit', 'pinned']
         assert sources[1]['source_context']['missing_required_terms'] == []
+        properties = kwargs['json_schema']['properties']
+        assert properties['selected_source_id']['enum'] == ['', sources[1]['source_id']]
+        assert properties['assessments']['items']['properties']['source_id']['enum'] == [
+            source['source_id'] for source in sources]
         for source in sources:
             assert source['source_context']['coverage'] == 'partial'
             assert sum(len(row['text']) for row in source['spans']) <= 2000

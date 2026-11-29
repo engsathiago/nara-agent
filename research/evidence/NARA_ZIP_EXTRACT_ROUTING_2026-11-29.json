@@ -1,0 +1,88 @@
+{
+  "date": "2026-11-29",
+  "base_commit": "f9e8fac068",
+  "model": "qwen3.5:4b",
+  "disposable_profiles_only": true,
+  "trials": [
+    {
+      "condition": "Before extract routing fix; two pinned sources",
+      "job_id": "study-job-50efa6e88a2ada17e6cefd2f",
+      "profile_directory_name": "nara-live-zip-study-9fq94d7r",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "summary_sha256": "e3cb9228c04ff198d05e83c229a77020f958478ab2f48e94195b051b5fe95b95",
+      "frozen_sha256": "f811d088188144d53fb814e49e45bab83af119c1ea67777b112b50d9226eaf1d",
+      "job_status": "failed",
+      "source_count": 0,
+      "result": {
+        "error_type": "ValueError",
+        "reason": "research did not acquire a usable source",
+        "status": "failed"
+      },
+      "skill_activated": false,
+      "holdout_evaluated": false,
+      "rejections": []
+    },
+    {
+      "condition": "After routing fix; two pinned sources",
+      "job_id": "study-job-04ea97104f57157c118ed626",
+      "profile_directory_name": "nara-live-zip-study-z5atjoom",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "summary_sha256": "ad4bd35bdb1ebb5b9ad8a1ffe36ecbe0d647db670737bafc701fd7cec935c2d1",
+      "frozen_sha256": "45f05dfff144ad438154fc34cd907ddd0f1e798313a70b118e85a1dc0032b16e",
+      "job_status": "failed",
+      "source_count": 2,
+      "result": {
+        "error_type": "ValueError",
+        "reason": "source comparison failed during generation: APITimeoutError; evidence sha256:29c73d7760cd4127bb51dd3ebf0f8a13b6e015f2d40f96551c890478e3012bd0",
+        "status": "failed"
+      },
+      "skill_activated": false,
+      "holdout_evaluated": false,
+      "rejections": []
+    },
+    {
+      "condition": "After routing fix; one canonical source",
+      "job_id": "study-job-77e161b3bf431d6328c936e0",
+      "profile_directory_name": "nara-live-zip-study-73fre5cz",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "summary_sha256": "871abb55b146d472079ce7b0e2c31fcd3c49d6db3972d4f0df0e657088bfc435",
+      "frozen_sha256": "60529e9941ad2cfb928f3cf1b987b394e57ad4cafff181b62380c7754f08002f",
+      "job_status": "failed",
+      "source_count": 1,
+      "result": {
+        "error_type": "ValueError",
+        "reason": "curriculum correction exhausted 3 generations: curriculum validator rejected the proposed teaching material or exercises",
+        "status": "failed"
+      },
+      "skill_activated": false,
+      "holdout_evaluated": false,
+      "rejections": [
+        {
+          "attempt": 1,
+          "feedback": "ZIP topology repeats across development and reserved splits",
+          "rejection_sha256": "e2b19515625834d232825dcf34b30f5af8f78a06e951a7a60cdb7929bf8dd649"
+        },
+        {
+          "attempt": 2,
+          "feedback": "ZIP development case needs an explicit directory and nested regular member",
+          "rejection_sha256": "dbb3132d20d27280d7f32aec603aba5e81755c1b0fe0fedabf59e8ced148729b"
+        },
+        {
+          "attempt": 3,
+          "feedback": "ZIP development case needs an explicit directory and nested regular member",
+          "rejection_sha256": "1a280b4ae2228871f0caf0b89c2393d05557c714d640da5027ec7277e452b978"
+        }
+      ]
+    }
+  ],
+  "regressions": {
+    "files": 7,
+    "passed": 124,
+    "failed": 0
+  },
+  "production_changes": [
+    "Extraction registry fallback for autodetected search-only providers",
+    "Limit source-choice enum to eligible acquired sources; assess all",
+    "Isolate xAI-only test from optional DuckDuckGo package"
+  ]
+}

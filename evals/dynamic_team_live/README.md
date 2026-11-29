@@ -6,7 +6,7 @@ consulta o catálogo Legião local e registra modelo, escolha de especialista,
 resposta, nota, tempo e uso por sessão pai e filhos. Os casos são pequenos e
 congelados; o resultado não promove automaticamente uma equipe ou modelo.
 As instruções do especialista entram no `context` da tarefa pelo mesmo
-`_bind_task` usado pelo dispatch nativo. O `goal` conserva apenas a tarefa.
+`_bind_task` usado pelo dispatch nativo. Cada filho recebe também a solicitação original no contexto, com os dados fornecidos pelo usuário. O relatório identifica esta preparação em `worker_input`. O `goal` conserva apenas a tarefa.
 Execuções anteriores que prefixavam as instruções no `goal` não são diretamente
 comparáveis com esta preparação; o relatório identifica `specialist_binding`.
 

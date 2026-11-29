@@ -126,6 +126,7 @@ def _specialist_tasks(case: dict, resolver) -> tuple[list[dict], list[dict]]:
     tasks, receipts = [], []
     for index, description in enumerate(case["tasks"]):
         task = {"goal": description + "\nResponda com contas ou justificativa; não execute ferramentas.",
+                "context": "Solicitação original do usuário:\n" + case["request"],
                 "task_category": case["category"]}
         binding = _bind_task(task, resolver)
         receipts.append({"task_index": index, "decision_id": binding["decision_id"] if binding else None,
@@ -310,6 +311,7 @@ def main() -> int:
         rows.append(_run_bounded_case(case, output, command, args.case_timeout))
     report = {"schema_version": 1, "kind": "dynamic_team_live",
               "specialist_binding": "mission_control.specialist_dispatch._bind_task",
+              "worker_input": "case_request_and_assigned_goal",
               "status": "completed_with_evidence"
               if all(row.get("verified_team") for row in rows) else "incomplete",
               "models": digests, "cases": rows, "case_timeout_seconds": args.case_timeout,

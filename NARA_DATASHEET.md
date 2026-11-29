@@ -399,6 +399,15 @@ ganho mensurável nem promoção. Recibos:
 `research/NARA_NATIVE_BENCHMARK_GAPS_2026-11-29.md` e
 `research/NARA_ZIP_STUDY_ISOLATED_2026-11-29.md`.
 
+Uma nova execução descartável encontrou um bloqueio real de extração: o
+DuckDuckGo detectado para busca era reutilizado como extrator, embora não
+extraia URLs. O roteamento agora escolhe o provedor próprio da extração na
+ausência de seleção explícita e mantém erro para seleção incompatível.
+Duas fontes passaram a ser obtidas; a comparação de duas fontes excedeu o
+prazo. Com uma fonte oficial, o Ollama 4B gerou três currículos, todos
+rejeitados pelo validador ZIP congelado. Não houve holdout nem promoção.
+Evidência: `research/evidence/NARA_ZIP_EXTRACT_ROUTING_2026-11-29.json`.
+
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
 reabre os mesmos bytes antes do canário e da ativação; fixa sessões em andamento à versão anterior;
@@ -469,6 +478,12 @@ ao objetivo. Duas repetições anteriores com líder e filhos `qwen3.5:4b` deram
 custo/tempo da equipe. Após a correção, reposição empatou 2/3 com mais custo;
 margem excedeu 300 s e ficou sem nota. Não houve ganho reproduzível nem
 promoção da Fase 5. Recibo: `research/NARA_TEAM_SAME_MODEL_GATE_2026-11-29.md`.
+O contexto dos filhos da bancada agora inclui a solicitação original com os
+dados necessários à tarefa. No ensaio com `qwen3.5:4b`, margem excedeu
+300 s; em reposição, a equipe empatou em 2/3 com a execução direta, porém
+levou 107,4 s e 4.394 tokens contra 51,2 s e 1.576 tokens. O gate segue
+aberto, sem evidência de ganho medido. Recibo:
+`research/NARA_TEAM_WORKER_FACTS_GATE_2026-11-29.md`.
 
 O gate local da Fase 6 está `verified`. O Fleet Registry registra ambiente, endpoint, capacidades e
 heartbeat, enquanto o Mission Store continua sendo a autoridade única dos leases. O scheduler
