@@ -130,3 +130,21 @@ def test_workspace_fallback_excludes_an_observed_remote_model(workspace_profile)
                    for model, remote in [('small', True), ('large', False)]]}}
     result = prepare_workspace_route(task, config, bound)
     assert result['scoped_route']['model'] == 'large'
+
+
+@pytest.mark.parametrize('invalid', ['a' * 200, 'á' * 100, '/'.join(['x'] * 9)])
+def test_unsupported_container_path_is_rejected_before_binding_or_worker(workspace_profile, invalid):
+    from plugins.mission_control.store import MissionStore
+    home, _, hook, config = workspace_profile
+    settings = config['delegation']['backends']['nara-measured']['scoped_workspace']
+    settings['output_contracts']['metrics'] = {**CONTRACT, 'required_paths': [invalid]}
+    (home / 'config.yaml').write_text(json.dumps(config))
+    env, caps = snapshot()
+    result = hook(tool_name='delegate_task', session_id='parent', tool_call_id='invalid-path',
+        execution_environment=env, execution_capabilities=caps, args={'tasks': [{
+            'goal': GOAL_C, 'task_category': 'metrics', 'execution': 'scoped_workspace', 'required_tools': ['read_file']}]})
+    assert result['action'] == 'error' and 'relative file path' in result['message']
+    assert not MissionStore.open_default().get('ordinary').task_states
+    import sqlite3
+    with sqlite3.connect(home / 'plugin-data' / 'mission-control' / 'specialist-bindings.db') as db:
+        assert db.execute('SELECT count(*) FROM bindings').fetchone()[0] == 0

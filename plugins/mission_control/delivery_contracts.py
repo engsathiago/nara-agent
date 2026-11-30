@@ -15,7 +15,8 @@ MAX_BYTES = 1024 * 1024
 def path(value):
     if (not isinstance(value, str) or not 1 <= len(value) <= 240 or value.startswith('/')
             or '\\' in value or any(ord(char) < 32 for char in value)
-            or any(part in ('', '.', '..') for part in value.split('/'))):
+            or len(value.encode()) > 512 or len(value.split('/')) > 8
+            or any(part in ('', '.', '..') or len(part.encode()) > 128 for part in value.split('/'))):
         raise ValueError('Workspace path must be a bounded relative file path')
     return value
 
