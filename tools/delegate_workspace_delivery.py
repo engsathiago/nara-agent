@@ -136,5 +136,9 @@ def recover_workspace(broker, parent, plan, journal, index, provider, config):
         result = _commit(broker, parent, plan, journal, index, provider, config, replay=True)
     if result.get('workspace_delivery') or (spool and spool['sealed'] is None):
         evidence = (spool.get('result') or {}).get('_execution_evidence')
-        return WorkspaceEvents(journal, index).reconcile(result, evidence)
+        try:
+            return WorkspaceEvents(journal, index).reconcile(result, evidence)
+        except (OSError, ValueError, RuntimeError):
+            return {**result, 'status': 'indeterminate', 'delivery_status': 'pending_observation',
+                    'feedback_status': 'unconfirmed', 'new_api_calls': 0, 'replayed': True}
     return result

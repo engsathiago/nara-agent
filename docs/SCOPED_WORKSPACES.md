@@ -88,6 +88,13 @@ pending defers stop, so a transient commit failure does not finalize the task be
 retry. A previously admitted indeterminate stop is never replaced by another grade.
 Delivery pending and unknown cleanup never become completed receipts.
 
+For workspace stop only, a canonical consumer returns
+`{"workspace_observation_ack":{"version":1,"execution_sha256":"<digest of execution payload>"}}`
+after confirming its durable Office/outcome effects. An absent or mismatched ACK
+leaves `pending_observation`: normal hook dispatch swallowing an exception is not
+proof of completion. Redelivery uses the exact checkpointed payload and the
+consumer's existing idempotent stop/grade identity. Version 1 hooks are unchanged.
+
 Recovery still requires the provider's current canonical mission authorization.
 If a lease was already ended or expired, a new delivery remains indeterminate
 without a new inference or grade; this is not unrestricted recovery after any delay.

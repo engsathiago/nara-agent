@@ -55,6 +55,7 @@ class WorkspaceProvider(test_routed_scoped_workers.Routes):
 
 @pytest.fixture
 def workspace(dispatch, monkeypatch):
+    from nara_cli import lifecycle
     invoke, parent, routes, config, probes, tasks, _store = dispatch
     spec = {'version': 2, 'backend': 'ollama-local-workspace', 'memory_ids': [],
             'terminal': routes[0]['scoped_execution']['terminal'],
@@ -64,6 +65,13 @@ def workspace(dispatch, monkeypatch):
             'budgets': {'max_output_tokens': 1024, 'run_seconds': 20}}
     routes[0]['scoped_execution'] = spec
     provider = WorkspaceProvider(routes)
+    original_hook = lifecycle.invoke_hook
+    def acknowledge(name, **kwargs):
+        responses = original_hook(name, **kwargs)
+        if name == 'subagent_execution' and kwargs.get('phase') == 'stop':
+            responses.append({'workspace_observation_ack': {'version': 1, 'execution_sha256': digest(kwargs['execution'])}})
+        return responses
+    monkeypatch.setattr(lifecycle, 'invoke_hook', acknowledge)
     monkeypatch.setattr('tools.delegate_tool_routes._active_provider', lambda _: provider)
     calls = []
     def run(broker, grant, *args, workspace, seal, **kwargs):
@@ -171,3 +179,26 @@ def test_recovery_after_committed_files_before_stop_reconciles_once(workspace, m
     assert stops[0]['outcome']['duration_ms'] is None
     assert invoke()['results'][0]['status'] == 'completed'
     assert len(stops) == len(calls) == len(probes) == 1
+
+
+def test_missing_consumer_ack_retains_exact_stop_for_idempotent_redelivery(workspace, monkeypatch):
+    from nara_cli import lifecycle
+    invoke, _provider, calls, probes, _parent, _config = workspace
+    original_hook = lifecycle.invoke_hook
+    observed, admitted = [], set()
+    def lose_ack(name, **kwargs):
+        responses = original_hook(name, **kwargs)
+        if name == 'subagent_execution' and kwargs.get('phase') == 'stop':
+            execution = copy.deepcopy(kwargs['execution'])
+            observed.append(execution)
+            admitted.add(digest(execution))
+            if len(observed) == 1:
+                return []  # Consumer persisted its event, but its reply never reached the host.
+        return responses
+    monkeypatch.setattr(lifecycle, 'invoke_hook', lose_ack)
+    first = invoke()['results'][0]
+    assert first['status'] == 'indeterminate' and first['delivery_status'] == 'pending_observation'
+    replay = invoke()['results'][0]
+    assert replay['status'] == 'completed' and replay['new_api_calls'] == 0
+    assert len(observed) == 2 and observed[0] == observed[1] and len(admitted) == 1
+    assert len(calls) == len(probes) == 1

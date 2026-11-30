@@ -36,11 +36,12 @@ def observe_execution(run, parent, *, worker_id, session_id, model, provider, ki
                                 elapsed=time.monotonic() - started, stopped=phase == "stop")
             if event_sink is not None:
                 execution = event_sink.prepare(phase, execution, metadata)
+            responses = []
             if enabled:
                 with delegated_profile_scope(home):
-                    invoke_hook("subagent_execution", phase=phase, status=status, execution=execution, **metadata)
+                    responses = invoke_hook("subagent_execution", phase=phase, status=status, execution=execution, **metadata)
             if event_sink is not None:
-                event_sink.acknowledge(phase)
+                event_sink.acknowledge(phase, responses)
         except Exception:
             logger.warning("Subagent execution observer failed", exc_info=True)
             if phase == 'stop' and event_sink is not None and result is not None:

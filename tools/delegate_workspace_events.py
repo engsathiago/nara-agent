@@ -42,7 +42,12 @@ class WorkspaceEvents:
             raise ValueError('Workspace lifecycle observation changed after admission')
         return saved['execution']
 
-    def acknowledge(self, phase):
+    def acknowledge(self, phase, responses=None):
+        if phase == 'stop':
+            saved = self.stored(phase)
+            expected = {'version': 1, 'execution_sha256': digest(saved[0]['execution'])}
+            if not any(isinstance(row, dict) and row.get('workspace_observation_ack') == expected for row in (responses or [])):
+                raise ValueError('Workspace stop has no matching canonical consumer acknowledgement')
         if phase in ('start', 'stop'):
             with self.journal.transaction() as db:
                 db.execute('UPDATE workspace_observations SET delivered=1 '
@@ -71,11 +76,12 @@ class WorkspaceEvents:
         saved, delivered = self.stored('stop') or self._missing_stop(result, evidence)
         execution, metadata = saved['execution'], saved['metadata']
         if not delivered:
+            responses = []
             with delegated_profile_scope(self.journal.path.parents[2]):
                 if has_hook('subagent_execution'):
-                    invoke_hook('subagent_execution', phase='stop', status=execution['outcome']['status'],
-                                execution=execution, **metadata)
-            self.acknowledge('stop')
+                    responses = invoke_hook('subagent_execution', phase='stop', status=execution['outcome']['status'],
+                                            execution=execution, **metadata)
+            self.acknowledge('stop', responses)
         original_status = execution['outcome']['status']
         if original_status != result['status']:
             return {**result, 'status': 'indeterminate', 'feedback_status': original_status,
