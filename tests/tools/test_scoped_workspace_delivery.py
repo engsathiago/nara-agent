@@ -3,6 +3,9 @@
 import base64
 import copy
 import hashlib
+import json
+from pathlib import Path
+import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -201,4 +204,27 @@ def test_missing_consumer_ack_retains_exact_stop_for_idempotent_redelivery(works
     replay = invoke()['results'][0]
     assert replay['status'] == 'completed' and replay['new_api_calls'] == 0
     assert len(observed) == 2 and observed[0] == observed[1] and len(admitted) == 1
+    assert len(calls) == len(probes) == 1
+
+
+def test_corrupted_spool_replay_reports_zero_new_calls_before_any_side_effect(workspace, monkeypatch):
+    invoke, provider, calls, probes, parent, _config = workspace
+    assert invoke()['results'][0]['status'] == 'completed'
+    path = Path(parent._session_db.db_path).parent / 'state/scoped-workers/operations.db'
+    with sqlite3.connect(path) as db:
+        body, = db.execute('SELECT body FROM workspace_spools').fetchone()
+        spool = json.loads(body)
+        spool['sealed']['files'][0]['content_base64'] = 'Y29ycnVwdA=='
+        db.execute('UPDATE workspace_spools SET body=?', (json.dumps(spool),))
+    def forbidden(*args, **kwargs):
+        pytest.fail('Corrupt evidence reached a callback, cleanup, recovery, or worker')
+    monkeypatch.setattr(provider, 'prepare_workspace', forbidden)
+    monkeypatch.setattr(provider, 'commit_workspace_delivery', forbidden)
+    monkeypatch.setattr('tools.delegate_workspace_delivery.recover_workspace', forbidden)
+    monkeypatch.setattr('tools.delegate_workspace_delivery._confirm_recovery_cleanup', forbidden)
+    monkeypatch.setattr('tools.delegate_scoped_terminal.run_terminal_worker', forbidden)
+    replay = invoke()['results'][0]
+    assert replay['status'] == 'indeterminate' and replay['api_calls'] is None
+    assert replay['new_api_calls'] == 0 and replay['replayed'] is True
+    assert 'summary' not in replay and 'workspace_delivery' not in replay
     assert len(calls) == len(probes) == 1

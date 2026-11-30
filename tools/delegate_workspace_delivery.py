@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import logging
+import sqlite3
 import subprocess
 import tempfile
 
@@ -119,6 +120,18 @@ def run_workspace_plan(broker, parent, plan, grant, journal, index, provider, co
     if result.get('cleanup_status') == 'confirmed':
         journal.confirm_workspace_cleanup(index)
     return _commit(broker, parent, plan, journal, index, provider, config, replay=False)
+
+
+def replay_workspace(broker, parent, plan, journal, index, provider, config, receipt):
+    """Corrupt durable evidence cannot obscure the fact that this replay ran no worker."""
+    from tools.delegate_memory_journal import deliver_receipt
+    try:
+        if journal.workspace(index) is None:
+            return deliver_receipt(broker, parent.session_id, plan['goal'], plan['execution']['memory_ids'], receipt)
+        return recover_workspace(broker, parent, plan, journal, index, provider, config)
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+        return {'status': 'indeterminate', 'api_calls': None, 'new_api_calls': 0, 'replayed': True,
+                'error': 'Stored workspace evidence is unavailable'}
 
 
 def recover_workspace(broker, parent, plan, journal, index, provider, config):

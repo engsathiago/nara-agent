@@ -131,9 +131,9 @@ def _execute(index, plan, parent, home, journal, snapshot=None, provider=None, c
     spec = plan["execution"]
     prior = journal.existing(index, claim=True)
     broker = MemoryBroker(home, lambda: parent.is_interrupted is True, snapshot=snapshot if prior is None else None)
-    if prior is not None and spec['version'] == 2 and journal.workspace(index) is not None:
-        from tools.delegate_workspace_delivery import recover_workspace
-        result = recover_workspace(broker, parent, plan, journal, index, provider, config)
+    if prior is not None and spec['version'] == 2:
+        from tools.delegate_workspace_delivery import replay_workspace
+        result = replay_workspace(broker, parent, plan, journal, index, provider, config, prior)
     elif prior is not None:
         try:
             result = deliver_receipt(broker, parent.session_id, plan["goal"], spec["memory_ids"], prior)
