@@ -1,0 +1,70 @@
+import json
+from pathlib import Path
+
+from evals.tar_calibration import run_development as calibration
+
+
+CORRECT = '''import tarfile
+import json
+with tarfile.open("source.tar", "r") as archive:
+    rows = archive.getmembers()
+files = sorted([{"name": row.name, "size": row.size} for row in rows if row.isfile()], key=lambda row: row["name"])
+symlinks = sorted([{"name": row.name, "target": row.linkname} for row in rows if row.issym()], key=lambda row: row["name"])
+manifest = {"files": files, "directory_count": sum(row.isdir() for row in rows), "symlinks": symlinks,
+            "total_file_bytes": sum(row.size for row in rows if row.isfile())}
+with open("manifest.json", "w", encoding="utf-8") as output:
+    json.dump(manifest, output)
+'''
+
+
+def test_all_development_archives_have_an_independent_exact_oracle(tmp_path):
+    cases = json.loads(calibration.CASES.read_text())
+    assert len(cases) == 4
+    for case in cases:
+        folder = tmp_path / case['case_id']
+        folder.mkdir()
+        archive = folder / 'source.tar'
+        calibration.build_archive(archive, case)
+        truth = calibration.reference(archive)
+        assert set(truth) == {'files', 'directory_count', 'symlinks', 'total_file_bytes'}
+        assert [run['score'] for run in calibration.grade_twice(CORRECT, archive, truth, folder)] == [1, 1]
+        assert calibration.source_code(CORRECT) == CORRECT.strip()
+
+
+def test_unsafe_or_incomplete_code_does_not_pass(tmp_path):
+    case = json.loads(calibration.CASES.read_text())[0]
+    archive = tmp_path / 'source.tar'
+    calibration.build_archive(archive, case)
+    truth = calibration.reference(archive)
+    assert [run['score'] for run in calibration.grade_twice('import json\n', archive, truth, tmp_path)] == [0, 0]
+    try:
+        calibration.source_code('import subprocess\n')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('unsafe import was accepted')
+
+
+def test_model_call_count_uses_turn_result_not_reset_session_counter(tmp_path, monkeypatch):
+    import run_agent
+
+    class StubAgent:
+        provider = 'ollama-cloud'
+        model = 'glm-5.3'
+        session_api_calls = 0
+        session_cost_status = 'unknown'
+
+        def __init__(self, **_kwargs):
+            pass
+
+        def run_conversation(self, _prompt):
+            return {'api_calls': 1, 'completed': False, 'final_response': CORRECT}
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(run_agent, 'AIAgent', StubAgent)
+    result = calibration.model_once('synthetic', tmp_path / 'home', 'synthetic-not-a-real-key')
+    assert result['api_calls'] == 1
+    assert result['session_api_calls'] == 0
+    assert result['answer'] == CORRECT

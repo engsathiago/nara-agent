@@ -1,0 +1,28 @@
+{
+  "kind": "nara_tar_development_calibration_v2_single_attempt",
+  "preregistered_commit": "a54292ecefa1c4edd6c5ea95fe66e3af58a962c9",
+  "requested_provider": "ollama-cloud",
+  "requested_model": "glm-5.3",
+  "agent_reported_provider": "ollama-cloud",
+  "agent_reported_model": "glm-5.3",
+  "immutable_weights_attested": false,
+  "cases_sha256": "6eaad6c3c696b77326bb2785e86cdc2254a8fc1972ef9606b22cfc3aabdb2f7c",
+  "runner_sha256": "8569fcfbb31ce98fc65af587c1ca8c0d2683822fe5dd63a2b222ee664752a329",
+  "profile_summary_sha256": "c81fbb7813658c8f4682e131679690089457f6f44d036cf2c2e8ef5f9c87eb08",
+  "runner_stdout_sha256": "66b80b5d2fab17786094720a8cf113105439b54a54bd35d4e5d656754d9f12da",
+  "cases_run": 4,
+  "per_turn_api_calls": [1, 1, 1, 1],
+  "session_api_calls": [0, 0, 1, 0],
+  "cases": [
+    {"case_id": "tar-dev-symlinks-v2", "response_sha256": "a7b11e13b6a1e031ba6e2a5ea426b13e7887ed2e71703db3948d333d470a16d0", "error_type": "SyntaxError", "task_scores": []},
+    {"case_id": "tar-dev-pax-v2", "response_sha256": "784b66bc0a7735da02c0ff2da9a2f2e80de41c28d89d93960ca33db40ff7cbc2", "task_scores": [1.0, 1.0]},
+    {"case_id": "tar-dev-directories-v2", "response_sha256": "b8b6b11d19ddcb5fe72269d6fb141d77d79bfa72315a39d68c1668972c727558", "task_scores": [1.0, 1.0]},
+    {"case_id": "tar-dev-bytes-v2", "response_sha256": "d110c50548ffb6dd1959cdf80c76474077fbdf873b4fa208b6d51f614c800540", "task_scores": [1.0, 1.0]}
+  ],
+  "reproducible_semantic_tar_failure_demonstrated": false,
+  "end_to_end_baseline_measured": false,
+  "cost_status": "unknown",
+  "files_scanned_for_credential": 74,
+  "credential_hits": 0,
+  "decision": "no_study_or_skill_promotion"
+}

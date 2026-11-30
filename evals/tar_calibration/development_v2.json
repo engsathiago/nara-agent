@@ -1,0 +1,122 @@
+[
+  {
+    "case_id": "tar-dev-symlinks-v2",
+    "description": "two symbolic links with relative targets, one hard link, nested directories, and a regular file",
+    "members": [
+      {
+        "type": "dir",
+        "name": "v2-links/"
+      },
+      {
+        "type": "dir",
+        "name": "v2-links/sub/"
+      },
+      {
+        "type": "file",
+        "name": "v2-links/sub/data.bin",
+        "text": "abcde"
+      },
+      {
+        "type": "symlink",
+        "name": "v2-links/current",
+        "target": "sub/data.bin"
+      },
+      {
+        "type": "symlink",
+        "name": "v2-dangling",
+        "target": "missing"
+      },
+      {
+        "type": "hardlink",
+        "name": "v2-links/copy",
+        "target": "v2-links/sub/data.bin"
+      }
+    ]
+  },
+  {
+    "case_id": "tar-dev-pax-v2",
+    "description": "PAX extended path exceeding a classic TAR name field plus Unicode text and a short file",
+    "members": [
+      {
+        "type": "dir",
+        "name": "v2-pax/"
+      },
+      {
+        "type": "dir",
+        "name": "v2-pax/nested/"
+      },
+      {
+        "type": "file",
+        "name": "v2-pax/nested/longchunk-longchunk-longchunk-longchunk-longchunk-longchunk-longchunk-longchunk-longchunk-longchunk-longchunk-longchunk-longchunk-Ω.log",
+        "text": "linha 1\nlinha 2"
+      },
+      {
+        "type": "file",
+        "name": "v2-pax/short",
+        "text": "s"
+      }
+    ]
+  },
+  {
+    "case_id": "tar-dev-directories-v2",
+    "description": "four explicit directories and a file below an implicit parent; count only directory entries",
+    "members": [
+      {
+        "type": "dir",
+        "name": "v2-tree/"
+      },
+      {
+        "type": "dir",
+        "name": "v2-tree/a/"
+      },
+      {
+        "type": "dir",
+        "name": "v2-tree/a/b/"
+      },
+      {
+        "type": "dir",
+        "name": "v2-tree/empty/"
+      },
+      {
+        "type": "file",
+        "name": "v2-tree/a/b/data",
+        "text": "x"
+      },
+      {
+        "type": "file",
+        "name": "v2-implicit/branch/data",
+        "text": "y"
+      }
+    ]
+  },
+  {
+    "case_id": "tar-dev-bytes-v2",
+    "description": "three regular files including empty and multibyte contents, one symbolic link and a directory",
+    "members": [
+      {
+        "type": "dir",
+        "name": "v2-bytes/"
+      },
+      {
+        "type": "file",
+        "name": "v2-bytes/ação.txt",
+        "text": "👩🏽‍💻ação"
+      },
+      {
+        "type": "file",
+        "name": "v2-bytes/empty",
+        "text": ""
+      },
+      {
+        "type": "file",
+        "name": "v2-bytes/plain",
+        "text": "XYZ"
+      },
+      {
+        "type": "symlink",
+        "name": "v2-bytes/latest",
+        "target": "ação.txt"
+      }
+    ]
+  }
+]
