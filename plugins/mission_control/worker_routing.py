@@ -4,7 +4,7 @@ import copy
 from dataclasses import replace
 
 from agent.delegation_provider import DelegationRouteError
-from plugins.mission_control.outcome_contracts import configuration_key, read_contract, runtime_fingerprint
+from plugins.mission_control.outcome_contracts import configuration_key, known_execution_environment, read_contract, runtime_fingerprint
 from plugins.mission_control.model_benchmark_schema import execution_fingerprint
 from plugins.mission_control.specialist_bindings import canonical, digest
 
@@ -32,7 +32,7 @@ def select_worker(candidates, routes, task, bound):
     from plugins.mission_control.worker_performance import WorkerPerformance
 
     requirements = _requirements(task)
-    if not bound.get('evaluation') or task.get('benchmark_scope'):
+    if not bound.get('evaluation') or not known_execution_environment(bound) or task.get('benchmark_scope'):
         return ModelCapabilityRegistry(candidates).select(**requirements)
     rows = WorkerPerformance.open_default().summaries(task['task_category'])
     indexed = {row['configuration_key']: row for row in rows if row['routing_eligible']}

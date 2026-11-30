@@ -63,9 +63,10 @@ def _specialist(task: dict, resolver: SpecialistResolver | None) -> dict:
             "instructions": instructions, "model_recommendation": decision["model"]}
 
 
-def _bind_task(task: dict, resolver: SpecialistResolver | None, profiles: dict, config: dict, session_id: str, dispatch_settings: dict) -> dict | None:
+def _bind_task(task: dict, resolver: SpecialistResolver | None, profiles: dict, config: dict, session_id: str, dispatch_settings: dict, execution_environment) -> dict | None:
     scoped = task.get("execution") == "scoped_terminal"
     bound = _specialist(task, resolver)
+    bound['execution_environment'] = copy.deepcopy(execution_environment)
     bound['dispatch_settings'] = {**dispatch_settings, **{key: task[key] for key in ('role', 'output_schema') if key in task}}
     from plugins.mission_control.outcome_contracts import freeze_evaluation
     evaluation = freeze_evaluation(task, config, session_id)
@@ -96,7 +97,7 @@ def _bind_task(task: dict, resolver: SpecialistResolver | None, profiles: dict, 
     return bound
 
 
-def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = "") -> dict:
+def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = "", execution_environment=None) -> dict:
     prepared = copy.deepcopy(args)
     resolver = SpecialistResolver.open_default() if specialists_enabled else None
     config = load_config_readonly() or {}
@@ -105,7 +106,7 @@ def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = 
     if not isinstance(profiles, dict):
         raise ValueError("specialist_worker_profiles must be a mapping")
     bindings = [_bind_task(task, resolver, profiles, config.get("delegation") or {}, session_id,
-                           {key: prepared[key] for key in ("max_iterations", "role", "output_schema") if key in prepared})
+                           {key: prepared[key] for key in ("max_iterations", "role", "output_schema") if key in prepared}, execution_environment)
                 for task in _tasks(prepared)]
     if "tasks" not in prepared and prepared.get("delegation_binding"):
         prepared["tasks"] = [{key: prepared[key] for key in (*_BOUND_TASK_FIELDS, "delegation_binding")
@@ -114,11 +115,12 @@ def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = 
 
 
 def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
-                  session_id: str = "", tool_call_id: str = "", **kwargs: Any) -> dict | None:
+                  session_id: str = "", tool_call_id: str = "", execution_environment=None, **kwargs: Any) -> dict | None:
     """Compose before effect preparation so receipts describe the actual dispatch."""
     prepared = args
     if tool_name == "delegate_task" and isinstance(args, dict) and _tasks(args):
         try:
+            execution_environment = _outcome_environment(args, execution_environment)
             modes = {task.get("execution") == "scoped_terminal" for task in _tasks(args)}
             if len(modes) > 1:
                 raise ValueError("Mixed conventional and scoped tasks require separate delegate_task calls")
@@ -127,7 +129,9 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
                     (((load_config_readonly() or {}).get('delegation') or {}).get('backends') or {}).get(
                         'nara-measured', {}).get('outcome_evaluators')):
                 prepared = freeze_call(args, session_id, tool_call_id,
-                                       lambda: _prepare(args, specialists_enabled=enabled, session_id=session_id))["args"]
+                                       lambda: _prepare(args, specialists_enabled=enabled, session_id=session_id,
+                                                        execution_environment=execution_environment),
+                                       execution_environment=execution_environment)["args"]
         except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
             logger.exception("Specialist delegation preparation failed")
             return {"action": "error", "message": f"Specialist delegation preparation failed: {exc}"}
@@ -138,3 +142,11 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
     if prepared != args:
         return {"action": "modify", "args": prepared}
     return None
+
+
+def _outcome_environment(args, execution_environment):
+    from plugins.mission_control.outcome_contracts import configured_evaluator, validate_execution_environment
+    config = (load_config_readonly() or {}).get('delegation') or {}
+    if any(configured_evaluator(task, config) is not None for task in _tasks(args)):
+        return validate_execution_environment(execution_environment)
+    return None  # Preserve the binding identity of already-issued unevaluated tasks.

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -95,6 +96,7 @@ def configuration_key(bound, route):
     return digest(canonical({'version': 1, 'rubric_hash': evaluation['rubric_hash'],
         'config_hash': evaluation['config_hash'], 'runtime_hash': evaluation['runtime_hash'],
         'dispatch_settings': bound.get('dispatch_settings', {}),
+        'execution_environment': bound.get('execution_environment'),
         'specialist': {key: bound['selected'][key] for key in ('source', 'specialist_id', 'prompt_hash')}
                        if bound.get('selected') else None, 'route': clean_route}))
 
@@ -112,3 +114,31 @@ def runtime_fingerprint():
         hasher.update(str(path.relative_to(root)).encode() + b'\0')
         hasher.update(hashlib.sha256(path.read_bytes()).digest())
     return hasher.hexdigest()
+
+
+def validate_execution_environment(value):
+    """Accept only the host's hash-only context, never a model task parameter."""
+    if value is None:
+        return None
+    if (not isinstance(value, dict) or set(value) != {'version', 'status', 'sha256', 'components'}
+            or type(value['version']) is not int or value['version'] != 1):
+        raise ValueError('Invalid host execution environment envelope')
+    if value['status'] == 'unknown':
+        if value['sha256'] is not None or value['components'] != {}:
+            raise ValueError('Unknown execution environment cannot claim component hashes')
+        return json.loads(canonical(value))
+    names = {'toolsets_sha256', 'tools_sha256', 'prefill_sha256', 'instruction_prefix_sha256',
+             'delegation_context_sha256'}
+    if (value['status'] != 'known' or not isinstance(value['components'], dict)
+            or set(value['components']) != names
+            or any(not re.fullmatch(r'[0-9a-f]{64}', str(item))
+                   for item in (value['sha256'], *value['components'].values()))):
+        raise ValueError('Known execution environment requires complete host component hashes')
+    if digest(canonical(value['components'])) != value['sha256']:
+        raise ValueError('Host execution environment component hash mismatch')
+    return json.loads(canonical(value))
+
+
+def known_execution_environment(bound):
+    value = bound.get('execution_environment')
+    return isinstance(value, dict) and value.get('status') == 'known'

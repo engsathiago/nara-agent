@@ -30,9 +30,10 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[[], dict]) -> dict:
+def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[[], dict], *, execution_environment=None) -> dict:
     """Serialize first preparation; replays never re-resolve a changed catalog."""
-    request_hash = digest(canonical(args))
+    request = args if execution_environment is None else {'args': args, 'execution_environment': execution_environment}
+    request_hash = digest(canonical(request))
     identity = [session_id, tool_call_id] if session_id and tool_call_id else [uuid.uuid4().hex]
     binding_id = digest(canonical(identity))
     root = plugin_data_dir("mission-control")

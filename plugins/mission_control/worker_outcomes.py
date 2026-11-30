@@ -74,6 +74,8 @@ def _tool_surface(value):
 def validate_execution(execution, bound, task):
     from plugins.mission_control.worker_routing import validate_evaluation_config
     validate_evaluation_config(bound)
+    if execution.get('execution_environment') != bound.get('execution_environment'):
+        raise ValueError('Observed parent execution environment differs from frozen dispatch')
     route = _route(bound)
     trace = execution['route']
     attempts = trace.get('attempts')
@@ -216,7 +218,7 @@ def observe_worker_outcome(*, phase, parent_session_id, worker_id, child_session
     if existing is None:
         raise ValueError('Worker completion has no durable observed start')
     start = _read(artifacts, mission_id, existing[0])
-    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context')):
+    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment')):
         raise ValueError('Worker completion differs from its observed start')
     _finish(row, execution, bound, task)
 

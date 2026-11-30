@@ -14,7 +14,19 @@ from plugins.mission_control.measured_delegation import MeasuredDelegationProvid
 from plugins.mission_control.specialist_bindings import digest
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.worker_performance import WorkerPerformance
-from tests.plugins.mission_control.test_specialist_dispatch import dispatch_profile as profile_fixture, invoke
+from tests.plugins.mission_control.test_specialist_dispatch import dispatch_profile as profile_fixture
+
+
+def host_environment(**changed):
+    components = {name: digest('stable-' + name) for name in (
+        'toolsets_sha256', 'tools_sha256', 'prefill_sha256', 'instruction_prefix_sha256',
+        'delegation_context_sha256')}
+    components.update(changed)
+    return {'version': 1, 'status': 'known', 'sha256': digest(json.dumps(components, sort_keys=True, separators=(',', ':'))),
+            'components': components}
+
+
+DEFAULT_ENVIRONMENT = host_environment()
 
 
 @pytest.fixture
@@ -48,20 +60,21 @@ print(json.dumps({'score':score, 'artifact_paths':['proof.json']}))
     return home, catalog, hook, config
 
 
-def prepare(profile, call, *, minimum=0, goal='analise planilha e dashboard'):
+def prepare(profile, call, *, minimum=0, goal='analise planilha e dashboard', environment=DEFAULT_ENVIRONMENT):
     _, _, hook, config = profile
-    directive = invoke(hook, {'tasks': [{'goal': goal, 'context': 'input only', 'task_category': 'metrics',
-                                       'min_context': minimum}]}, call)
+    directive = hook(tool_name='delegate_task', session_id='parent', tool_call_id=call,
+                     execution_environment=environment, args={'tasks': [{'goal': goal, 'context': 'input only',
+                                            'task_category': 'metrics', 'min_context': minimum}]})
     assert directive['action'] == 'modify', directive
     task = {**directive['args']['tasks'][0], 'index': 0}
     route = MeasuredDelegationProvider().route_task(task, config['delegation'])
     return task, route
 
 
-def observation(task, route, call, answer='42', **mutations):
+def observation(task, route, call, answer='42', environment=DEFAULT_ENVIRONMENT, **mutations):
     identity = {'parent_session_id': 'parent', 'tool_call_id': call, 'task_index': 0,
                 'worker_id': 'worker-' + call, 'child_session_id': 'child-' + call}
-    execution = {'version': 1, 'identity': identity, 'observation_context': route['observation_context'],
+    execution = {'version': 1, 'identity': identity, 'execution_environment': environment, 'observation_context': route['observation_context'],
         'input': {'goal_sha256': digest(task['goal']), 'context_sha256': digest(task.get('context') or '')},
         'runtime': {'kind': 'subagent', 'max_iterations': 4, 'worker_profile': route['worker_profile'],
                     'tools': ['terminal'], 'tools_schema_sha256': 'b' * 64, 'tools_basis': 'actual'},
@@ -219,8 +232,9 @@ def test_scoped_routing_uses_same_contract_without_disclosing_oracle(outcome_pro
     config['delegation']['backends']['nara-measured']['scoped_terminal'] = {
         'image': 'python@sha256:' + 'a' * 64, 'docker_host': 'unix:///tmp/fixture.sock'}
     (home / 'config.yaml').write_text(json.dumps(config))
-    prepared = invoke(hook, {'tasks': [{'goal': 'analise planilha', 'task_category': 'metrics',
-        'execution': 'scoped_terminal', 'memory_ids': ['assigned-record']}]}, 'scoped-contract')
+    prepared = hook(tool_name='delegate_task', session_id='parent', tool_call_id='scoped-contract',
+        execution_environment=DEFAULT_ENVIRONMENT, args={'tasks': [{'goal': 'analise planilha', 'task_category': 'metrics',
+        'execution': 'scoped_terminal', 'memory_ids': ['assigned-record']}]})
     assert prepared['action'] == 'modify', prepared
     task = {**prepared['args']['tasks'][0], 'index': 0}
     route = MeasuredDelegationProvider().route_task(task, config['delegation'])
@@ -265,3 +279,52 @@ def test_known_model_cost_remains_distinct_from_unknown_and_estimated_costs(outc
     assert all_costs['cost_status_counts'] == {'actual': 1, 'unknown': 1, 'estimated': 1}
     assert all_costs['mean_cost_usd'] is None
     assert all_costs['rate_basis'] == 'independently_graded_deliveries_only'
+
+
+@pytest.mark.parametrize('component', ['toolsets_sha256', 'tools_sha256', 'prefill_sha256'])
+def test_changed_parent_environment_cannot_borrow_history_before_new_worker_runs(outcome_profile, component):
+    run(outcome_profile, 'environment-first', answer='0')
+    run(outcome_profile, 'environment-second', minimum=64000)
+    _, learned = prepare(outcome_profile, 'environment-learned')
+    assert learned['model'] == 'large'
+    changed = host_environment(**{component: digest('different-parent-state')})
+    _, cold = prepare(outcome_profile, 'environment-new', environment=changed)
+    assert cold['model'] == 'small'
+    _, _, hook, _ = outcome_profile
+    replay = hook(tool_name='delegate_task', session_id='parent', tool_call_id='environment-learned',
+        execution_environment=changed, args={'tasks': [{'goal': 'analise planilha e dashboard', 'context': 'input only',
+                                                      'task_category': 'metrics', 'min_context': 0}]})
+    assert replay['action'] == 'error' and 'changed' in replay['message']
+
+
+@pytest.mark.parametrize('environment', [None, {'version': 1, 'status': 'unknown', 'sha256': None, 'components': {}}])
+def test_missing_host_environment_is_observable_but_cannot_influence_routing(outcome_profile, environment):
+    task, route = prepare(outcome_profile, 'unknown-parent', minimum=64000, environment=environment)
+    execution = observation(task, route, 'unknown-parent', environment=environment)
+    emit(execution, 'start')
+    emit(execution, 'stop')
+    rows = WorkerPerformance.open_default().summaries('metrics')
+    assert rows[0]['mean_score'] == 1 and not rows[0]['routing_eligible']
+    _, next_route = prepare(outcome_profile, 'unknown-parent-next', environment=environment)
+    assert next_route['model'] == 'small'
+
+
+def test_observed_parent_environment_must_match_frozen_contract(outcome_profile):
+    task, route = prepare(outcome_profile, 'parent-changed')
+    execution = observation(task, route, 'parent-changed')
+    emit(execution, 'start')
+    execution['execution_environment'] = host_environment(prefill_sha256=digest('changed'))
+    emit(execution, 'stop')
+    assert WorkerPerformance.open_default().summaries('metrics') == []
+    assert any(event['kind'] == 'worker.outcome.rejected'
+               for event in ExperienceLedger.open_default().events('ordinary'))
+
+
+def test_unevaluated_legacy_binding_replay_ignores_new_host_envelope(outcome_profile):
+    _, _, hook, _ = outcome_profile
+    args = {'tasks': [{'goal': 'analise planilha e dashboard', 'context': 'input only'}]}
+    legacy = hook(tool_name='delegate_task', args=args, session_id='parent', tool_call_id='legacy')
+    assert legacy['action'] == 'modify'
+    new_host = hook(tool_name='delegate_task', args=args, session_id='parent', tool_call_id='legacy',
+                    execution_environment=DEFAULT_ENVIRONMENT)
+    assert new_host == legacy

@@ -5,7 +5,7 @@ import json
 
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.ledger import ExperienceLedger
-from plugins.mission_control.outcome_contracts import MAX_ARTIFACT_BYTES
+from plugins.mission_control.outcome_contracts import MAX_ARTIFACT_BYTES, known_execution_environment
 from plugins.mission_control.specialist_bindings import bound_execution, canonical, digest
 from plugins.mission_control.store import MissionStore, MissionStoreError
 from plugins.mission_control.worker_outcomes import validate_execution
@@ -19,7 +19,7 @@ def verify_outcome(artifacts, mission_id, result_id):
         return None
     execution = read(result['execution_artifact_id'])
     start = read(result['start_artifact_id'])
-    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context')):
+    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment')):
         raise ValueError('Outcome start evidence differs from its completion')
     from plugins.mission_control.worker_outcomes import _connection
     from contextlib import closing
@@ -73,7 +73,8 @@ def verify_outcome(artifacts, mission_id, result_id):
     actual['attempt_routes'] = sorted({canonical({key: item.get(key) for key in
         ('model', 'provider', 'endpoint_sha256', 'response_model', 'served_model', 'tools', 'tools_schema_sha256')})
         for item in execution['route']['attempts']})
-    return {**result, 'runtime_key': digest(canonical(actual)), 'outcome': execution['outcome']}
+    return {**result, 'runtime_key': digest(canonical(actual)), 'outcome': execution['outcome'],
+            'execution_environment': bound.get('execution_environment')}
 
 
 class WorkerPerformance:
@@ -127,7 +128,8 @@ def _summary(category, key, runtime, rows, eligible):
     costs = [row['outcome'].get('cost_usd') for row in rows if row['outcome'].get('cost_status') == 'actual']
     costs = [cost for cost in costs if type(cost) in (int, float) and cost >= 0]
     return {'source': 'ordinary-worker-outcomes', 'category': category, 'configuration_key': key,
-            'runtime_key': runtime, 'routing_eligible': eligible, 'provider': rows[0]['provider'],
+            'runtime_key': runtime, 'routing_eligible': eligible and all(known_execution_environment(row) for row in rows),
+            'execution_environment': rows[0]['execution_environment'], 'provider': rows[0]['provider'],
             'model': rows[0]['model'], 'sample_count': len(rows), 'graded_count': len(rows),
             'rate_basis': 'independently_graded_deliveries_only',
             'priced_sample_count': len(costs),
