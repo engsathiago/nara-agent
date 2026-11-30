@@ -13,7 +13,7 @@ Um líder coordenou três etapas sequenciais de um importador CLI CSV→JSON:
 | Etapa | Especialista/modelo controlado | Ferramentas reais | Entrega |
 |---|---|---|---|
 | Especificação | `csv_spec` / `workspace-spec-model` | Perfil `file`; leu a memória concedida e escreveu arquivo | `spec.json` |
-| Implementação | `csv_code` / `workspace-code-model` | Perfil `terminal`; leu o manifesto anterior e escreveu código | `converter.py` |
+| Implementação | `csv_code` / `workspace-code-model` | Perfil `terminal`; leu o arquivo autorizado da entrega anterior e escreveu código | `converter.py` |
 | Revisão | `csv_review` / `workspace-review-model` | Perfil `file+terminal`; leu e executou o conversor | `converter.py`, `report.json` |
 
 Os arquivos foram produzidos por chamadas reais de ferramentas dentro dos workers. O harness
