@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import wave
 
@@ -89,3 +90,36 @@ def test_negative_audio_counts_all_separated_false_activations(tmp_path):
     assert report["false_fires"] == 2
     assert report["negative_duration_seconds"] == pytest.approx(0.24)
     assert report["false_fires_per_hour"] == pytest.approx(2 / (0.24 / 3600))
+
+
+def test_latency_uses_reviewed_phrase_end_not_clip_start(tmp_path):
+    _wav(tmp_path / "positive.wav", 100)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"samples": [
+        {"id": "p1", "path": "positive.wav", "wake": True,
+         "wake_end_seconds": 0.04},
+    ]}), encoding="utf-8")
+    report = evaluate(manifest, _Detector)
+    assert report["results"][0]["first_fire_seconds"] == pytest.approx(0.08)
+    assert report["results"][0]["wake_latency_seconds"] == pytest.approx(0.04)
+    assert report["wake_latency_p50_seconds"] == pytest.approx(0.04)
+    assert report["wake_latency_p95_seconds"] == pytest.approx(0.04)
+    assert report["promotion_ready"] is False
+
+
+def test_runtime_provenance_hashes_explicit_model_without_audio_capture(tmp_path, monkeypatch):
+    model = tmp_path / "ei_nara.tflite"
+    model.write_bytes(b"test model bytes")
+    monkeypatch.setattr(benchmark.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(benchmark.platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(benchmark.platform, "mac_ver", lambda: ("15.0", (), ""))
+    monkeypatch.setattr(benchmark, "_sysctl", lambda name: {
+        "machdep.cpu.brand_string": "Apple M4", "hw.memsize": "25769803776"}[name])
+    report = benchmark.runtime_provenance({"provider": "openwakeword",
+                                            "phrase": "Ei, Nara", "sensitivity": 0.6,
+                                            "confirmation_frames": 3,
+                                            "openwakeword": {"model": str(model)}})
+    assert report["model_sha256"] == hashlib.sha256(model.read_bytes()).hexdigest()
+    assert report["config_sha256"]
+    assert report["hardware"]["cpu"] == "Apple M4"
+    assert report["identity_complete"] is True

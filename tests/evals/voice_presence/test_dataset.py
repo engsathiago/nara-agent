@@ -10,7 +10,8 @@ import wave
 import pytest
 
 from evals.voice_presence.benchmark import evaluate, load_manifest
-from evals.voice_presence.dataset import RATE, _capture_pcm, add_wav, audit, export_holdout, record_wav
+from evals.voice_presence.dataset import (RATE, _capture_pcm, add_wav, annotate_wake_end,
+                                          audit, export_holdout, record_wav)
 
 
 def _wav(path: Path, value: int, *, rate: int = RATE) -> Path:
@@ -91,6 +92,25 @@ def test_holdout_benchmark_rejects_catalog_change_after_export(tmp_path):
     catalog.write_text(catalog.read_text(encoding="utf-8") + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="catalog changed"):
         evaluate(manifest, NeverWake)
+
+
+def test_end_annotation_survives_export_and_requires_audio_review(tmp_path):
+    root = tmp_path / "private"
+    root.mkdir(mode=0o700)
+    _add(root, _wav(tmp_path / "dev-positive.wav", 200), label="positive",
+         speaker="person-b", session="room-b", split="development")
+    _add(root, _wav(tmp_path / "dev-negative.wav", 300), label="negative",
+         speaker="person-b", session="room-b", split="development")
+    clip = _add(root, _wav(tmp_path / "positive.wav", 100), label="positive",
+                speaker="person-a", session="room-a", split="holdout")
+    _add(root, _wav(tmp_path / "negative.wav", 400), label="negative",
+         speaker="person-a", session="room-a", split="holdout")
+    with pytest.raises(ValueError, match="within the audio clip"):
+        annotate_wake_end(root, clip["id"], 2.0)
+    annotate_wake_end(root, clip["id"], 0.4)
+    assert audit(root)["holdout_annotated_positive"] == 1
+    manifest = export_holdout(root)
+    assert load_manifest(manifest)[0]["wake_end_seconds"] == 0.4
 
 
 def test_split_leakage_and_synthetic_holdout_block_export(tmp_path):
