@@ -396,10 +396,12 @@ class MissionStore:
             actor_id="scheduler", idempotency_key=f"schedule-link:{schedule_key}",
         )
 
-    def record_lease(self, lease: WorkerLease, *, idempotency_key: str) -> Mission:
+    def record_lease(
+        self, lease: WorkerLease, *, idempotency_key: str, expected_lease: WorkerLease | None = None,
+    ) -> Mission:
         return self._append(
             lease.mission_id, "mission.worker_lease_recorded", {"lease": lease.to_dict()},
-            actor_id=lease.worker_id, idempotency_key=idempotency_key,
+            actor_id=lease.worker_id, idempotency_key=idempotency_key, expected_lease=expected_lease,
         )
 
     def record_diagnostic(
@@ -427,6 +429,7 @@ class MissionStore:
     def _append(
         self, mission_id: str, event_type: str, payload: dict[str, Any], *, actor_id: str,
         idempotency_key: str | None, expected_version: int | None = None,
+        expected_lease: WorkerLease | None = None,
     ) -> Mission:
         with transaction(self._connect(), immediate=True) as conn:
             current = self._projection(conn, mission_id)
@@ -446,6 +449,10 @@ class MissionStore:
             if expected_version is not None and current.version != expected_version:
                 raise MissionVersionConflictError(
                     f"mission version changed: expected {expected_version}, current {current.version}")
+            if event_type == "mission.worker_lease_recorded":
+                from plugins.mission_control.lease_validation import validate_lease_write
+
+                validate_lease_write(current, load_contract(payload["lease"]), expected_lease)
             projected = reduce_event(current, event)
             self._insert_event(conn, event)
             self._write_projection(conn, projected, event.sequence)
