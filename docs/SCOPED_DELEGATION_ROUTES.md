@@ -255,6 +255,8 @@ Execution, process ownership, notification delivery, and cleanup are unchanged.
 The stdout collector saves overflow on the Nara host. Local results can recommend
 the supplied file readers; remote-backend results identify the host reference
 without promising that its path exists inside Docker/SSH or a plugin backend.
+Internal `_host_local` execution also does not establish that subsequent tools use
+the host filesystem: those tools still follow their configured backend.
 This does not mount, copy, or grant access to spill files. General command-specific
 diagnostics outside these terminal result renderers have not been exhaustively
 audited, and no improvement in model accuracy is claimed.

@@ -20,13 +20,14 @@ def ci_poller_guidance(enabled_tools):
     return note + ' ' + process_guidance(enabled_tools, actions='log')
 
 
-def spill_guidance(path, total_chars, env_type, enabled_tools):
+def spill_guidance(path, total_chars, env_type, enabled_tools, host_local=False):
     note = ('Output exceeded the capture window (head+tail shown). '
             f'Full output ({total_chars:,} chars) saved on the Nara host to {path}. ')
     # The collector persists stdout beside the client, not inside the terminal backend.
     # A host path is not evidence of a mount in Docker/SSH/plugin environments.
-    if env_type != 'local':
-        return note + 'This host file is not established as accessible in the command backend; do not re-run the command.'
+    if env_type != 'local' or host_local:
+        return note + ('This host path is not established as accessible to subsequent tools in the configured backend; '
+                       'do not re-run the command.')
     readers = []
     if 'search_files' in (enabled_tools or ()):
         readers.append('search it with search_files')
@@ -34,7 +35,8 @@ def spill_guidance(path, total_chars, env_type, enabled_tools):
         readers.append('page it with read_file')
     if readers:
         return note + 'You can ' + ' or '.join(readers) + ' instead of re-running the command.'
-    return note + 'Retain this output reference; no file-reading tool is established for this call. Do not re-run the command.'
+    return note + ('No dedicated file reader is established for this call. Use a shell only if its filesystem is known '
+                   'to be this same host; do not re-run the original command.')
 
 
 def promoted_note(result_json, requested_timeout, cap, enabled_tools):
@@ -71,6 +73,8 @@ def code_argument_note(enabled_tools):
 
 
 def foreground_pty_note(enabled_tools):
-    return ('pty requires background=true (a PTY session needs a tracked background process). '
-            'Retry as terminal(command=..., background=true, pty=true). '
-            + process_guidance(enabled_tools, actions='write/submit'))
+    note = ('pty requires background=true (a PTY session needs a tracked background process). '
+            'Retry as terminal(command=..., background=true, pty=true). ')
+    if 'process_manage' in (enabled_tools or ()):
+        return note + 'After starting it, use process_manage (write/submit) with the returned session_id.'
+    return note + 'Process-control access is not established for this call.'

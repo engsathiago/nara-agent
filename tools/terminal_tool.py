@@ -1314,10 +1314,10 @@ def _run_foreground(
     command: str, env: Any, plan: _ExecPlan, *,
     task_id: Optional[str], session_id: Optional[str], session_key: str,
     workdir: Optional[str], approval_note: Optional[str], clear_interrupt: bool,
-    metered: bool = True, enabled_tools: Optional[list[str]] = None,
+    host_local: bool = False, enabled_tools: Optional[list[str]] = None,
 ) -> str:
-    """Execute in the foreground with retry on transient errors, then finalize. ``metered``
-    is False for Nara' own control-plane commands (``_host_local``)."""
+    """Execute in the foreground with retry on transient errors, then finalize. Host-local
+    control-plane commands are not metered or evidence of the configured tools' filesystem."""
     from nara_cli.observability.shared_metrics_harness import record_terminal_outcome
     max_retries = 3
     env_type, eff, effective_timeout = plan.env_type, plan.effective_task_id, plan.effective_timeout
@@ -1369,12 +1369,12 @@ def _run_foreground(
             "status": "yielded_to_background", "session_id": result["yielded_session_id"],
             "pid": result.get("pid"), "notify_on_complete": True, "note": _YIELDED_NOTE + " " + process_guidance(enabled_tools),
         }, ensure_ascii=False)
-    if metered:
+    if not host_local:
         record_terminal_outcome(command, env_type, result)
     return finalize_foreground_result(
         command=command, result=result, env=env, env_type=env_type, effective_task_id=eff,
         task_id=task_id, session_id=session_id, session_key=session_key, workdir=workdir,
-        command_cwd=command_cwd, approval_note=approval_note, enabled_tools=enabled_tools,
+        command_cwd=command_cwd, approval_note=approval_note, enabled_tools=enabled_tools, host_local=host_local,
     )
 
 
@@ -1553,7 +1553,7 @@ def terminal_tool(
                 command, env, plan,
                 task_id=task_id, session_id=session_id, session_key=session_key,
                 workdir=workdir, approval_note=verdict.note, clear_interrupt=verdict.approved_run,
-                metered=not _host_local, enabled_tools=enabled_tools,
+                host_local=_host_local, enabled_tools=enabled_tools,
             ))
     except _Rejected as r:
         return r.result_json

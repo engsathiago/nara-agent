@@ -42,6 +42,8 @@ def dispatch(monkeypatch, tmp_path):
     def call(args, names):
         return json.loads(model_tools.handle_function_call('terminal', args, task_id='surface-fixture', enabled_tools=names))
 
+    state.host_call = lambda: json.loads(terminal.terminal_tool(
+        'echo fixture', _host_local=True, enabled_tools=['terminal', 'read_file', 'search_files']))
     return state, call
 
 
@@ -60,6 +62,10 @@ def test_spill_guidance_tracks_each_call_and_host_location(dispatch):
     assert 'host' in remote['truncation_note']
     assert all(name not in remote['truncation_note'] for name in ('read_file', 'search_files', 'terminal('))
     assert len(state.calls) == 7
+    forced = state.host_call()
+    assert forced['error'] is None, forced
+    assert 'host' in forced['truncation_note']
+    assert all(name not in forced['truncation_note'] for name in ('read_file', 'search_files', 'terminal('))
 
 
 @pytest.mark.parametrize('mode, args, field, async_supported, child', [
@@ -104,4 +110,5 @@ def test_invalid_call_guidance_does_not_offer_missing_tools(dispatch, args, targ
         assert (target in result['error']) == (target in (names or []))
         assert 'process(action' not in result['error']
         assert 'terminal(command=' in result['error']
+        assert 'session_id above' not in result['error']
     assert not state.calls and not state.spawned
