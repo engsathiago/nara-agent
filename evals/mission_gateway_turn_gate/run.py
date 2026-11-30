@@ -39,7 +39,7 @@ def _reply(body: dict[str, Any]) -> dict[str, Any]:
 
 
 @contextmanager
-def _model_server(reply=_reply):
+def _model_server(reply=_reply, *, ollama_metadata=None):
     calls: list[dict[str, Any]] = []
 
     class ModelHandler(BaseHTTPRequestHandler):
@@ -49,6 +49,14 @@ def _model_server(reply=_reply):
         def do_POST(self) -> None:
             size = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(size))
+            if self.path == "/api/show" and ollama_metadata is not None:
+                payload = json.dumps(ollama_metadata).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             calls.append(body)
             try:
                 message = reply(body)

@@ -1,0 +1,18 @@
+{
+  "fixture_passed": true,
+  "container_id": "0f4801d15cac",
+  "task_id": "scoped-00f346eccbcabf2766bbbb21dc0c5464",
+  "removed_while_model_response_blocked": true,
+  "remaining_worker_processes": 0,
+  "model_requests": 1,
+  "replay": {
+    "results": [
+      {
+        "task_index": 0,
+        "status": "indeterminate",
+        "error": "Worker already admitted; completion unconfirmed",
+        "new_api_calls": 0
+      }
+    ]
+  }
+}

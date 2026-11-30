@@ -61,7 +61,8 @@ class MemoryBroker:
 def _profile(config, parent, tasks):
     from nara_constants import get_nara_home
 
-    if not isinstance(config, dict) or set(config) != {"session_id", "backend", "model", "workers"}:
+    required = {"session_id", "backend", "model", "workers"}
+    if not isinstance(config, dict) or set(config) not in (required, required | {"terminal"}):
         raise ValueError("Scoped memory requires session_id, backend, model and workers")
     if not isinstance(config["session_id"], str) or not config["session_id"] or config["session_id"] != parent.session_id:
         raise ValueError("Scoped memory parent session not authorized")
@@ -69,24 +70,31 @@ def _profile(config, parent, tasks):
     home = get_nara_home().resolve()
     if not isinstance(db_path, (str, Path)) or Path(db_path).resolve() != home / "state.db":
         raise ValueError("Scoped memory parent profile not verified")
-    if config["backend"] != "ollama-local-text" or not isinstance(config["model"], str) or not re.fullmatch(
+    if config["backend"] not in {"ollama-local-text", "ollama-local-terminal"} or not isinstance(config["model"], str) or not re.fullmatch(
         r"[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)?", config["model"]
     ) or "cloud" in config["model"].lower():
         raise ValueError("Scoped memory requires a local Ollama text model")
     if not isinstance(config["workers"], dict):
         raise ValueError("Scoped memory requires explicit worker profiles keyed by goal")
-    return home, [_task_plan(task, config["workers"]) for task in tasks]
+    toolset = "memory_get"
+    if config["backend"] == "ollama-local-terminal":
+        from tools.delegate_scoped_terminal import validate_terminal
+        validate_terminal(config.get("terminal"))
+        toolset = "terminal"
+    elif "terminal" in config:
+        raise ValueError("Text workers cannot carry terminal settings")
+    return home, [_task_plan(task, config["workers"], toolset) for task in tasks]
 
 
-def _task_plan(task, profiles):
+def _task_plan(task, profiles, toolset="memory_get"):
     goal = task["goal"]
     if set(task) - {"goal", "context", "role"} or task.get("context") or task.get("role") not in (None, "leaf"):
         raise ValueError("Scoped memory accepts only the authorized goal")
     profile = profiles.get(goal)
     if not isinstance(profile, dict) or set(profile) != {"toolsets", "memory_ids"}:
         raise ValueError("No matching scoped worker profile")
-    if profile["toolsets"] != ["memory_get"]:
-        raise ValueError("Scoped workers allow only memory_get")
+    if profile["toolsets"] != [toolset]:
+        raise ValueError(f"Scoped workers allow only {toolset}")
     ids = profile["memory_ids"]
     if not isinstance(ids, list) or not 1 <= len(ids) <= 32 or not all(
         isinstance(i, str) and 0 < len(i) <= 128 for i in ids
@@ -200,7 +208,7 @@ def run_memory_workers(cfg, parent, tasks, *, credentials_cfg, context, images, 
     except ValueError as exc:
         return tool_error(str(exc), worker_api_calls=0)
     try:
-        return _dispatch_plans(home, plans, parent, config["model"], min(steps, 8), call_id)
+        return _dispatch_plans(home, plans, parent, config["model"], min(steps, 8), call_id, config=config)
     except (ValueError, OSError, sqlite3.Error, http.client.HTTPException) as exc:
         return tool_error(str(exc))
 
@@ -220,11 +228,13 @@ def _pending_refusal(parent, pending, model):
     return None
 
 
-def _dispatch_plans(home, plans, parent, model, steps, call_id):
+def _dispatch_plans(home, plans, parent, model, steps, call_id, *, config=None):
     from tools.delegate_memory_journal import WorkerJournal, deliver_receipt
 
     session_id = parent.session_id
-    journal = WorkerJournal(home, session_id, call_id, plans, model, steps) if call_id is not None else None
+    terminal = (config or {}).get("terminal")
+    execution = {"backend": "ollama-local-terminal", "terminal": terminal} if terminal is not None else None
+    journal = WorkerJournal(home, session_id, call_id, plans, model, steps, execution) if call_id is not None else None
     existing = [journal.existing(i) if journal else None for i in range(len(plans))]
     pending = existing.count(None)
     refusal = _pending_refusal(parent, pending, model)
@@ -242,15 +252,20 @@ def _dispatch_plans(home, plans, parent, model, steps, call_id):
         if result is None:
             grant = broker.issue(session_id, goal, ids)
             from tools.delegate_execution_observer import observe_execution
-            result = observe_execution(lambda: _run(broker, grant, model, steps), parent,
+            runner = lambda: _run(broker, grant, model, steps)
+            if terminal is not None:
+                from tools.delegate_scoped_terminal import run_terminal_worker
+                runner = lambda: run_terminal_worker(broker, grant, model, steps, terminal, _OLLAMA_PORT)
+            result = observe_execution(runner, parent,
                                        worker_id=grant.worker_id, session_id=None, model=model,
-                                       provider="ollama-local-text", kind="scoped_memory")
+                                       provider=(config or {}).get("backend", "ollama-local-text"), kind="scoped_memory")
             if journal:
                 journal.finish(index, result)
         else:
             result = deliver_receipt(broker, session_id, goal, ids, result)
         results.append({"task_index": index, **result})
-    if any(result.get("new_api_calls", result.get("api_calls", 0)) for result in results):
+    if any(result.get("new_api_calls", result.get("api_calls", 0)) or
+           (not result.get("replayed") and "api_calls" in result and result["api_calls"] is None) for result in results):
         from tools.delegate_tool_results import _rollup_children_cost
         _rollup_children_cost(parent, 0.0, unknown_child=True)
     return tool_result(results=results)

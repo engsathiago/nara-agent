@@ -1,0 +1,319 @@
+{
+  "fixture_passed": true,
+  "first": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "248a2a0215c6c8126caa74a12d64ac17",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "fixture-0": "6becafe4dd6b265dbccd31626a0b8cda4c724bfb9aea27ce75e314a866ddf3f6"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "fixture-0"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-248a2a0215c6c8126caa74a12d64ac17",
+        "status": "completed",
+        "summary": "SYNTHETIC-PLUM-517",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "b1ac9eddf6e6525f36996d2733bdf5f1c56057f760f1df97d86a5071d877e7fa",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"
+      },
+      {
+        "task_index": 1,
+        "worker_id": "a7522d78fc1e937c17918f4ac679d3b3",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "fixture-1": "7eb1e46f3e4767f82b645925d0f888b34e08a2bba0344a5454b66aea13f82579"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "fixture-1"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-a7522d78fc1e937c17918f4ac679d3b3",
+        "status": "completed",
+        "summary": "SYNTHETIC-LIME-824",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "822c4a6f535a540cfbb42a21d88e03199fb21646b9d89d1ba6287bd95e01c0d0",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"
+      }
+    ]
+  },
+  "replay": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "248a2a0215c6c8126caa74a12d64ac17",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "fixture-0": "6becafe4dd6b265dbccd31626a0b8cda4c724bfb9aea27ce75e314a866ddf3f6"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "fixture-0"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-248a2a0215c6c8126caa74a12d64ac17",
+        "status": "completed",
+        "summary": "SYNTHETIC-PLUM-517",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "b1ac9eddf6e6525f36996d2733bdf5f1c56057f760f1df97d86a5071d877e7fa",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "replayed": true,
+        "new_api_calls": 0
+      },
+      {
+        "task_index": 1,
+        "worker_id": "a7522d78fc1e937c17918f4ac679d3b3",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "fixture-1": "7eb1e46f3e4767f82b645925d0f888b34e08a2bba0344a5454b66aea13f82579"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "fixture-1"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-a7522d78fc1e937c17918f4ac679d3b3",
+        "status": "completed",
+        "summary": "SYNTHETIC-LIME-824",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "822c4a6f535a540cfbb42a21d88e03199fb21646b9d89d1ba6287bd95e01c0d0",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "replayed": true,
+        "new_api_calls": 0
+      }
+    ]
+  },
+  "office": {
+    "tasks": [
+      {
+        "task_id": "248a2a0215c6c8126caa74a12d64ac17",
+        "status": "done"
+      },
+      {
+        "task_id": "a7522d78fc1e937c17918f4ac679d3b3",
+        "status": "done"
+      }
+    ],
+    "workers": [
+      {
+        "lease_id": "delegate:248a2a0215c6c8126caa74a12d64ac17",
+        "worker_id": "248a2a0215c6c8126caa74a12d64ac17",
+        "task_id": "248a2a0215c6c8126caa74a12d64ac17",
+        "status": "released",
+        "presence": "released",
+        "claimed_at": "2026-11-30T15:05:54.071667+00:00",
+        "model": "fixture-local",
+        "provider": "ollama-local-terminal"
+      },
+      {
+        "lease_id": "delegate:a7522d78fc1e937c17918f4ac679d3b3",
+        "worker_id": "a7522d78fc1e937c17918f4ac679d3b3",
+        "task_id": "a7522d78fc1e937c17918f4ac679d3b3",
+        "status": "released",
+        "presence": "released",
+        "claimed_at": "2026-11-30T15:05:58.554770+00:00",
+        "model": "fixture-local",
+        "provider": "ollama-local-terminal"
+      }
+    ],
+    "status": "running",
+    "verification_counts": {}
+  },
+  "revoked": {
+    "results": [
+      {
+        "task_index": 0,
+        "status": "error",
+        "error": "Stored worker evidence is no longer current",
+        "new_api_calls": 0
+      },
+      {
+        "task_index": 1,
+        "worker_id": "a7522d78fc1e937c17918f4ac679d3b3",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "fixture-1": "7eb1e46f3e4767f82b645925d0f888b34e08a2bba0344a5454b66aea13f82579"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "fixture-1"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-a7522d78fc1e937c17918f4ac679d3b3",
+        "status": "completed",
+        "summary": "SYNTHETIC-LIME-824",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "822c4a6f535a540cfbb42a21d88e03199fb21646b9d89d1ba6287bd95e01c0d0",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "replayed": true,
+        "new_api_calls": 0
+      }
+    ]
+  },
+  "cancelled": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "7e0bf9babddbe90bc4a933645bda1e02",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": 0,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {},
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [],
+        "status": "error",
+        "error": "Scoped terminal worker did not complete"
+      },
+      {
+        "task_index": 1,
+        "worker_id": "e539f9bc45ace2b162b522889868ac34",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": null,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "fixture-1": "7eb1e46f3e4767f82b645925d0f888b34e08a2bba0344a5454b66aea13f82579"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "fixture-1"
+        ],
+        "inference_status": "unknown",
+        "status": "error",
+        "error": "Scoped terminal worker did not complete"
+      }
+    ]
+  },
+  "cancelled_replay": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "7e0bf9babddbe90bc4a933645bda1e02",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": 0,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {},
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [],
+        "status": "error",
+        "error": "Scoped terminal worker did not complete",
+        "replayed": true,
+        "new_api_calls": 0
+      },
+      {
+        "task_index": 1,
+        "worker_id": "e539f9bc45ace2b162b522889868ac34",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "fixture-local",
+        "api_calls": null,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "fixture-1": "7eb1e46f3e4767f82b645925d0f888b34e08a2bba0344a5454b66aea13f82579"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "fixture-1"
+        ],
+        "inference_status": "unknown",
+        "status": "error",
+        "error": "Scoped terminal worker did not complete",
+        "replayed": true,
+        "new_api_calls": 0
+      }
+    ]
+  },
+  "observations": [
+    {
+      "label": "SYNTHETIC-PLUM-517",
+      "sibling_absent": true,
+      "host_absent": true
+    },
+    {
+      "label": "SYNTHETIC-LIME-824",
+      "sibling_absent": true,
+      "host_absent": true
+    }
+  ],
+  "cancelled_during_inference": true,
+  "remaining_containers": 0,
+  "model_requests": 5
+}
