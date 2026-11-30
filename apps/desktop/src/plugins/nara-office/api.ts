@@ -7,7 +7,10 @@ export interface MissionRow {
   version: number
   updated_at: string
   tasks: Array<{ task_id: string; status: string }>
-  workers: Array<{ lease_id: string; worker_id: string; task_id: string; status: string; model: string; provider: string }>
+  workers: Array<{
+    lease_id: string; worker_id: string; task_id: string; status: string; presence: string
+    claimed_at: string; model: null | string; provider: null | string
+  }>
   receipt_counts: Record<string, number>
   unresolved_effect_count: number
   artifact_count: number

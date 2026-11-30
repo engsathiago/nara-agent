@@ -114,18 +114,48 @@ it('refetches after a version conflict and keeps profiles in separate caches', a
 it('projects real worker leases into the floor without showing released or historical workers', async () => {
   const current = mission('running', 2)
   current.workers = [
-    { lease_id: 'one', worker_id: 'worker-live', task_id: 'task-a', status: 'active', model: 'glm-5.3', provider: 'ollama-cloud' },
-    { lease_id: 'two', worker_id: 'worker-old', task_id: 'task-b', status: 'released', model: '', provider: '' }
+    { lease_id: 'one', worker_id: 'worker-live', task_id: 'task-a', status: 'active', presence: 'active', claimed_at: '2026-11-29T00:00:00Z', model: 'glm-5.3', provider: 'ollama-cloud' },
+    { lease_id: 'two', worker_id: 'worker-old', task_id: 'task-b', status: 'released', presence: 'released', claimed_at: '2026-11-29T00:00:00Z', model: '', provider: '' }
   ]
   const old = mission('completed', 3)
   old.mission_id = 'old-mission'
-  old.workers = [{ lease_id: 'three', worker_id: 'worker-ghost', task_id: 'task-c', status: 'active', model: '', provider: '' }]
+  old.workers = [{ lease_id: 'three', worker_id: 'worker-ghost', task_id: 'task-c', status: 'active', presence: 'active', claimed_at: '2026-11-29T00:00:00Z', model: '', provider: '' }]
   const rest: OfficeRest = async () => ({ ...state(current), missions: [current, old] }) as never
 
   mount(rest)
   const floor = await screen.findByRole('region', { name: 'Live office' })
+  expect(within(floor).getByRole('heading', { name: 'Coordination' })).toBeTruthy()
+  expect(within(floor).getByRole('heading', { name: 'Execution' })).toBeTruthy()
   expect(within(floor).getByText('worker-live')).toBeTruthy()
   expect(within(floor).getByText('ollama-cloud · glm-5.3')).toBeTruthy()
   expect(within(floor).queryByText('worker-old')).toBeNull()
   expect(within(floor).queryByText('worker-ghost')).toBeNull()
+})
+
+it('shows an offline desk and then a real replacement for the same task', async () => {
+  const current = mission('running', 2)
+
+  const first = { lease_id: 'one', worker_id: 'worker-old', task_id: 'task-a', status: 'active',
+    presence: 'offline', claimed_at: '2026-11-29T00:00:00Z', model: null, provider: null }
+
+  current.workers = [first]
+  let replacement = false
+
+  const rest: OfficeRest = async () => ({ ...state(current), missions: [{ ...current, workers: replacement
+    ? [{ ...first, status: 'expired' }, { ...first, lease_id: 'two', worker_id: 'worker-new',
+      status: 'active', presence: 'active', claimed_at: '2026-11-29T00:01:00Z' }]
+    : [first] }] }) as never
+
+  const view = mount(rest)
+  const floor = await screen.findByRole('region', { name: 'Live office' })
+  expect(within(floor).getByText('worker-old')).toBeTruthy()
+  expect(within(floor).getByText('Offline')).toBeTruthy()
+  replacement = true
+  view.unmount()
+  mount(rest)
+  const changed = await screen.findByRole('region', { name: 'Live office' })
+  expect(within(changed).getByText('worker-new')).toBeTruthy()
+  expect(within(changed).queryByText('Offline')).toBeNull()
+  expect(within(changed).getByText('worker-new replaced worker-old on task-a')).toBeTruthy()
+  expect(OFFICE_LOCALES['pt-br']?.workers).toBe('Agentes')
 })

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from sqlite3 import Error as SQLiteError
 from typing import Any, Literal
 
@@ -24,9 +25,27 @@ from plugins.mission_control.trading_lab import TradingLab
 
 
 router = APIRouter()
+_LIVE_MISSIONS = frozenset({"running", "waiting", "needs_input", "verifying"})
+_PRESENT_LEASES = frozenset({"claimed", "active"})
 
 
-def _mission_row(mission) -> dict[str, Any]:
+def _lease_presence(lease: dict[str, Any], observed_at: datetime) -> str:
+    """Derive current presence from the persisted lease deadline without changing a GET."""
+    status = str(lease.get("status") or "unknown")
+    if status == "expired":
+        return "offline"
+    if status not in _PRESENT_LEASES:
+        return status
+    try:
+        deadline = datetime.fromisoformat(str(lease["expires_at"]))
+        if deadline.tzinfo is None or deadline.astimezone(UTC) <= observed_at:
+            return "offline"
+    except (KeyError, TypeError, ValueError):
+        return "offline"
+    return status
+
+
+def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
     leases = list(mission.leases.values())
     receipt_counts = _counts(item.get("effect_status") for item in mission.receipts.values())
     return {
@@ -37,6 +56,8 @@ def _mission_row(mission) -> dict[str, Any]:
         "workers": [{
             "lease_id": item.get("lease_id"), "worker_id": item.get("worker_id"),
             "task_id": item.get("task_id"), "status": item.get("status"),
+            "presence": _lease_presence(item, observed_at),
+            "claimed_at": item.get("claimed_at"),
             "model": item.get("model"), "provider": item.get("provider"),
         } for item in leases],
         "receipt_counts": receipt_counts,
@@ -55,7 +76,8 @@ def _counts(values) -> dict[str, int]:
     return result
 
 
-def office_state() -> dict[str, Any]:
+def office_state(*, observed_at: datetime | None = None) -> dict[str, Any]:
+    observed_at = (observed_at or datetime.now(UTC)).astimezone(UTC)
     missions = MissionStore.open_default()
     competence = CompetenceRegistry.open_default()
     try:
@@ -83,7 +105,13 @@ def office_state() -> dict[str, Any]:
     except Exception as exc:
         privacy = {"degraded": str(exc)}
     mission_records = missions.list()
-    rows = [_mission_row(mission) for mission in mission_records]
+    rows = [_mission_row(mission, observed_at) for mission in mission_records]
+    present_workers = {
+        worker["worker_id"]
+        for row in rows if row["status"] in _LIVE_MISSIONS
+        for worker in row["workers"]
+        if worker["presence"] in _PRESENT_LEASES and worker["worker_id"]
+    }
     worker_by_task: dict[tuple[str, str], set[str]] = {}
     for mission in mission_records:
         for lease in mission.leases.values():
@@ -108,7 +136,7 @@ def office_state() -> dict[str, Any]:
         "summary": {
             "missions": len(rows),
             "active": sum(row["status"] in {"planned", "running", "verifying"} for row in rows),
-            "workers": sum(len(row["workers"]) for row in rows),
+            "workers": len(present_workers),
             "artifacts": sum(row["artifact_count"] for row in rows),
         },
         "competencies": competence.current(), "gaps": competence.gaps(),
@@ -165,7 +193,7 @@ def act_on_mission(mission_id: str, body: MissionAction) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="mission not found") from exc
     except (MissionVersionConflictError, IdempotencyConflictError, MissionStoreError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    row = _mission_row(changed)
+    row = _mission_row(changed, datetime.now(UTC))
     return {"mission": row, "event_count": len(store.events(mission_id)),
             "effect_warning": ("Pending or unknown external effects still require reconciliation"
                                if row["unresolved_effect_count"] else None)}

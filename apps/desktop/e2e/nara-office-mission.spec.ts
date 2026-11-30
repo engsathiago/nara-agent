@@ -108,6 +108,23 @@ post_tool_call(tool_name='terminal', result='local', task_id='office-activity-ta
   })
 }
 
+function changeWorkerLease(action: 'expire' | 'reclaim' | 'replace'): void {
+  execFileSync(CLI_PYTHON, ['-c', `import sys
+from datetime import UTC, datetime, timedelta
+from plugins.mission_control.store import MissionStore
+from plugins.mission_control.workers import WorkerLeaseService
+service = WorkerLeaseService(MissionStore.open_default())
+action = sys.argv[1]
+if action in {'expire', 'replace'}:
+    service.expire('native-office-proof', now=datetime.now(UTC) + timedelta(seconds=301))
+if action == 'reclaim':
+    service.claim('native-office-proof', 'office-activity-task', 'worker-office-proof', lease_id='office-reclaim')
+if action == 'replace':
+    service.claim('native-office-proof', 'office-activity-task', 'worker-office-replacement', lease_id='office-replacement')`, action], {
+    cwd: REPO_ROOT, encoding: 'utf8', env: buildAppEnv(fixture!.sandbox)
+  })
+}
+
 function persistedGoal(sessionId: string): { goal: string; status: string } | null {
   const sandbox = fixture!.sandbox
 
@@ -161,13 +178,28 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   await expect(page.getByRole('region', { name: 'Live office' }).getByText('worker-office-proof')).toBeVisible()
   expect(await page.getByRole('region', { name: 'Live office' }).getByText('worker-office-proof').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.screenshot({ path: test.info().outputPath('office-live-worker-activity.png') })
+  const floor = page.getByRole('region', { name: 'Live office' })
+  changeWorkerLease('expire')
+  await expect(floor.getByText('Offline')).toBeVisible({ timeout: 15_000 })
+  await page.screenshot({ path: test.info().outputPath('office-worker-offline.png') })
+  changeWorkerLease('reclaim')
+  await expect(floor.getByText('worker-office-proof reclaimed office-activity-task')).toBeVisible({ timeout: 15_000 })
+  await page.screenshot({ path: test.info().outputPath('office-worker-reclaimed.png') })
+  changeWorkerLease('replace')
+  await expect(floor.getByText('worker-office-replacement replaced worker-office-proof on office-activity-task')).toBeVisible({ timeout: 15_000 })
+  await expect(floor.locator('.office-floor-desk').getByText('worker-office-replacement')).toBeVisible()
+  expect(await floor.locator('.office-floor-desk').getByText('worker-office-proof').count()).toBe(0)
+  await expect(page.getByText('Worker not linked · native-office-proof / office-activity-task').first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('office-worker-replaced.png') })
 
   const persisted = missionCli('show', 'native-office-proof', '--events')
 
   expect(persisted.status).toBe('running')
   expect((persisted.events as Array<{ event_type: string }>).map(event => event.event_type)).toEqual([
     'mission.created', 'mission.status_changed', 'mission.task_requested', 'mission.task_linked',
-    'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.receipt_settled', 'mission.status_changed'
+    'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.receipt_settled', 'mission.status_changed',
+    'mission.worker_lease_recorded', 'mission.worker_lease_recorded',
+    'mission.worker_lease_recorded', 'mission.worker_lease_recorded'
   ])
 
   await startGateway()
@@ -195,7 +227,8 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   expect((bound.events as Array<{ event_type: string }>).map(event => event.event_type)).toEqual([
     'mission.created', 'mission.status_changed', 'mission.task_requested', 'mission.task_linked',
     'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.receipt_settled',
-    'mission.status_changed', 'mission.goal_bound'
+    'mission.status_changed', 'mission.worker_lease_recorded', 'mission.worker_lease_recorded',
+    'mission.worker_lease_recorded', 'mission.worker_lease_recorded', 'mission.goal_bound'
   ])
 
   await stopGateway()
@@ -210,7 +243,7 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   expect(follow.session_id).toBe(sessionId)
   const recovered = missionCli('show', 'native-office-proof', '--events')
   expect((recovered.goal_ref as { session_id: string }).session_id).toBe(sessionId)
-  expect((recovered.events as Array<unknown>).length).toBe(9)
+  expect((recovered.events as Array<unknown>).length).toBe(13)
   expect(persistedGoal(sessionId)?.goal).toBe('Native mission proof')
   const allMissions = missionCli('list') as unknown as Array<{ mission_id: string }>
   expect(allMissions.map(mission => mission.mission_id)).toEqual(['native-office-proof'])
