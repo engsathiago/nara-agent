@@ -1,0 +1,20 @@
+▶ not activated — using NARA_PYTHON: /Users/fate/.nara/installs/13541db9ff66f1e0/test-environment/gen-02ca8e9d67014e0b905e0ad2665a8b00/venv/bin/python
+▶ running per-file parallel test suite via run_tests_parallel.py
+  (TZ=UTC LANG=C.UTF-8 PYTHONHASHSEED=0; clean env)
+▶ pre-compiling bytecode cache
+▶ launching test runner
+Discovered 2 test files (~3 tests) under ['evals/automatic_exploration_live/test_proxy.py', 'evals/automatic_exploration_live/test_results.py']; running with -j 10
+[ 66.7% |     2/~3 | ✓2 | ✗0] ✓ evals/automatic_exploration_live/test_proxy.py (2✓, 0.8s)
+[100.0% |     3/~3 | ✓3 | ✗0] ✓ evals/automatic_exploration_live/test_results.py (1✓, 0.8s)
+
+=== Summary: 2 files, 3 tests passed, 0 failed (100% complete) in 0.9s (10 workers) ===
+  Durations cached to test_durations.json (2 files)
+
+=== Per-file subprocess time distribution ===
+  Files:   2
+  Total subprocess CPU-wall: 1.6s  (runner wall: 0.9s, parallelism: 10x)
+  P50: 0.80s  P90: 0.80s  P95: 0.80s  P99: 0.80s  Max: 0.80s
+  <1s: 2 files (100%)  <2s: 2 files (100%)
+  Top 10 slowest:
+      0.80s  evals/automatic_exploration_live/test_results.py
+      0.77s  evals/automatic_exploration_live/test_proxy.py

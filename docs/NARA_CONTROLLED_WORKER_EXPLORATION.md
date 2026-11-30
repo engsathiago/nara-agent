@@ -63,3 +63,8 @@ skills automatically, or authorize duplicate actions against a shared host envir
 between committing the reservation and committing the specialist binding leaves a conservative
 reservation; an unchanged retry reuses it, while a changed plan conflicts. There is no refund API.
 Returned model identifiers are provider observations, not cryptographic attestation of weights.
+
+The [real local pilot](../research/NARA_AUTOMATIC_EXPLORATION_REAL_PILOT_2026-11-30.md)
+was inconclusive: experimental request quotas and a metadata-proxy deviation prevented a valid
+paired comparison. Its immutable raw result and separate review are preserved; it does not satisfy
+or promote the real-model gate.
