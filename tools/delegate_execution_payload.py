@@ -21,13 +21,14 @@ def observation_context(value):
 
 
 def descriptor(goal, context, *, call_id=None, index=None, opaque=None, profile=None, max_iterations=None,
-               effective_context=None, tools=None, planned=None, environment=None):
+               effective_context=None, tools=None, planned=None, environment=None, capabilities=None, callable_surface=None):
     return {"tool_call_id": call_id, "task_index": index, "observation_context": observation_context(opaque),
             "input": {"goal_sha256": text_digest(goal), "context_sha256": text_digest(context)},
             "runtime": {"max_iterations": max_iterations, "worker_profile": profile,
+                        "callable_surface": callable_surface,
                         "effective_context_sha256": text_digest(context if effective_context is None else effective_context),
                         **tool_surface(tools), "tools_basis": "configured_surface" if tools is not None else "unknown"},
-            "planned": planned, "execution_environment": environment}
+            "planned": planned, "execution_environment": environment, "execution_capabilities": capabilities}
 
 
 def _usage(attempts):
@@ -65,6 +66,8 @@ def payload(metadata, observation, *, evidence=None, result=None, status=None, e
     evidence = evidence or {"attempts": [], "truncated": False, "provenance": "unknown"}
     attempts = evidence["attempts"]
     runtime = {"kind": metadata["worker_kind"], **observation.get("runtime", {})}
+    if evidence.get("callable_surface") is not None:
+        runtime["callable_surface"] = evidence["callable_surface"]
     if attempts:
         runtime.update({key: attempts[-1].get(key) for key in ("tools", "tools_schema_sha256")}, tools_basis="observed_request")
     return {"version": 1, "identity": {key: metadata[key] for key in (
@@ -72,6 +75,8 @@ def payload(metadata, observation, *, evidence=None, result=None, status=None, e
             | {"tool_call_id": observation.get("tool_call_id"), "task_index": observation.get("task_index")},
             "observation_context": observation.get("observation_context"), "input": observation.get("input"),
             "execution_environment": observation.get("execution_environment"),
+            "execution_capabilities": observation.get("execution_capabilities"),
             "runtime": runtime, "route": {"planned": observation.get("planned") or {
-                "model": metadata.get("model"), "provider": metadata.get("provider")}, **evidence},
+                "model": metadata.get("model"), "provider": metadata.get("provider")},
+                **{key: value for key, value in evidence.items() if key != "callable_surface"}},
             "outcome": _outcome(result, status, elapsed, attempts) if stopped else None}

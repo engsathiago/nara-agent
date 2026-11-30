@@ -123,7 +123,8 @@ def _run_plan(broker, parent, plan, *, index, call_id):
     from tools.delegate_scoped_terminal import run_terminal_worker
     from tools.delegate_execution_observer import observe_execution
     from tools.delegate_execution_payload import descriptor
-    from agent.delegation_environment import execution_environment
+    from agent.delegation_environment import admit_execution_snapshot
+    environment, capabilities = admit_execution_snapshot(parent, call_id)
 
     spec = plan["execution"]
     grant = broker.issue(parent.session_id, plan["goal"], spec["memory_ids"])
@@ -135,7 +136,7 @@ def _run_plan(broker, parent, plan, *, index, call_id):
             provider="ollama-local-terminal", kind="scoped_memory",
             observation=descriptor(plan["goal"], plan["instructions"], call_id=call_id, index=index,
                 opaque=plan["observation_context"], profile=plan["worker_profile"], max_iterations=plan["steps"],
-                environment=execution_environment(parent),
+                environment=environment, capabilities=capabilities,
                 planned={"model": plan["model"], "provider": plan["provider"]}))
         return {**result, "route": plan["route"], "execution_backend": spec["backend"]}
     finally:
@@ -146,6 +147,8 @@ def _dispatch(parent, home, plans, call_id, max_children):
     from tools.delegate_memory_reader import _verify_model
     from tools.delegate_memory_journal import WorkerJournal
     from tools.delegate_tool import _oneshot_spawn_budget
+    from agent.delegation_environment import admit_execution_snapshot
+    admit_execution_snapshot(parent, call_id)
 
     # Preserve existing envelope signatures when no observation context was supplied.
     frozen = [{key: value for key, value in plan.items() if key not in {"provider", "worker_profile", "observation_context"}}

@@ -96,7 +96,9 @@ def run(request):
         agent.tools = [tool for tool in agent.tools if tool["function"]["name"] == "terminal"]
         agent.valid_tool_names = {tool["function"]["name"] for tool in agent.tools}
         from agent.execution_evidence import ExecutionEvidence
+        from tools.delegate_capabilities import callable_surface
         agent._execution_evidence = ExecutionEvidence()
+        actual_callable_surface = callable_surface(agent)
         if agent.valid_tool_names != {"terminal"} or agent.prefill_messages:
             raise RuntimeError("Scoped terminal tool or context contract unavailable")
         prompt = ("Your assigned records are in /opt/nara-worker/context.json in your private terminal. "
@@ -111,7 +113,8 @@ def run(request):
         if not result.get("completed") or result.get("failed") or not isinstance(summary, str) or not summary.strip():
             raise RuntimeError("Scoped terminal did not complete")
         return {"task_id": task, "status": "completed", "summary": summary[:16000],
-                "summary_truncated": len(summary) > 16000, "_execution_evidence": agent._execution_evidence.snapshot(),
+                "summary_truncated": len(summary) > 16000,
+                "_execution_evidence": {**agent._execution_evidence.snapshot(), "callable_surface": actual_callable_surface},
                 "api_calls": result.get("api_calls", 0), "inference_status": "observed", "tool_trace": trace,
                 "container_id": cid, "image": request["image"]}
     finally:

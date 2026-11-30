@@ -45,6 +45,8 @@ def test_real_child_loop_records_actual_attempts_and_narrow_observers(tmp_path, 
 
     with FakeLLMServer(reply) as server:
         home, manager = _runtime_home(tmp_path, monkeypatch, server.base_url)
+        with (home / "config.yaml").open("a") as settings:
+            settings.write("tools:\n  tool_search:\n    enabled: 'on'\n    defer: [process_manage]\n")
         monkeypatch.setenv("NARA_SINGLE_QUERY_SESSION", "1")
         route = {"model": "child-model", "provider": "custom", "base_url": server.base_url,
                  "api_key": "fixture-key", "observation_context": {"version": 1, "binding_token": "opaque-token"}}
@@ -54,8 +56,11 @@ def test_real_child_loop_records_actual_attempts_and_narrow_observers(tmp_path, 
         monkeypatch.setattr("tools.delegate_tool_routes._active_provider", lambda _: EvidenceRoute(route))
         observations, narrow = [], []
         environments = []
+        capabilities_seen = []
         ctx = PluginContext(PluginManifest(name="evidence-fixture", key="evidence-fixture"), manager)
         ctx.register_hook("pre_tool_call", lambda tool_name, execution_environment: environments.append(execution_environment)
+                          if tool_name == "delegate_task" else None)
+        ctx.register_hook("pre_tool_call", lambda tool_name, execution_capabilities: capabilities_seen.append(execution_capabilities)
                           if tool_name == "delegate_task" else None)
         ctx.register_hook("subagent_execution", lambda phase, execution: observations.append((phase, execution)))
         ctx.register_hook("subagent_execution", lambda phase, worker_id: narrow.append((phase, worker_id)))
@@ -71,6 +76,8 @@ def test_real_child_loop_records_actual_attempts_and_narrow_observers(tmp_path, 
             assert start["outcome"] is None
             assert environments[0]["status"] == "known"
             assert start["execution_environment"] == stop["execution_environment"] == environments[0]
+            assert start["execution_capabilities"] == stop["execution_capabilities"] == capabilities_seen[0]
+            assert capabilities_seen[0]["status"] == "known" and "terminal" in capabilities_seen[0]["tools"]
             assert stop["identity"]["tool_call_id"] == "call_fake_1"
             assert stop["identity"]["task_index"] == 0
             assert stop["observation_context"] == route["observation_context"]
@@ -92,6 +99,9 @@ def test_real_child_loop_records_actual_attempts_and_narrow_observers(tmp_path, 
             assert all(row["provider"] == "custom" for row in attempts)
             assert attempts[-1]["response_model"] == "fake-model"
             assert "terminal" in stop["runtime"]["tools"]
+            actual = stop["runtime"]["callable_surface"]
+            assert actual["status"] == "known" and "process_manage" in actual["tools"]
+            assert "process_manage" not in stop["runtime"]["tools"] and "tool_call" in stop["runtime"]["tools"]
             assert stop["runtime"]["tools_basis"] == "observed_request"
             assert stop["outcome"]["cost_status"] == "unknown"
             assert stop["outcome"]["usage"] is None if fallback else stop["outcome"]["usage"]["output_tokens"] == 20
@@ -146,3 +156,18 @@ def test_scoped_observation_contract_is_frozen_with_envelope_and_replay_does_not
     changed = invoke()
     assert "error" in changed and len(runs) == 2
     assert first["results"][0]["status"] == "completed"
+
+
+def test_scoped_changed_capability_refuses_before_probe_or_admission(dispatch, monkeypatch):
+    from agent.delegation_environment import execution_snapshot, bound_execution_snapshot
+    from toolsets import TOOLSETS
+    invoke, parent, _routes, _config, probes, _tasks, _store = dispatch
+    monkeypatch.setitem(TOOLSETS, "fixture-process", {"tools": ["process_manage"]})
+    parent._cached_system_prompt_static = "Fixture rendered stable prefix"
+    snapshot = execution_snapshot(parent)
+    assert snapshot[1]["status"] == "known" and "terminal" in snapshot[1]["tools"]
+    with bound_execution_snapshot(parent, "call", snapshot):
+        parent.disabled_toolsets = [*parent.disabled_toolsets, "fixture-process"]
+        result = invoke()
+    assert "changed before child admission" in result["error"]
+    assert not probes

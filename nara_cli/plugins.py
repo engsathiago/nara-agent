@@ -1122,6 +1122,7 @@ def _get_pre_tool_call_directive_details(
     tool_call_id: str = "", turn_id: str = "", api_request_id: str = "",
     middleware_trace: Optional[list[dict[str, Any]]] = None, conversation_id: str = "",
     execution_environment: Optional[dict[str, Any]] = None,
+    execution_capabilities: Optional[dict[str, Any]] = None,
 ) -> _PreToolCallDirective:
     """Check ``pre_tool_call`` hooks for ``{"action": "block", "message"}`` (veto; message becomes
     the tool result) or ``{"action": "approve", "message", "rule_key"?}`` (escalate ANY tool to the
@@ -1138,7 +1139,7 @@ def _get_pre_tool_call_directive_details(
         "pre_tool_call", tool_name=tool_name, args=args if isinstance(args, dict) else {},
         task_id=task_id, session_id=session_id, tool_call_id=tool_call_id, turn_id=turn_id,
         api_request_id=api_request_id, middleware_trace=list(middleware_trace or []), conversation_id=conversation_id,
-        execution_environment=execution_environment,
+        execution_environment=execution_environment, execution_capabilities=execution_capabilities,
     )
     from nara_cli.plugin_preparation_errors import preparation_error
     error = preparation_error(hook_results)

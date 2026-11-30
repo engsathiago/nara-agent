@@ -1,6 +1,11 @@
 """Hash-only host context for comparing delegated executions before model selection."""
 
 from agent.execution_evidence import digest
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+
+_CURRENT = ContextVar("delegation_execution_snapshot", default=None)
 
 
 def _toolsets(agent):
@@ -25,28 +30,60 @@ def _instruction_prefix(agent):
 
 
 def _delegation_context(agent):
-    from tools.delegate_tool import _get_max_spawn_depth, _get_orchestrator_enabled
+    from tools.delegate_capabilities import child_role
     from tools.delegate_tool_progress import _build_child_system_prompt, _resolve_workspace_hint
 
-    depth = getattr(agent, "_delegate_depth", 0) + 1
-    maximum = _get_max_spawn_depth()
-    role = "orchestrator" if _get_orchestrator_enabled() and depth < maximum else "leaf"
+    role, depth, maximum = child_role(agent)
     # Same task-free scaffold as the child, including explicitly selected workspace
     # instructions. Never render the parent's full prompt or include current task input.
     return _build_child_system_prompt("", None, workspace_path=_resolve_workspace_hint(agent),
                                       role=role, max_spawn_depth=maximum, child_depth=depth)
 
 
-def execution_environment(agent):
+def execution_snapshot(agent):
     """Absent/unserializable host state is unknown, never an empty equivalent context."""
-    unknown = {"version": 1, "status": "unknown", "sha256": None, "components": {}}
+    from tools.delegate_capabilities import capability_inventory, unknown_capabilities
+    unknown = ({"version": 2, "status": "unknown", "sha256": None, "components": {}}, unknown_capabilities())
     try:
         if not isinstance(agent.prefill_messages, list):
             return unknown
-        components = {"toolsets_sha256": digest(_toolsets(agent)), "tools_sha256": digest(agent.tools),
+        toolsets, prefix = _toolsets(agent), _instruction_prefix(agent)
+        capabilities, callable_definitions = capability_inventory(agent)
+        components = {"toolsets_sha256": digest(toolsets),
+                      "tools_sha256": digest({"visible": agent.tools, "callable": callable_definitions}),
                       "prefill_sha256": digest(agent.prefill_messages),
-                      "instruction_prefix_sha256": digest(_instruction_prefix(agent)),
-                      "delegation_context_sha256": digest(_delegation_context(agent))}
-        return {"version": 1, "status": "known", "sha256": digest(components), "components": components}
-    except (AttributeError, TypeError, ValueError, OSError, RecursionError):
+                      "instruction_prefix_sha256": digest(prefix),
+                      "delegation_context_sha256": digest(_delegation_context(agent)),
+                      "capabilities_sha256": capabilities["sha256"]}
+        environment = {"version": 2, "status": "known", "sha256": digest(components), "components": components}
+        capabilities["environment_sha256"] = environment["sha256"]
+        return environment, capabilities
+    except (AttributeError, KeyError, TypeError, ValueError, OSError, RecursionError):
         return unknown
+
+
+def execution_environment(agent):
+    return execution_snapshot(agent)[0]
+
+
+@contextmanager
+def bound_execution_snapshot(agent, call_id, snapshot):
+    token = _CURRENT.set({"owner": agent, "call_id": call_id, "expected": snapshot, "admitted": None})
+    try:
+        yield
+    finally:
+        _CURRENT.reset(token)
+
+
+def admit_execution_snapshot(agent, call_id):
+    """One fresh inventory before any child admission; reuse only within this exact owner/call."""
+    scope = _CURRENT.get()
+    owned = scope is not None and scope["owner"] is agent and scope["call_id"] == call_id
+    if owned and scope["admitted"] is not None:
+        return scope["admitted"]
+    current = execution_snapshot(agent)
+    if owned:
+        if scope["expected"] is not None and current != scope["expected"]:
+            raise ValueError("Delegation execution environment changed before child admission")
+        scope["admitted"] = current
+    return current

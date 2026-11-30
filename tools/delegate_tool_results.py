@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import json
 import threading
+from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit, urlunsplit
 from tools.delegation_redaction import (
@@ -312,16 +313,23 @@ _PARENT_FINALIZATION_LOCK_GUARD = threading.Lock()
 _PARENT_FINALIZATION_FALLBACK_LOCK = threading.RLock()
 _CHILD_CONSTRUCTION_LOCK = threading.RLock()
 
-def _build_child_preserving_parent_tools(**kwargs):
-    """Build a child without leaking its resolved toolset into the parent."""
-    from tools.delegate_tool import _build_child_agent
+@contextmanager
+def preserve_tool_resolution():
+    """Serialize child/catalog resolution while preserving the parent's legacy name projection."""
     import model_tools
     with _CHILD_CONSTRUCTION_LOCK:
         parent_tool_names = list(model_tools._last_resolved_tool_names)
         try:
-            child = _build_child_agent(**kwargs)
+            yield parent_tool_names
         finally:
             model_tools._last_resolved_tool_names = parent_tool_names
+
+
+def _build_child_preserving_parent_tools(**kwargs):
+    """Build a child without leaking its resolved toolset into the parent."""
+    from tools.delegate_tool import _build_child_agent
+    with preserve_tool_resolution() as parent_tool_names:
+        child = _build_child_agent(**kwargs)
     child._delegate_saved_tool_names = parent_tool_names
     return child
 
