@@ -118,16 +118,17 @@ def prepare_snapshots(plans, journal, home, parent):
     return prepared, snapshots
 
 
-def task_count_error(tasks, routes, maximum):
-    if len(tasks) <= maximum:
-        return None
-    originals = sum(not route.execution_pair or route.execution_pair['role'] != 'challenger' for route in routes)
-    if (originals <= maximum and all(route.scoped_execution is not None and not route.error for route in routes)):
-        # Full pair validation runs before any scoped admission; raw task metadata
-        # cannot authorize expansion and conventional execution never reaches here.
-        return None
-    return (f"Too many tasks: {len(tasks)} provided, but max_concurrent_children is {maximum}. "
-            "Reduce the original task count or split the delegate_task call.")
+def task_admission_error(tasks, routes, maximum):
+    from tools.delegate_tool_tasks import _validate_batch_tasks
+    trusted = all(route.scoped_execution is not None and not route.error for route in routes)
+    originals = [task for task, route in zip(tasks, routes) if not (
+        trusted and route.execution_pair and route.execution_pair['role'] == 'challenger')]
+    if len(originals) > maximum:
+        return (f"Too many tasks: {len(originals)} provided, but max_concurrent_children is {maximum}. "
+                "Reduce the original task count or split the delegate_task call.")
+    # Full pair validation still precedes scoped admission; model metadata cannot
+    # authorize expansion. Preserve the legacy single-goal placeholder exemption.
+    return _validate_batch_tasks(originals) if len(originals) >= 2 else None
 
 
 def _skip(journal, index, reason):

@@ -166,3 +166,34 @@ def test_normal_batch_count_and_model_metadata_cannot_authorize_expansion(dispat
     result = invoke()
     assert result.get('error') and 'results' not in result
     assert not probes
+
+
+def test_paired_short_single_goal_remains_a_single_original_task(dispatch, monkeypatch):
+    invoke, _parent, _routes, _config, _probes, tasks, _store = paired(dispatch)
+    for task in tasks:
+        task['goal'] = 'Calcule'
+    monkeypatch.setattr('tools.delegate_scoped_terminal.run_terminal_worker',
+                        lambda broker, grant, *a, **kw: receipt(broker, grant))
+    rows = invoke()['results']
+    assert [row['status'] for row in rows] == ['completed', 'completed']
+
+
+@pytest.mark.parametrize('goal', ['Calcule', 'TODO', 'Implement <feature_name>'])
+def test_ordinary_multi_task_quality_rules_remain_enforced(dispatch, goal):
+    invoke, _parent, routes, _config, probes, tasks, _store = dispatch
+    for task, route in zip(tasks, routes):
+        task['goal'] = goal
+        route.pop('scoped_execution')
+    result = invoke()
+    assert result.get('error') and 'results' not in result
+    assert not probes
+
+
+@pytest.mark.parametrize('goal', ['TODO', 'Implement <feature_name>'])
+def test_pair_cannot_bypass_placeholder_or_template_validation(dispatch, goal):
+    invoke, _parent, _routes, _config, probes, tasks, _store = paired(dispatch)
+    for task in tasks:
+        task['goal'] = goal
+    result = invoke()
+    assert result.get('error') and 'results' not in result
+    assert not probes

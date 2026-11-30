@@ -669,8 +669,8 @@ def delegate_task(
         # preflight failures (e.g. pinned delegation.command missing from PATH) refuse the spawn loudly (#80450).
         routes, err = _routes_for(task_list, cfg, credentials_cfg, parent_agent)
     if not err:
-        from tools.delegate_execution_pair import task_count_error
-        err = task_count_error(task_list, routes, max_children)
+        from tools.delegate_execution_pair import task_admission_error
+        err = task_admission_error(task_list, routes, max_children)
     if err:
         return tool_error(err)
     if any(route.scoped_execution is not None for route in routes):

@@ -33,7 +33,7 @@ def _recover_tasks_from_json_string(tasks: Any) -> tuple[Optional[list[dict[str,
         return None, f"tasks must be a JSON array of task objects; parsed {type(parsed).__name__} instead."
     return parsed, None
 
-def _validate_batch_tasks(task_list: list[dict[str, Any]]) -> Optional[str]:
+def _validate_batch_tasks(task_list: list[dict[str, Any]], *, fanout_count: Optional[int] = None) -> Optional[str]:
     """Batch-only quality gate beyond per-task goal presence; actionable error or None. No minimum count: a one-entry
     array is the canonical single-task shape (legacy top-level `goal` is wrapped into one). Duplicate goals are
     deliberately NOT rejected — identical-goal fan-outs (best-of-N / ensemble sampling) are legitimate and blocking
@@ -42,6 +42,7 @@ def _validate_batch_tasks(task_list: list[dict[str, Any]]) -> Optional[str]:
 
     See #81141.
     """
+    count = len(task_list) if fanout_count is None else fanout_count
     for i, task in enumerate(task_list):
         goal = str(task.get("goal", "")).strip()
         if _PLACEHOLDER_GOAL_RE.match(" ".join(goal.lower().split())):
@@ -56,7 +57,7 @@ def _validate_batch_tasks(task_list: list[dict[str, Any]]) -> Optional[str]:
                 f"({marker.group(0)!r}). Substitute the real value before "
                 "calling delegate_task — subagents cannot resolve placeholders."
             )
-        if len(goal) < _MIN_BATCH_GOAL_LEN and len(task_list) >= 2:
+        if len(goal) < _MIN_BATCH_GOAL_LEN and count >= 2:
             return (
                 f"Task {i} goal is too short ({goal!r}). Write a specific, "
                 f"self-contained goal of at least {_MIN_BATCH_GOAL_LEN} characters so the subagent knows "
@@ -101,7 +102,10 @@ def _normalize_task_list(
         if not task.get("goal", "").strip():
             return None, f"Task {i} is missing a 'goal'."
     # The single-goal form is exempt from the batch gate (short goals are valid there).
-    batch_error = _validate_batch_tasks(task_list) if isinstance(tasks, list) else None
+    # Defer only the fan-out length rule until trusted routes identify originals.
+    # Every model task still passes placeholder/template validation here.
+    batch_error = (_validate_batch_tasks(task_list, fanout_count=1 if max_additional_tasks else None)
+                   if isinstance(tasks, list) else None)
     return (None, batch_error) if batch_error else (task_list, None)
 
 def _coerce_task_schemas(

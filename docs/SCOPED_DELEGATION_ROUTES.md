@@ -213,7 +213,9 @@ identical, and no cached parent prompt is mutated.
 Extra workers never displace originals at session admission. Original tasks must
 fit the existing batch limit; backend-validated paired challengers may follow them
 (up to one per original), while the same `max_concurrent_children` executor limit
-still applies. A limit of one therefore executes a pair sequentially. Unpaired or
+still applies. Fan-out goal-length validation counts originals only, preserving a
+valid short single-task goal when a challenger is added; placeholder and template
+validation still checks every task. A limit of one executes a pair sequentially. Unpaired or
 conventional batches retain their original task-count limit, and model-supplied
 pair metadata cannot authorize expansion.
 
