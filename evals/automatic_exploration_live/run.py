@@ -45,6 +45,8 @@ def metadata():
 def identity():
     root = Path(__file__).resolve().parents[2]
     return {'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True, timeout=15).strip(),
+            'tracked_working_diff_sha256': hashlib.sha256(subprocess.check_output(
+                ['git', 'diff', 'HEAD', '--'], cwd=root, timeout=15)).hexdigest(),
             'files': {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                       for path in Path(__file__).parent.glob('*.py')},
             'controlled_harness': {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
