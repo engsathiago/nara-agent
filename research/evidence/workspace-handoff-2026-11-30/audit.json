@@ -1,0 +1,69 @@
+{
+  "runtime_commit": "17da57f6a0fbd9dea073fb613981f4875f50593a",
+  "fixture_passed": true,
+  "checks": {
+    "three_distinct_models": true,
+    "distinct_producer_authority": true,
+    "three_completed_deliveries": true,
+    "handoff_chain": true,
+    "three_independent_grades": true,
+    "private_oracle_evaluated": true,
+    "replay_no_work_or_receipts": true,
+    "invalid_inputs_block_before_inference": true,
+    "partial_not_complete_or_graded": true,
+    "owned_containers_removed": true
+  },
+  "http_count": 26,
+  "chat_count": 17,
+  "graded_deliveries": 3,
+  "independent_evaluator_calls": 3,
+  "private_case_containers": 10,
+  "all_subjects_isolated_and_removed": true,
+  "owned_remaining": 0,
+  "lifecycle_acknowledgements": [
+    {
+      "call_id": "partial-output",
+      "phase": "start",
+      "acknowledged": true
+    },
+    {
+      "call_id": "partial-output",
+      "phase": "stop",
+      "acknowledged": true
+    },
+    {
+      "call_id": "workspace-stage-0",
+      "phase": "start",
+      "acknowledged": true
+    },
+    {
+      "call_id": "workspace-stage-0",
+      "phase": "stop",
+      "acknowledged": true
+    },
+    {
+      "call_id": "workspace-stage-1",
+      "phase": "start",
+      "acknowledged": true
+    },
+    {
+      "call_id": "workspace-stage-1",
+      "phase": "stop",
+      "acknowledged": true
+    },
+    {
+      "call_id": "workspace-stage-2",
+      "phase": "start",
+      "acknowledged": true
+    },
+    {
+      "call_id": "workspace-stage-2",
+      "phase": "stop",
+      "acknowledged": true
+    }
+  ],
+  "all_stop_acknowledged": true,
+  "private_markers_in_children": false,
+  "credential_shapes_found": false,
+  "result_sha256": "f0d16ae93e6c40c32d1159fa13296c0638e2e75433183fa39b56a89a1a8f4234"
+}
