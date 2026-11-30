@@ -93,7 +93,8 @@ def recorded(monkeypatch):
 
     def build(**kwargs):
         built.append(kwargs)
-        return types.SimpleNamespace(tool_progress_callback=None, model=kwargs.get("model"))
+        return types.SimpleNamespace(tool_progress_callback=None, model=kwargs.get("model"),
+                                     max_iterations=kwargs["max_iterations"], tools=[])
 
     monkeypatch.setattr(dt, "_build_child_preserving_parent_tools", build)
     monkeypatch.setattr(dt, "_run_single_child", lambda task_index, goal, child=None, parent_agent=None, **kw: {
