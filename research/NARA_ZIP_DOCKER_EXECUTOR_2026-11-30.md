@@ -13,3 +13,24 @@ A first native Qwen attempt used an incomplete interpreter environment and stopp
 The compact [development receipt](evidence/zip-docker-oracle-development-2026-11-30.json) includes the grader report, task identity, tool trace, image digest and cleanup observations.
 
 The focused suites reported 22 existing ZIP oracle tests and eight bounded artifact parser tests passing. The live harness is `python -m evals.zip_docker_development <new-output-directory>`.
+
+## Follow-up: retain the actual worker diagnostic channel
+
+A read-only inspection of the original development workspace found empty
+`worker.stdout` and `worker.stderr`; AIAgent had recorded the terminal syntax
+error and model-call timings in `profile/logs/agent.log`. Declaring only process
+streams would therefore still lose the useful diagnostic when ProcessEvaluator
+removed its temporary directory. New Docker exports declare that profile log
+through the existing bounded failure mechanism. It is created empty before
+spawn, so a bootstrap failure cannot invalidate the other declared logs.
+
+The regression uses the real supervisor and ProcessEvaluator with a synthetic
+child, substituting only the Docker daemon's empty-container cleanup response.
+Both unsuccessful exit and timeout lost the log on the base revision. It checks
+retention after temporary-directory removal, the 64 KiB cap and exact forwarded
+credential redaction, while an unrelated profile memory file is not collected.
+The log itself can contain task excerpts; this change does not guarantee removal
+of arbitrary private text written to logs. No model, Docker workload, holdout or
+native canary was run for this correction, and the earlier native failure remains
+unscored. Retention supports diagnosis; it does not demonstrate learning gain or
+identify the cause of the separate scoped-worker wrong answer.

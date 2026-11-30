@@ -122,9 +122,15 @@ def _supervise(command, request, env, task, timeout=110):
             raise TimeoutError("insufficient evaluator time for supervised Docker cleanup")
     with open("worker.stdout", "wb") as out, open("worker.stderr", "wb") as err:
         # The parent evaluator archives declared diagnostics even when this
-        # supervisor exits without a score. The child cannot access this host file.
+        # supervisor exits without a score. AIAgent logs errors to its profile,
+        # not necessarily stderr. Create the log before spawn so early failures
+        # still have a valid declaration without dropping the process streams.
+        agent_log = Path("profile/logs/agent.log")
+        agent_log.parent.mkdir(parents=True, exist_ok=True)
+        agent_log.touch(exist_ok=True)
+        # The container cannot access this host-side declaration or profile.
         Path("evaluation-diagnostics.json").write_text(json.dumps({
-            "artifact_paths": ["worker.stdout", "worker.stderr"]}), encoding="utf-8")
+            "artifact_paths": ["worker.stdout", "worker.stderr", str(agent_log)]}), encoding="utf-8")
         proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=out, stderr=err,
                                 env=env, start_new_session=True)  # detached-spawn: ok — supervisor kills this owned group on timeout
         try:

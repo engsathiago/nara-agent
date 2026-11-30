@@ -753,7 +753,14 @@ forwarded by the evaluator launcher, when enabled, is removed from diagnostics
 before archiving. This is bounded diagnostic retention, not a general secret
 scanner or an overall subprocess output quota. Invalid declarations are recorded
 as rejected and cannot prevent retaining the process exit/timeout metadata.
-The Docker study supervisor declares its worker logs before spawning its child.
+The Docker study supervisor declares its worker stdout/stderr and its temporary
+`profile/logs/agent.log` before spawning its child. AIAgent can log a tool error
+only to that profile log while both process streams remain empty. The supervisor
+creates an empty log first so an early startup failure does not invalidate the
+diagnostic declaration. The same bounded, credential-redacted failure path
+archives it; unrelated profile files and transcripts are not collected. The
+profile log may contain diagnostic excerpts of task data: this is not a promise
+to remove arbitrary private content that was itself written into a log.
 The launcher also writes an `evaluation-context.json` with its monotonic
 deadline. New Docker exports shorten their worker deadline to leave ten seconds
 for the existing cleanup and response path. If that margin is unavailable, they
