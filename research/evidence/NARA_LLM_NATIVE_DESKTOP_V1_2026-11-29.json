@@ -1,0 +1,35 @@
+{
+  "kind": "nara_llm_native_desktop_v1",
+  "source_commit": "7ad7996b6d2c407f60cd472a200ac1a95fdd7a0a",
+  "code_sha256": {
+    "llm_gate": "278e4a9f543c78c321e283b2081aab898e445415cee1657e1c838b8c62daac91",
+    "native_mouse_gate": "bfab4f40d780acfe3592f9880a2eefd6b4a2a1fb23eee184782123f2b123ebef",
+    "fixture": "ef5dea852eb5dc270b9011f7b7fe676e9c7c848de807c697209b7a6d5bcbc8d2"
+  },
+  "qwen_4b": {
+    "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "preflight_sha256": "138992110495e8b31f854d87f093724c8f94586f260dd168119e9bec61b17707",
+    "model_response": "{\"actions\":[{\"action\":\"click\",\"coordinate\":[null,null]},{\"action\":\"type\",\"text\":\"nara-mouse-fixture-OK\"},{\"action\":\"click\",\"element\":0}]}",
+    "model_response_file_sha256": "6b41d7b905402b8146f2651be6d329489c4043e188171173eea56945f6707087",
+    "result_sha256": "3ba62d8b36c27690cb762f93bdbc1b1bb97c2fa3d9e3087beef870eac06e27cb",
+    "status": "blocked_before_input",
+    "reason": "model must click one owned field coordinate"
+  },
+  "qwen_27b_16k": {
+    "model_digest": "3cd491879d8edb7e1a88e1f9fd23df2bc821c9424bf1590346606a3b9dc7db32",
+    "preflight_sha256": "c436cd1b762b40a1f7544c0e45563df1deee217c8c43e77dbd9ddbc106d3edf1",
+    "result_sha256": "8dd891e4055dee2c8fa1792d414012fb9e9fd610d5698f372a0e33e3b6374315",
+    "status": "blocked_before_model_call",
+    "reason": "16K context below AIAgent 64K minimum"
+  },
+  "qwen_27b_64k": {
+    "model_digest": "7efe846638615f7319f8e1a6af4bb5bab55a97143dbcea5b369710c7ad88165d",
+    "preflight_sha256": "012dd1171a5125f3818ba6e54f95690377a91c9e3acf6d02de2c39047eb816b1",
+    "result_sha256": "982cf6e020f68499759d9b335b49a4b47fd01a8b150003c9e18b37e0c979fd96",
+    "status": "interrupted_after_over_180_seconds",
+    "reason": "no model response; owned test process received SIGINT and fixture exited"
+  },
+  "independent_marker_present": false,
+  "desktop_actions_dispatched": 0,
+  "decision": "no_llm_native_desktop_promotion"
+}

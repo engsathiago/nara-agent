@@ -1039,6 +1039,13 @@ O arquivo gravado pela janela confirmou o efeito fora do driver; missão,
 dois recibos e verificação terminaram confirmados. A prova cobre apenas
 esse alvo controlado, sem seleção autônoma por LLM ou apps arbitrários.
 Recibo: `research/NARA_NATIVE_MOUSE_TEXT_GATE_2026-11-29.md`.
+O ensaio opt-in com escolha de ações pelo `AIAgent` local ainda não
+passou: `qwen3.5:4b` devolveu coordenadas inválidas, o 27B de 16K
+foi recusado pelo contexto mínimo e o 27B de 64K não respondeu em
+tempo útil. O validador impediu entrada e não houve efeito no app.
+O harness ganhou prazo rígido próprio de 90 s para ensaios futuros;
+isso não promove controle autônomo por LLM. Recibo:
+`research/NARA_LLM_NATIVE_DESKTOP_V1_GATE_2026-11-29.md`.
 
 ### 7.16 Voz e palavra de ativação
 

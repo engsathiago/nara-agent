@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
-from typing import Any
+from typing import Any, Callable
 
 from model_tools import handle_function_call
 from plugins.mission_control.artifacts import ArtifactStore
@@ -79,7 +79,34 @@ def _observe_marker(path: Path, run_id: str) -> dict[str, str]:
     return data
 
 
-def run_gate(root: Path) -> dict[str, Any]:
+def validate_owned_plan(actions: object, capture: dict[str, Any],
+                        field: dict[str, Any], button: dict[str, Any]) -> list[dict[str, Any]]:
+    """Admit only a model plan that targets this exact owned field and button."""
+    if not isinstance(actions, list) or len(actions) != 3 or any(not isinstance(a, dict) for a in actions):
+        raise ValueError("native model plan requires exactly three actions")
+    focus, typed, click = actions
+    if (set(focus) != {"action", "coordinate"} or focus["action"] != "click"
+            or not isinstance(focus["coordinate"], list) or len(focus["coordinate"]) != 2
+            or any(type(value) is not int for value in focus["coordinate"])):
+        raise ValueError("model must click one owned field coordinate")
+    window = _element(capture, "AXWindow", TITLE)
+    wx, wy, ww, wh = window["bounds"]
+    fx, fy, fw, fh = field["bounds"]
+    width, height = int(capture["width"]), int(capture["height"])
+    x, y = focus["coordinate"]
+    if (min(ww, wh, fw, fh, width, height) <= 0
+            or not (wx <= fx and wy <= fy and fx + fw <= wx + ww and fy + fh <= wy + wh)
+            or not ((fx - wx) * width / ww < x < (fx + fw - wx) * width / ww)
+            or not ((fy - wy) * height / wh < y < (fy + fh - wy) * height / wh)):
+        raise ValueError("model click is outside owned text field")
+    if set(typed) != {"action", "text"} or typed != {"action": "type", "text": EXPECTED}:
+        raise ValueError("model may type only the fixture phrase")
+    if set(click) != {"action", "element"} or click != {"action": "click", "element": button["index"]}:
+        raise ValueError("model must press only the owned Record button")
+    return actions
+
+
+def run_gate(root: Path, *, planner: Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> dict[str, Any]:
     root = root.resolve()
     root.mkdir(parents=True, exist_ok=False)
     profile = root / "profile"
@@ -130,17 +157,32 @@ def run_gate(root: Path) -> dict[str, Any]:
         button = _element(capture, "AXButton", "Record")
         if observed.exists():
             raise ValueError("fixture effect exists before input")
+        if planner is None:
+            actions = [{"action": "click", "coordinate": _field_coordinate(capture, field)},
+                       {"action": "type", "text": EXPECTED},
+                       {"action": "click", "element": button["index"]}]
+            planning = None
+        else:
+            proposal = planner(capture)
+            if not isinstance(proposal, dict):
+                raise ValueError("model planner did not return an object")
+            actions = validate_owned_plan(proposal.get("actions"), capture, field, button)
+            planning = proposal.get("receipt")
+            if not isinstance(planning, dict) or planning.get("source") != "nara_AIAgent":
+                raise ValueError("model plan lacks Nara agent receipt")
+            (root / "model-plan.json").write_text(json.dumps(proposal, ensure_ascii=False, sort_keys=True,
+                                                               indent=2) + "\n", encoding="utf-8")
         set_approval_callback(lambda *_args, **_kwargs: "once")
         # The driver's AXPress on a text field may fail; pixel input uses the mapped field center.
-        point = _field_coordinate(capture, field)
-        focus = _call({"action": "click", "coordinate": point})
+        point = actions[0]["coordinate"]
+        focus = _call(actions[0])
         if focus.get("ok") is not True:
             raise RuntimeError(f"owned field click failed: {focus.get('message')}")
         refreshed = _call({"action": "capture", "mode": "ax", "pid": child.pid,
                            "window_id": window_id})
         if _element(refreshed, "AXButton", "Record")["index"] != button["index"]:
             raise ValueError("owned button index changed after field click")
-        typed = _call({"action": "type", "text": EXPECTED})
+        typed = _call(actions[1])
         if typed.get("ok") is not True or typed.get("effect") != "confirmed":
             raise ValueError("Nara text input lacks confirmed value readback")
         after_type = _call({"action": "capture", "mode": "ax", "pid": child.pid,
@@ -152,7 +194,9 @@ def run_gate(root: Path) -> dict[str, Any]:
                         verification_status=VerificationStatus.PASS,
                         idempotency_key="native-mouse:text-confirmed")
         button = _element(after_type, "AXButton", "Record")
-        clicked = _call({"action": "click", "element": button["index"]})
+        if button["index"] != actions[2]["element"]:
+            raise ValueError("owned button index changed before model click")
+        clicked = _call(actions[2])
         if clicked.get("ok") is not True:
             raise RuntimeError(f"owned button AXPress failed: {clicked.get('message')}")
         _wait_file(observed, child, 5)
@@ -166,6 +210,8 @@ def run_gate(root: Path) -> dict[str, Any]:
             "capture": {"window_title": capture.get("window_title"), "width": capture.get("width"),
                         "height": capture.get("height"), "window_id": window_id},
             "field_coordinate": point,
+            "model_plan": planning,
+            "actions": actions,
             "input": {"focus": focus, "typed": typed, "button": clicked},
             "independent_state": state,
             "independent_sha256": hashlib.sha256(observed.read_bytes()).hexdigest()},
@@ -185,7 +231,8 @@ def run_gate(root: Path) -> dict[str, Any]:
                       marker_sha256=hashlib.sha256(observed.read_bytes()).hexdigest(),
                       event_count=len(missions.events(MISSION)), artifact_id=artifact.artifact_id,
                       window_id=window_id, field_coordinate=point,
-                      text_effect=typed.get("effect"), button_effect=clicked.get("effect"))
+                      text_effect=typed.get("effect"), button_effect=clicked.get("effect"),
+                      model_plan=planning)
     except (OSError, RuntimeError, ValueError, KeyError, TimeoutError, subprocess.SubprocessError) as exc:
         result["reason"] = str(exc)
     finally:
