@@ -12,7 +12,7 @@ from plugins.mission_control.store import MissionStore, MissionStoreError
 from plugins.mission_control.worker_outcomes import validate_execution
 
 
-def verify_outcome(artifacts, mission_id, result_id):
+def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True):
     def read(identity):
         return json.loads(artifacts.read_bytes_bounded(mission_id, identity, max_bytes=MAX_ARTIFACT_BYTES))
     result = read(result_id)
@@ -20,7 +20,7 @@ def verify_outcome(artifacts, mission_id, result_id):
         return None
     execution = read(result['execution_artifact_id'])
     start = read(result['start_artifact_id'])
-    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment', 'execution_capabilities')):
+    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment', 'execution_capabilities', 'execution_pair')):
         raise ValueError('Outcome start evidence differs from its completion')
     from plugins.mission_control.worker_outcomes import _connection
     from contextlib import closing
@@ -68,6 +68,9 @@ def verify_outcome(artifacts, mission_id, result_id):
         raise ValueError('Outcome differs from its independent evaluator response')
     for evidence in result['evidence_artifact_ids']:
         artifacts.read_bytes_bounded(mission_id, evidence, max_bytes=10_000_000)
+    if require_comparison and execution.get('execution_pair') is not None:
+        from plugins.mission_control.worker_comparisons import verify_comparison
+        verify_comparison(artifacts, execution['execution_pair']['id'])
     runtime = execution['runtime']
     actual = {key: runtime.get(key) for key in ('kind', 'max_iterations', 'worker_profile', 'tools',
                                                 'tools_schema_sha256', 'tools_basis', 'callable_surface')}

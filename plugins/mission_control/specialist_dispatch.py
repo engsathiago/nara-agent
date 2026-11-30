@@ -10,6 +10,7 @@ from typing import Any
 
 from nara_cli.config import load_config_readonly
 from plugins.mission_control import effect_hooks
+from plugins.mission_control.store import MissionStoreError
 from plugins.mission_control.specialist_bindings import _BOUND_TASK_FIELDS, digest, freeze_call
 from plugins.mission_control.specialists import SpecialistResolver
 
@@ -104,7 +105,7 @@ def _bind_task(task, resolver, profiles, config, session_id, dispatch_settings, 
     return bound
 
 
-def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = "", execution_environment=None, execution_capabilities=None) -> dict:
+def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = "", tool_call_id: str = "", execution_environment=None, execution_capabilities=None) -> dict:
     prepared = copy.deepcopy(args)
     resolver = SpecialistResolver.open_default() if specialists_enabled else None
     config = load_config_readonly() or {}
@@ -112,12 +113,16 @@ def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = 
     profiles = settings.get("specialist_worker_profiles") or {}
     if not isinstance(profiles, dict):
         raise ValueError("specialist_worker_profiles must be a mapping")
+    original_tasks = copy.deepcopy(_tasks(prepared))
     bindings = [_bind_task(task, resolver, profiles, config.get("delegation") or {}, session_id,
                            {key: prepared[key] for key in ("max_iterations", "role", "output_schema") if key in prepared}, execution_environment, execution_capabilities)
                 for task in _tasks(prepared)]
     if "tasks" not in prepared and prepared.get("delegation_binding"):
         prepared["tasks"] = [{key: prepared[key] for key in (*_BOUND_TASK_FIELDS, "delegation_binding")
                               if key in prepared}]
+        prepared.pop("context", None)  # Context is now task-local, including for an appended challenger.
+    from plugins.mission_control.worker_exploration import expand_comparisons
+    expand_comparisons(prepared, bindings, original_tasks, resolver, session_id, tool_call_id)
     return {"args": prepared, "specialists": bindings}
 
 
@@ -136,10 +141,10 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
                     (((load_config_readonly() or {}).get('delegation') or {}).get('backends') or {}).get(
                         'nara-measured', {}).get('outcome_evaluators')):
                 prepared = freeze_call(args, session_id, tool_call_id,
-                                       lambda: _prepare(args, specialists_enabled=enabled, session_id=session_id,
+                                       lambda: _prepare(args, specialists_enabled=enabled, session_id=session_id, tool_call_id=tool_call_id,
                                                         execution_environment=execution_environment, execution_capabilities=execution_capabilities),
                                        execution_environment=execution_environment)["args"]
-        except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
+        except (ValueError, KeyError, TypeError, OSError, sqlite3.Error, MissionStoreError) as exc:
             logger.exception("Specialist delegation preparation failed")
             return {"action": "error", "message": f"Specialist delegation preparation failed: {exc}"}
     directive = effect_hooks.pre_tool_call(tool_name=tool_name, args=prepared, session_id=session_id,
