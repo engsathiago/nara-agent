@@ -1,6 +1,10 @@
 # Build macOS bundled com Nara Office ao vivo: 00aa567
 
 Fonte limpa: `00aa56716c091ea91274120335d03d5ebeac6f0a` (PR #151 já integrado).
+Este é um recibo histórico: o build posterior de `7056d6c` substituiu os arquivos
+de mesmo nome em `apps/desktop/release/`. Os hashes abaixo pertencem apenas ao
+pacote `00aa567`; os hashes dos arquivos locais atuais estão no
+`NARA_BUNDLED_MACOS_BUILD_7056D6C_2026-11-30.md`.
 `scripts/build-bundle.sh --variant bundled` terminou com exit 0. O stamp
 `apps/desktop/release/mac-arm64/Nara Agent 00aa567.app/Contents/Resources/install-stamp.json`
 registra `dirty=false`, `source=commit-build`, payload `bundled`, Python 3.14.9

@@ -1901,6 +1901,11 @@ no Desktop. Análise e limites:
 O pacote macOS bundled do commit `00aa567` também abriu o Office e mostrou
 uma missão criada pelo CLI no mesmo perfil descartável; o recibo e os limites
 estão em `research/NARA_BUNDLED_MACOS_BUILD_00AA567_2026-11-29.md`.
+Um novo pacote limpo do commit `7056d6c` validou no Electron uma lease vencida
+como offline e a substituição pelo segundo worker, usando o estado persistido
+criado pelo CLI e pelo runtime empacotados. As leases de smoke foram inseridas
+para testar a projeção; não representam execução real dos modelos. Evidência e
+hashes: `research/NARA_BUNDLED_MACOS_BUILD_7056D6C_2026-11-30.md`.
 
 ### Trilha opcional A — Nara Trading Lab
 
