@@ -18,6 +18,9 @@ escrito pela fixture confirmou run ID, janela e texto exatos. O campo Draft
 ficou inalterado e seu marker ausente. A missão terminou `completed` com
 11 eventos; os dois Receipts ficaram `confirmed/pass`, e a Verification
 independente `pass`. O artefato de evidência foi endereçado por SHA-256.
+O store isolado preserva o ID de missão `owned-semantic-window-v4` do harness
+reutilizado; o root, sessão do modelo, código e protocolo identificam este
+ensaio como v6. Não houve compartilhamento de estado entre as tentativas.
 
 Isto demonstra **seleção semântica por Nara AIAgent cloud e execução guiada
 entre duas janelas AppKit próprias**, com ações calculadas de AX fresca e

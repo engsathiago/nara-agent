@@ -22,6 +22,7 @@
   "decoy_field_unchanged": true,
   "decoy_marker_absent": true,
   "mission_status": "completed",
+  "mission_id_in_isolated_store": "owned-semantic-window-v4",
   "mission_event_count": 11,
   "receipts": {
     "text-entry": "confirmed/pass",
