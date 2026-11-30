@@ -39,6 +39,7 @@ class TaskRoute:
     label: Optional[str] = None
     backend: str = "default"
     error: Optional[str] = None
+    worker_profile: Optional[dict[str, Any]] = None
 
     def report(self) -> Optional[dict[str, Any]]:
         """The ``route`` a backend-routed task's result carries (None for the default backend's unlabelled route)."""
@@ -231,14 +232,33 @@ def _with_inherited_fallback(route: dict[str, Any], config: Mapping[str, Any]) -
 
 
 def _resolve_route(route: dict[str, Any], parent_agent: Any, backend: str) -> TaskRoute:
+    worker_profile = _worker_profile(route.get("worker_profile"))
     if route.get("profile"):
-        return replace(_profile_route(_profile_home(route["profile"])), backend=backend)
+        return replace(_profile_route(_profile_home(route["profile"])), backend=backend,
+                       worker_profile=worker_profile)
     from tools.delegate_tool import _resolve_delegation_credentials  # the facade is the patch seam
     creds = _resolve_delegation_credentials(route, parent_agent)
     if route.get("service_tier") not in (None, ""):
         from tools.delegate_tool_tuning import task_service_tier
         creds = {**creds, **task_service_tier(str(route["service_tier"]), creds, parent_agent)}
-    return TaskRoute(creds, route, route.get("reasoning_effort"), None, None, backend)
+    return TaskRoute(creds, route, route.get("reasoning_effort"), None, None, backend,
+                     worker_profile=worker_profile)
+
+
+def _worker_profile(value: Any) -> Optional[dict[str, Any]]:
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != {"version", "toolsets", "max_iterations"} or type(value.get("version")) is not int or value["version"] != 1:
+        raise DelegationRouteError("worker_profile requires version 1, toolsets and max_iterations")
+    toolsets = value["toolsets"]
+    iterations = value["max_iterations"]
+    if not isinstance(toolsets, list) or not toolsets or len(toolsets) > 64 or any(
+        not isinstance(name, str) or not name or len(name) > 100 for name in toolsets
+    ) or len(set(toolsets)) != len(toolsets):
+        raise DelegationRouteError("worker_profile.toolsets must be a nonempty list of unique toolset names")
+    if type(iterations) is not int or not 1 <= iterations <= 1000:
+        raise DelegationRouteError("worker_profile.max_iterations must be an integer from 1 to 1000")
+    return {"version": 1, "toolsets": list(toolsets), "max_iterations": iterations}
 
 
 def _route_to_task_route(route: dict[str, Any], parent_agent: Any, cache: dict[str, TaskRoute],

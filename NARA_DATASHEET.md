@@ -516,6 +516,13 @@ produziu artefatos separados, sintetizou e concluiu a missão somente após quat
 mostrou ganho de paralelismo e cobertura sobre o baseline determinístico. A promoção completa da
 fase ainda exige repetir o comparativo com chamadas reais de LLM e custo/qualidade em tarefas
 representativas, em vez de considerar quantidade de workers como sucesso.
+A rota confiável de delegação agora também aceita `worker_profile` v1 por
+worker, reduzindo toolsets aos disponíveis no pai e limitando iterações pelo
+teto global. Um child real recebeu somente as ferramentas permitidas; tentativas
+de ampliar ferramentas, delegação implícita ou versão desconhecida foram
+rejeitadas. O especialista selecionado ainda não determina esse perfil
+automaticamente, e custo, memória e ganho de equipe continuam pendentes.
+Detalhes: `docs/NARA_SPECIALIST_DISPATCH.md`.
 
 A primeira comparação live local de 29/11/2026 executou dois casos com líder `qwen3.5:4b`,
 filhos `llama3.2:3b`, `delegate_task` real e catálogo Legião. As equipes terminaram, mas

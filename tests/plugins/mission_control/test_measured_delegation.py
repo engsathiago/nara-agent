@@ -96,6 +96,41 @@ def test_measured_choice_reaches_child_http_request(benchmark, tmp_path, monkeyp
             manager.unload()
 
 
+def test_measured_worker_profile_restricts_real_child_tools_and_budget(tmp_path, monkeypatch):
+    from nara_state import SessionDB
+    from run_agent import AIAgent
+    from tools.delegate_tool import delegate_task
+    from tests.fakes.fake_llm_provider import FakeLLMServer
+    from tests.e2e.core.history._helpers import OFFLINE_CONFIG, NO_BACKGROUND_REVIEW
+
+    with FakeLLMServer(default_text='PROFILE_CHILD_OK') as server:
+        pool = [{**routes()[0], 'base_url': server.base_url,
+                 'worker_profile': {'version': 1, 'toolsets': ['file'], 'max_iterations': 2}}]
+        config = {'backend': 'nara-measured', 'max_iterations': 8,
+                  'backends': {'nara-measured': {'routes': pool}}}
+        home, manager = _home(tmp_path, monkeypatch, config, plugins=())
+        path = home / 'config.yaml'
+        path.write_text(path.read_text(encoding='utf-8-sig') + OFFLINE_CONFIG + NO_BACKGROUND_REVIEW,
+                        encoding='utf-8')
+        db = SessionDB(db_path=home / 'state.db')
+        db.ensure_session('profile-parent', source='cli')
+        parent = AIAgent(provider='custom', base_url=server.base_url, api_key='fixture-parent-key',
+                         model='parent-model', session_db=db, session_id='profile-parent', quiet_mode=True,
+                         platform='cli', enabled_toolsets=['file', 'web', 'terminal'])
+        try:
+            result = json.loads(delegate_task(tasks=[{'goal': 'Reply PROFILE_CHILD_OK.'}], parent_agent=parent,
+                                              background=False))
+            assert result['results'][0]['status'] == 'completed', result
+            request = server.main_requests()[0]
+            names = {tool['function']['name'] for tool in request['tools']}
+            assert names and 'read_file' in names
+            assert 'terminal' not in names and 'web_search' not in names
+            assert result['results'][0]['route']['backend'] == 'nara-measured'
+        finally:
+            parent.close()
+            manager.unload()
+
+
 def test_bad_task_does_not_spawn_or_prevent_compatible_sibling(tmp_path, monkeypatch, recorded):
     from tools.delegate_tool import delegate_task
 
