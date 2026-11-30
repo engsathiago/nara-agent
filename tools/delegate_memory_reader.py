@@ -28,8 +28,9 @@ class ReadGrant:
 class MemoryBroker:
     """Private handles never cross the inference transport. One broker owns one profile."""
 
-    def __init__(self, home: Path, interrupted=lambda: False):
+    def __init__(self, home: Path, interrupted=lambda: False, *, snapshot=None):
         self.interrupted = interrupted
+        self.snapshot = snapshot
         self.database = (home / "memories" / "nara-temporal.db").as_uri() + "?mode=ro"
         self.active: set[ReadGrant] = set()
 
@@ -51,6 +52,9 @@ class MemoryBroker:
         denied = {"error": "unavailable"}
         if memory_id not in grant.memory_ids:
             return denied
+        if self.snapshot is not None:
+            return ({"memory_id": memory_id, "content": self.snapshot[memory_id]}
+                    if memory_id in self.snapshot else denied)
         with closing(sqlite3.connect(self.database, uri=True)) as db:
             row = db.execute("SELECT content FROM memories WHERE memory_id=? "
                              "AND status='active' AND valid_to IS NULL", (memory_id,)).fetchone()

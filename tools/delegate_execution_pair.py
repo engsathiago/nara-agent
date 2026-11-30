@@ -1,0 +1,118 @@
+"""Compare scoped workers on one durable memory snapshot without another executor."""
+
+import copy
+import hashlib
+import json
+import re
+import sqlite3
+from contextlib import closing
+
+
+MAX_SNAPSHOT_BYTES = 2 ** 21
+
+
+def _encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+def _digest(value):
+    return hashlib.sha256(_encode(value).encode()).hexdigest()
+
+
+def validate_pair(value):
+    if value is None:
+        return None
+    fields = {"version", "id", "role", "source_task_index", "original_context_sha256"}
+    if (not isinstance(value, dict) or set(value) != fields or type(value["version"]) is not int
+            or value["version"] != 1 or not isinstance(value["id"], str)
+            or not 1 <= len(value["id"]) <= 128 or value["role"] not in ("control", "challenger")
+            or type(value["source_task_index"]) is not int or value["source_task_index"] < 0
+            or not isinstance(value["original_context_sha256"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", value["original_context_sha256"])):
+        raise ValueError("Invalid backend execution_pair contract")
+    return copy.deepcopy(value)
+
+
+def _budget(plan):
+    return {"worker_profile": plan["worker_profile"], "max_iterations": plan["steps"],
+            "terminal": plan["execution"]["terminal"]}
+
+
+def validate_pairs(plans):
+    groups, challengers = {}, []
+    for index, plan in enumerate(plans):
+        pair = plan.get("execution_pair")
+        if pair is not None:
+            validate_pair(pair)
+            groups.setdefault(pair["id"], []).append(index)
+            if pair["role"] == "challenger":
+                challengers.append(index)
+    if challengers and challengers != list(range(len(plans) - len(challengers), len(plans))):
+        raise ValueError("Execution challengers must follow every original task")
+    for indices in groups.values():
+        if len(indices) != 2:
+            raise ValueError("Execution pair requires exactly one control and one challenger")
+        first, second = (plans[index] for index in indices)
+        left, right = first["execution_pair"], second["execution_pair"]
+        if (left["role"] != "control" or right["role"] != "challenger"
+                or left["source_task_index"] != indices[0] or right["source_task_index"] != indices[0]
+                or left["original_context_sha256"] != right["original_context_sha256"]
+                or first["goal"] != second["goal"]
+                or first["execution"]["memory_ids"] != second["execution"]["memory_ids"]
+                or _budget(first) != _budget(second)):
+            raise ValueError("Execution pair must share original input, memory IDs, tools and budget")
+    return groups
+
+
+def _capture(broker, ids):
+    """Read all selected rows in one SQLite snapshot; unavailable is not silently omitted."""
+    if broker.interrupted():
+        raise ValueError("Execution pair was interrupted before snapshot")
+    with closing(sqlite3.connect(broker.database, uri=True)) as db:
+        db.execute("BEGIN")
+        records = {}
+        for key in ids:
+            row = db.execute("SELECT content FROM memories WHERE memory_id=? AND status='active' AND valid_to IS NULL", (key,)).fetchone()
+            if row is None:
+                raise ValueError("Execution pair memory is unavailable")
+            records[key] = row[0][:16000]
+    if len(_encode(records).encode()) > MAX_SNAPSHOT_BYTES:
+        raise ValueError("Execution pair memory snapshot exceeds its bound")
+    return records
+
+
+def _frozen_snapshot(journal, pair_id, broker, ids):
+    with journal.transaction() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS pair_snapshots (session TEXT, call TEXT, pair TEXT, "
+                   "body TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(session,call,pair))")
+        key = (*journal.key, pair_id)
+        row = db.execute("SELECT body,digest FROM pair_snapshots WHERE session=? AND call=? AND pair=?", key).fetchone()
+        if row is None:
+            records = _capture(broker, ids)
+            body, digest = _encode(records), _digest(records)
+            db.execute("INSERT INTO pair_snapshots VALUES (?,?,?,?,?)", (*key, body, digest))
+        else:
+            if len(row[0].encode()) > MAX_SNAPSHOT_BYTES:
+                raise ValueError("Stored execution pair snapshot exceeds its bound")
+            records, digest = json.loads(row[0]), row[1]
+            if _digest(records) != digest or set(records) != set(ids):
+                raise ValueError("Stored execution pair snapshot integrity mismatch")
+    # A stored snapshot never substitutes for current authorization. Compare current
+    # rows without replacing the durable content or admitting an uncertain worker.
+    if row is not None and _capture(broker, ids) != records:
+        raise ValueError("Execution pair memory changed after its frozen snapshot")
+    return records, digest
+
+
+def prepare_snapshots(plans, journal, home, parent):
+    from tools.delegate_memory_reader import MemoryBroker
+    groups = validate_pairs(plans)
+    prepared, snapshots = copy.deepcopy(plans), {}
+    broker = MemoryBroker(home, lambda: parent.is_interrupted is True)
+    for pair_id, indices in groups.items():
+        plan = plans[indices[0]]
+        records, digest = _frozen_snapshot(journal, pair_id, broker, plan["execution"]["memory_ids"])
+        for index in indices:
+            snapshots[index] = copy.deepcopy(records)
+            prepared[index]["execution_pair"].update(snapshot_sha256=digest, execution_budget_sha256=_digest(_budget(plan)))
+    return prepared, snapshots

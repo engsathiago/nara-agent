@@ -42,6 +42,7 @@ class TaskRoute:
     worker_profile: Optional[dict[str, Any]] = None
     scoped_execution: Optional[dict[str, Any]] = None
     observation_context: Optional[dict[str, Any]] = None
+    execution_pair: Optional[dict[str, Any]] = None
 
     def report(self) -> Optional[dict[str, Any]]:
         """The ``route`` a backend-routed task's result carries (None for the default backend's unlabelled route)."""
@@ -235,11 +236,15 @@ def _with_inherited_fallback(route: dict[str, Any], config: Mapping[str, Any]) -
 
 def _resolve_route(route: dict[str, Any], parent_agent: Any, backend: str) -> TaskRoute:
     from tools.delegate_execution_payload import observation_context
+    from tools.delegate_execution_pair import validate_pair
+    pair = validate_pair(route.get("execution_pair"))
+    if pair is not None and "scoped_execution" not in route:
+        raise ValueError("Execution pairs require scoped terminal routes")
     opaque = observation_context(route.get("observation_context"))
     worker_profile = _worker_profile(route.get("worker_profile"))
     if "scoped_execution" in route:
         from tools.delegate_scoped_routes import resolve_scoped_route
-        return replace(resolve_scoped_route(route, parent_agent, backend, worker_profile), observation_context=opaque)
+        return replace(resolve_scoped_route(route, parent_agent, backend, worker_profile), observation_context=opaque, execution_pair=pair)
     if route.get("profile"):
         return replace(_profile_route(_profile_home(route["profile"])), backend=backend,
                        worker_profile=worker_profile, observation_context=opaque)
@@ -314,7 +319,7 @@ def _undeclared_error(provider: DelegationProvider, index: int, names: list[str]
 
 def _route_one(provider: DelegationProvider, declared: dict[str, dict[str, Any]], index: int,
                task: Mapping[str, Any], config: Mapping[str, Any]) -> dict[str, Any]:
-    if {"scoped_execution", "observation_context"} & task.keys():
+    if {"scoped_execution", "observation_context", "execution_pair"} & task.keys():
         raise DelegationRouteError("scoped_execution and observation_context are trusted backend output, not task parameters")
     undeclared = sorted(name for name, value in task.items()
                         if value is not None and name not in declared and name not in RESERVED_TASK_PARAMETERS)
@@ -361,7 +366,7 @@ def resolve_task_routes(task_list: list[dict[str, Any]], config: Mapping[str, An
             routes.append(_route_to_task_route(route, parent_agent, cache, config, provider.name))
         except ValueError as exc:  # DelegationRouteError, the credential resolver's and the tier check's refusals
             routes.append(TaskRoute({}, {}, backend=provider.name, error=str(exc),
-                                    scoped_execution={} if "scoped_execution" in route else None))
+                                    scoped_execution={} if {"scoped_execution", "execution_pair"} & route.keys() else None))
     return routes, None
 
 
@@ -369,6 +374,6 @@ def route_for_config(routing_cfg: dict[str, Any], parent_agent: Any) -> TaskRout
     """The route an internal caller's explicit config block describes (``/review`` ->
     ``auxiliary.review``); bypasses the provider, as those callers own their route."""
     from tools.delegate_tool import _resolve_delegation_credentials  # the facade is the patch seam
-    if {"scoped_execution", "observation_context"} & routing_cfg.keys():
+    if {"scoped_execution", "observation_context", "execution_pair"} & routing_cfg.keys():
         raise DelegationRouteError("Scoped execution and observation_context require a delegation backend route")
     return TaskRoute(_resolve_delegation_credentials(routing_cfg, parent_agent), routing_cfg)
