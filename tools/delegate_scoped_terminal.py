@@ -116,7 +116,7 @@ def _supervise(home, request, settings, broker, grant):
                 os.close(owner_fd)
 
 
-def run_terminal_worker(broker, grant, model, steps, settings, port):
+def run_terminal_worker(broker, grant, model, steps, settings, port, *, instructions=""):
     result = {"worker_id": grant.worker_id, "route": {"backend": "ollama-local-terminal"}, "model": model,
               "api_calls": 0, "cost_status": "unknown", "answer_verified": False, "read_evidence": {},
               "context_delivery": "container_snapshot", "provided_memory_ids": []}
@@ -131,6 +131,7 @@ def run_terminal_worker(broker, grant, model, steps, settings, port):
             result["read_evidence"][memory_id] = hashlib.sha256(item["content"].encode()).hexdigest()
         result["provided_memory_ids"] = sorted(grant.memory_ids)
         request = {"task_id": "scoped-" + grant.worker_id, "goal": grant.mission, "records": records,
+                   "instructions": instructions,
                    "model": model, "steps": steps, "image": settings["image"], "port": port}
         result.update(api_calls=None, inference_status="unknown")
         with tempfile.TemporaryDirectory(prefix="nara-scoped-terminal-") as directory:

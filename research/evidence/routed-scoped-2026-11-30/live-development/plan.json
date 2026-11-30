@@ -1,0 +1,41 @@
+{
+  "development_only": true,
+  "attempt_limit": 1,
+  "worker_model": "qwen3.5:4b",
+  "leader": "controlled HTTP calling the production delegate_task loop",
+  "goal": "planilha dashboard métricas",
+  "task_context": "The granted file /opt/nara-worker/context.json is a JSON object with a records array. Each record has memory_id and content. The content field is itself a JSON string. Use the terminal to read records[0].content, parse that JSON, and sum all numbers in its values array. Return only the integer total.",
+  "memory_content": {
+    "values": [
+      17,
+      23,
+      11
+    ],
+    "unit": "items"
+  },
+  "expected_answer": "51",
+  "worker_max_iterations": 4,
+  "worker_run_budget_seconds": 100,
+  "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+  "docker_host": "unix:///Users/fate/.colima/nara-eval/docker.sock",
+  "planned_runtime": {
+    "commit": "2baba454ee2dc42bdaac1e6c4679c632e14e3e3e",
+    "working_diff_sha256": "29f744649f48cff4c5fcdc12f80428bb9dc455e230deae36a121befa704d447f",
+    "harness_sha256": "2375a8942c63b11d3bc426719023c711cf53ab9b45474137604a88393f719048"
+  },
+  "upstream": "http://127.0.0.1:11434",
+  "capture_bytes_per_body": 262144,
+  "holdout": false,
+  "skill_promotion": false,
+  "manual_retry": false,
+  "runtime_note": "Record final runtime immediately before execution, after required integration fixes.",
+  "checks": [
+    "real local model metadata",
+    "specialist prompt and terminal-only schema",
+    "exact sum",
+    "no parent/host sentinel in child requests",
+    "replay without inference",
+    "canonical Office task and lease",
+    "only owned container absence"
+  ]
+}

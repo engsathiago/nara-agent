@@ -31,6 +31,11 @@ Route vocabulary (:meth:`DelegationProvider.route_task` returns a dict with any 
   "toolsets": ["file"], "max_iterations": 4}``. Toolsets must be available to the
   parent; MCP and delegation tools are not silently added. The iteration cap cannot
   exceed the global ``delegation.max_iterations``. This is not a model parameter.
+* ``scoped_execution`` - optional backend-only execution contract, documented in
+  ``docs/SCOPED_DELEGATION_ROUTES.md``. Version 1 runs a local Ollama model with
+  a Docker terminal, explicit memory grants and the existing durable journal.
+  Core owns validation, parallel dispatch, cancellation and cleanup; the provider
+  selects a route but cannot create a worker or grant.
 
 A backend's own settings live under ``delegation.backends.<backend name>`` (:meth:`DelegationProvider.settings`),
 never beside the core ``delegation`` keys.
@@ -50,12 +55,13 @@ RESERVED_TASK_PARAMETERS = frozenset({
     "goal", "context", "index", "output_schema", "images", "group", "role", "toolsets",
     "acp_command", "acp_args", "provider", "model", "base_url", "api_key", "api_mode",
     "delegation_binding",
+    "scoped_execution",
 })
 
 #: Keys a route may carry; anything else in a provider's answer is ignored.
 ROUTE_KEYS = frozenset({
     "model", "provider", "base_url", "api_key", "api_mode", "request_overrides",
-    "reasoning_effort", "service_tier", "fallback_providers", "profile", "label", "worker_profile",
+    "reasoning_effort", "service_tier", "fallback_providers", "profile", "label", "worker_profile", "scoped_execution",
 })
 
 

@@ -1,0 +1,73 @@
+# Scoped terminal execution through delegation routes
+
+A delegation provider can opt a task into the existing isolated terminal executor
+without constructing a conventional in-process child or writing an exact-goal worker configuration.
+The provider returns ordinary model route fields plus this trusted output:
+
+```json
+{
+  "provider": "custom",
+  "model": "installed-model:tag",
+  "base_url": "http://127.0.0.1:11434/v1",
+  "worker_profile": {"version": 1, "toolsets": ["terminal"], "max_iterations": 4},
+  "scoped_execution": {
+    "version": 1,
+    "backend": "ollama-local-terminal",
+    "memory_ids": ["record-id"],
+    "terminal": {
+      "image": "python@sha256:<64 lowercase hex characters>",
+      "docker_host": "unix:///absolute/local/docker.sock"
+    }
+  }
+}
+```
+
+`scoped_execution` cannot be a model-facing task parameter. Providers declare
+their own selection parameters; the core consumes only the resulting contract.
+No core import of a specific planner or plugin is needed. The existing static
+`scoped_memory_workers` configuration and conventional routes remain supported.
+
+The selected provider must be `custom` or `ollama`, with an explicit IPv4 loopback
+HTTP port and exact `/v1` path. Credentials must be absent or `no-key-required`.
+The route cannot include profile, fallback, request, service-tier or reasoning
+overrides. Global delegation fallbacks and request overrides also refuse scoped
+dispatch. The parent model and credentials are never inherited. Before admission,
+core queries `/api/show` at each selected local endpoint and rejects remote-model
+metadata. This checks endpoint metadata, not the honesty of a compromised daemon.
+
+The parent must have terminal capability; the worker profile must contain only
+`terminal`. Each worker gets the lesser of its profile iteration limit, the global
+limit, and eight iterations. An explicit `max_worker_cost_usd` still refuses this
+executor because it has no verified request-cost ceiling. One-shot child-count
+limits remain active and replay does not consume another child.
+
+Task `context` is explicit instruction text, limited to 32,000 characters, and
+`goal` is limited to 16,000 characters. They are distinct from the memory snapshot
+and do not import the parent's conversation, SOUL, skills or prefill. Each task
+selects 1–32 distinct memory IDs. Only the MemoryBroker creates the worker ID and
+the transient grant; records are revalidated on reading and summary redelivery.
+The terminal worker still has no host bind mount or network access.
+The isolated terminal commands run inside Docker. The supervisor and fresh-profile
+AIAgent inference client run in host processes; this is not whole-agent virtualization.
+
+The model, endpoint port, instructions, goals, memory IDs, terminal settings and
+effective limits are frozen into the existing envelope journal before admission.
+Changing any of them under the same session/tool-call identity refuses execution.
+Recorded receipts replay without another model probe or inference. An admission
+without a receipt remains indeterminate and is never automatically retried.
+Planner bindings should likewise freeze model selection so changing a ranking
+does not reinterpret a previously issued envelope.
+
+All-scoped batches run concurrently up to `delegation.max_concurrent_children`.
+Each worker uses the existing supervisor, cancellation polling, owner pipe and
+owned-container cleanup. Office observations still originate from the runtime
+worker ID, and do not constitute independent answer verification. Failed receipt
+collection carries unknown inference usage, never an invented zero cost.
+
+This executor currently requires joined delivery: a one-shot session, an inline
+gateway session, or a runtime that already requires synchronous delivery. A
+normal interactive background session is refused with guidance. Mixed scoped and
+conventional batches, output schemas, images, groups, command overrides and
+orchestrator roles are refused before worker admission. Split such work into
+separate calls. This contract does not promote scoped execution to the default
+or claim isolation for other toolsets.

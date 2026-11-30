@@ -35,7 +35,7 @@ def _pool(settings):
         raise DelegationRouteError('Configure 1-32 routes in delegation.backends.nara-measured.routes')
     candidates, indexed = [], {}
     for route in routes:
-        if not isinstance(route, dict) or set(route) - ((ROUTE_KEYS - {'profile', 'label'}) | {'capabilities'}):
+        if not isinstance(route, dict) or set(route) - ((ROUTE_KEYS - {'profile', 'label', 'scoped_execution'}) | {'capabilities'}):
             raise DelegationRouteError('nara-measured route fields are invalid; profile routes are not supported')
         candidate = _candidate(route)
         key = (candidate.provider, candidate.model)
@@ -75,6 +75,8 @@ class MeasuredDelegationProvider(DelegationProvider):
         return 'Choose each child model from configured routes using verified category results.'
 
     def task_parameters(self, config):
+        from plugins.mission_control.specialist_scoped_routes import scoped_parameters
+
         # Measurement history never changes the cached tool schema within a session.
         return {
             'task_category': {'type': 'string', 'description': 'Exact benchmark category; omit when unknown.'},
@@ -82,15 +84,24 @@ class MeasuredDelegationProvider(DelegationProvider):
             'requires_vision': {'type': 'boolean', 'description': 'Whether this task requires a vision model.'},
             'min_context': {'type': 'integer', 'minimum': 0, 'maximum': 8_000_000,
                             'description': 'Minimum required model context capacity.'},
+            **scoped_parameters(self.settings(config)),
         }
 
     def description(self, config):
+        scoped = (' Scoped terminal tasks require joined/inline execution (for example CLI one-shot); '
+                  'background execution and image inputs are unsupported.'
+                  if self.settings(config).get('scoped_terminal') is not None else '')
         return ('Nara chooses a configured model for each new child using verified task-category measurements. '
                 'Supply task_category only when known, plus vision/context requirements. '
                 'Without comparable measurements, selection uses configured capabilities. '
-                'This does not change the model of an already running child.')
+                'This does not change the model of an already running child.' + scoped)
 
     def route_task(self, task, config):
+        from plugins.mission_control.specialist_scoped_routes import frozen_scoped_route, scoped_request
+
+        if scoped_request(task):
+            bound = verified_bound_specialist(task.get('delegation_binding'), task)
+            return frozen_scoped_route(bound, config)
         candidates, routes = _pool(self.settings(config))
         requirements = _requirements(task)
         selected = ModelCapabilityRegistry(candidates).select(**requirements)
@@ -125,3 +136,21 @@ def measured_candidates(delegation):
     """Share the backend's validated capability pool with planning and resolver surfaces."""
     candidates, _ = _pool(MeasuredDelegationProvider().settings(delegation))
     return candidates
+
+
+def scoped_worker_profile(route, bound, config):
+    from tools.delegate_tool_routes import _worker_profile
+
+    ceiling = config.get('max_iterations', 8)
+    if type(ceiling) is not int or ceiling < 1:
+        raise DelegationRouteError('Scoped delegation max_iterations must be a positive integer')
+    limits = [8, ceiling]
+    for configured, specialist in ((bound.get('operator_profile'), True), (route.get('worker_profile'), False)):
+        if configured is not None:
+            profile = _worker_profile(configured)
+            if 'terminal' not in profile['toolsets']:
+                if specialist:
+                    raise DelegationRouteError('Scoped specialist profile must permit terminal')
+                return None
+            limits.append(profile['max_iterations'])
+    return {'version': 1, 'toolsets': ['terminal'], 'max_iterations': min(limits)}

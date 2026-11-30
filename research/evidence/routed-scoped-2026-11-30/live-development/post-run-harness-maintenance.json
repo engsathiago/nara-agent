@@ -1,0 +1,24 @@
+{
+  "inference_repeated": false,
+  "original_runtime": {
+    "commit": "2baba454ee2dc42bdaac1e6c4679c632e14e3e3e",
+    "working_diff_sha256": "29f744649f48cff4c5fcdc12f80428bb9dc455e230deae36a121befa704d447f",
+    "harness_sha256": "2375a8942c63b11d3bc426719023c711cf53ab9b45474137604a88393f719048"
+  },
+  "post_run_harness_sha256": "a255ece6e432b71be8b1e4eac0af2f36b7fbcb4df27f45f4e9bd15159ddaf913",
+  "post_run_changes": [
+    "15-second timeout on two git metadata subprocesses",
+    "logging.exception captures traceback at top-level evaluation failure boundary"
+  ],
+  "observed_outcome_unchanged": {
+    "summary": "**51**",
+    "answer_verified": false,
+    "fixture_passed": false
+  },
+  "original_evidence_sha256": {
+    "plan.json": "586a85715a6a3739837d8d7f581ccb04d0e392cf3d1b92fccec1590e1083e493",
+    "started.json": "c1b8e786bec4fbec4014d38b7b4e300c1897698cb067e30ea759ecea99a4b00a",
+    "wire.jsonl": "912156f18ab877c9f284dd658d9f6abf61418a30cb5a93c55336c9be7e039012",
+    "result.json": "fedc75ce22daecc79d8711292ae09554777218f318add21147de855cee9c0b0c"
+  }
+}

@@ -1,0 +1,252 @@
+{
+  "fixture_passed": true,
+  "model_quality_measured": false,
+  "first": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "a328d00f8cafb94b8004d42d7d9ced13",
+        "route": {
+          "backend": "nara-measured",
+          "label": "legiao:analista_dados sha256=8d814669d8c90834f07caa3872d28404a2ef7427a8f091f6be4c087cb655994b"
+        },
+        "model": "fixture-reasoning",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "routed-record-0": "222ade21314eca9177129f4de0c5b0de11aa1bdb181ed2c86c83064ad058892f"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "routed-record-0"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-a328d00f8cafb94b8004d42d7d9ced13",
+        "status": "completed",
+        "summary": "SYNTHETIC-ROUTED-PEAR-493",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "09eeee9813494d245b9f6d9532857af8ea4388b61860c3321d4520e3e1a03059",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "execution_backend": "ollama-local-terminal"
+      },
+      {
+        "task_index": 1,
+        "worker_id": "435798956caca1f406d595aeb37dd190",
+        "route": {
+          "backend": "nara-measured",
+          "label": "legiao:precificacao sha256=390b1aec422086b97f135187942478dd16d916c2ccf4cea0b5259718ea53bb39"
+        },
+        "model": "fixture-context",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "routed-record-1": "df90cc12b1cf496604f43e6ef95e9bcb2e698d1da4961b0d95f842c6e660044d"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "routed-record-1"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-435798956caca1f406d595aeb37dd190",
+        "status": "completed",
+        "summary": "SYNTHETIC-ROUTED-MINT-782",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "acf761e0f78fda93eca5e6891f4feed1ff15c088075eca711e9a987373c57e3b",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "execution_backend": "ollama-local-terminal"
+      }
+    ]
+  },
+  "replay": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "a328d00f8cafb94b8004d42d7d9ced13",
+        "route": {
+          "backend": "nara-measured",
+          "label": "legiao:analista_dados sha256=8d814669d8c90834f07caa3872d28404a2ef7427a8f091f6be4c087cb655994b"
+        },
+        "model": "fixture-reasoning",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "routed-record-0": "222ade21314eca9177129f4de0c5b0de11aa1bdb181ed2c86c83064ad058892f"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "routed-record-0"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-a328d00f8cafb94b8004d42d7d9ced13",
+        "status": "completed",
+        "summary": "SYNTHETIC-ROUTED-PEAR-493",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "09eeee9813494d245b9f6d9532857af8ea4388b61860c3321d4520e3e1a03059",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "execution_backend": "ollama-local-terminal",
+        "replayed": true,
+        "new_api_calls": 0
+      },
+      {
+        "task_index": 1,
+        "worker_id": "435798956caca1f406d595aeb37dd190",
+        "route": {
+          "backend": "nara-measured",
+          "label": "legiao:precificacao sha256=390b1aec422086b97f135187942478dd16d916c2ccf4cea0b5259718ea53bb39"
+        },
+        "model": "fixture-context",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "routed-record-1": "df90cc12b1cf496604f43e6ef95e9bcb2e698d1da4961b0d95f842c6e660044d"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "routed-record-1"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-435798956caca1f406d595aeb37dd190",
+        "status": "completed",
+        "summary": "SYNTHETIC-ROUTED-MINT-782",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "acf761e0f78fda93eca5e6891f4feed1ff15c088075eca711e9a987373c57e3b",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "execution_backend": "ollama-local-terminal",
+        "replayed": true,
+        "new_api_calls": 0
+      }
+    ]
+  },
+  "revoked": {
+    "results": [
+      {
+        "task_index": 0,
+        "status": "error",
+        "error": "Stored worker evidence is no longer current",
+        "new_api_calls": 0
+      },
+      {
+        "task_index": 1,
+        "worker_id": "435798956caca1f406d595aeb37dd190",
+        "route": {
+          "backend": "nara-measured",
+          "label": "legiao:precificacao sha256=390b1aec422086b97f135187942478dd16d916c2ccf4cea0b5259718ea53bb39"
+        },
+        "model": "fixture-context",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "routed-record-1": "df90cc12b1cf496604f43e6ef95e9bcb2e698d1da4961b0d95f842c6e660044d"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "routed-record-1"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-435798956caca1f406d595aeb37dd190",
+        "status": "completed",
+        "summary": "SYNTHETIC-ROUTED-MINT-782",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "acf761e0f78fda93eca5e6891f4feed1ff15c088075eca711e9a987373c57e3b",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "execution_backend": "ollama-local-terminal",
+        "replayed": true,
+        "new_api_calls": 0
+      }
+    ]
+  },
+  "office": {
+    "tasks": [
+      {
+        "task_id": "435798956caca1f406d595aeb37dd190",
+        "status": "done"
+      },
+      {
+        "task_id": "a328d00f8cafb94b8004d42d7d9ced13",
+        "status": "done"
+      }
+    ],
+    "workers": [
+      {
+        "lease_id": "delegate:435798956caca1f406d595aeb37dd190",
+        "worker_id": "435798956caca1f406d595aeb37dd190",
+        "task_id": "435798956caca1f406d595aeb37dd190",
+        "status": "released",
+        "presence": "released",
+        "claimed_at": "2026-11-30T15:50:27.195357+00:00",
+        "model": "fixture-context",
+        "provider": "ollama-local-terminal"
+      },
+      {
+        "lease_id": "delegate:a328d00f8cafb94b8004d42d7d9ced13",
+        "worker_id": "a328d00f8cafb94b8004d42d7d9ced13",
+        "task_id": "a328d00f8cafb94b8004d42d7d9ced13",
+        "status": "released",
+        "presence": "released",
+        "claimed_at": "2026-11-30T15:50:27.164070+00:00",
+        "model": "fixture-reasoning",
+        "provider": "ollama-local-terminal"
+      }
+    ],
+    "status": "running",
+    "verification_counts": {}
+  },
+  "observations": [
+    {
+      "model": "fixture-reasoning",
+      "label": "SYNTHETIC-ROUTED-PEAR-493",
+      "ids": [
+        "routed-record-0"
+      ],
+      "host_absent": true
+    },
+    {
+      "model": "fixture-context",
+      "label": "SYNTHETIC-ROUTED-MINT-782",
+      "ids": [
+        "routed-record-1"
+      ],
+      "host_absent": true
+    }
+  ],
+  "concurrent_first_requests": true,
+  "new_requests_after_restart": 0,
+  "model_requests": 6,
+  "remaining_containers": 0,
+  "errors": []
+}

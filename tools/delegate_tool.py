@@ -651,6 +651,11 @@ def delegate_task(
         routes, err = _routes_for(task_list, cfg, credentials_cfg, parent_agent)
     if err:
         return tool_error(err)
+    if any(route.scoped_execution is not None for route in routes):
+        from tools.delegate_scoped_routes import run_routed_scoped
+        return run_routed_scoped(parent_agent, task_list, routes, cfg, call_id=tool_call_id,
+                                 context=context, images=images, output_schema=output_schema,
+                                 role=top_role, background=background, max_children=max_children)
     # Fail closed per task: a task its backend cannot route is refused alone (its entry carries the error); the call
     # is a tool error only when no task can run.
     runnable = [r for r in routes if not r.error]
