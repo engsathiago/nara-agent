@@ -1087,6 +1087,24 @@ testes. Isso não encerra o inventário amplo, a classificação automática ou
 o ganho com LLMs reais. Contrato: `docs/NARA_MODEL_INVENTORY_ROUTING.md`;
 evidência: `research/NARA_MODEL_INVENTORY_2026-11-30.md`.
 
+**Entregas de arquivos entre especialistas (30/11/2026):** o executor isolado
+agora recebe arquivos autorizados de entregas completas da mesma missão e
+devolve um manifesto verificável com arquivos gerados pelo worker. O
+Mission Control confirma procedência, conteúdo, limite e revogação antes de
+fornecer esses bytes ao próximo worker ou ao avaliador. O registro da
+conclusão exige confirmação durável do consumidor; uma queda após a selagem
+permite reapresentar a mesma entrega sem executar o modelo outra vez.
+
+Uma prova controlada percorreu líder, três especialistas com ferramentas
+distintas, Docker, handoff de `spec.json` para `converter.py` e `report.json`,
+três avaliações independentes e replay sem novas requisições. Os três modelos
+eram identidades HTTP controladas; o ensaio demonstra integração, não a
+qualidade de três LLMs reais nem ganho de equipe. O compartilhamento durável
+vale para a mesma missão e sessão; transferência para outra sessão requer
+autorização explícita ainda não implementada. Contratos:
+`docs/SCOPED_WORKSPACES.md` e `docs/NARA_WORKSPACE_DELIVERIES.md`; evidência:
+`research/NARA_WORKSPACE_HANDOFF_2026-11-30.md`.
+
 ### 7.10 Roteamento em camadas
 
 | Trabalho | Camada preferida |
