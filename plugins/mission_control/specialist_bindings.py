@@ -68,7 +68,20 @@ def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[
             return payload
 
 
-_BOUND_TASK_FIELDS = ("goal", "context", "task_category", "benchmark_scope", "requires_vision", "min_context")
+_BOUND_TASK_FIELDS = ("goal", "context", "task_category", "benchmark_scope", "requires_vision", "min_context",
+                      "execution", "memory_ids")
+
+
+def _verify_selected(bound):
+    selected = bound["selected"]
+    if selected is None and isinstance(bound.get("scoped_route"), dict):
+        if bound["instructions"] != "":
+            raise ValueError("Unmatched scoped task has unexpected specialist instructions")
+        return
+    if (not isinstance(selected["source"], str) or not isinstance(selected["specialist_id"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", selected["prompt_hash"])
+            or digest(bound["instructions"]) != selected["prompt_hash"]):
+        raise ValueError("Specialist instructions changed")
 
 
 def verified_bound_specialist(token: object, task: dict) -> dict:
@@ -91,15 +104,17 @@ def verified_bound_specialist(token: object, task: dict) -> dict:
         index = row[2]
         frozen_task = payload["args"]["tasks"][index]
         bound = payload["specialists"][index]
-        selected = bound["selected"]
         if (index != task.get("index") or frozen_task["delegation_binding"] != token
                 or bound["binding_token"] != token
-                or any(frozen_task.get(key) != task.get(key) for key in _BOUND_TASK_FIELDS)
-                or not isinstance(selected["source"], str) or not isinstance(selected["specialist_id"], str)
-                or not re.fullmatch(r"[0-9a-f]{64}", selected["prompt_hash"])
-                or digest(bound["instructions"]) != selected["prompt_hash"]):
+                or any(frozen_task.get(key) != task.get(key) for key in _BOUND_TASK_FIELDS)):
             raise ValueError("binding fields changed")
-        _worker_profile(bound["operator_profile"])
+        _verify_selected(bound)
+        if "scoped_route" in bound:
+            if frozen_task.get("execution") != "scoped_terminal":
+                raise ValueError("Scoped execution mode changed")
+            _worker_profile(bound["scoped_route"]["worker_profile"])
+        else:
+            _worker_profile(bound["operator_profile"])
     except (KeyError, IndexError, TypeError, ValueError) as exc:
         raise DelegationRouteError(f"Specialist binding failed verification: {exc}") from exc
     return bound

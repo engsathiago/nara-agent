@@ -10,7 +10,7 @@ from typing import Any
 
 from nara_cli.config import load_config_readonly
 from plugins.mission_control import effect_hooks
-from plugins.mission_control.specialist_bindings import digest, freeze_call
+from plugins.mission_control.specialist_bindings import _BOUND_TASK_FIELDS, digest, freeze_call
 from plugins.mission_control.specialists import SpecialistResolver
 
 
@@ -40,11 +40,13 @@ def _enabled() -> bool:
     return (settings.get("settings") or {}).get("specialist_delegation", True) is not False
 
 
-def _bind_task(task: dict, resolver: SpecialistResolver, profiles: dict, backend: str) -> dict | None:
-    decision = resolver.resolve(task["goal"], category=task.get("task_category"))
+def _specialist(task: dict, resolver: SpecialistResolver | None) -> dict:
+    decision = (resolver.resolve(task["goal"], category=task.get("task_category")) if resolver else
+                {"selected": None, "model": None, "decision_id": "specialist-delegation-disabled"})
     selected = decision["selected"]
     if selected is None:
-        return None
+        return {"selected": None, "decision_id": decision["decision_id"], "instructions": "",
+                "model_recommendation": decision["model"]}
     loaded = resolver.load_selected(selected["source"], selected["specialist_id"])
     instructions = loaded["instructions"]
     if not isinstance(instructions, str) or not instructions.strip():
@@ -57,32 +59,47 @@ def _bind_task(task: dict, resolver: SpecialistResolver, profiles: dict, backend
     section = (f"[Nara specialist {label}; sha256={prompt_hash}; decision={decision['decision_id']}]\n"
                f"{origin}{instructions}\n[End Nara specialist instructions]")
     task["context"] = "\n\n".join(part for part in (task.get("context"), section) if part)
-    bound = {"selected": selected, "decision_id": decision["decision_id"],
-             "instructions": instructions, "model_recommendation": decision["model"]}
-    profile = profiles.get(label)
+    return {"selected": selected, "decision_id": decision["decision_id"],
+            "instructions": instructions, "model_recommendation": decision["model"]}
+
+
+def _bind_task(task: dict, resolver: SpecialistResolver | None, profiles: dict, config: dict) -> dict | None:
+    scoped = task.get("execution") == "scoped_terminal"
+    bound = _specialist(task, resolver)
+    selected = bound["selected"]
+    if selected is None and not scoped:
+        return None
+    label = f"{selected['source']}:{selected['specialist_id']}" if selected else None
+    profile = profiles.get(label) if label else None
     if profile is not None:
-        if backend != "nara-measured":
+        if config.get("backend", "default") != "nara-measured":
             raise ValueError("specialist_worker_profiles requires delegation.backend: nara-measured")
         from tools.delegate_tool_routes import _worker_profile
         bound["operator_profile"] = _worker_profile(profile)
+    if scoped:
+        if config.get("backend") != "nara-measured":
+            raise ValueError("scoped_terminal requires delegation.backend: nara-measured")
+        from plugins.mission_control.specialist_scoped_routes import prepare_scoped_route
+        bound.update(prepare_scoped_route(task, config, bound))
+    if profile is not None or scoped:
         token = secrets.token_hex(24)
         task["delegation_binding"] = token
         bound["binding_token"] = token
     return bound
 
 
-def _prepare(args: dict) -> dict:
+def _prepare(args: dict, *, specialists_enabled: bool = True) -> dict:
     prepared = copy.deepcopy(args)
-    resolver = SpecialistResolver.open_default()
+    resolver = SpecialistResolver.open_default() if specialists_enabled else None
     config = load_config_readonly() or {}
     settings = (((config.get("plugins") or {}).get("entries") or {}).get("mission_control") or {}).get("settings") or {}
     profiles = settings.get("specialist_worker_profiles") or {}
     if not isinstance(profiles, dict):
         raise ValueError("specialist_worker_profiles must be a mapping")
-    bindings = [_bind_task(task, resolver, profiles, (config.get("delegation") or {}).get("backend", "default"))
+    bindings = [_bind_task(task, resolver, profiles, config.get("delegation") or {})
                 for task in _tasks(prepared)]
     if "tasks" not in prepared and prepared.get("delegation_binding"):
-        prepared["tasks"] = [{key: prepared[key] for key in ("goal", "context", "delegation_binding")
+        prepared["tasks"] = [{key: prepared[key] for key in (*_BOUND_TASK_FIELDS, "delegation_binding")
                               if key in prepared}]
     return {"args": prepared, "specialists": bindings}
 
@@ -93,8 +110,10 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
     prepared = args
     if tool_name == "delegate_task" and isinstance(args, dict) and _tasks(args):
         try:
-            if _enabled():
-                prepared = freeze_call(args, session_id, tool_call_id, lambda: _prepare(args))["args"]
+            enabled = _enabled()
+            if enabled or any(task.get("execution") == "scoped_terminal" for task in _tasks(args)):
+                prepared = freeze_call(args, session_id, tool_call_id,
+                                       lambda: _prepare(args, specialists_enabled=enabled))["args"]
         except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
             logger.exception("Specialist delegation preparation failed")
             return {"action": "error", "message": f"Specialist delegation preparation failed: {exc}"}
