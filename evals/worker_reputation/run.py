@@ -168,7 +168,7 @@ class ControlledModels:
                 "arguments": json.dumps({"command": shlex.quote(sys.executable) + " -c " + shlex.quote(code)})}}]}
 
 
-def _one(home, models, url, index, values, min_context=0):
+def _one(home, models, url, index, values, min_context=0, *, prefill=None):
     from evals.scoped_memory_workers.routed_live import _office, _office_state
     from nara_state import SessionDB
     from plugins.mission_control.ledger import ExperienceLedger
@@ -185,7 +185,8 @@ def _one(home, models, url, index, values, min_context=0):
     db.ensure_session(session_id, source="cli")
     parent = AIAgent(provider="custom", base_url=url, api_key="no-key-required", model="controlled-leader",
                      session_db=db, session_id=session_id, platform="cli", max_iterations=4,
-                     enabled_toolsets=["terminal", "delegation"], quiet_mode=True, skip_background_review=True)
+                     enabled_toolsets=["terminal", "delegation"], quiet_mode=True, skip_background_review=True,
+                     prefill_messages=prefill)
     try:
         conversation = parent.run_conversation("Delegate the synthetic metrics task to its specialist.")
         joined = next((json.loads(row["content"]) for row in conversation.get("messages", [])
@@ -247,12 +248,16 @@ def _corruption(runs):
 
 
 def _changed_contract(home, models, url):
+    prior = len(models.observations)
+    prefill_run = _one(home, models, url, 4, [13, 8],
+                       prefill=[{"role": "user", "content": "SYNTHETIC-PARENT-PREFILL-REVISION"}])
+    prefill_observed = models.observations[prior:]
     catalog = home / "legiao" / "data" / "commands.json"
     commands = json.loads(catalog.read_text())
     commands["commands"][0]["instructions"] += " SYNTHETIC-PROMPT-REVISION-TWO."
     _write(catalog, commands)
     prior = len(models.observations)
-    changed = _one(home, models, url, 4, [19, 4])
+    changed = _one(home, models, url, 5, [19, 4])
     selected = models.observations[prior:]
     config_path = home / "config.yaml"
     original = config_path.read_bytes()
@@ -263,7 +268,9 @@ def _changed_contract(home, models, url):
         config_history = _summaries()
     finally:
         config_path.write_bytes(original)
-    return {"changed_prompt_run": changed, "changed_prompt_observations": selected,
+    return {"changed_prefill_run": prefill_run, "changed_prefill_observations": prefill_observed,
+            "new_prefill_uses_capability_fallback": len(prefill_observed) == 1 and prefill_observed[0]["model"] == MODELS[0],
+            "changed_prompt_run": changed, "changed_prompt_observations": selected,
             "new_prompt_uses_capability_fallback": len(selected) == 1 and selected[0]["model"] == MODELS[0],
             "changed_config_history": config_history,
             "changed_config_excludes_history": not config_history["rows"]}
@@ -327,8 +334,9 @@ def _passed(report):
     return (report["actual_routes"] == report["expected_routes"] and office_ok and grades_ok and oracle_seen
             and report["oracle_not_forwarded_to_children"] and replay["events_unchanged"]
             and replay["new_evaluator_calls"] == replay["new_http_requests"] == 0
-            and replay["evaluator_calls_before_replay"] == 3 and len(report["evaluator_calls"]) == 4
+            and replay["evaluator_calls_before_replay"] == 3 and len(report["evaluator_calls"]) == 5
             and corrupt.get("excluded_corrupt_model") and corrupt.get("restored_exactly")
+            and changed.get("new_prefill_uses_capability_fallback")
             and changed.get("new_prompt_uses_capability_fallback") and changed.get("changed_config_excludes_history"))
 
 
