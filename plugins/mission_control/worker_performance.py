@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 import json
 import hashlib
+import math
 
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.ledger import ExperienceLedger
@@ -135,6 +136,8 @@ class WorkerPerformance:
 def _summary(category, key, runtime, rows, eligible):
     costs = [row['outcome'].get('cost_usd') for row in rows if row['outcome'].get('cost_status') == 'actual']
     costs = [cost for cost in costs if type(cost) in (int, float) and cost >= 0]
+    durations = [row['outcome'].get('duration_ms') for row in rows]
+    durations = [duration for duration in durations if type(duration) in (int, float) and math.isfinite(duration) and duration >= 0]
     evidence = [{'mission_id': row['mission_id'], 'result_artifact_id': row['result_artifact_id']} for row in rows]
     return {'source': 'ordinary-worker-outcomes', 'category': category, 'configuration_key': key,
             'runtime_key': runtime, 'routing_eligible': eligible and all(known_execution_environment(row) for row in rows),
@@ -145,7 +148,8 @@ def _summary(category, key, runtime, rows, eligible):
             'cost_status_counts': dict(Counter(row['outcome'].get('cost_status', 'unknown') for row in rows)),
             'success_rate': sum(row['passed'] for row in rows) / len(rows),
             'mean_score': sum(row['score'] for row in rows) / len(rows),
-            'mean_duration_ms': sum(row['outcome']['duration_ms'] for row in rows) / len(rows),
+            'mean_duration_ms': sum(durations) / len(durations) if durations else None,
+            'timed_sample_count': len(durations), 'unknown_duration_count': len(rows) - len(durations),
             'mean_cost_usd': sum(costs) / len(costs) if len(costs) == len(rows) else None,
             'evidence_missions': sorted({row['mission_id'] for row in rows}),
             'evidence_results': evidence[-16:], 'evidence_result_count': len(evidence),
@@ -166,5 +170,6 @@ def _sequence_digest(values):
 def routing_performance(row):
     """Bound dispatch receipts while the inspection API retains its mission inventory."""
     missions = row['evidence_missions']
-    return {**row, 'evidence_missions': missions[-16:], 'evidence_mission_count': len(missions),
+    return {**row, 'mean_duration_ms': None if row.get('unknown_duration_count', 0) else row['mean_duration_ms'],
+            'evidence_missions': missions[-16:], 'evidence_mission_count': len(missions),
             'evidence_missions_sha256': _sequence_digest(missions)}

@@ -58,8 +58,8 @@ def test_native_hook_freezes_distinct_supported_workspace_profiles(workspace_pro
     assert route['observation_context']['binding_token'] == task['delegation_binding']
 
 
-@pytest.mark.parametrize('content', [b'print(42)\n', b'x' * (1024 * 1024)])
-def test_native_stop_grades_only_authenticated_file_delivery_and_replay_does_not_regrade(workspace_profile, content):
+@pytest.mark.parametrize(('content', 'duration'), [(b'print(42)\n', 100), (b'x' * (1024 * 1024), 100), (b'print(42)\n', None)])
+def test_native_stop_grades_only_authenticated_file_delivery_and_replay_does_not_regrade(workspace_profile, content, duration):
     from plugins.mission_control.ledger import ExperienceLedger
     home, _, _, config = workspace_profile
     contract = config['delegation']['backends']['nara-measured']['scoped_workspace']['output_contracts']['metrics']
@@ -69,6 +69,7 @@ def test_native_stop_grades_only_authenticated_file_delivery_and_replay_does_not
     task, route, env, caps = prepare(workspace_profile, 'files', GOAL_C, required=('read_file',),
         execution='scoped_workspace', snapshot=snapshot())
     event = observation(task, route, 'files', answer='Not an oracle answer', environment=env)
+    event['outcome']['duration_ms'] = duration
     event['execution_capabilities'] = caps
     tools = sorted(effective_tools(route, caps))
     event['runtime']['tools'] = tools
@@ -91,6 +92,9 @@ def test_native_stop_grades_only_authenticated_file_delivery_and_replay_does_not
     emit(event, 'stop')
     rows = WorkerPerformance.open_default().summaries('metrics')
     assert len(rows) == 1 and rows[0]['mean_score'] == float(content == b'print(42)\n')
+    assert rows[0]['mean_duration_ms'] == duration
+    assert rows[0]['timed_sample_count'] == int(duration is not None)
+    assert rows[0]['unknown_duration_count'] == int(duration is None)
     events = ExperienceLedger.open_default().events('ordinary')
     emit(event, 'stop')
     assert ExperienceLedger.open_default().events('ordinary') == events

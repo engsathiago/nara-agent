@@ -138,6 +138,24 @@ def test_unmatched_specialist_still_evaluates_actual_result(outcome_profile):
     assert WorkerPerformance.open_default().summaries('metrics')[0]['success_rate'] == 1
 
 
+def test_missing_duration_never_wins_latency_tiebreak_by_omission(outcome_profile):
+    for call, minimum, duration in [('timed', 0, 100), ('recovered', 64000, None), ('fast', 64000, 0)]:
+        task, route = prepare(outcome_profile, call, minimum=minimum)
+        execution = observation(task, route, call)
+        execution['outcome']['duration_ms'] = duration
+        emit(execution, 'start')
+        emit(execution, 'stop')
+    rows = {row['model']: row for row in WorkerPerformance.open_default().summaries('metrics')}
+    assert rows['large']['mean_duration_ms'] == 0
+    assert rows['large']['timed_sample_count'] == rows['large']['unknown_duration_count'] == 1
+    assert rows['large']['sample_count'] == 2 and rows['large']['success_rate'] == 1
+    from plugins.mission_control.worker_performance import routing_performance
+    assert routing_performance(rows['large'])['mean_duration_ms'] is None
+    assert routing_performance(rows['small'])['mean_duration_ms'] == 100
+    _, route = prepare(outcome_profile, 'next')
+    assert route['model'] == 'small'
+
+
 @pytest.mark.parametrize('mutation', ['truncated', 'redacted', 'hash', 'response_model', 'unknown'])
 def test_incomplete_or_unattributed_delivery_never_gets_a_grade(outcome_profile, mutation):
     task, route = prepare(outcome_profile, mutation)
