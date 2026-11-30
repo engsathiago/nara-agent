@@ -228,3 +228,22 @@ def test_deferred_required_tool_needs_actual_child_surface_and_observed_bridge(j
     emit(event, 'start')
     emit(event, 'stop')
     assert WorkerPerformance.open_default().summaries('metrics')[0]['success_rate'] == 1
+
+
+def test_scoped_terminal_does_not_inherit_normal_terminal_process_manager(joint_profile):
+    home, _, hook, config = joint_profile
+    config['delegation']['backends']['nara-measured']['scoped_terminal'] = {
+        'image': 'python@sha256:' + 'a' * 64, 'docker_host': 'unix:///tmp/scoped.sock'}
+    (home / 'config.yaml').write_text(json.dumps(config))
+    snapshot = host_snapshot({'terminal': ['terminal', 'process_manage'], 'file': ['read_file', 'write_file']})
+    normal, _, _, _ = prepare(joint_profile, 'normal-process', required=('process_manage',), snapshot=snapshot)
+    assert 'process_manage' in bound(normal)['joint_decision']['chosen']['effective_tools']
+    env, caps = snapshot
+    rejected = hook(tool_name='delegate_task', session_id='parent', tool_call_id='scoped-process',
+        execution_environment=env, execution_capabilities=caps, args={'tasks': [{
+            'goal': GOAL_A, 'task_category': 'metrics', 'execution': 'scoped_terminal',
+            'memory_ids': ['assigned-memory'], 'required_tools': ['process_manage']}]})
+    assert rejected['action'] == 'error' and 'required capabilities' in rejected['message']
+    accepted, _, _, _ = prepare(joint_profile, 'scoped-terminal', snapshot=snapshot,
+        execution='scoped_terminal', memory_ids=['assigned-memory'])
+    assert bound(accepted)['joint_decision']['chosen']['effective_tools'] == ['terminal']

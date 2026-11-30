@@ -56,4 +56,6 @@ def effective_tools(route, capabilities):
         if name not in capabilities['toolsets']:
             return set()
         result.update(capabilities['toolsets'][name])
+    if route.get('scoped_execution', {}).get('backend') == 'ollama-local-terminal':
+        result.intersection_update({'terminal'})
     return result
