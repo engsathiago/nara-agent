@@ -55,3 +55,44 @@ No production guard was weakened and no alias was silently replaced. A separatel
 declared revision may use the installed 64K alias of the same 27B weights after a
 constructor preflight. Its larger context can still exceed this 24 GiB host's
 practical memory/time limits; a failed load remains a valid inconclusive result.
+
+## Explicit revision 3: 64K admitted, model response timed out
+
+Source `f86c1a1dbec8af900ea142d233af9af2a98a1eaa` explicitly changed the second
+alias to `qwen38-unc-64k:latest`, preserving its weight set and all task cases/budgets.
+Eight offline tests and sixteen checks passed. A constructor-only preflight admitted
+all three models (contexts 262144 / 65536 / 131072), without starting a conversation.
+Its captured stderr includes an asynchronous logging warning after removal of the
+third constructor's temporary directory; it did not prevent agent construction.
+[Revision-3 evidence](evidence/workspace-real-pilot-v3-2026-11-30/manifest.json)
+contains ten byte-preserving compressed captures. Revision 2 remains unchanged.
+
+One authorized revised attempt ran for 179.38 seconds and remained **inconclusive**:
+
+- qwen3.5:4b made three successful chat requests and delivered spec.json; independent
+  specification comparison scored 1.0. Native usage: 12,250 prompt tokens (7,927 cached,
+  4,323 uncached) and 264 output tokens. Cost is unknown.
+- qwen38-unc-64k:latest received one actual chat request. The transparent recorder's
+  110-second socket deadline expired after 110.16 seconds without response headers or
+  body. Native worker outcome was indeterminate, with cleanup unconfirmed, after
+  132.48 seconds. No delivered source or quality score exists for this stage.
+- llama3.2:3b was not executed because there was no source artifact to review.
+
+The final Ollama process sample did list the 27B model loaded: 21,939,670,216 total
+bytes, 15,834,797,832 VRAM bytes, and context 65536. This shows it was loaded by that
+sample; it neither proves OOM nor establishes why no response arrived within the
+recorder's timeout. The nominal worker run budget was 100 seconds, but startup,
+transport and cleanup produced a longer wall time. No general hard 100-second
+whole-worker guarantee was demonstrated. The outer 900-second deadline did not fire.
+
+The unchanged raw result reports six remaining-container observations: the harness
+counted the same worker ID once per lifecycle hook, including heartbeats. A separate
+exact-label inspection found **one unique owned container**, then removed it with
+exit 0 and confirmed no matching container remained. `cleanup-followup.json` records
+before/after independently; it does not rewrite the original unknown-cleanup result.
+No unrelated container was selected or removed.
+
+Source/metadata remained frozen, captured requests did not contain the private
+oracle marker, and no model was silently replaced. The nine executable private CSV
+cases were not reached. No competence or learning promotion is justified. This round
+ended here, without additional models, experiments or retries.

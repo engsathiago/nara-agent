@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "source_commit": "f86c1a1dbec8af900ea142d233af9af2a98a1eaa",
+  "plan_revision": 3,
+  "attempts_this_revision": 1,
+  "status": "inconclusive",
+  "upstream_chat_requests": 4,
+  "successful_chat_responses": 3,
+  "files": [
+    {
+      "file": "plan.json.gz",
+      "original_bytes": 7337,
+      "original_sha256": "28261dff7abac3e28b0abb64afce5351aeefd00b77aeee5f31a7b0f39f3cdba4",
+      "gzip_sha256": "bf155385955437f146e1012d24261d6f34e43b23d2af8c5297327ca1729443c2"
+    },
+    {
+      "file": "preflight.json.gz",
+      "original_bytes": 4247,
+      "original_sha256": "8194f75a993f94546fa47f80688c8aa2d46bbe111fb45a2ed504fdff304af98b",
+      "gzip_sha256": "9da90d8573b92a149a75c3ead81ebc6474a91388931761bef05025567bd46052"
+    },
+    {
+      "file": "started.json.gz",
+      "original_bytes": 65,
+      "original_sha256": "f2e30bc2f14a9ccc9dfc7fcc7d4325ac0190c4e4d4b0dc4d049955359c7f6a43",
+      "gzip_sha256": "9a24da621ee0cdef62f759f190e0ab6a8d3858adb3522a4b39e6565f2e1b12b0"
+    },
+    {
+      "file": "result.json.gz",
+      "original_bytes": 557332,
+      "original_sha256": "4133e8b576d27531bfeb69217cd0c3c56a61d4e6293eccec328d37f0a6742611",
+      "gzip_sha256": "8408a57bc26a287929558a6e5bc911fed922bc6b30c474f2f31761a219792036"
+    },
+    {
+      "file": "supervisor.json.gz",
+      "original_bytes": 73,
+      "original_sha256": "c1a5286d9e3e24185a1e4d8c1ead7065876245b1385ee1e5472333ed102eaa1a",
+      "gzip_sha256": "3cdd696e1ca5de40d00c74e9cf7e00da51b9f0e3448b0072185e200cbf2372cb"
+    },
+    {
+      "file": "wire.jsonl.gz",
+      "original_bytes": 324413,
+      "original_sha256": "3fee84c9dc1267cfe381076d6c941506ee5f397814d9fb842176e4a87e28fec9",
+      "gzip_sha256": "179f3eb1d23e494bf6dba60dc2abef46417052ac78969d199e4932e2cc8e3a3e"
+    },
+    {
+      "file": "run.log.gz",
+      "original_bytes": 1341,
+      "original_sha256": "edc16cd2f3532833f2f6c16efdaa7ed27c4cad8f1b33e62ca1d9947f3c5f9c2b",
+      "gzip_sha256": "ddbfc1cb449036a67f7e9c2d7376b74dd90fa396b31491d80511a1d6aaa1067a"
+    },
+    {
+      "file": "cleanup-followup.json.gz",
+      "original_bytes": 279,
+      "original_sha256": "1291a31aa90501983427068c9072341184be0302a38237ea25c4ee98636d1458",
+      "gzip_sha256": "06463338557a484a29240b40d9c2666bdc56e744ca914932d3ccae9a9c7836de"
+    },
+    {
+      "file": "agent.log.gz",
+      "original_bytes": 3787,
+      "original_sha256": "ea83e23bc17985d8da5d1ac46d0d5c887078e312435c85e721395055623857a0",
+      "gzip_sha256": "4111ead03516f7f588155bd86d26815a00ba299e9bd8bed0739650e027fa7924"
+    },
+    {
+      "file": "errors.log.gz",
+      "original_bytes": 327,
+      "original_sha256": "906c9a2381bb7b720be0e47e22849ffc71208dbb3c6b6482f0ddb759160bcd82",
+      "gzip_sha256": "12a7c3d9436afcf76e391fcd919377390cb51acd2b0bdde878390d3e30517911"
+    }
+  ],
+  "credential_scan": "Three credential-shape patterns only; not a proof of universal redaction",
+  "raw_result_preserved": true,
+  "cleanup_followup_separate": true
+}
