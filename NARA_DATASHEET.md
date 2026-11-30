@@ -1859,12 +1859,20 @@ geram agentes decorativos. A API autenticada, o manifesto, o frontend e o teste 
 fictícios fazem parte do plugin, sem acoplamento novo no core. O build Web real foi produzido e
 servido em `127.0.0.1:9119`; a API autenticada respondeu `200` e projetou a missão de aceitação
 concluída com um artefato e uma verificação aprovada.
-Uma primeira sala 2D na página nativa do Office agora mostra somente workers
-com leases `claimed`/`active` em missões em andamento, agrupados por identidade
+Uma primeira sala 2D na página nativa do Office mostra somente workers com
+leases `claimed`/`active` em missões em andamento, agrupados por identidade
 para não duplicar a mesma pessoa visual. Leases encerrados e missões concluídas
-não criam personagens. Os testes focados e o typecheck passaram; animação,
-atividade por ferramenta e smoke manual do Electron não foram reivindicados.
-Análise da referência: `research/NARA_MANU_LITE_ASSESSMENT_2026-11-29.md`.
+não criam personagens. Um feed autenticado projeta até 24 eventos reais
+`tool.started`/`tool.completed` do ExperienceLedger, vinculados à missão e à
+tarefa; associa o worker somente quando o lease é inequívoco e não expõe
+argumentos, resultados ou IDs de sessão. Se o ledger ficar indisponível, as
+missões continuam visíveis e a atividade é marcada como indisponível.
+Testes da API e interface, build e smoke do Electron passaram com hooks de
+produção e resultado de ferramenta simulado localmente. O escritório ainda
+não prova animação completa, replay de todas as transições nem autonomia
+irrestrita no Desktop. Análise da referência:
+`research/NARA_MANU_LITE_ASSESSMENT_2026-11-29.md` e
+`research/NARA_OFFICE_ACTIVITY_2026-11-29.md`.
 
 ### Trilha opcional A — Nara Trading Lab
 

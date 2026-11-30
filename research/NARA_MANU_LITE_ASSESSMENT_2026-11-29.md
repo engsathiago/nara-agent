@@ -28,14 +28,16 @@ Um mesmo `worker_id` tem uma mesa mesmo com várias tarefas; leases encerrados
 e missões concluídas não criam personagens. Modelo/provider só aparecem se
 vieram da API canônica. A lista e as ações de missão existentes permanecem.
 
-Verificação focada: teste de projeção com leases ativos, liberados e missão
-concluída; teste da página com API `mission_control`, confirmando que apenas
-o worker ativo e seu modelo aparecem. Resultado: 4 testes de Office passaram,
-e `tsc -p apps/desktop --noEmit` passou. Não houve smoke visual manual do
-Electron neste incremento. O mapa é uma primeira visão 2D de estado real,
-não a simulação animada do Habblaud. Atividade por turno/ferramenta ainda
-exige um endpoint canônico próprio com escopo de perfil e limites de retenção;
-ler `state.db` diretamente no frontend duplicaria autoridade e não foi feito.
+Verificação da primeira sala: teste de projeção com leases ativos, liberados e
+missão concluída; teste da página com API `mission_control`, confirmando que
+apenas o worker ativo e seu modelo aparecem. Quatro testes de Office e o
+typecheck passaram. O mapa é uma primeira visão 2D de estado real, não a
+simulação animada do Habblaud. O incremento seguinte acrescentou um endpoint
+autenticado que projeta os eventos de ferramenta do ExperienceLedger no mesmo
+Office, com limite de 24 e sem argumentos, resultados ou sessões. Testes e
+smoke do Electron com hooks reais passaram usando resultado local simulado;
+detalhes em `research/NARA_OFFICE_ACTIVITY_2026-11-29.md`. O frontend não lê
+`state.db` diretamente e não cria outra autoridade de execução.
 
 Referências diretas:
 
