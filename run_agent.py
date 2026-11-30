@@ -1350,7 +1350,7 @@ class AIAgent(
             from nara_cli.mem_trim import trim_memory
             trim_memory(reason="large tool result")
 
-    def _dispatch_delegate_task(self, function_args: dict) -> str:
+    def _dispatch_delegate_task(self, function_args: dict, *, tool_call_id=None) -> str:
         """Single call site for delegate_task dispatch; new DELEGATE_TASK_SCHEMA fields are added only here."""
         from tools.delegate_tool import _strip_model_hidden_task_fields, delegate_task as _delegate_task
         # Top-level MODEL delegations run in the background (handle returned, results re-enter as messages),
@@ -1362,7 +1362,7 @@ class AIAgent(
             tasks=_strip_model_hidden_task_fields(function_args.get("tasks")),
             max_iterations=function_args.get("max_iterations"), role=function_args.get("role"),
             background=not (getattr(self, "_delegate_depth", 0) > 0), images=function_args.get("images"),
-            action=function_args.get("action"),
+            action=function_args.get("action"), tool_call_id=tool_call_id,
             subagent_id=function_args.get("subagent_id"), message=function_args.get("message"), parent_agent=self,
         )
 

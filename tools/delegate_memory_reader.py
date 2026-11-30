@@ -182,9 +182,9 @@ def _run(broker, grant, model, steps):
         broker.revoke(grant)
 
 
-def run_memory_workers(cfg, parent, tasks, *, credentials_cfg, context, images, output_schema, role):
+def run_memory_workers(cfg, parent, tasks, *, credentials_cfg, context, images, output_schema, role, call_id=None):
     from agent.delegation_backends import pinned_backend
-    from tools.delegate_tool import DEFAULT_MAX_ITERATIONS, _oneshot_spawn_budget
+    from tools.delegate_tool import DEFAULT_MAX_ITERATIONS
     overrides = ("provider", "model", "base_url", "command", "api_key", "api_mode", "request_overrides",
                  "fallback_providers")
     if (credentials_cfg is not None or any(cfg.get(key) for key in overrides) or images or output_schema
@@ -197,18 +197,57 @@ def run_memory_workers(cfg, parent, tasks, *, credentials_cfg, context, images, 
         home, plans = _profile(config, parent, tasks)
         if type(steps) is not int or steps < 1:
             raise ValueError("Scoped memory requires positive max_iterations")
-        err = _oneshot_spawn_budget(parent, len(tasks))
-        if err:
-            return tool_error(err, worker_api_calls=0)
-        _verify_model(config["model"])
-    except (ValueError, OSError, http.client.HTTPException) as exc:
+    except ValueError as exc:
         return tool_error(str(exc), worker_api_calls=0)
+    try:
+        return _dispatch_plans(home, plans, parent, config["model"], min(steps, 8), call_id)
+    except (ValueError, OSError, sqlite3.Error, http.client.HTTPException) as exc:
+        return tool_error(str(exc))
+
+
+def _pending_refusal(parent, pending, model):
+    from tools.delegate_tool import _oneshot_spawn_budget
+
+    if not pending:
+        return None
+    err = _oneshot_spawn_budget(parent, pending)
+    if err:
+        return err
+    try:
+        _verify_model(model)
+    except (ValueError, OSError, http.client.HTTPException) as exc:
+        return str(exc)
+    return None
+
+
+def _dispatch_plans(home, plans, parent, model, steps, call_id):
+    from tools.delegate_memory_journal import WorkerJournal, deliver_receipt
+
+    session_id = parent.session_id
+    journal = WorkerJournal(home, session_id, call_id, plans, model, steps) if call_id is not None else None
+    existing = [journal.existing(i) if journal else None for i in range(len(plans))]
+    pending = existing.count(None)
+    refusal = _pending_refusal(parent, pending, model)
+    if refusal and pending == len(plans):
+        return tool_error(refusal, worker_api_calls=0)
     broker = MemoryBroker(home, lambda: parent.is_interrupted is True)
     results = []
     for index, (goal, ids) in enumerate(plans):
-        grant = broker.issue(parent.session_id, goal, ids)
-        results.append({"task_index": index, **_run(broker, grant, config["model"], min(steps, 8))})
-    if any(result["api_calls"] for result in results):
+        result = existing[index]
+        if result is None and refusal:
+            results.append({"task_index": index, "status": "not_started", "error": refusal, "new_api_calls": 0})
+            continue
+        if result is None and journal:
+            result = journal.existing(index, claim=True)
+        if result is None:
+            grant = broker.issue(session_id, goal, ids)
+            result = _run(broker, grant, model, steps)
+            if journal:
+                journal.finish(index, result)
+        else:
+            result = deliver_receipt(broker, session_id, goal, ids, result)
+        results.append({"task_index": index, **result})
+    if any(result.get("new_api_calls", result.get("api_calls", 0)) for result in results):
         from tools.delegate_tool_results import _rollup_children_cost
         _rollup_children_cost(parent, 0.0, unknown_child=True)
     return tool_result(results=results)

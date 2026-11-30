@@ -557,7 +557,10 @@ inferência textual em um daemon Ollama local de confiança. No replay com
 `qwen3.5:4b`, dois filhos do mesmo perfil receberam fatos distintos; cada um
 leu o seu, recebeu negativa para o do outro e devolveu o rótulo correto.
 A prova e o recibo estão em `evals/scoped_memory_workers/`. O modo exclui
-ferramentas genéricas e retomada durável. O isolamento do executor convencional
+ferramentas genéricas. A reentrega do mesmo envelope de delegação recupera
+recibos terminais sem nova inferência e admite irmãos ainda não iniciados.
+Um filho previamente admitido e sem recibo recebe estado indeterminado;
+retomar uma inferência interrompida continua pendente. O isolamento do executor convencional
 e sua combinação com ferramentas de arquivo ou terminal continuam pendentes.
 
 Na auditoria de custo por worker, o total estimado conserva o estado `unknown`
