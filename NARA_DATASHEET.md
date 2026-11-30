@@ -1873,6 +1873,9 @@ não prova animação completa, replay de todas as transições nem autonomia
 irrestrita no Desktop. Análise da referência:
 `research/NARA_MANU_LITE_ASSESSMENT_2026-11-29.md` e
 `research/NARA_OFFICE_ACTIVITY_2026-11-29.md`.
+O pacote macOS bundled do commit `00aa567` também abriu o Office e mostrou
+uma missão criada pelo CLI no mesmo perfil descartável; o recibo e os limites
+estão em `research/NARA_BUNDLED_MACOS_BUILD_00AA567_2026-11-29.md`.
 
 ### Trilha opcional A — Nara Trading Lab
 
