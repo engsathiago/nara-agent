@@ -95,8 +95,9 @@ def freeze_protocol(root, spec):
     if not 1 <= seconds <= 3600 or not 1 <= timeout <= 120:
         raise ValueError("study deadline or evaluator timeout is outside supported bounds")
     generated = spec.get("curriculum") is not None
-    if generated and any(key in spec for key in ("cases_file", "development_case_ids", "skill_admission", "teaching_material")):
-        raise ValueError("generated curriculum cannot be mixed with supplied cases or teaching material")
+    if generated and any(key in spec for key in (
+            "cases_file", "development_case_ids", "skill_admission", "teaching_material", "procedure_contract")):
+        raise ValueError("generated curriculum cannot be mixed with supplied cases, teaching material or procedure contract")
     files = _freeze_inputs(root, spec, names=("system_file", "evaluator") if generated else ("cases_file", "system_file", "evaluator"))
     system = read_checkpoint(files["system_file"])
     if not isinstance(system, dict) or not system:
