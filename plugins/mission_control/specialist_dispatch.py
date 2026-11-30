@@ -63,11 +63,16 @@ def _specialist(task: dict, resolver: SpecialistResolver | None) -> dict:
             "instructions": instructions, "model_recommendation": decision["model"]}
 
 
-def _bind_task(task: dict, resolver: SpecialistResolver | None, profiles: dict, config: dict) -> dict | None:
+def _bind_task(task: dict, resolver: SpecialistResolver | None, profiles: dict, config: dict, session_id: str, dispatch_settings: dict) -> dict | None:
     scoped = task.get("execution") == "scoped_terminal"
     bound = _specialist(task, resolver)
+    bound['dispatch_settings'] = {**dispatch_settings, **{key: task[key] for key in ('role', 'output_schema') if key in task}}
+    from plugins.mission_control.outcome_contracts import freeze_evaluation
+    evaluation = freeze_evaluation(task, config, session_id)
+    if evaluation:
+        bound['evaluation'] = evaluation
     selected = bound["selected"]
-    if selected is None and not scoped:
+    if selected is None and not scoped and not evaluation:
         return None
     label = f"{selected['source']}:{selected['specialist_id']}" if selected else None
     profile = profiles.get(label) if label else None
@@ -76,19 +81,22 @@ def _bind_task(task: dict, resolver: SpecialistResolver | None, profiles: dict, 
             raise ValueError("specialist_worker_profiles requires delegation.backend: nara-measured")
         from tools.delegate_tool_routes import _worker_profile
         bound["operator_profile"] = _worker_profile(profile)
+    if evaluation and not scoped:
+        from plugins.mission_control.worker_routing import prepare_ordinary_route
+        bound.update(prepare_ordinary_route(task, config, bound))
     if scoped:
         if config.get("backend") != "nara-measured":
             raise ValueError("scoped_terminal requires delegation.backend: nara-measured")
         from plugins.mission_control.specialist_scoped_routes import prepare_scoped_route
         bound.update(prepare_scoped_route(task, config, bound))
-    if profile is not None or scoped:
+    if profile is not None or scoped or evaluation:
         token = secrets.token_hex(24)
         task["delegation_binding"] = token
         bound["binding_token"] = token
     return bound
 
 
-def _prepare(args: dict, *, specialists_enabled: bool = True) -> dict:
+def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = "") -> dict:
     prepared = copy.deepcopy(args)
     resolver = SpecialistResolver.open_default() if specialists_enabled else None
     config = load_config_readonly() or {}
@@ -96,7 +104,8 @@ def _prepare(args: dict, *, specialists_enabled: bool = True) -> dict:
     profiles = settings.get("specialist_worker_profiles") or {}
     if not isinstance(profiles, dict):
         raise ValueError("specialist_worker_profiles must be a mapping")
-    bindings = [_bind_task(task, resolver, profiles, config.get("delegation") or {})
+    bindings = [_bind_task(task, resolver, profiles, config.get("delegation") or {}, session_id,
+                           {key: prepared[key] for key in ("max_iterations", "role", "output_schema") if key in prepared})
                 for task in _tasks(prepared)]
     if "tasks" not in prepared and prepared.get("delegation_binding"):
         prepared["tasks"] = [{key: prepared[key] for key in (*_BOUND_TASK_FIELDS, "delegation_binding")
@@ -114,9 +123,11 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
             if len(modes) > 1:
                 raise ValueError("Mixed conventional and scoped tasks require separate delegate_task calls")
             enabled = _enabled()
-            if enabled or any(task.get("execution") == "scoped_terminal" for task in _tasks(args)):
+            if enabled or any(task.get("execution") == "scoped_terminal" for task in _tasks(args)) or (
+                    (((load_config_readonly() or {}).get('delegation') or {}).get('backends') or {}).get(
+                        'nara-measured', {}).get('outcome_evaluators')):
                 prepared = freeze_call(args, session_id, tool_call_id,
-                                       lambda: _prepare(args, specialists_enabled=enabled))["args"]
+                                       lambda: _prepare(args, specialists_enabled=enabled, session_id=session_id))["args"]
         except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
             logger.exception("Specialist delegation preparation failed")
             return {"action": "error", "message": f"Specialist delegation preparation failed: {exc}"}
