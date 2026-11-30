@@ -101,6 +101,15 @@ Após a execução, o harness ganhou apenas timeout de 15 s nos subprocessos de
 metadados Git e traceback no tratamento de falha. O manifesto conserva os
 hashes executado/final e dos artefatos originais; o modelo não foi repetido.
 
+## Revisão de lotes mistos
+
+A revisão final identificou outra reprodução sem inferência: um lote misto
+congelado antes de uma alteração de configuração podia perder o marcador
+scoped quando o provider recusava sua rota. Nesse caso, a parte convencional
+continuava elegível para execução. A correção recusa o lote misto no hook,
+antes de preparar ou recuperar o binding. O mesmo caminho precisa cobrir
+`action: spawn`; ações de controle permanecem fora da preparação.
+
 ## Validação automatizada
 
 A combinação final passou **36 testes em quatro arquivos** pelo runner
