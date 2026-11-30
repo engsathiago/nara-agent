@@ -648,6 +648,7 @@ class DockerEnvironment(BaseEnvironment):
 
     _passwordless_sudo_probe_supported = True
     _profile_scoped_passthrough = True
+    _profile_access = True
 
     def _additional_profile_scoped_passthrough_names(self) -> tuple[str, ...]:
         """Keep explicit docker_forward_env values out of shared snapshots."""
@@ -675,7 +676,19 @@ class DockerEnvironment(BaseEnvironment):
         shm_size: str = _DEFAULT_SHM_SIZE,
         shared_container_key: str = "",
         snap_compat: bool = False,
-        image_pinned: bool = False):
+        image_pinned: bool = False,
+        profile_access: bool = True):
+        if not isinstance(profile_access, bool):
+            raise ValueError("docker_profile_access must be a boolean")
+        if not profile_access and network is not False:
+            raise ValueError("docker_profile_access=false requires docker_network=false")
+        if not profile_access and any((persistent_filesystem, volumes, host_cwd, auto_mount_cwd,
+                                       forward_env, env, extra_args, shared_container_key)):
+            raise ValueError("docker_profile_access=false requires an ephemeral container without "
+                             "volumes, forwarded env, docker_env, extra args or shared identity")
+        self._profile_access = profile_access
+        if not profile_access:
+            persist_across_processes = False
         if cwd == "~":
             cwd = "/root"
         super().__init__(cwd=cwd, timeout=timeout)
@@ -710,7 +723,8 @@ class DockerEnvironment(BaseEnvironment):
                 mount, cwd)
             cwd = mount
             self.cwd = mount
-        volume_args.extend(_readonly_skill_mount_args())
+        if profile_access:
+            volume_args.extend(_readonly_skill_mount_args())
         egress_label, egress_volume_args, egress_host_args, env_args, validated_extra = (
             self._egress_and_env_args(extra_args))
         volume_args.extend(egress_volume_args)
@@ -790,7 +804,8 @@ class DockerEnvironment(BaseEnvironment):
         validated docker_extra_args. Returns ``(egress_label, volume_args, host_args, env_args,
         validated_extra)``; sets ``self._run_env_values`` (injected into the docker-client
         subprocess env at run time and reused verbatim by container-recreation recovery)."""
-        egress_volume_args, egress_env_overrides, egress_host_args = _egress_proxy_args_for_docker()
+        egress_volume_args, egress_env_overrides, egress_host_args = (
+            _egress_proxy_args_for_docker() if self._profile_access else ([], {}, []))
         egress_label = _egress_reuse_fingerprint(egress_volume_args, egress_env_overrides, egress_host_args)
         enforce_egress = _egress_enforce_on_docker() if egress_env_overrides else True
         critical_egress_names = _critical_egress_env_names(egress_env_overrides)
@@ -1086,6 +1101,8 @@ class DockerEnvironment(BaseEnvironment):
 
     def _resolve_passthrough_env(self) -> tuple[dict[str, str], set[str]]:
         """See ``remote_common.resolve_passthrough_env``; explicit docker_forward_env bypasses the blocklist."""
+        if not self._profile_access:
+            return {}, set()
         return resolve_passthrough_env(self._forward_env, nara_env_loader=_load_nara_env_vars)
 
     def _build_runtime_env_args_with_unsets(self) -> tuple[list[str], tuple[str, ...], dict[str, str]]:
