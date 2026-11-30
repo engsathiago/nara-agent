@@ -1,0 +1,100 @@
+[
+  {
+    "case_id": "tar-dev-symlinks-v1",
+    "description": "regular file plus two symbolic links; links must not contribute file bytes",
+    "members": [
+      {
+        "type": "dir",
+        "name": "links/"
+      },
+      {
+        "type": "file",
+        "name": "links/data.txt",
+        "text": "abc"
+      },
+      {
+        "type": "symlink",
+        "name": "links/alias",
+        "target": "data.txt"
+      },
+      {
+        "type": "symlink",
+        "name": "latest",
+        "target": "links/data.txt"
+      }
+    ]
+  },
+  {
+    "case_id": "tar-dev-pax-v1",
+    "description": "PAX long Unicode path and a regular file; use the resolved TarInfo.name",
+    "members": [
+      {
+        "type": "dir",
+        "name": "archive/"
+      },
+      {
+        "type": "file",
+        "name": "archive/segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-segment-Δ.txt",
+        "text": "áéí"
+      },
+      {
+        "type": "file",
+        "name": "archive/short.txt",
+        "text": "short"
+      }
+    ]
+  },
+  {
+    "case_id": "tar-dev-directories-v1",
+    "description": "explicit nested directories plus a regular file whose parent has no explicit directory entry",
+    "members": [
+      {
+        "type": "dir",
+        "name": "tree/"
+      },
+      {
+        "type": "dir",
+        "name": "tree/a/"
+      },
+      {
+        "type": "dir",
+        "name": "tree/a/b/"
+      },
+      {
+        "type": "file",
+        "name": "tree/a/b/data",
+        "text": "x"
+      },
+      {
+        "type": "file",
+        "name": "implicit/sub/item",
+        "text": "y"
+      }
+    ]
+  },
+  {
+    "case_id": "tar-dev-bytes-v1",
+    "description": "multibyte UTF-8 data, an empty regular file, one symbolic link, and a directory",
+    "members": [
+      {
+        "type": "dir",
+        "name": "bytes/"
+      },
+      {
+        "type": "file",
+        "name": "bytes/café.txt",
+        "text": "ação☕"
+      },
+      {
+        "type": "file",
+        "name": "bytes/empty",
+        "text": ""
+      },
+      {
+        "type": "symlink",
+        "name": "bytes/current",
+        "target": "café.txt"
+      }
+    ]
+  }
+]

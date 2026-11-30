@@ -1,0 +1,238 @@
+"""Single-call TAR difficulty triage; never creates holdout cases or a skill."""
+
+import argparse
+import ast
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+
+CASES = Path(__file__).with_name("development_v2.json")
+MODEL = "glm-5.3"
+PROVIDER = "ollama-cloud"
+PROMPT = (
+    "Write a complete Python 3.14 script, with no Markdown or explanation. "
+    "In the current directory it must open source.tar using the standard tarfile module "
+    "and write manifest.json as valid JSON with exactly four keys: "
+    "files, directory_count, symlinks, total_file_bytes. "
+    "files is a list of objects with exactly name and size for regular TarInfo members, "
+    "sorted lexicographically by name. directory_count is the number of explicit "
+    "TarInfo directory entries. symlinks is a list of objects with exactly name and target "
+    "for symbolic link entries, sorted lexicographically by name; target is TarInfo.linkname. "
+    "total_file_bytes is the sum of regular member TarInfo.size values. "
+    "Do not count or follow symbolic links as regular files; do not count hard links "
+    "as symbolic links or regular files; do not synthesize missing "
+    "directory entries. Use the resolved TarInfo.name, including PAX long paths. "
+    "Use only the Python standard library tarfile and json modules. "
+    "Implement a general procedure; do not hardcode names or values from the case. "
+    "This development case exercises: {description}."
+)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def build_archive(path, spec):
+    types = {"dir": tarfile.DIRTYPE, "file": tarfile.REGTYPE,
+             "symlink": tarfile.SYMTYPE, "hardlink": tarfile.LNKTYPE}
+    with tarfile.open(path, "w", format=tarfile.PAX_FORMAT) as archive:
+        for row in spec["members"]:
+            info = tarfile.TarInfo(row["name"])
+            kind = row["type"]
+            if kind not in types:
+                raise ValueError("unknown development member type")
+            info.type = types[kind]
+            data = None
+            if kind == "file":
+                data = row["text"].encode("utf-8")
+                info.size = len(data)
+            if kind in {"symlink", "hardlink"}:
+                info.linkname = row["target"]
+            archive.addfile(info, io.BytesIO(data) if data is not None else None)
+
+
+def reference(path):
+    with tarfile.open(path, "r") as archive:
+        rows = archive.getmembers()
+    files = sorted(({"name": row.name, "size": row.size} for row in rows if row.isfile()),
+                   key=lambda row: row["name"])
+    links = sorted(({"name": row.name, "target": row.linkname} for row in rows if row.issym()),
+                   key=lambda row: row["name"])
+    return {"files": files, "directory_count": sum(row.isdir() for row in rows),
+            "symlinks": links, "total_file_bytes": sum(row.size for row in rows if row.isfile())}
+
+
+def source_code(answer):
+    code = answer.strip()
+    if code.startswith("```python") and code.endswith("```"):
+        code = code[len("```python"):-3].strip()
+    elif code.startswith("```") and code.endswith("```"):
+        code = code[3:-3].strip()
+    tree = ast.parse(code)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name.split(".")[0] not in {"tarfile", "json"} for alias in node.names):
+                raise ValueError("script imports outside the declared modules")
+        elif isinstance(node, ast.ImportFrom):
+            if (node.module or "").split(".")[0] not in {"tarfile", "json"}:
+                raise ValueError("script imports outside the declared modules")
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in {"eval", "exec", "compile", "__import__", "input"}:
+                raise ValueError("script uses a disallowed dynamic call")
+    return code
+
+
+def grade_twice(code, archive, truth, folder):
+    runs = []
+    for number in (1, 2):
+        work = folder / f"local-run-{number}"
+        work.mkdir()
+        shutil.copyfile(archive, work / "source.tar")
+        script = work / "answer.py"
+        script.write_text(code, encoding="utf-8")
+        env = {key: value for key, value in os.environ.items()
+               if key in {"PATH", "LANG", "TZ", "SYSTEMROOT", "WINDIR"}}
+        env["HOME"] = str(work)
+        env["PYTHONNOUSERSITE"] = "1"
+        try:
+            process = subprocess.run([sys.executable, "-I", str(script)], cwd=work, env=env,
+                                     capture_output=True, text=True, timeout=8, check=False)
+            output = work / "manifest.json"
+            observed = json.loads(output.read_text(encoding="utf-8")) if output.is_file() else None
+            runs.append({"score": float(process.returncode == 0 and observed == truth),
+                         "exit_code": process.returncode, "observed": observed,
+                         "error_type": None})
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            runs.append({"score": 0.0, "exit_code": None, "observed": None,
+                         "error_type": type(exc).__name__})
+    return runs
+
+
+def model_once(prompt, home, key):
+    from run_agent import AIAgent
+
+    home.mkdir()
+    (home / "config.yaml").write_text(json.dumps({"_setup_done": True,
+        "model": {"provider": PROVIDER, "default": MODEL, "base_url": "https://ollama.com/v1"},
+        "agent": {"api_max_retries": 1, "auto_recovery_cycles": 0},
+        "auxiliary": {"transient_retries": 0}}), encoding="utf-8")
+    previous = os.environ.get("NARA_HOME")
+    os.environ["NARA_HOME"] = str(home)
+    agent = None
+    try:
+        agent = AIAgent(provider=PROVIDER, base_url="https://ollama.com/v1", api_key=key,
+                        model=MODEL, session_id="tar-development-calibration", quiet_mode=True,
+                        platform="cli", enabled_toolsets=["native_fixture_plan_no_tools"],
+                        max_iterations=1, run_budget_seconds=75, max_tokens=1600,
+                        skip_context_files=True, skip_memory=True, skip_background_review=True,
+                        save_trajectories=False, cwd=str(home))
+        response = agent.run_conversation(prompt)
+        return {"answer": str(response.get("final_response") or ""),
+                "completed": bool(response.get("completed")), "api_calls": response.get("api_calls"),
+                "session_api_calls": agent.session_api_calls,
+                "provider": agent.provider, "model": agent.model,
+                "cost_status": agent.session_cost_status}
+    finally:
+        if agent is not None:
+            agent.close()
+        if previous is None:
+            os.environ.pop("NARA_HOME", None)
+        else:
+            os.environ["NARA_HOME"] = previous
+
+
+def run(key):
+    cases = json.loads(CASES.read_text(encoding="utf-8"))
+    root = Path(tempfile.mkdtemp(prefix="nara-tar-development-"))
+    print(f"profile: {root}", flush=True)
+    deadline = time.monotonic() + 480
+    receipt = {"kind": "tar_development_calibration_v2", "requested_provider": PROVIDER,
+               "requested_model": MODEL, "cases_sha256": sha(CASES.read_bytes()),
+               "max_model_calls": len(cases), "total_deadline_seconds": 480,
+               "retries": 0, "cases": []}
+    for spec in cases:
+        if time.monotonic() >= deadline:
+            receipt["stopped_reason"] = "total_deadline"
+            break
+        folder = root / spec["case_id"]
+        folder.mkdir()
+        archive = folder / "source.tar"
+        build_archive(archive, spec)
+        truth = reference(archive)
+        prompt = PROMPT.format(description=spec["description"])
+        try:
+            response = model_once(prompt, folder / "profile", key)
+        except (RuntimeError, ValueError, TimeoutError, OSError) as exc:
+            receipt["cases"].append({"case_id": spec["case_id"], "archive_sha256": sha(archive.read_bytes()),
+                                     "prompt_sha256": sha(prompt.encode()), "error_type": type(exc).__name__})
+            receipt["stopped_reason"] = "model_call_unconfirmed"
+            break
+        answer = response.pop("answer")
+        (folder / "response.txt").write_text(answer, encoding="utf-8")
+        row = {"case_id": spec["case_id"], "archive_sha256": sha(archive.read_bytes()),
+               "prompt_sha256": sha(prompt.encode()), "truth": truth,
+               "response_sha256": sha(answer.encode()), **response}
+        if response["api_calls"] != 1:
+            row["error_type"] = "model_call_count_contract_violation"
+            receipt["cases"].append(row)
+            receipt["stopped_reason"] = "model_call_count_contract_violation"
+            break
+        try:
+            code = source_code(answer)
+            row["script_sha256"] = sha(code.encode())
+            row["local_runs"] = grade_twice(code, archive, truth, folder)
+            row["reproducible_task_failure"] = (
+                all(item["score"] == 0 and item["exit_code"] == 0 and item["observed"] is not None
+                    for item in row["local_runs"])
+                and row["local_runs"][0]["observed"] == row["local_runs"][1]["observed"])
+        except (SyntaxError, ValueError) as exc:
+            row["error_type"] = type(exc).__name__
+            row["reproducible_task_failure"] = False
+        receipt["cases"].append(row)
+    (root / "summary.json").write_text(json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps({"profile": str(root), "cases_run": len(receipt["cases"]),
+                      "api_calls": sum(row.get("api_calls") or 0 for row in receipt["cases"]),
+                      "reproducible_task_failures": [row["case_id"] for row in receipt["cases"]
+                                                     if row.get("reproducible_task_failure")],
+                      "stopped_reason": receipt.get("stopped_reason")}, ensure_ascii=False), flush=True)
+    return 0
+
+
+def verify():
+    cases = json.loads(CASES.read_text(encoding="utf-8"))
+    if len(cases) != 4 or len({row["case_id"] for row in cases}) != 4:
+        raise ValueError("calibration requires exactly four distinct development cases")
+    with tempfile.TemporaryDirectory(prefix="nara-tar-verify-") as tmp:
+        for index, spec in enumerate(cases):
+            archive = Path(tmp) / f"case-{index}.tar"
+            build_archive(archive, spec)
+            truth = reference(archive)
+            if set(truth) != {"files", "directory_count", "symlinks", "total_file_bytes"}:
+                raise ValueError("incorrect manifest schema")
+    print(json.dumps({"cases_verified": len(cases), "cases_sha256": sha(CASES.read_bytes())}))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("verify", "run"))
+    args = parser.parse_args()
+    if args.action == "verify":
+        verify()
+        return 0
+    key = os.environ.get("OLLAMA_API_KEY")
+    if not key:
+        parser.error("OLLAMA_API_KEY required in process environment")
+    return run(key)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
