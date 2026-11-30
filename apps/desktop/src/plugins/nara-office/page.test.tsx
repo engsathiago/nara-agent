@@ -10,7 +10,7 @@ import { $activeGatewayProfile } from '@/store/profile'
 // eslint-disable-next-line no-restricted-imports
 import { setConnection } from '@/store/session'
 
-import type { MissionRow, OfficeRest, OfficeState } from './api'
+import type { MissionRow, OfficeRest, OfficeState, WorkerDetail } from './api'
 import { OFFICE_LOCALES } from './i18n'
 import { OfficePage } from './page'
 
@@ -158,4 +158,56 @@ it('shows an offline desk and then a real replacement for the same task', async 
   expect(within(changed).queryByText('Offline')).toBeNull()
   expect(within(changed).getByText('worker-new replaced worker-old on task-a')).toBeTruthy()
   expect(OFFICE_LOCALES['pt-br']?.workers).toBe('Agentes')
+})
+
+it('opens persisted worker detail without attributing task evidence or unknown cost to a worker', async () => {
+  const current = mission('running', 2)
+  current.tasks = [{ task_id: 'task-a', status: 'active' }]
+  current.workers = [{ lease_id: 'lease-a', worker_id: 'worker-a', task_id: 'task-a',
+    status: 'active', presence: 'active', claimed_at: '2026-11-29T00:00:00Z',
+    model: 'model-a', provider: 'ollama' }]
+  const paths: string[] = []
+
+  const detail: WorkerDetail = {
+    authority: 'mission_control', evidence_scope: 'task',
+    mission: { mission_id: 'office-one', status: 'running', version: 2, unresolved_effect_count: 0 },
+    task: { task_id: 'task-a', status: 'active', context_grant: null },
+    lease: { lease_id: 'lease-a', worker_id: 'worker-a', status: 'active', presence: 'active',
+      claimed_at: '2026-11-29T00:00:00Z', heartbeat_at: '2026-11-29T00:01:00Z',
+      expires_at: '2026-11-29T00:06:00Z', model: 'model-a', provider: 'ollama' },
+    ledger_available: true,
+    activity: [{ event_id: 'safe-event', kind: 'tool.completed', status: 'ok', tool: 'terminal',
+      duration_ms: 12, occurred_at: '2026-11-29T00:02:00Z' }],
+    usage: { llm_calls: 2, input_tokens: 17, output_tokens: 8, cost_usd: null,
+      cost_known_usd: .01, unknown_cost_calls: 1 },
+    receipt_count: 1, receipts: [{ id: 'safe-receipt', tool: 'terminal', effect_status: 'ok',
+      attempted_at: '2026-11-29T00:02:00Z', artifact_count: 1 }],
+    artifact_count: 1, artifacts: [{ id: 'safe-artifact', preview_id: 'sha256:abcdef', media_type: 'text/plain', size_bytes: 12 }]
+  }
+
+  const rest: OfficeRest = async path => {
+    paths.push(path)
+
+    if (path === '/state') {return state(current) as never}
+
+    if (path.includes('/artifacts/')) {return { content: 'verified content', media_type: 'text/plain' } as never}
+
+    return detail as never
+  }
+
+  mount(rest)
+  const floor = await screen.findByRole('region', { name: 'Live office' })
+  fireEvent.click(within(floor).getByRole('button', { name: /worker-a/ }))
+  const panel = await screen.findByRole('region', { name: 'Agent details' })
+  expect(await within(panel).findByText('Grant record unavailable')).toBeTruthy()
+  expect(within(panel).getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeTruthy()
+  expect(within(panel).getByText(/Task cost: Unknown/)).toBeTruthy()
+  expect(within(panel).getByText(/1 call\(s\) without cost/)).toBeTruthy()
+  expect(within(panel).getByText('safe-artifact', { exact: false })).toBeTruthy()
+  fireEvent.click(within(panel).getByRole('button', { name: 'View text' }))
+  expect(await within(panel).findByText('verified content')).toBeTruthy()
+  expect(paths).toContain('/missions/office-one/workers/lease-a')
+  expect(within(panel).getByRole('button', { name: 'Cancel mission' })).toBeTruthy()
+  await act(async () => { $activeGatewayProfile.set('other') })
+  expect(screen.queryByRole('region', { name: 'Agent details' })).toBeNull()
 })

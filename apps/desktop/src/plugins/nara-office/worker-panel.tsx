@@ -1,0 +1,119 @@
+import { useQuery } from '@nara/plugin-sdk'
+import { useState } from 'react'
+
+import { fetchArtifactPreview, fetchWorkerDetail, type MissionRow, type OfficeRest } from './api'
+import type { OfficeAssignment } from './floor'
+import { useOfficeText } from './i18n'
+
+const RESUMABLE = new Set(['planned', 'waiting'])
+const CANCELLABLE = new Set(['draft', 'planned', 'running', 'waiting', 'needs_input'])
+
+interface WorkerPanelProps {
+  assignment: OfficeAssignment & { workerId: string }
+  assignments: OfficeAssignment[]
+  busy: boolean
+  connection: null | string
+  mission: MissionRow | undefined
+  onAction: (mission: MissionRow, action: 'cancel' | 'resume') => Promise<void>
+  onClose: () => void
+  onSelect: (assignment: OfficeAssignment) => void
+  profile: string
+  rest: OfficeRest
+}
+
+function time(value: null | string | undefined): string {
+  if (!value) {return '—'}
+  const date = new Date(value)
+
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+}
+
+function MissionActions({ mission, busy, onAction }: Pick<WorkerPanelProps, 'mission' | 'busy' | 'onAction'>) {
+  const t = useOfficeText()
+
+  if (!mission) {return null}
+
+  return <div className="office-worker-mission-actions"><strong>{t('missionActions')}</strong>
+    {RESUMABLE.has(mission.status) && <button disabled={busy} onClick={() => void onAction(mission, 'resume')} type="button">{t('resumeMission')}</button>}
+    {CANCELLABLE.has(mission.status) && <button disabled={busy} onClick={() => void onAction(mission, 'cancel')} type="button">{t('cancelMission')}</button>}
+    {!RESUMABLE.has(mission.status) && !CANCELLABLE.has(mission.status) && <span>{t('noMissionActions')}</span>}
+  </div>
+}
+
+function ArtifactText({ rest, connection, profile, assignment, artifactId }: {
+  rest: OfficeRest; connection: null | string; profile: string; assignment: OfficeAssignment; artifactId: string
+}) {
+  const t = useOfficeText()
+
+  const { data, error, isPending } = useQuery({
+    queryFn: () => fetchArtifactPreview(rest, assignment.missionId, assignment.leaseId, artifactId),
+    queryKey: ['nara-office-artifact', connection ?? 'local', profile, assignment.missionId, assignment.leaseId, artifactId]
+  })
+
+  if (isPending) {return <p role="status">{t('pending')}</p>}
+
+  if (error || !data) {return <p role="alert">{t('previewUnavailable')}</p>}
+
+  return <pre className="office-worker-preview">{data.content}</pre>
+}
+
+export function WorkerPanel({ assignment, assignments, busy, connection, mission, onAction, onClose, onSelect, profile, rest }: WorkerPanelProps) {
+  const t = useOfficeText()
+  const [selectedPreview, setSelectedPreview] = useState<null | string>(null)
+
+  const { data, error, isPending } = useQuery({
+    queryFn: () => fetchWorkerDetail(rest, assignment.missionId, assignment.leaseId),
+    queryKey: ['nara-office-worker', connection ?? 'local', profile, assignment.missionId, assignment.leaseId],
+    refetchInterval: 3_000
+  })
+
+  return <section aria-label={t('workerDetails')} className="office-worker-panel">
+    <div className="office-worker-panel-head">
+      <div><h2>{assignment.workerId}</h2><small>{t('workerDetails')}</small></div>
+      <button onClick={onClose} type="button">{t('closeDetails')}</button>
+    </div>
+    {assignments.length > 1 && <div aria-label={t('assignedTasks')} className="office-worker-assignments">
+      {assignments.map(item => <button aria-pressed={item.leaseId === assignment.leaseId} key={item.leaseId}
+        onClick={() => onSelect(item)} type="button">{item.taskId}</button>)}
+    </div>}
+    {isPending && !data && <p role="status">{t('pending')}</p>}
+    {error && <p role="alert">{t('detailUnavailable')}</p>}
+    {data && <>
+      <div className="office-worker-facts">
+        <div><span>{t('missionLabel')}</span><strong>{data.mission.mission_id}</strong></div>
+        <div><span>{t('taskLabel')}</span><strong>{data.task.task_id} · {data.task.status}</strong></div>
+        <div><span>{t('leaseLabel')}</span><strong>{data.lease.presence}</strong></div>
+        <div><span>{t('modelLabel')}</span><strong>{[data.lease.provider, data.lease.model].filter(Boolean).join(' · ') || t('unknownValue')}</strong></div>
+        <div><span>{t('claimedAt')}</span><strong>{time(data.lease.claimed_at)}</strong></div>
+        <div><span>{t('heartbeatAt')}</span><strong>{time(data.lease.heartbeat_at)}</strong></div>
+        <div><span>{t('leaseExpires')}</span><strong>{time(data.lease.expires_at)}</strong></div>
+        <div><span>{t('contextGrant')}</span><strong>{t('contextUnavailable')}</strong></div>
+      </div>
+      <p className="office-worker-scope">{t('taskEvidenceScope')}</p>
+      <div className="office-worker-evidence">
+        <section><h3>{t('taskUsage')}</h3>
+          {!data.ledger_available || !data.usage ? <p>{t('usageUnavailable')}</p> : <>
+            <p>{t('llmCalls', data.usage.llm_calls)} · {t('inputTokens')}: {data.usage.input_tokens ?? t('unknownValue')} · {t('outputTokens')}: {data.usage.output_tokens ?? t('unknownValue')}</p>
+            <p>{t('costLabel')}: {data.usage.cost_usd === null ? t('unknownValue') : `$${data.usage.cost_usd.toFixed(4)}`}
+              {data.usage.unknown_cost_calls > 0 && ` · ${t('unknownCostCalls', data.usage.unknown_cost_calls)}`}</p>
+          </>}
+        </section>
+        <section><h3>{t('taskLogs')}</h3>
+          {!data.ledger_available ? <p>{t('activityUnavailable')}</p> : data.activity.length === 0 ? <p>{t('noActivity')}</p> :
+            <ol>{data.activity.map(item => <li key={item.event_id}><strong>{item.tool}</strong> · {item.kind === 'tool.started' ? t('toolStarted') : t('toolCompleted')} · {item.status}<time dateTime={item.occurred_at}>{time(item.occurred_at)}</time></li>)}</ol>}
+        </section>
+        <section><h3>{t('taskReceipts', data.receipt_count)}</h3>
+          {data.receipts.length === 0 ? <p>{t('noReceipts')}</p> : <ol>{data.receipts.map(item => <li key={item.id}><strong>{item.tool}</strong> · {item.effect_status} · {time(item.attempted_at)} · {t('artifactCount', item.artifact_count)}</li>)}</ol>}
+        </section>
+        <section><h3>{t('taskArtifacts', data.artifact_count)}</h3>
+          {data.artifacts.length === 0 ? <p>{t('noArtifacts')}</p> : <ol>{data.artifacts.map(item => <li key={item.id}>
+            <strong>{item.media_type}</strong> · {item.size_bytes ?? t('unknownValue')} {t('bytes')} · {item.id}
+            {item.preview_id ? <button onClick={() => setSelectedPreview(item.preview_id)} type="button">{t('viewArtifact')}</button> : <span> · {t('previewUnavailable')}</span>}
+          </li>)}</ol>}
+          {selectedPreview && <ArtifactText artifactId={selectedPreview} assignment={assignment} connection={connection} profile={profile} rest={rest} />}
+        </section>
+      </div>
+      <MissionActions busy={busy} mission={mission} onAction={onAction} />
+    </>}
+  </section>
+}

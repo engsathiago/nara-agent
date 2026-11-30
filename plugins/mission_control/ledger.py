@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import sqlite3
 import uuid
@@ -168,6 +169,55 @@ class ExperienceLedger:
                     candidates.append((event["occurred_at"], event["event_id"], projected))
         candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
         return [item[2] for item in candidates[:count]]
+
+    def office_task_evidence(self, mission_id: str, task_id: str) -> dict[str, Any]:
+        """Bounded task traces and complete task usage; neither proves a worker identity."""
+        with transaction(self._connect()) as conn:
+            rows = conn.execute(
+                """SELECT event_id, kind, status, tool, duration_ms, occurred_at
+                   FROM experience_events
+                   WHERE mission_id = ? AND task_id = ?
+                     AND kind IN ('tool.started', 'tool.completed')
+                   ORDER BY occurred_at DESC, event_id DESC LIMIT ?""",
+                (mission_id, task_id, OFFICE_ACTIVITY_LIMIT),
+            ).fetchall()
+            totals = conn.execute(
+                """SELECT COUNT(*) AS calls, COUNT(input_tokens) AS input_known,
+                          SUM(input_tokens) AS input_tokens,
+                          COUNT(output_tokens) AS output_known,
+                          SUM(output_tokens) AS output_tokens,
+                          COUNT(CASE WHEN cost_usd >= 0 AND cost_usd < 1e100 THEN 1 END) AS cost_known,
+                          SUM(CASE WHEN cost_usd >= 0 AND cost_usd < 1e100 THEN cost_usd END) AS cost_known_usd
+                   FROM experience_events
+                   WHERE mission_id = ? AND task_id = ? AND kind = 'llm.completed'""",
+                (mission_id, task_id),
+            ).fetchone()
+        activity = []
+        for row in rows:
+            tool = row["tool"]
+            activity.append({
+                "event_id": hashlib.sha256(row["event_id"].encode()).hexdigest()[:16],
+                "kind": row["kind"],
+                "status": row["status"] if row["status"] in {"pending", "ok", "failed", "unknown", "cancelled"} else "unknown",
+                "tool": tool if isinstance(tool, str) and _SAFE_TOOL_NAME.fullmatch(tool) else "tool",
+                "duration_ms": row["duration_ms"] if isinstance(row["duration_ms"], int) and row["duration_ms"] >= 0 else None,
+                "occurred_at": row["occurred_at"],
+            })
+        calls = totals["calls"]
+        known_cost = totals["cost_known_usd"]
+        if known_cost is not None and not math.isfinite(known_cost):
+            known_cost = None
+        unknown_cost_calls = calls - totals["cost_known"]
+        if calls and known_cost is None:
+            unknown_cost_calls = max(1, unknown_cost_calls)
+        return {"activity": activity, "usage": {
+            "llm_calls": calls,
+            "input_tokens": totals["input_tokens"] if calls and totals["input_known"] == calls else None,
+            "output_tokens": totals["output_tokens"] if calls and totals["output_known"] == calls else None,
+            "cost_usd": known_cost if calls and unknown_cost_calls == 0 else None,
+            "cost_known_usd": known_cost,
+            "unknown_cost_calls": unknown_cost_calls,
+        }}
 
     def mission_tree(self, missions: MissionStore, mission_id: str) -> dict[str, Any]:
         mission = missions.get(mission_id)

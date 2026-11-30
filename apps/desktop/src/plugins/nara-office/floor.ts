@@ -6,6 +6,8 @@ const PRESENT_LEASES = new Set(['claimed', 'active', 'offline'])
 type Lease = MissionRow['workers'][number]
 type DeskEntry = { desk: OfficeDesk; missions: Set<string>; tasks: Set<string> }
 
+export interface OfficeAssignment { missionId: string; taskId: string; leaseId: string }
+
 export interface OfficeDesk {
   workerId: string
   status: string
@@ -13,6 +15,7 @@ export interface OfficeDesk {
   missionCount: number
   model: string
   provider: string
+  assignments: OfficeAssignment[]
 }
 
 export interface OfficeHandoff {
@@ -38,7 +41,7 @@ function recordDesk(byWorker: Map<string, DeskEntry>, missionId: string, taskId:
     entry = {
       desk: {
         workerId, status: presence, taskCount: 0, missionCount: 0,
-        model: lease.model ?? '', provider: lease.provider ?? ''
+        model: lease.model ?? '', provider: lease.provider ?? '', assignments: []
       },
       missions: new Set(), tasks: new Set()
     }
@@ -47,6 +50,7 @@ function recordDesk(byWorker: Map<string, DeskEntry>, missionId: string, taskId:
 
   entry.missions.add(missionId)
   entry.tasks.add(`${missionId}\0${taskId}`)
+  entry.desk.assignments.push({ missionId, taskId, leaseId: lease.lease_id })
 
   if (presence === 'active' || (presence === 'claimed' && entry.desk.status === 'offline')) {
     entry.desk.status = presence

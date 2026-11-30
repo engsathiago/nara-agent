@@ -30,7 +30,11 @@ it('shows only current leased workers and never duplicates a person across tasks
   expect(floor.handoffs).toEqual([])
   expect(floor.desks).toEqual([{
     workerId: 'worker-a', status: 'active', taskCount: 3, missionCount: 2,
-    model: 'model-a', provider: 'ollama'
+    model: 'model-a', provider: 'ollama', assignments: [
+      { missionId: 'running-one', taskId: 'task-1', leaseId: 'lease-1' },
+      { missionId: 'running-one', taskId: 'task-2', leaseId: 'lease-2' },
+      { missionId: 'running-two', taskId: 'task-4', leaseId: 'lease-4' }
+    ]
   }])
 })
 

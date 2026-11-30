@@ -25,7 +25,21 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
       `Cancel mission ${id}?${count ? `\n${count} pending or unknown external effect(s) still need reconciliation. Cancel does not undo them.` : ''}`,
     actionDone: (id: string, status: string) => `Mission ${id}: ${status}`,
     actionFailed: (detail: string) => `Action not applied: ${detail}`,
-    tasks: (count: number) => `${count} tasks`, updated: 'Updated every 3 seconds'
+    tasks: (count: number) => `${count} tasks`, updated: 'Updated every 3 seconds',
+    workerDetails: 'Agent details', closeDetails: 'Close details', assignedTasks: 'Assigned tasks',
+    detailUnavailable: 'Agent details are unavailable.', missionLabel: 'Mission', taskLabel: 'Task',
+    leaseLabel: 'Lease presence', modelLabel: 'Model', claimedAt: 'Assigned at',
+    heartbeatAt: 'Last heartbeat', leaseExpires: 'Lease expires', contextGrant: 'Granted context',
+    contextUnavailable: 'Grant record unavailable', taskEvidenceScope: 'Evidence and usage belong to this task; worker attribution is not verified.',
+    taskUsage: 'Task usage', usageUnavailable: 'Usage unavailable', llmCalls: (count: number) => `${count} model call(s)`,
+    inputTokens: 'Input tokens', outputTokens: 'Output tokens', costLabel: 'Task cost',
+    unknownValue: 'Unknown', unknownCostCalls: (count: number) => `${count} call(s) without cost`,
+    taskLogs: 'Task tool log', taskReceipts: (count: number) => `Receipts (${count})`,
+    taskArtifacts: (count: number) => `Linked artifacts (${count})`, noReceipts: 'No receipts for this task.',
+    noArtifacts: 'No linked artifacts.', artifactCount: (count: number) => `${count} artifact(s)`,
+    bytes: 'bytes', missionActions: 'Mission actions', resumeMission: 'Resume mission',
+    cancelMission: 'Cancel mission', noMissionActions: 'No mission action available.',
+    viewArtifact: 'View text', previewUnavailable: 'Text preview unavailable'
   },
   'pt-br': {
     nav: 'Nara Office', title: 'Nara Office', subtitle: 'Missões reais do gateway ativo',
@@ -51,7 +65,21 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
       `Cancelar a missão ${id}?${count ? `\n${count} efeito(s) pendente(s) ou desconhecido(s) ainda exigem reconciliação. Cancelar não os desfaz.` : ''}`,
     actionDone: (id: string, status: string) => `Missão ${id}: ${status}`,
     actionFailed: (detail: string) => `Ação não aplicada: ${detail}`,
-    tasks: (count: number) => `${count} tarefas`, updated: 'Atualização a cada 3 segundos'
+    tasks: (count: number) => `${count} tarefas`, updated: 'Atualização a cada 3 segundos',
+    workerDetails: 'Detalhes do agente', closeDetails: 'Fechar detalhes', assignedTasks: 'Tarefas atribuídas',
+    detailUnavailable: 'Detalhes do agente indisponíveis.', missionLabel: 'Missão', taskLabel: 'Tarefa',
+    leaseLabel: 'Presença do lease', modelLabel: 'Modelo', claimedAt: 'Atribuído em',
+    heartbeatAt: 'Último heartbeat', leaseExpires: 'Prazo do lease', contextGrant: 'Contexto concedido',
+    contextUnavailable: 'Registro da concessão indisponível', taskEvidenceScope: 'Evidências e consumo pertencem à tarefa; não há atribuição comprovada ao agente.',
+    taskUsage: 'Consumo da tarefa', usageUnavailable: 'Consumo indisponível', llmCalls: (count: number) => `${count} chamada(s) ao modelo`,
+    inputTokens: 'Tokens de entrada', outputTokens: 'Tokens de saída', costLabel: 'Custo da tarefa',
+    unknownValue: 'Desconhecido', unknownCostCalls: (count: number) => `${count} chamada(s) sem custo`,
+    taskLogs: 'Registro de ferramentas da tarefa', taskReceipts: (count: number) => `Recibos (${count})`,
+    taskArtifacts: (count: number) => `Artefatos vinculados (${count})`, noReceipts: 'Nenhum recibo nesta tarefa.',
+    noArtifacts: 'Nenhum artefato vinculado.', artifactCount: (count: number) => `${count} artefato(s)`,
+    bytes: 'bytes', missionActions: 'Ações da missão', resumeMission: 'Retomar missão',
+    cancelMission: 'Cancelar missão', noMissionActions: 'Nenhuma ação de missão disponível.',
+    viewArtifact: 'Ver texto', previewUnavailable: 'Prévia de texto indisponível'
   }
 }
 
