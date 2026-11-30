@@ -14,3 +14,16 @@ Em macOS, requer `clang`, CuaDriver e permissões de Acessibilidade/Gravação d
 `missions.db` preservam a trilha. A ação usa o caminho real de `model_tools`
 para `computer_use`; não demonstra que um LLM escolhe sozinho o alvo, que sites
 externos funcionam ou que outras máquinas possuem as mesmas permissões.
+
+Para testar a escolha de ações pelo modelo local, use um diretório novo com
+`python -m evals.native_mouse.llm_gate --root /private/tmp/novo-diretorio`.
+O `AIAgent` da Nara recebe somente a geometria AX da janela própria e devolve
+um plano JSON. Antes de qualquer entrada no computador, o gate confere que o
+clique cai dentro do campo, que o texto é o esperado e que o botão pertence à
+janela. O plano passa pelas mesmas chamadas de produção de `computer_use` e
+pelo mesmo verificador independente. O modelo não recebe ferramentas diretas;
+este ensaio mede planejamento guiado por LLM mais execução supervisionada.
+O planner roda em grupo de processos próprio com prazo rígido de 90 segundos.
+Se exceder, o gate encerra apenas esse grupo, registra `blocked` e fecha sua
+janela AppKit. `run_budget_seconds` no `AIAgent` é orçamento do turno, não
+interrompe por si só um stream lento.
