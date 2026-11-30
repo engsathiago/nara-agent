@@ -376,7 +376,16 @@ def _build_child_agent(
         )
     return child
 
-def _run_single_child(
+def _run_single_child(task_index, goal, child=None, parent_agent=None, **kwargs):
+    from tools.delegate_execution_observer import observe_execution
+    return observe_execution(
+        lambda: _execute_single_child(task_index, goal, child, parent_agent, **kwargs), parent_agent,
+        worker_id=getattr(child, "_subagent_id", None), session_id=getattr(child, "session_id", None),
+        model=getattr(child, "model", None), provider=getattr(child, "provider", None), kind="delegate",
+    )
+
+
+def _execute_single_child(
     task_index: int, goal: str, child=None, parent_agent=None, *, owner_session_id: Optional[str] = None,
     owner_transport: Any = None, owner_session_record: Any = None, **_kwargs,
 ) -> dict[str, Any]:

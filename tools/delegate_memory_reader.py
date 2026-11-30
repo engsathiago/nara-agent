@@ -241,7 +241,10 @@ def _dispatch_plans(home, plans, parent, model, steps, call_id):
             result = journal.existing(index, claim=True)
         if result is None:
             grant = broker.issue(session_id, goal, ids)
-            result = _run(broker, grant, model, steps)
+            from tools.delegate_execution_observer import observe_execution
+            result = observe_execution(lambda: _run(broker, grant, model, steps), parent,
+                                       worker_id=grant.worker_id, session_id=None, model=model,
+                                       provider="ollama-local-text", kind="scoped_memory")
             if journal:
                 journal.finish(index, result)
         else:

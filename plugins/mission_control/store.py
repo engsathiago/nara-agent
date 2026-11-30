@@ -103,6 +103,19 @@ def _mission_from_row(row: sqlite3.Row) -> Mission:
     return mission
 
 
+def _reduce_lease_event(current: Mission, event: MissionEvent) -> Mission:
+    lease = load_contract(event.payload["lease"])
+    if not isinstance(lease, WorkerLease) or lease.mission_id != current.mission_id:
+        raise MissionStoreError("worker lease event does not match its mission")
+    leases = dict(current.leases)
+    leases[lease.lease_id] = lease.to_dict()
+    if "task_observation" in event.payload:
+        from plugins.mission_control.delegate_workers import project_observation
+        current = project_observation(current, lease, event.payload["task_observation"])
+    return replace(current, leases=leases, updated_at=event.occurred_at,
+                   version=current.version + 1)
+
+
 def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
     """Pure projection reducer used by live writes and full reconstruction."""
     if event.event_type == "mission.created":
@@ -184,13 +197,7 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
         return replace(
             current, schedules=schedules, updated_at=event.occurred_at, version=current.version + 1)
     if event.event_type == "mission.worker_lease_recorded":
-        lease = load_contract(event.payload["lease"])
-        if not isinstance(lease, WorkerLease) or lease.mission_id != current.mission_id:
-            raise MissionStoreError("worker lease event does not match its mission")
-        leases = dict(current.leases)
-        leases[lease.lease_id] = lease.to_dict()
-        return replace(current, leases=leases, updated_at=event.occurred_at,
-                       version=current.version + 1)
+        return _reduce_lease_event(current, event)
     if event.event_type == "mission.diagnostic_recorded":
         diagnostic_id = str(event.payload["diagnostic_id"])
         diagnostics = dict(current.diagnostics)
@@ -398,9 +405,13 @@ class MissionStore:
 
     def record_lease(
         self, lease: WorkerLease, *, idempotency_key: str, expected_lease: WorkerLease | None = None,
+        task_observation: dict | None = None,
     ) -> Mission:
+        payload = {"lease": lease.to_dict()}
+        if task_observation is not None:
+            payload["task_observation"] = task_observation
         return self._append(
-            lease.mission_id, "mission.worker_lease_recorded", {"lease": lease.to_dict()},
+            lease.mission_id, "mission.worker_lease_recorded", payload,
             actor_id=lease.worker_id, idempotency_key=idempotency_key, expected_lease=expected_lease,
         )
 
