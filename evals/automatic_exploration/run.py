@@ -154,6 +154,14 @@ def _events(mission_id):
     return ExperienceLedger.open_default().events(mission_id)
 
 
+def _replay(parent, task, call_id, mission, http, evaluations):
+    before = {"http": len(http), "evaluations": len(evaluations), "credit": _credit(mission), "events": _events(mission)}
+    result = json.loads(parent._invoke_tool("delegate_task", {"tasks": [task]}, "replay-turn", tool_call_id=call_id))
+    return {"joined": result, "new_http": len(http) - before["http"],
+            "new_evaluations": len(evaluations) - before["evaluations"],
+            "credit_unchanged": _credit(mission) == before["credit"], "events_unchanged": _events(mission) == before["events"]}
+
+
 def _run_steps(home, url, models, http, records, evaluations):
     from evals.scoped_memory_workers.routed_live import _office, _office_state
     from nara_state import SessionDB
@@ -169,16 +177,19 @@ def _run_steps(home, url, models, http, records, evaluations):
             models.begin(task, call_id)
             conversation = parent.run_conversation("Execute the granted metrics task.")
             steps.append({"call_id": call_id, "joined": _joined(conversation, call_id), "credit": _credit(mission)})
+        from agent.delegation_environment import execution_snapshot
+        from agent.conversation_loop import _restore_or_build_system_prompt
+        original_environment = execution_snapshot(parent)[0]
+        replay = _replay(parent, task, steps[-1]["call_id"], mission, http, evaluations)
         parent.close()
         parent = _parent(db, url, session)
-        # Render the native prefix after restart; never copy or spoof its environment hash.
         parent._build_system_prompt()
-        before = {"http": len(http), "evaluations": len(evaluations), "credit": _credit(mission), "events": _events(mission)}
-        replay_result = json.loads(parent._invoke_tool("delegate_task", {"tasks": [task]}, "restart-replay",
-                                                       tool_call_id=steps[-1]["call_id"]))
-        replay = {"joined": replay_result, "new_http": len(http) - before["http"],
-                  "new_evaluations": len(evaluations) - before["evaluations"],
-                  "credit_unchanged": _credit(mission) == before["credit"], "events_unchanged": _events(mission) == before["events"]}
+        fresh_environment = execution_snapshot(parent)[0]
+        _restore_or_build_system_prompt(parent, None, db.get_messages_as_conversation(session))
+        restored_environment = execution_snapshot(parent)[0]
+        restarted = _replay(parent, task, steps[-1]["call_id"], mission, http, evaluations)
+        restarted.update(original_environment=original_environment, fresh_environment=fresh_environment,
+                         restored_environment=restored_environment)
         first_office, first_events, final_credit = _office_state(mission), _events(mission), _credit(mission)
         parent.close()
         session2, mission2 = "exploration-next-session", "exploration-next-mission"
@@ -190,7 +201,7 @@ def _run_steps(home, url, models, http, records, evaluations):
         conversation = parent.run_conversation("Execute the granted metrics task.")
         following = {"joined": _joined(conversation, "exploration-next-0"), "credit": _credit(mission2),
                      "office": _office_state(mission2), "events": _events(mission2)}
-        return {"steps": steps, "replay": replay, "credit": final_credit, "office": first_office,
+        return {"steps": steps, "replay": replay, "restarted_replay": restarted, "credit": final_credit, "office": first_office,
                 "events": first_events, "next_mission": following}
     finally:
         parent.close()
