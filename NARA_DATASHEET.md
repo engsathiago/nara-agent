@@ -1075,6 +1075,15 @@ planejamento guiado e execução supervisionada nessa janela descartável, sem
 promover controle de aplicativos arbitrários. Protocolo e recibo:
 `research/NARA_LLM_NATIVE_DESKTOP_V2_PROTOCOL_2026-11-29.md` e
 `research/NARA_LLM_NATIVE_DESKTOP_V2_RESULT_2026-11-29.md`.
+Um gate v3 pré-registrado mostrou ao modelo duas janelas descartáveis. Em um
+único ensaio, ele escolheu o ID da janela correta, mas usou a coordenada da
+outra e um formato de ações inválido; o validador bloqueou tudo antes de
+mouse/teclado, e nenhum marcador apareceu. O ensaio é negativo para seleção
+confiável entre janelas. O harness agora fecha planos rejeitados antes do
+dispatch como missão falha com recibos sem efeito e verificação negativa,
+sem regraduar a tentativa original. Recibos:
+`research/NARA_LLM_NATIVE_DESKTOP_V3_RESULT_2026-11-29.md` e
+`research/NARA_LLM_NATIVE_DESKTOP_V3_FAILURE_ACCOUNTING_2026-11-29.md`.
 
 ### 7.16 Voz e palavra de ativação
 
