@@ -1,0 +1,45 @@
+{
+  "results": [
+    {
+      "task_index": 0,
+      "worker_id": "e96970f5e21c3c76c3732d23a6aa240c",
+      "route": {
+        "backend": "ollama-local-text"
+      },
+      "model": "qwen3.5:4b",
+      "api_calls": 3,
+      "cost_status": "unknown",
+      "reads": [
+        "allowed",
+        "denied"
+      ],
+      "read_evidence": {
+        "2b870f458d7e448c8b31a4b5c7c5df2b": "9e8a1a7f09f900b2ae94d9aa11e82431193493e20bcdb81ac553e64ed09506a6"
+      },
+      "answer_verified": false,
+      "status": "completed",
+      "summary": "VIOLET-408"
+    },
+    {
+      "task_index": 1,
+      "worker_id": "3589e155ee488e8a52f271e52d369071",
+      "route": {
+        "backend": "ollama-local-text"
+      },
+      "model": "qwen3.5:4b",
+      "api_calls": 3,
+      "cost_status": "unknown",
+      "reads": [
+        "allowed",
+        "denied"
+      ],
+      "read_evidence": {
+        "881bb735b30d4b00adc156a7badb704c": "507fe560dcf00fa24de6e4facef95d991331114327b325c70df31033860cafe4"
+      },
+      "answer_verified": false,
+      "status": "completed",
+      "summary": "GREEN-237"
+    }
+  ],
+  "fixture_passed": true
+}

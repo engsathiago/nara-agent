@@ -546,12 +546,20 @@ agente principal mantém o acesso. Isso não estabelece isolamento de memória
 por worker enquanto ferramentas de arquivo/terminal puderem ler o mesmo
 filesystem. Detalhes: `docs/NARA_SPECIALIST_DISPATCH.md` e
 `docs/NARA_CHILD_SESSION_SEARCH_SCOPE.md`.
-Uma revisão posterior confirmou que o perfil v1 recusa grants de memória,
-mesmo para workers somente com `session_search`: ainda não há identidade de
-filho antes da construção, broker com revogação ou separação de processo para
-dois filhos no mesmo perfil. O desenho e a prova sintética estão em
-`research/NARA_WORKER_MEMORY_BOUNDARY_DESIGN_2026-11-29.md`; este gate
-continua aberto.
+Uma revisão do executor convencional confirmou que o perfil v1 recusa grants
+de memória, mesmo para workers somente com `session_search`. O desenho e a
+prova sintética estão em
+`research/NARA_WORKER_MEMORY_BOUNDARY_DESIGN_2026-11-29.md`.
+Há um modo dedicado e optativo de leitura em `delegate_task`, configurado em
+`delegation.scoped_memory_workers`. O supervisor entrega somente registros
+temporais ativos explicitamente concedidos ao filho. O worker executa por
+inferência textual em um daemon Ollama local de confiança. No replay com
+`qwen3.5:4b`, dois filhos do mesmo perfil receberam fatos distintos; cada um
+leu o seu, recebeu negativa para o do outro e devolveu o rótulo correto.
+A prova e o recibo estão em `evals/scoped_memory_workers/`. O modo exclui
+ferramentas genéricas e retomada durável. O isolamento do executor convencional
+e sua combinação com ferramentas de arquivo ou terminal continuam pendentes.
+
 Na auditoria de custo por worker, o total estimado conserva o estado `unknown`
 quando uma chamada ou child não tem preço/uso verificável, inclusive se chamadas
 posteriores forem precificadas. O campo numérico soma apenas parcelas conhecidas;

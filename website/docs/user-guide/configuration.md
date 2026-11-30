@@ -3225,6 +3225,49 @@ Consequently every capped spawn returns `worker_cost_bound_unknown` with zero wo
 calls. Omit the setting or use `null` for ordinary delegation. Existing workers, parent
 model calls and other execution systems fall outside this admission check.
 
+#### Read-only memory workers
+
+An operator can assign a dedicated profile's `delegate_task` route to one parent
+session and a set of exact goals. Each goal carries a distinct read-only profile.
+Use the parent session ID from that profile and the IDs of current, approved
+records in its Nara Temporal database.
+
+```yaml
+delegation:
+  scoped_memory_workers:
+    session_id: "parent-session-id"
+    backend: ollama-local-text
+    model: "llama3.2:3b"
+    workers:
+      "Summarize the approved shipment fact":
+        toolsets: [memory_get]
+        memory_ids: ["approved-record-id"]
+```
+
+While enabled, mismatched parent sessions and undeclared goals are refused.
+Set this configuration only on a profile dedicated to the scoped route. Omitting it
+or setting it to null preserves conventional delegation. Existing USD admission
+limits still apply. Configure the model under this block and leave ordinary
+delegation provider overrides and fallbacks unset.
+
+Workers run inline in sequence. The trusted supervisor holds the SQLite handle and
+issues one opaque in-memory capability per execution. Each read rechecks the grant
+and returns only the current record's ID and content. The loop has at most eight
+inference requests per worker (fewer when `delegation.max_iterations` is lower)
+and a two-minute grant lifetime. A result requires a successful read and includes a hash of the returned text. The model’s free-text answer is unverified. Completion, failure and cancellation invalidate access.
+A supervisor restart destroys all handles. A new authorized spawn receives a new
+grant; there is no durable mid-worker resume.
+
+The untrusted model receives fresh messages over loopback Ollama JSON chat. It
+can request an ID or return text. There is no generic agent runtime, filesystem
+mount, terminal, plugin, model-supplied executable, or provider fallback in that
+execution path. The local Ollama daemon and the supervisor are trusted host
+services. The endpoint is fixed to loopback; the supervisor checks local model
+metadata before sending task data. This is an inference capability boundary,
+not an OS sandbox for a compromised server. Operators control the goals, memory
+contents and daemon. Files already accessible to the parent or other host
+processes remain subject to their existing protections.
+
 **Width and depth:** `max_concurrent_children` caps how many subagents run in parallel per batch (default `3`, floor of 1, no ceiling). Can also be set via the `DELEGATION_MAX_CONCURRENT_CHILDREN` env var. When the model submits a `tasks` array longer than the cap, `delegate_task` returns a tool error explaining the limit rather than silently truncating. `max_spawn_depth` controls the delegation tree depth (clamped to 1-3). At the default `1`, delegation is flat: children cannot spawn grandchildren, and passing `role="orchestrator"` silently degrades to `leaf`. Raise to `2` so orchestrator children can spawn leaf grandchildren; `3` for three-level trees. The agent opts into orchestration per call via `role="orchestrator"`; `orchestrator_enabled: false` forces every child back to leaf regardless. Cost scales multiplicatively — at `max_spawn_depth: 3` with `max_concurrent_children: 3`, the tree can reach 3×3×3 = 27 concurrent leaf agents. See [Subagent Delegation → Depth Limit and Nested Orchestration](features/delegation.md#depth-limit-and-nested-orchestration) for usage patterns.
 
 **Child process notifications:** background processes started by subagents route their completion/watch notifications to the parent conversation, but those are **suppressed** there by default — the child's consolidated result is the deliverable. Set `delegation.surface_child_process_notifications: true` to deliver them (with subagent attribution). Delegation results themselves are never suppressed. See [Subagent Delegation → Child background-process notifications](features/delegation.md#child-background-process-notifications).

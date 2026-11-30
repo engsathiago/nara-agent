@@ -1318,8 +1318,7 @@ DEFAULT_CONFIG = {
         "provider": "",  # e.g. "openrouter" (empty = inherit parent provider + credentials)
         # Fallback chain for delegated children (same entry format as the top-level list).
         # For an unpinned child, null = inherit the parent chain; [] = disable fallback.
-        # A child pinned by provider, endpoint, or model gets no fallback unless this
-        # setting declares one explicitly.
+        # A provider-, endpoint-, or model-pinned child uses only fallbacks declared here.
         "fallback_providers": None,
         "base_url": "",  # direct OpenAI-compatible endpoint for subagents
         "api_key": "",  # key for delegation.base_url (falls back to OPENAI_API_KEY)
@@ -1358,6 +1357,7 @@ DEFAULT_CONFIG = {
         "reasoning_effort": "",
         # Max parallel children per batch AND concurrent background units (async beyond it runs sync). Floor 1.
         "max_concurrent_children": 10,
+        "scoped_memory_workers": None,  # Opt-in, session-bound read-only inference workers.
         "max_worker_cost_usd": None,  # Current adapters cannot attest a pre-call upper bound.
         "prefix_stagger_seconds": 0,  # max s siblings wait for the 1st child's 1st chunk (not a stagger); 0 = off
         # Background fan-outs return as ONE message when the whole call finishes. true = each task

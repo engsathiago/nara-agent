@@ -623,6 +623,10 @@ def delegate_task(
         )
     max_children = _get_max_concurrent_children()
     task_list, err = _normalize_task_list(goal, context, tasks, output_schema, top_role, max_children)
+    if not err and cfg.get("scoped_memory_workers") is not None:
+        from tools.delegate_memory_reader import run_memory_workers
+        return run_memory_workers(cfg, parent_agent, task_list, credentials_cfg=credentials_cfg,
+                                  context=context, images=images, output_schema=output_schema, role=top_role)
     if not err:
         task_schemas, err = _coerce_task_schemas(task_list, output_schema)
     if not err:
