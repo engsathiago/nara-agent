@@ -9,7 +9,7 @@ from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.outcome_contracts import MAX_ARTIFACT_BYTES, known_execution_environment
 from plugins.mission_control.specialist_bindings import bound_execution, canonical, digest
 from plugins.mission_control.store import MissionStore, MissionStoreError
-from plugins.mission_control.worker_outcomes import validate_execution
+from plugins.mission_control.worker_outcomes import MAX_EVALUATION_REQUEST_BYTES, validate_execution
 
 
 def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True):
@@ -40,7 +40,7 @@ def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True)
         raise ValueError('Worker configuration fingerprint changed')
     if result['provider'] != route['provider'] or result['model'] != route['model']:
         raise ValueError('Worker outcome route changed')
-    request = read(result['request_artifact_id'])
+    request = json.loads(artifacts.read_bytes_bounded(mission_id, result['request_artifact_id'], max_bytes=MAX_EVALUATION_REQUEST_BYTES))
     case = request['case']
     if (request.get('candidate') is not None or case['execution'] != execution
             or case['outcome'] != execution['outcome']
@@ -50,9 +50,13 @@ def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True)
     _, _, oracle = read_contract(bound['evaluation'])
     if case['oracle'] != oracle:
         raise ValueError('Worker evaluator oracle differs from frozen contract')
+    if route.get('scoped_execution', {}).get('version') == 2:
+        from plugins.mission_control.worker_deliveries import evaluation_artifacts
+        if case['artifacts'] != evaluation_artifacts(artifacts, mission_id, execution):
+            raise ValueError('Worker evaluator did not receive the authorized workspace delivery')
     for item in case['artifacts']:
         import base64
-        content = artifacts.read_bytes_bounded(mission_id, item['artifact_id'], max_bytes=MAX_ARTIFACT_BYTES)
+        content = artifacts.read_bytes_bounded(mission_id, item['artifact_id'], max_bytes=1024 * 1024)
         if base64.b64encode(content).decode() != item['content_base64']:
             raise ValueError('Worker evaluator artifact input changed')
     if (not result['evidence_artifact_ids'] or type(result['score']) not in (int, float)
@@ -73,7 +77,7 @@ def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True)
         verify_comparison(artifacts, execution['execution_pair']['id'])
     runtime = execution['runtime']
     actual = {key: runtime.get(key) for key in ('kind', 'max_iterations', 'worker_profile', 'tools',
-                                                'tools_schema_sha256', 'tools_basis', 'callable_surface')}
+                                                'tools_schema_sha256', 'tools_basis', 'callable_surface', 'workspace_execution')}
     actual['attempt_routes'] = sorted({canonical({key: item.get(key) for key in
         ('model', 'provider', 'endpoint_sha256', 'response_model', 'served_model', 'tools', 'tools_schema_sha256')})
         for item in execution['route']['attempts']})

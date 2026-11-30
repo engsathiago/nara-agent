@@ -81,7 +81,7 @@ def _existing_binding(db, binding_id, request_hash):
 
 
 _BOUND_TASK_FIELDS = ("goal", "context", "task_category", "benchmark_scope", "requires_vision", "min_context",
-                      "execution", "memory_ids", "role", "output_schema", "required_tools")
+                      "execution", "memory_ids", "role", "output_schema", "required_tools", "input_artifacts")
 
 
 def _verify_selected(bound):
@@ -122,7 +122,8 @@ def verified_bound_specialist(token: object, task: dict) -> dict:
             raise ValueError("binding fields changed")
         _verify_selected(bound)
         if "scoped_route" in bound:
-            if frozen_task.get("execution") != "scoped_terminal":
+            expected_mode = ('scoped_workspace' if bound['scoped_route']['scoped_execution'].get('version') == 2 else 'scoped_terminal')
+            if frozen_task.get("execution") != expected_mode:
                 raise ValueError("Scoped execution mode changed")
             _worker_profile(bound["scoped_route"]["worker_profile"])
         elif bound.get("operator_profile") is not None:

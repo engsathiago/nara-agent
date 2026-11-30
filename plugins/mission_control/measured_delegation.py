@@ -64,6 +64,14 @@ def _requirements(task):
 
 
 class MeasuredDelegationProvider(DelegationProvider):
+    def prepare_workspace(self, request, config):
+        from plugins.mission_control.worker_deliveries import prepare_workspace
+        return prepare_workspace(request, config)
+
+    def commit_workspace_delivery(self, request, config):
+        from plugins.mission_control.worker_deliveries import commit_workspace_delivery
+        return commit_workspace_delivery(request, config)
+
     @property
     def name(self):
         return 'nara-measured'

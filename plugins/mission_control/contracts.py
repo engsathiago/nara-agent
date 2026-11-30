@@ -156,6 +156,7 @@ class Mission(VersionedContract):
     diagnostics: dict[str, Any] = field(default_factory=dict)
     voice_events: dict[str, Any] = field(default_factory=dict)
     worker_exploration: dict[str, Any] = field(default_factory=dict)
+    worker_deliveries: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -177,6 +178,7 @@ class Mission(VersionedContract):
         object.__setattr__(self, "diagnostics", _mapping(self.diagnostics, "diagnostics"))
         object.__setattr__(self, "voice_events", _mapping(self.voice_events, "voice_events"))
         object.__setattr__(self, "worker_exploration", _mapping(self.worker_exploration, "worker_exploration"))
+        object.__setattr__(self, "worker_deliveries", _mapping(self.worker_deliveries, "worker_deliveries"))
         if self.version < 1:
             raise ContractError("version must be at least 1")
 

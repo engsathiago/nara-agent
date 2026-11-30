@@ -93,6 +93,9 @@ def configuration_key(bound, route):
     if 'scoped_execution' in clean_route:
         clean_route['scoped_execution'] = {key: value for key, value in clean_route['scoped_execution'].items()
                                            if key != 'memory_ids'}
+        if clean_route['scoped_execution'].get('version') == 2:
+            from plugins.mission_control.workspace_routing import workspace_configuration
+            clean_route['scoped_execution'] = workspace_configuration(clean_route['scoped_execution'])
     return digest(canonical({'version': 1, 'rubric_hash': evaluation['rubric_hash'],
         'config_hash': evaluation['config_hash'], 'runtime_hash': evaluation['runtime_hash'],
         'dispatch_settings': bound.get('dispatch_settings', {}),

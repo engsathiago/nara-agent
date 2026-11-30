@@ -123,6 +123,19 @@ def _reduce_worker_event(current: Mission, event: MissionEvent) -> Mission:
     return reduce_exploration(current, event)
 
 
+def _reduce_artifact_event(current: Mission, event: MissionEvent) -> Mission:
+    if event.event_type != "mission.artifact_registered":
+        from plugins.mission_control.store_deliveries import reduce_delivery
+        return reduce_delivery(current, event)
+    artifact = load_contract(event.payload["artifact"])
+    if not isinstance(artifact, Artifact) or artifact.mission_id != current.mission_id:
+        raise MissionStoreError("artifact event does not match its mission")
+    artifacts = dict(current.artifacts)
+    artifacts[artifact.artifact_id] = artifact.to_dict()
+    return replace(current, artifacts=artifacts, updated_at=event.occurred_at,
+                   version=current.version + 1)
+
+
 def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
     """Pure projection reducer used by live writes and full reconstruction."""
     if event.event_type == "mission.created":
@@ -174,14 +187,8 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
         receipts[receipt.receipt_id] = receipt.to_dict()
         return replace(current, receipts=receipts, updated_at=event.occurred_at,
                        version=current.version + 1)
-    if event.event_type == "mission.artifact_registered":
-        artifact = load_contract(event.payload["artifact"])
-        if not isinstance(artifact, Artifact) or artifact.mission_id != current.mission_id:
-            raise MissionStoreError("artifact event does not match its mission")
-        artifacts = dict(current.artifacts)
-        artifacts[artifact.artifact_id] = artifact.to_dict()
-        return replace(current, artifacts=artifacts, updated_at=event.occurred_at,
-                       version=current.version + 1)
+    if event.event_type in {"mission.artifact_registered", "mission.worker_delivery_committed", "mission.worker_delivery_revoked"}:
+        return _reduce_artifact_event(current, event)
     if event.event_type == "mission.verification_recorded":
         verification = load_contract(event.payload["verification"])
         if not isinstance(verification, Verification) or verification.mission_id != current.mission_id:
