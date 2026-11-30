@@ -1,0 +1,41 @@
+▶ not activated — using NARA_PYTHON: /Users/fate/.nara/installs/88091424222fef67/test-environment/gen-e00e72cc4e544184804adc77a68ac8e9/venv/bin/python
+▶ running per-file parallel test suite via run_tests_parallel.py
+  (TZ=UTC LANG=C.UTF-8 PYTHONHASHSEED=0; clean env)
+▶ pre-compiling bytecode cache
+▶ launching test runner
+Discovered 15 test files (~179 tests) under ['tests/tools/test_delegate_capabilities.py', 'tests/agent/test_delegation_environment.py', 'tests/tools/test_delegate_execution_observation.py', 'tests/tools/test_routed_scoped_workers.py', 'tests/tools/test_delegate.py', 'tests/nara_cli/test_plugin_preparation_errors.py', 'tests/agent/test_tool_call_guardrail_runtime.py', 'tests/plugins/mission_control/test_joint_selection.py', 'tests/plugins/mission_control/test_measured_delegation.py', 'tests/plugins/mission_control/test_scoped_specialist_dispatch.py', 'tests/plugins/mission_control/test_worker_outcomes.py', 'tests/plugins/mission_control/test_specialist_dispatch.py', 'tests/plugins/mission_control/test_specialists.py', 'tests/plugins/mission_control/test_specialist_dispatch_runtime.py', 'tests/tools/test_delegation_backends.py']; running with -j 10
+[  1.1% |     2/~179 | ✓6 | ✗0] ✓ tests/nara_cli/test_plugin_preparation_errors.py (6✓, 2.2s)
+[  5.6% |    10/~179 | ✓14 | ✗ 0] ✓ tests/plugins/mission_control/test_specialists.py (8✓, 2.3s)
+[  7.8% |    14/~179 | ✓18 | ✗ 0] ✓ tests/tools/test_delegate_capabilities.py (4✓, 3.9s)
+[ 13.4% |    24/~179 | ✓28 | ✗ 0] ✓ tests/plugins/mission_control/test_specialist_dispatch.py (10✓, 10.0s)
+[ 15.1% |    27/~179 | ✓31 | ✗ 0] ✓ tests/agent/test_delegation_environment.py (3✓, 14.0s)
+[ 20.1% |    36/~179 | ✓51 | ✗ 0] ✓ tests/plugins/mission_control/test_scoped_specialist_dispatch.py (20✓, 15.3s)
+[ 27.9% |    50/~179 | ✓66 | ✗ 0] ✓ tests/agent/test_tool_call_guardrail_runtime.py (15✓, 16.0s)
+[ 36.3% |    65/~179 | ✓81 | ✗ 0] ✓ tests/tools/test_delegation_backends.py (15✓, 7.7s)
+[ 38.5% |    69/~179 | ✓87 | ✗ 0] ✓ tests/plugins/mission_control/test_specialist_dispatch_runtime.py (6✓, 20.6s)
+[ 78.2% |   140/~179 | ✓158 | ✗  0] ✓ tests/tools/test_delegate.py (71✓, 25.5s)
+[ 81.0% |   145/~179 | ✓167 | ✗  0] ✓ tests/tools/test_delegate_execution_observation.py (9✓, 22.9s)
+[ 82.7% |   148/~179 | ✓176 | ✗  0] ✓ tests/tools/test_routed_scoped_workers.py (9✓, 18.5s)
+[ 85.5% |   153/~179 | ✓181 | ✗  0] ✓ tests/plugins/mission_control/test_measured_delegation.py (5✓, 34.7s)
+[ 91.6% |   164/~179 | ✓194 | ✗  0] ✓ tests/plugins/mission_control/test_joint_selection.py (13✓, 56.8s)
+[100.0% |   179/~179 | ✓216 | ✗  0] ✓ tests/plugins/mission_control/test_worker_outcomes.py (22✓, 82.0s)
+
+=== Summary: 15 files, 216 tests passed, 0 failed (100% complete) in 82.1s (10 workers) ===
+  Durations cached to test_durations.json (15 files)
+
+=== Per-file subprocess time distribution ===
+  Files:   15
+  Total subprocess CPU-wall: 332.3s  (runner wall: 82.1s, parallelism: 10x)
+  P50: 15.95s  P90: 56.83s  P95: 82.03s  P99: 82.03s  Max: 82.03s
+  <1s: 0 files (0%)  <2s: 0 files (0%)
+  Top 10 slowest:
+     82.03s  tests/plugins/mission_control/test_worker_outcomes.py
+     56.83s  tests/plugins/mission_control/test_joint_selection.py
+     34.72s  tests/plugins/mission_control/test_measured_delegation.py
+     25.48s  tests/tools/test_delegate.py
+     22.91s  tests/tools/test_delegate_execution_observation.py
+     20.56s  tests/plugins/mission_control/test_specialist_dispatch_runtime.py
+     18.53s  tests/tools/test_routed_scoped_workers.py
+     15.95s  tests/agent/test_tool_call_guardrail_runtime.py
+     15.34s  tests/plugins/mission_control/test_scoped_specialist_dispatch.py
+     14.00s  tests/agent/test_delegation_environment.py

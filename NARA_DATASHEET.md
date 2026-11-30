@@ -1012,8 +1012,8 @@ exploração agendada e integração de todas as superfícies continuam pendente
 este incremento não comprova superioridade geral de nenhum modelo.
 O backend `nara-measured` aplica a escolha à criação real de filhos pelo mecanismo
 de delegação existente, quando configurado com rotas e categoria. A montagem
-completa de perfis especialistas e a prova de equipe real com três modelos
-continuam abertas.
+completa de todos os campos de Agent Profile e a prova representativa com três
+LLMs reais continuam abertas; a prova controlada de alocação está descrita abaixo.
 
 **Entregas comuns e reputação observacional (30/11/2026):** categorias com
 avaliador configurado agora congelam o critério antes da delegação, recebem
@@ -1029,11 +1029,34 @@ armazenamento reais: a escolha A/B/A da base mudou para A/B/B após notas 0/1/1.
 Sessões com prefill ou prompt de especialista diferentes retornaram à seleção
 por capacidades. Isso prova o circuito, não aprendizado geral de um LLM real,
 superioridade de um modelo nem a conclusão automática da missão. A taxa exibida
-se refere somente às entregas com nota verificável. Seleção conjunta de
-especialistas, exploração automática, categorias sem avaliador e demais
-requisitos de equipe continuam abertos. Configuração e limites:
+se refere somente às entregas com nota verificável. Esse primeiro incremento
+selecionava apenas o modelo do especialista já escolhido. Configuração e limites:
 `docs/NARA_WORKER_OUTCOME_REPUTATION.md`; provas:
 `research/NARA_WORKER_REPUTATION_2026-11-30.md`.
+
+**Seleção conjunta implementada e verificada em circuito controlado (30/11/2026):**
+o dispatcher nativo agora compara combinações relevantes de especialista,
+modelo e perfil, eliminando incompatibilidades de modalidade, contexto e
+ferramentas antes de consultar a reputação. O host fornece o inventário real
+de capacidades, revalidado antes da criação dos filhos; `required_tools`
+permite exigir nomes exatos, inclusive sem avaliador. A decisão congelada
+registra alternativas, exclusões, motivo e referências às avaliações.
+Somente o vencedor recebe suas instruções. Sem histórico válido, a seleção
+legada permanece como fallback, com abstenção quando necessária.
+
+Uma missão controlada executou três especialistas, três identidades de modelo
+e três conjuntos distintos de ferramentas. A missão seguinte mudou do par
+que produziu código errado para o par cuja entrega passou no avaliador;
+o código entregue nessa nova tarefa também passou. Foram quatro avaliações
+em processos reais, 18 requisições HTTP controladas e ferramentas reais.
+Requisito indisponível impediu a criação do worker; repetir a observação não
+reavaliou nem duplicou amostras. A suite direcionada de integração passou em
+216 testes. Isso verifica o circuito, não raciocínio de LLMs reais: pesquisa
+usou uma fonte sintética local, e a exploração foi induzida explicitamente.
+Exploração automática, classificação de categorias, ganho representativo
+com LLMs reais e demais requisitos de equipe permanecem abertos.
+Contrato: `docs/NARA_JOINT_SPECIALIST_SELECTION.md`; evidências e diferenças
+de protocolo da base: `research/NARA_JOINT_ALLOCATION_2026-11-30.md`.
 
 ### 7.10 Roteamento em camadas
 

@@ -1,0 +1,5 @@
+
+=== health (ok) ===
+code health: 25 files vs 8c14f9155cb6: 0 blocking, 0 advisory (3.6s)
+
+scripts/check: 16 checks, ok
