@@ -1,0 +1,27 @@
+▶ not activated — using NARA_PYTHON: /Users/fate/.nara/installs/88091424222fef67/test-environment/gen-e00e72cc4e544184804adc77a68ac8e9/venv/bin/python
+▶ running per-file parallel test suite via run_tests_parallel.py
+  (TZ=UTC LANG=C.UTF-8 PYTHONHASHSEED=0; clean env)
+▶ pre-compiling bytecode cache
+▶ launching test runner
+Discovered 4 test files (~70 tests) under ['tests/agent/test_inline_delegation_environment.py', 'tests/agent/test_shell_hooks.py', 'tests/agent/test_tool_call_guardrail_runtime.py', 'tests/nara_cli/test_plugin_preparation_errors.py']; running with -j 10
+[  2.9% |     2/~70 | ✓6 | ✗0] ✓ tests/nara_cli/test_plugin_preparation_errors.py (6✓, 1.9s)
+[ 77.1% |    54/~70 | ✓49 | ✗ 0] ✓ tests/agent/test_shell_hooks.py (43✓ 12s, 6.2s)
+[ 80.0% |    56/~70 | ✓52 | ✗ 0] ✓ tests/agent/test_inline_delegation_environment.py (3✓, 10.5s)
+[100.0% |    70/~70 | ✓67 | ✗ 0] ✓ tests/agent/test_tool_call_guardrail_runtime.py (15✓, 12.2s)
+
+=== Summary: 4 files, 67 tests passed, 0 failed, 12 skipped (100% complete) in 12.3s (10 workers) ===
+
+  note: platforms('linux') tests (in 1 file) were SKIPPED on this host (darwin); they run on the main Linux CI lane.
+  note: platforms('windows') tests (in 1 file) were SKIPPED on this host (darwin); they run on the Windows Python-tests lane.
+  Durations cached to test_durations.json (4 files)
+
+=== Per-file subprocess time distribution ===
+  Files:   4
+  Total subprocess CPU-wall: 30.9s  (runner wall: 12.3s, parallelism: 10x)
+  P50: 10.54s  P90: 12.20s  P95: 12.20s  P99: 12.20s  Max: 12.20s
+  <1s: 0 files (0%)  <2s: 1 files (25%)
+  Top 10 slowest:
+     12.20s  tests/agent/test_tool_call_guardrail_runtime.py
+     10.54s  tests/agent/test_inline_delegation_environment.py
+      6.24s  tests/agent/test_shell_hooks.py
+      1.92s  tests/nara_cli/test_plugin_preparation_errors.py

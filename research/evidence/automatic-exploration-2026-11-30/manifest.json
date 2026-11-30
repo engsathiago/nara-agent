@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "kind": "controlled native worker exploration integration evidence",
+  "verification_sha256": "e595edfb3754469a73154a6e7ced22ea1d15e3f5685794f9fdf488ab565e0876",
+  "archives": [
+    {
+      "file": "success-v1.json.gz",
+      "original_sha256": "1ec382c78450ba09c2cb3235f7726c1903c0121ac8348cb65e820a67c326a617",
+      "compressed_sha256": "6dce211f6822a2b090257d0ea32421920215e96559e5357d07efca2fe33a8751",
+      "original_bytes": 1421,
+      "compressed_bytes": 813
+    },
+    {
+      "file": "success-v2.json.gz",
+      "original_sha256": "205d375c4104adebb40d5550c1ed16df6a76fb1fbcb30a609f59a1ed8ee2135a",
+      "compressed_sha256": "2a1d69385ff02be394a998b4c10aa5e3f816dd3bc9618b82a12513a3392d791f",
+      "original_bytes": 572134,
+      "compressed_bytes": 65288
+    },
+    {
+      "file": "success-v3.json.gz",
+      "original_sha256": "1d84ba122f6ece1a2a6a886167c843acdd71ab9abdb2c41e23cfc4a45daed41b",
+      "compressed_sha256": "f0d11faab7ccf2264090b6d90d031173dab23acad0c4bd1525e2ecefeef66c18",
+      "original_bytes": 574825,
+      "compressed_bytes": 65444
+    },
+    {
+      "file": "probe-v3.json.gz",
+      "original_sha256": "f29b34f661c4f382072f733f6028bf99ec740a74f3db6fb0d3193f1743dba3af",
+      "compressed_sha256": "98ed461be16662bba985eac9bca2cad40ea15c2df851c952c3e8ae59f4b2996e",
+      "original_bytes": 520731,
+      "compressed_bytes": 63395
+    },
+    {
+      "file": "baseline-final.json.gz",
+      "original_sha256": "ae9dc9239de4fadd8f24cd2af9413ba8d889e004d6b369d5aca03126f3e1f4d7",
+      "compressed_sha256": "82234eb089ddf9ea171d4f6c1f1b94a70b594597cc33f1b8863f47d1e494897b",
+      "original_bytes": 528411,
+      "compressed_bytes": 62409
+    },
+    {
+      "file": "success-final.json.gz",
+      "original_sha256": "30935d201fd65c8b9ecb710ff8cb35a7f7a9e148cc9b61600cf2413585c8b673",
+      "compressed_sha256": "5828f3530587891210acc55a24cb214507f20dbc9e53bb0049fd17cd3f93c27e",
+      "original_bytes": 626388,
+      "compressed_bytes": 68292
+    },
+    {
+      "file": "failure-final.json.gz",
+      "original_sha256": "a379a3711d8e5e1ff56f1c01a92ae065907ee065689ae9b2b2f0a1bc50c15eb5",
+      "compressed_sha256": "953f47a3044baf424985c4398e1392e8c6b62289132dd9d1f20aa010874a04bc",
+      "original_bytes": 603226,
+      "compressed_bytes": 66693
+    },
+    {
+      "file": "probe-final.json.gz",
+      "original_sha256": "e590dbc0043d350d4a28c272f4ea5526dfdd6494ea6a01e8b882ee6900217514",
+      "compressed_sha256": "ccb55767867416515436303761cae2818f88b80b3cd0a50e47dc69ee1e4d7e59",
+      "original_bytes": 562308,
+      "compressed_bytes": 65712
+    },
+    {
+      "file": "incompatible-final.json.gz",
+      "original_sha256": "deba51d9ff8860bdacb268d43646ecf7f3286b809bdc113b75a98f0417ca787c",
+      "compressed_sha256": "e9894bb459338f520279a168e7f9b374e4cf2921e17f001fc029d3e2832c7591",
+      "original_bytes": 534734,
+      "compressed_bytes": 62700
+    }
+  ],
+  "production_and_harness_equal_to_exercised_commit": "fb8b0ca897b898def5272be65bd313af11d13c3a",
+  "test_runs": [
+    {
+      "source_commit": "904ad125bb98fa7d32b06ba160c74a448828efe9",
+      "log": "integration-tests.txt",
+      "passed": 251,
+      "failed": 0,
+      "files": 17
+    },
+    {
+      "source_commit": "d94069d10d44cbb033d67097f03a9aa958209213",
+      "log": "inline-integration-tests.txt",
+      "passed": 67,
+      "failed": 0,
+      "platform_skipped": 12,
+      "files": 4
+    }
+  ],
+  "distinct_tests_passed": 318,
+  "real_llm_calls": 0,
+  "learning_gain_measured": false,
+  "credential_shape_scan": "No matches for the three checked non-dummy token patterns; not a universal secret audit.",
+  "release_checks": {
+    "count": 16,
+    "passed": true,
+    "log": "release-checks.txt",
+    "sha256": "f6f292a9ec618b1b396bef27e366885af7cbef1015f0bf31e151c7817d11076c",
+    "base_commit": "a67eb06f7f0ca10d62253218a900cd2a8d973a25"
+  }
+}
