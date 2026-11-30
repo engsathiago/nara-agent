@@ -1,0 +1,63 @@
+{
+  "source_revision": "a20cb04c8beaa62ec03b3875eb70f44c1e46948e",
+  "exit_code": 0,
+  "method": "native CLI catalog probes; no inference requested",
+  "result": {
+    "snapshot": {
+      "configuration_sha256": "2f7d32fdd6f5b394c8e9e1741e6bdd3cc378cd04de26f7f1d8d14526760343a1",
+      "observed_at": 1796065085.130547,
+      "routes": [
+        {
+          "catalog": "ollama",
+          "catalog_count": 8,
+          "catalog_sha256": "8b5bdf1cc1a2a61cecb5dfd683e67cdc7ea89d7dbee6bd4df24b7c398912542a",
+          "configured": true,
+          "eligible": true,
+          "endpoint_sha256": "9b514b1a65f6ebfaa4da53a116ea003831b044dc32a989733eace74554ef5b0c",
+          "execution_verified": null,
+          "freshness": "fresh_native_probe",
+          "installed": true,
+          "listed": true,
+          "metadata": {
+            "capabilities": {
+              "context_window": 131072,
+              "supports_reasoning": false,
+              "supports_tools": true,
+              "supports_vision": false
+            },
+            "local_architecture": true,
+            "remote": false,
+            "status": "observed"
+          },
+          "model": "llama3.2:3b",
+          "provider": "custom",
+          "reachable": true,
+          "reason": "catalog_observed"
+        },
+        {
+          "catalog": "ollama",
+          "catalog_count": 8,
+          "catalog_sha256": "8b5bdf1cc1a2a61cecb5dfd683e67cdc7ea89d7dbee6bd4df24b7c398912542a",
+          "configured": true,
+          "eligible": false,
+          "endpoint_sha256": "9b514b1a65f6ebfaa4da53a116ea003831b044dc32a989733eace74554ef5b0c",
+          "execution_verified": null,
+          "freshness": "fresh_native_probe",
+          "installed": false,
+          "listed": false,
+          "metadata": {
+            "status": "unknown"
+          },
+          "model": "nara-inventory-missing-fixture:latest",
+          "provider": "custom",
+          "reachable": true,
+          "reason": "catalog_observed"
+        }
+      ],
+      "sha256": "0a07e9aaa490c616ef2f1a9f7d8252ae9f818c73864c0c184533078eaf17a524",
+      "source": "configured-provider-catalogs",
+      "version": 1
+    },
+    "status": "observed"
+  }
+}

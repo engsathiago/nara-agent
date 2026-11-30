@@ -1,0 +1,24 @@
+▶ not activated — using NARA_PYTHON: /Users/fate/.nara/installs/88091424222fef67/test-environment/gen-e00e72cc4e544184804adc77a68ac8e9/venv/bin/python
+▶ running per-file parallel test suite via run_tests_parallel.py
+  (TZ=UTC LANG=C.UTF-8 PYTHONHASHSEED=0; clean env)
+▶ pre-compiling bytecode cache
+▶ launching test runner
+Discovered 4 test files (~85 tests) under ['tests/nara_cli/test_models.py', 'tests/nara_cli/test_picker_probe_budget_decoupling.py', 'tests/plugins/mission_control/test_specialist_dispatch_runtime.py', 'tests/plugins/mission_control/test_scoped_mixed_batch.py']; running with -j 10
+[  1.2% |     1/~85 | ✓4 | ✗0] ✓ tests/plugins/mission_control/test_scoped_mixed_batch.py (4✓, 4.8s)
+[  4.7% |     4/~85 | ✓7 | ✗0] ✓ tests/nara_cli/test_picker_probe_budget_decoupling.py (3✓, 13.0s)
+[  9.4% |     8/~85 | ✓13 | ✗ 0] ✓ tests/plugins/mission_control/test_specialist_dispatch_runtime.py (6✓, 24.5s)
+[100.0% |    85/~85 | ✓90 | ✗ 0] ✓ tests/nara_cli/test_models.py (77✓, 27.1s)
+
+=== Summary: 4 files, 90 tests passed, 0 failed (100% complete) in 27.5s (10 workers) ===
+  Durations cached to test_durations.json (4 files)
+
+=== Per-file subprocess time distribution ===
+  Files:   4
+  Total subprocess CPU-wall: 69.4s  (runner wall: 27.5s, parallelism: 10x)
+  P50: 24.50s  P90: 27.11s  P95: 27.11s  P99: 27.11s  Max: 27.11s
+  <1s: 0 files (0%)  <2s: 0 files (0%)
+  Top 10 slowest:
+     27.11s  tests/nara_cli/test_models.py
+     24.50s  tests/plugins/mission_control/test_specialist_dispatch_runtime.py
+     12.97s  tests/nara_cli/test_picker_probe_budget_decoupling.py
+      4.83s  tests/plugins/mission_control/test_scoped_mixed_batch.py

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "source_commit": "a20cb04c8beaa62ec03b3875eb70f44c1e46948e",
+  "base_commit": "eaf7ec406d58d5a753496857915e674bd9449538",
+  "entries": [
+    {
+      "file": "live-result.json",
+      "sha256": "e177dfaa1f6a85be6c8f5f4d96817f88fbfdd8519f7caa2ece179a516594b52e",
+      "raw_sha256": "e177dfaa1f6a85be6c8f5f4d96817f88fbfdd8519f7caa2ece179a516594b52e",
+      "raw_bytes": 2187
+    },
+    {
+      "file": "live-script.py.gz",
+      "sha256": "31ade469c852ea8720135c8cdb6d85d263bd8c668c464dad4dcb47c926c10725",
+      "raw_sha256": "306a0ab3c1e3de41dc465ffece5778b1c273bbfe621f43cddf744ea0b8d45afd",
+      "raw_bytes": 2424
+    },
+    {
+      "file": "routing-tests.txt",
+      "sha256": "e11ffffa828cfdeeda6b3fa8e41ed70fbf972bd876d3d64e42e296b36d56b3e0",
+      "raw_sha256": "e11ffffa828cfdeeda6b3fa8e41ed70fbf972bd876d3d64e42e296b36d56b3e0",
+      "raw_bytes": 2940
+    },
+    {
+      "file": "catalog-tests.txt",
+      "sha256": "ab1b084793dba61853a82bbd8dee728cd90d754ff2ae197593b7299fd5b55591",
+      "raw_sha256": "ab1b084793dba61853a82bbd8dee728cd90d754ff2ae197593b7299fd5b55591",
+      "raw_bytes": 1698
+    },
+    {
+      "file": "checks.txt",
+      "sha256": "e3d7daa96389feb61824a0d8ccd283fbb4e8a54252cc29c7ff525cb37215786e",
+      "raw_sha256": "e3d7daa96389feb61824a0d8ccd283fbb4e8a54252cc29c7ff525cb37215786e",
+      "raw_bytes": 120
+    },
+    {
+      "file": "cold-wal-red.txt.gz",
+      "sha256": "14b43a3fffb4d2d423b23b16ceb77708b9097f07240f010066917ae5b8c3bbf1",
+      "raw_sha256": "538f6145babeef9c48f7d68619267b2fb23e22e7a178458c0123a436381f8d35",
+      "raw_bytes": 11536
+    }
+  ],
+  "tests": {
+    "passed": 203,
+    "failed": 0,
+    "files": 13
+  },
+  "checks": 16,
+  "real_llm_calls": 0,
+  "live_probe": "configured native Ollama tags/show via mission model-inventory"
+}
