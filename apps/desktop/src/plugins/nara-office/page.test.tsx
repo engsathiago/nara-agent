@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 // Use the app's real profile/connection atoms, so Office's query keys follow the owner.
@@ -96,4 +96,23 @@ it('refetches after a version conflict and keeps profiles in separate caches', a
   expect(await screen.findByRole('button', { name: 'Resume' })).toBeTruthy()
   expect(reads).toContain('default')
   expect(reads).toContain('other')
+})
+
+it('projects real worker leases into the floor without showing released or historical workers', async () => {
+  const current = mission('running', 2)
+  current.workers = [
+    { lease_id: 'one', worker_id: 'worker-live', task_id: 'task-a', status: 'active', model: 'glm-5.3', provider: 'ollama-cloud' },
+    { lease_id: 'two', worker_id: 'worker-old', task_id: 'task-b', status: 'released', model: '', provider: '' }
+  ]
+  const old = mission('completed', 3)
+  old.mission_id = 'old-mission'
+  old.workers = [{ lease_id: 'three', worker_id: 'worker-ghost', task_id: 'task-c', status: 'active', model: '', provider: '' }]
+  const rest: OfficeRest = async () => ({ ...state(current), missions: [current, old] }) as never
+
+  mount(rest)
+  const floor = await screen.findByRole('region', { name: 'Live office' })
+  expect(within(floor).getByText('worker-live')).toBeTruthy()
+  expect(within(floor).getByText('ollama-cloud · glm-5.3')).toBeTruthy()
+  expect(within(floor).queryByText('worker-old')).toBeNull()
+  expect(within(floor).queryByText('worker-ghost')).toBeNull()
 })

@@ -4,6 +4,10 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
   en: {
     nav: 'Nara Office', title: 'Nara Office', subtitle: 'Live missions from the active gateway',
     missions: 'Missions', active: 'Active', workers: 'Workers', artifacts: 'Artifacts',
+    liveOffice: 'Live office', floorSource: 'Mission Control state',
+    liveMissionCount: (count: number) => `${count} mission(s) in progress`,
+    workerTasks: (tasks: number, missions: number) => `${tasks} task(s) · ${missions} mission(s)`,
+    noActiveWorkers: 'No worker has an active lease.', working: 'Working', claimed: 'Assigned',
     noMissions: 'No missions recorded yet.', unavailable: 'Mission Control is unavailable on this gateway.',
     retry: 'Retry', resume: 'Resume', cancel: 'Cancel', pending: 'Working…',
     unresolved: (count: number) => `${count} external effect(s) still need reconciliation`,
@@ -16,6 +20,10 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
   'pt-br': {
     nav: 'Nara Office', title: 'Nara Office', subtitle: 'Missões reais do gateway ativo',
     missions: 'Missões', active: 'Ativas', workers: 'Workers', artifacts: 'Artefatos',
+    liveOffice: 'Escritório ao vivo', floorSource: 'Estado do Mission Control',
+    liveMissionCount: (count: number) => `${count} missão(ões) em andamento`,
+    workerTasks: (tasks: number, missions: number) => `${tasks} tarefa(s) · ${missions} missão(ões)`,
+    noActiveWorkers: 'Nenhum worker com lease ativo.', working: 'Trabalhando', claimed: 'Designado',
     noMissions: 'Nenhuma missão registrada.', unavailable: 'Mission Control indisponível neste gateway.',
     retry: 'Tentar novamente', resume: 'Retomar', cancel: 'Cancelar', pending: 'Executando…',
     unresolved: (count: number) => `${count} efeito(s) externo(s) ainda exigem reconciliação`,

@@ -4,6 +4,7 @@ import { host, randomUuid, useQuery, useQueryClient, useValue } from '@nara/plug
 import { useState } from 'react'
 
 import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest } from './api'
+import { projectOfficeFloor } from './floor'
 import { useOfficeText } from './i18n'
 
 const RESUMABLE = new Set(['planned', 'waiting'])
@@ -26,6 +27,31 @@ function errorText(error: unknown): string {
   }
 
   return message
+}
+
+function OfficeFloorView({ missions }: { missions: MissionRow[] }) {
+  const t = useOfficeText()
+  const floor = projectOfficeFloor(missions)
+
+  return <section aria-label={t('liveOffice')} className="office-floor">
+    <div className="office-floor-heading"><h2>{t('liveOffice')}</h2><span>{t('floorSource')}</span></div>
+    <div className="office-floor-room">
+      <div className="office-floor-desk office-floor-leader">
+        <span aria-hidden="true" className="office-floor-avatar">N</span>
+        <div><strong>Nara</strong><small>{t('liveMissionCount', floor.missionCount)}</small></div>
+      </div>
+      {floor.desks.map(desk => <div className="office-floor-desk" key={desk.workerId}>
+        <span aria-hidden="true" className="office-floor-avatar">{desk.workerId.slice(0, 1).toUpperCase()}</span>
+        <div>
+          <strong>{desk.workerId}</strong>
+          <small>{t('workerTasks', desk.taskCount, desk.missionCount)}</small>
+          {(desk.model || desk.provider) && <small>{[desk.provider, desk.model].filter(Boolean).join(' · ')}</small>}
+        </div>
+        <span className={`office-floor-presence office-floor-presence-${desk.status}`}>{t(desk.status === 'active' ? 'working' : 'claimed')}</span>
+      </div>)}
+      {floor.desks.length === 0 && <p className="office-floor-empty">{t('noActiveWorkers')}</p>}
+    </div>
+  </section>
 }
 
 function OfficeView({ connection, profile, rest }: { connection: null | string; profile: string; rest: OfficeRest }) {
@@ -79,6 +105,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
           {([['missions', data.summary.missions], ['active', data.summary.active], ['workers', data.summary.workers], ['artifacts', data.summary.artifacts]] as const).map(([name, value]) =>
             <div key={name}><strong>{value}</strong><span>{t(name)}</span></div>)}
         </div>
+        <OfficeFloorView missions={data.missions} />
         <section aria-label={t('missions')} className="office-missions">
           {data.missions.length === 0 && <p className="office-empty">{t('noMissions')}</p>}
           {data.missions.map(mission => <article className="office-mission" key={mission.mission_id}>
