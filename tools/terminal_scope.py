@@ -29,6 +29,7 @@ _TOOL_LEVEL_DEFAULTS: dict[str, Any] = {
     "docker_orphan_reaper": True, "docker_persist_across_processes": True,
     "sandbox_dir": "", "lifetime_seconds": 300, "docker_shared_container_key": "",
     "home_mode": "auto",
+    "docker_profile_access": True,
 }
 
 

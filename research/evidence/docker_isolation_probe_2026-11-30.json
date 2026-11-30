@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+  "checks": {
+    "fixture_read": true,
+    "fixture_write": true,
+    "secret_absent": true,
+    "socket_absent": true,
+    "host_read": {
+      "denied": true,
+      "errno": 2
+    },
+    "host_write": {
+      "denied": true,
+      "errno": 2
+    },
+    "symlink_read": {
+      "denied": true,
+      "errno": 2
+    },
+    "loopback": {
+      "denied": true,
+      "errno": 111
+    },
+    "host_network": {
+      "denied": true,
+      "errno": 101
+    },
+    "outbound": {
+      "denied": true,
+      "errno": 101
+    },
+    "no_bind_mounts": true,
+    "network_none": true,
+    "host_unchanged": true,
+    "artifact_returned": true
+  },
+  "container_id": "8efddfb3de9440ac91ae658e2aad7e944ffae934aa2b0ca3ccb3bbb2d35feecf",
+  "tool_returncode": 0,
+  "container_removed": true,
+  "missing_daemon_fails_without_local_fallback": true
+}
