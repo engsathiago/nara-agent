@@ -1,6 +1,7 @@
 import { useQuery } from '@nara/plugin-sdk'
 import { useState } from 'react'
 
+import { OfficeActivityStatus, OfficeToolDescription } from './activity'
 import { fetchArtifactPreview, fetchWorkerDetail, type MissionRow, type OfficeRest } from './api'
 import type { OfficeAssignment } from './floor'
 import { useOfficeText } from './i18n'
@@ -100,7 +101,7 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
         </section>
         <section><h3>{t('taskLogs')}</h3>
           {!data.ledger_available ? <p>{t('activityUnavailable')}</p> : data.activity.length === 0 ? <p>{t('noActivity')}</p> :
-            <ol>{data.activity.map(item => <li key={item.event_id}><strong>{item.tool}</strong> · {item.kind === 'tool.started' ? t('toolStarted') : t('toolCompleted')} · {item.status}<time dateTime={item.occurred_at}>{time(item.occurred_at)}</time></li>)}</ol>}
+            <ol>{data.activity.map(item => <li key={item.event_id}><OfficeToolDescription tool={item.tool} /><OfficeActivityStatus event={item} /><time dateTime={item.occurred_at}>{time(item.occurred_at)}</time></li>)}</ol>}
         </section>
         <section><h3>{t('taskReceipts', data.receipt_count)}</h3>
           {data.receipts.length === 0 ? <p>{t('noReceipts')}</p> : <ol>{data.receipts.map(item => <li key={item.id}><strong>{item.tool}</strong> · {item.effect_status} · {time(item.attempted_at)} · {t('artifactCount', item.artifact_count)}</li>)}</ol>}

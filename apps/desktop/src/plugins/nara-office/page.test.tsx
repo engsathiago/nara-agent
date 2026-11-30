@@ -4,7 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 // Use the app's real profile/connection atoms, so Office's query keys follow the owner.
 // eslint-disable-next-line no-restricted-imports
+import { I18nProvider } from '@/i18n/context'
+// eslint-disable-next-line no-restricted-imports
 import { registerPluginLocales } from '@/i18n/plugin-i18n'
+// eslint-disable-next-line no-restricted-imports
+import { registerAppLocale } from '@/i18n/registry'
 // eslint-disable-next-line no-restricted-imports
 import { $activeGatewayProfile } from '@/store/profile'
 // eslint-disable-next-line no-restricted-imports
@@ -25,39 +29,59 @@ const state = (row: MissionRow): OfficeState => ({
   summary: { active: row.status === 'running' ? 1 : 0, artifacts: 0, missions: 1, workers: 0 }
 })
 
-it('shows only tool activity returned by the profile-scoped Office API', async () => {
-  const rest: OfficeRest = async () => ({ ...state(mission('running', 1)), activity: [{
+it.each([
+  ['en', 'File reading', 'Finished · failed', 'Tool activity', 'Finished · unknown'],
+  ['pt-br', 'Leitura de arquivo', 'Encerrada · falhou', 'Atividade de ferramenta', 'Encerrada · desconhecido']
+])('describes recorded activity in %s without inventing success or worker ownership', async (locale, readLabel, failedLabel, fallbackLabel, unknownLabel) => {
+  const event = {
     event_id: 'hashed-event', mission_id: 'office-one', task_id: 'task-one', worker_id: 'worker-one',
-    kind: 'tool.completed', status: 'ok', tool: 'terminal', duration_ms: 12,
+    kind: 'tool.completed', status: 'failed', tool: 'read_file', duration_ms: 12,
     occurred_at: '2026-11-29T12:00:00Z'
-  }] }) as never
+  }
 
-  mount(rest)
-  expect(await screen.findByRole('region', { name: 'Recent tool activity' })).toBeTruthy()
-  expect(await screen.findByText('terminal')).toBeTruthy()
-  expect(screen.getByText(/worker-one.*office-one.*task-one/)).toBeTruthy()
+  const rest: OfficeRest = async () => ({ ...state(mission('running', 1)), activity: [event,
+    { ...event, event_id: 'unknown-event', tool: 'mcp_custom_lookup', status: 'unknown' },
+    { ...event, event_id: 'prototype-event', tool: 'constructor', status: '__proto__' }
+  ] }) as never
+
+  mount(rest, locale)
+  expect(await screen.findByText(readLabel)).toBeTruthy()
+  expect(screen.getByText(failedLabel)).toBeTruthy()
+  expect(screen.getAllByText(fallbackLabel)).toHaveLength(2)
+  expect(screen.getAllByText(unknownLabel)).toHaveLength(2)
+  expect(screen.getByText('read_file')).toBeTruthy()
+  expect(screen.getByText('mcp_custom_lookup')).toBeTruthy()
+  expect(screen.getByText('constructor')).toBeTruthy()
+  expect(screen.getAllByText(/worker-one.*office-one.*task-one/)).toHaveLength(3)
+  expect(screen.queryByRole('button', { name: /worker-one/ })).toBeNull()
 })
 
 let disposeLocales: () => void
+let disposeAppLocale: () => void
 
 beforeEach(() => {
   $activeGatewayProfile.set('default')
   setConnection(null)
   disposeLocales = registerPluginLocales('mission-control', OFFICE_LOCALES)
+  // Portuguese arrives through the installed language pack, not the bundled catalog.
+  disposeAppLocale = registerAppLocale('pt-br', { endonym: 'Português (Brasil)' }, 'backend')
 })
 
 afterEach(() => {
   cleanup()
   disposeLocales()
+  disposeAppLocale()
   $activeGatewayProfile.set('default')
   setConnection(null)
   vi.restoreAllMocks()
 })
 
-const mount = (rest: OfficeRest) => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <OfficePage rest={rest} />
-  </QueryClientProvider>
+const mount = (rest: OfficeRest, locale = 'en') => render(
+  <I18nProvider configClient={null} initialLocale={locale}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <OfficePage rest={rest} />
+    </QueryClientProvider>
+  </I18nProvider>
 )
 
 it('reads the canonical mission and resumes through the versioned plugin REST door', async () => {
@@ -201,6 +225,8 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   const panel = await screen.findByRole('region', { name: 'Agent details' })
   expect(await within(panel).findByText('Grant record unavailable')).toBeTruthy()
   expect(within(panel).getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeTruthy()
+  expect(within(panel).getByText('Terminal command')).toBeTruthy()
+  expect(within(panel).getByText('Finished · ok')).toBeTruthy()
   expect(within(panel).getByText(/Task cost: Unknown/)).toBeTruthy()
   expect(within(panel).getByText(/1 call\(s\) without cost/)).toBeTruthy()
   expect(within(panel).getByText('safe-artifact', { exact: false })).toBeTruthy()

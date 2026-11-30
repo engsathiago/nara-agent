@@ -397,6 +397,12 @@ feature flag, uma classe ou uma tela isolada não altera esse estado.
 
 - **Origem visual:** interfaces de virtual office vistas em projetos multi-agent,
   Mission Control do EVE, organização do Paperclip e linguagem visual do JARVIS.
+- **Referência adicional examinada:** `manu-lite`/Habblaud, commit
+  `673830ce6a46feb8b019e35fe22e863cac2558b1`: câmera, sprites e salas são
+  candidatos de apresentação; não importam runtime, watcher de banco ou mundo
+  social. Voz comercial e orquestração não fazem parte dessa entrega aberta.
+  Recorte, licença e limites em
+  `research/NARA_MANU_LITE_ASSESSMENT_2026-11-29.md`.
 - **Decisão:** incorporar ao Desktop como uma visualização do estado real, nunca
   como runtime ou simulação independente.
 - **Fonte dos dados:** Mission Control, WorkerLease, heartbeat, receipts, traces,
