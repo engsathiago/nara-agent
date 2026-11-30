@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "source_commit": "4e6fc59b777b93eb89154309f9d76a7e26b1572f",
+  "manual_source_equivalent_commit": "c906ad4bcdedbd442d4ff13aa524f7c3b8932276",
+  "base_commit": "000a0aeb20f799a07910df5c64e238ff975205e4",
+  "entries": [
+    {
+      "file": "manual-result.json.gz",
+      "raw_sha256": "7553a72eaaf759a9c7ab0a504b643a8bafe739ef20cde750ae68c6205a80117d",
+      "gzip_sha256": "86979edb249903fbdc9b8efe5b3ef6111a7b87583e2412d92df522af5c6e01f5",
+      "raw_bytes": 4413
+    },
+    {
+      "file": "manual-script.py.gz",
+      "raw_sha256": "0668cbfa34355bbdc3b95dd3e0ccb17557060a24b3f94ed1e3acdb49730e58b6",
+      "gzip_sha256": "db822cfa9c94d3a0eacc6a2542e9e67ac976e255197aa9da328d9a944ee390a0",
+      "raw_bytes": 2721
+    },
+    {
+      "file": "base-red.txt.gz",
+      "raw_sha256": "9bbcbc6921d7acf070bfc9efe2b274cd7b0a6eb1e0a0933ad95f46a2eabc14ed",
+      "gzip_sha256": "e79751080351bd542ac1860bb248112becd8b1675b3fd3868ad3d502731653b4",
+      "raw_bytes": 25266
+    },
+    {
+      "file": "integration-tests.txt",
+      "sha256": "5a242c6727933ae2508834105170b0a2bc595a8f75c975bc46b61d7b5679d61e"
+    },
+    {
+      "file": "release-checks.txt",
+      "sha256": "8095dbb930738cdfd29d6e215cfab77da44de2a1b51c84dda1cb107073bc6d5f"
+    }
+  ],
+  "tests": {
+    "passed": 99,
+    "failed": 0,
+    "skipped": 5,
+    "files": 11
+  },
+  "checks": 16,
+  "real_llm_calls": 0
+}
