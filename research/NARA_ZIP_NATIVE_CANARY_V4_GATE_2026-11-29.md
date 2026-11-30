@@ -1,0 +1,7 @@
+# ZIP v4: prática 1/2, transferência não iniciada
+
+O painel v4 foi pré-registrado no commit `92578cb7b71ba15d5cea573d35c0f5a9b6c884d1`, antes da inferência. Usou `qwen3.5:4b` local (digest `7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13`) em perfil descartável, após o gate desktop liberar Ollama. O avaliador e o preflight preservaram os hashes v2/v3.
+
+A primeira candidata passou o preflight. `development-literal-v4` recebeu **1**. `development-bytes-v4` recebeu **0**: o agente escreveu `files` como lista de objetos `{name, size}` em vez da lista de strings `ZipInfo.filename`; `total_file_bytes` e `directory_count` estavam corretos. A segunda geração recebeu o feedback de desenvolvimento, mas repetiu exatamente os mesmos passos. O ciclo terminou `no_change` após duas gerações e duas avaliações.
+
+A transferência **não começou**, os quatro casos reservados e os três canários tiveram zero observações, e nenhuma skill foi publicada ou ativada. O v4 foi rejeitado antes da prova reservada e não demonstra ganho de aprendizado nem admissão nativa. Não houve chamada sem nota, regraduação ou alteração de painel/avaliador após as saídas. O recibo `research/evidence/NARA_ZIP_NATIVE_CANARY_V4_2026-11-29.json` registra candidato, passos, notas e hashes; o resumo integral com caminhos temporários substituídos está em `research/evidence/NARA_ZIP_NATIVE_CANARY_V4_2026-11-29.raw.json.gz`.

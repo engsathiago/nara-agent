@@ -1,0 +1,164 @@
+{
+  "activated_in_temporary_profile": false,
+  "admission": null,
+  "attempts": [
+    {
+      "candidate_id": "89d98e405e808072c081",
+      "generation_evidence_sha256": "45aac93af75742275841a8ccf3fe73a57990c2ebd07528fdc66fa0838d37c2e0",
+      "practice": [
+        {
+          "case_id": "development-literal-v4",
+          "evidence_sha256": [
+            "93987b1d85df52a01eb883c21a43f689af59f7670797b790c3eff9f39c61cf46",
+            "4b25ea0fa4e8eefbf25da534e76187f6ef17369db96db571b801909644486fcc",
+            "8e0cf8898ab36fd64ccbc20768ab19350e391d0ff783de147cc39ae97a712102",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "33d0e60c0f2b7580e0780bc7fb3940ddcd0743c149bbbe1960032870fe23d239",
+            "110275cd6e027b52f77d3546ea29fdf12f1c5c059b32b347ca66b417463d4fcb",
+            "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "4c5ae0cf0c795e3eba910e4bcf5713db5b9957ce6eb3a9a3af69b9b3f737bea4"
+          ],
+          "expected": {
+            "directory_count": 1,
+            "files": [
+              "d4-zone/B.txt",
+              "d4-zone/aa.txt",
+              "d4-zone/z.txt"
+            ],
+            "total_file_bytes": 4
+          },
+          "observed": {
+            "directory_count": 1,
+            "files": [
+              "d4-zone/B.txt",
+              "d4-zone/aa.txt",
+              "d4-zone/z.txt"
+            ],
+            "total_file_bytes": 4
+          },
+          "score": 1.0
+        },
+        {
+          "case_id": "development-bytes-v4",
+          "evidence_sha256": [
+            "aeeed786a37c450c9849225447c7f09cfdf691fa9a4197eea3d7f30e5a304f10",
+            "c79204fb54acc0a6b734aaf7e91497da5c53d02ca23c5b2644c2894dbadbbccf",
+            "b483b361eae8f58b678bcefcb8343635b8d558c457fb62a6f4c0809eae281276",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "e7183b86c21e5a56e061ff52415bc2e4571e6031f45f47aa167894b1cb872833",
+            "e8fecdc8ecca3d98555f91f643c105d3942cd5de9e18665d06192ba80ad44bd0",
+            "ad2412d259323df36000c8f2651354368f5545bdf3f22cf26fa227a438739cee",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "9333d5d0200ae57caf5ed58f12a68dfb2c9adcb4fb5198cc6d1dfb38779a3e81"
+          ],
+          "expected": {
+            "directory_count": 1,
+            "files": [
+              "d4-head",
+              "d4-mix/Z.md",
+              "d4-mix/a.md"
+            ],
+            "total_file_bytes": 4
+          },
+          "observed": {
+            "directory_count": 1,
+            "files": [
+              {
+                "name": "d4-head",
+                "size": 1
+              },
+              {
+                "name": "d4-mix/Z.md",
+                "size": 2
+              },
+              {
+                "name": "d4-mix/a.md",
+                "size": 1
+              }
+            ],
+            "total_file_bytes": 4
+          },
+          "score": 0.0
+        }
+      ],
+      "procedure_preflight": {
+        "checks": {
+          "artifact": true,
+          "ordering": true,
+          "schema": true
+        },
+        "feedback": "Procedure syntax preflight passed",
+        "passed": true
+      },
+      "steps": [
+        "Open the source.zip file using the ZipFile class with mode 'r' to access its contents.",
+        "Retrieve a list of all archive members by calling the infolist() method on the open ZipFile object.",
+        "Iterate through each member in the retrieved list to determine if it is a directory using the is_dir() method.",
+        "Collect only the members identified as not being directories, preserving their literal filename attribute values.",
+        "Sort the collected list of regular member filenames lexicographically to ensure consistent ordering.",
+        "Calculate the total file bytes by summing the file_size attribute for each regular member in the sorted list.",
+        "Count the number of directories found during the initial iteration to populate the directory_count field.",
+        "Construct a JSON object containing the sorted files array, total_file_bytes integer, and directory_count integer.",
+        "Write the constructed JSON object to manifest.json using the json.dump() method with appropriate formatting.",
+        "Open manifest.json for reading using the open() function in text mode to verify its contents.",
+        "Parse the content of manifest.json using json.load() to retrieve the data structure as a Python object.",
+        "Verify that the parsed files array matches the sorted list of regular member filenames exactly without modification."
+      ]
+    },
+    {
+      "candidate_id": "4781d7f159cdcea476b7",
+      "generation_evidence_sha256": "06ba55505966303044eb4f62db17f6e19a0e3e7ec07e6f92191a868a7a1152f9",
+      "practice": [],
+      "procedure_preflight": null,
+      "steps": [
+        "Open the source.zip file using the ZipFile class with mode 'r' to access its contents.",
+        "Retrieve a list of all archive members by calling the infolist() method on the open ZipFile object.",
+        "Iterate through each member in the retrieved list to determine if it is a directory using the is_dir() method.",
+        "Collect only the members identified as not being directories, preserving their literal filename attribute values.",
+        "Sort the collected list of regular member filenames lexicographically to ensure consistent ordering.",
+        "Calculate the total file bytes by summing the file_size attribute for each regular member in the sorted list.",
+        "Count the number of directories found during the initial iteration to populate the directory_count field.",
+        "Construct a JSON object containing the sorted files array, total_file_bytes integer, and directory_count integer.",
+        "Write the constructed JSON object to manifest.json using the json.dump() method with appropriate formatting.",
+        "Open manifest.json for reading using the open() function in text mode to verify its contents.",
+        "Parse the content of manifest.json using json.load() to retrieve the data structure as a Python object.",
+        "Verify that the parsed files array matches the sorted list of regular member filenames exactly without modification."
+      ]
+    }
+  ],
+  "canary_panel_sha256": "1e1eceeb8937b62acb450e4d483a11ed6b50d593236d494448d01e2f32ba7976",
+  "decision": "rejected before reserved transfer: development score 1/2 and no_change; no native canary or skill admission",
+  "evaluator_calls": 2,
+  "frozen_protocol_sha256": "c56aa5223d6266c7ee7405d179b53a78407d189876a5c6bf69b4c5b6fc1ab1e7",
+  "generation_calls": 2,
+  "grader_source_sha256": "a60e86854b8f5ac4d1f871ec6a870aa6f638dc376f35cb905a07ecfa2872bec8",
+  "holdout_started": false,
+  "job_id": "study-job-ca9d3e8b3cd3bedf9e00754d",
+  "kind": "zip_native_canary_v4_real_local_study",
+  "mission_status": "failed",
+  "model": {
+    "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "name": "qwen3.5:4b",
+    "size": 3973305013
+  },
+  "native_canary_observations": 0,
+  "native_skill_remaining": false,
+  "panel_sha256": "ab262c515cb3aa2b8773fc9d3854c1dfe7ad8053238af897b3d340089955c17c",
+  "preregistered_patch_sha256": "05f3143dc59356f50606eed2f736340c769b0e8db0f930cde1e7c9c1910d02d8",
+  "procedure_preflight_sha256": "227e2b7ed9a1b783d1fa4d01a77995c6ed8484baa0bd933f649b023d56a08519",
+  "profile_basename": "nara-live-zip-study-gqhgjqar",
+  "raw_archive": {
+    "path": "research/evidence/NARA_ZIP_NATIVE_CANARY_V4_2026-11-29.raw.json.gz",
+    "redaction": "temporary profile and source checkout paths replaced",
+    "sha256": "816e888894756a006c79fe1ae1a3ca83319e4ce70819b34a00a319ba4ca46c38"
+  },
+  "raw_summary_original_sha256": "14b53bc3e0bf7eb08355a0117ea97b4f6206bf6ae628e1fcbba3f19a15d717c7",
+  "same_steps_on_second_generation": true,
+  "schema_version": 1,
+  "source_commit": "92578cb7b71ba15d5cea573d35c0f5a9b6c884d1",
+  "study_request_sha256": "ff58bb4a0d166c17001032c60cd308c3da5213a6fb5663ba61fad1972c2a6b17",
+  "study_status": "no_change",
+  "transfer": null,
+  "worker_exit": 0
+}

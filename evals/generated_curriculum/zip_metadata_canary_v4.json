@@ -1,0 +1,77 @@
+[
+  {
+    "case_id": "canary-order-v4",
+    "members": [
+      {
+        "name": "c4-order/Z.txt",
+        "text": "Z"
+      },
+      {
+        "name": "c4-order/a.txt",
+        "text": "a"
+      },
+      {
+        "name": "c4-order/",
+        "text": ""
+      },
+      {
+        "name": "c4-order/empty/",
+        "text": ""
+      },
+      {
+        "name": "c4-top",
+        "text": "T"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-depth-v4",
+    "members": [
+      {
+        "name": "c4-depth/one/two/Z",
+        "text": "Z"
+      },
+      {
+        "name": "c4-depth/one/A",
+        "text": "A"
+      },
+      {
+        "name": "c4-depth/",
+        "text": ""
+      },
+      {
+        "name": "c4-depth/one/",
+        "text": ""
+      },
+      {
+        "name": "c4-base",
+        "text": "B"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-hidden-v4",
+    "members": [
+      {
+        "name": "c4-hidden/.x",
+        "text": "x"
+      },
+      {
+        "name": "c4-hidden/A",
+        "text": "A"
+      },
+      {
+        "name": "c4-hidden/",
+        "text": ""
+      },
+      {
+        "name": "c4-hidden/.vacant/",
+        "text": ""
+      },
+      {
+        "name": "c4-dotroot",
+        "text": "."
+      }
+    ]
+  }
+]

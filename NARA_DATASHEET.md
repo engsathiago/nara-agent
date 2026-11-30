@@ -465,6 +465,14 @@ de iterações termina após resultado de ferramenta e o resumo vem vazio; a
 correção preserva `max_iterations_reached` e fecha o transcript. Os dados do
 ensaio não provam que essa foi a única causa da falha v3, nem regraduam o
 caso interrompido. Recibo: `research/NARA_ZIP_NATIVE_CANARY_V3_GATE_2026-11-29.md`.
+O painel ZIP v4 também foi congelado antes da inferência. A primeira
+candidata passou no preflight, mas marcou 1/2 na prática ao escrever objetos
+em `files` onde o contrato exige nomes literais; a segunda geração repetiu
+os passos e terminou `no_change`. Transferência e canário não começaram,
+sem skill ativa. A configuração local possui apenas Ollama/Qwen 4B como
+rota selecionada; os ensaios seguintes exigem mudança de capacidade ou
+hipótese, não repetição do mesmo painel. Recibo:
+`research/NARA_ZIP_NATIVE_CANARY_V4_GATE_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;

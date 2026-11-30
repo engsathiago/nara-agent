@@ -9,6 +9,43 @@ from plugins.mission_control.study_oracle_zip import build_archive, grade_manife
 
 
 class FixedPanelTests(unittest.TestCase):
+    def test_v4_panel_is_frozen_independent_and_evaluation_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            generated = {"objective": "ZIP metadata", "curriculum": {"canary_evaluator": str(folder / "canary.py")}}
+            spec = prepare_fixed_panel(folder, generated, native_canary=True, version=4)
+            transfer = Path(spec["cases_file"]).read_bytes()
+            canary = Path(spec["skill_admission"]["cases_file"]).read_bytes()
+            self.assertEqual(hashlib.sha256(transfer).hexdigest(),
+                             "ab262c515cb3aa2b8773fc9d3854c1dfe7ad8053238af897b3d340089955c17c")
+            self.assertEqual(hashlib.sha256(canary).hexdigest(),
+                             "1e1eceeb8937b62acb450e4d483a11ed6b50d593236d494448d01e2f32ba7976")
+            self.assertEqual(spec["development_case_ids"],
+                             ["development-literal-v4", "development-bytes-v4"])
+            self.assertIn("literal ZipInfo.filename", spec["objective"])
+            self.assertIn("read manifest.json as JSON", spec["objective"])
+            self.assertTrue(spec["skill_admission"]["evaluation_only"])
+            rows, canaries = json.loads(transfer), json.loads(canary)
+            self.assertEqual((len(rows), len(canaries)), (6, 3))
+            self.assertEqual(len({row["case_id"] for row in rows + canaries}), 9)
+            old_names = {member["name"] for version in (1, 2, 3)
+                         for suffix in ("panel", "canary")
+                         for row in json.loads(Path(__file__).parents[3].joinpath(
+                             f"evals/generated_curriculum/zip_metadata_{suffix}_v{version}.json").read_text())
+                         for member in row["members"]}
+            names = [member["name"] for row in rows + canaries for member in row["members"]]
+            self.assertFalse(old_names.intersection(names))
+            self.assertEqual(len(names), len(set(names)))
+            for row in rows + canaries:
+                archive = build_archive(folder / "v4.zip", members({"members": row["members"]}))
+                truth = reference_manifest(archive)
+                self.assertEqual(grade_manifest(truth, truth), 1)
+                prefixed = {**truth, "files": ["zipfile://" + name for name in truth["files"]]}
+                self.assertEqual(grade_manifest(prefixed, truth), 0)
+                if row["case_id"] in spec["development_case_ids"]:
+                    self.assertNotEqual(truth["files"], [m["name"] for m in row["members"]
+                                                            if not m["name"].endswith("/")])
+
     def test_v3_filename_panel_is_frozen_disjoint_and_evaluation_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

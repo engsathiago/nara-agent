@@ -19,8 +19,8 @@ def write_json(path, value):
 
 def prepare_fixed_panel(folder, generated, *, native_canary=False, version=1):
     """Freeze human-authored transfer and optional disjoint native-skill canary cases."""
-    if version not in {1, 2, 3} or version in {2, 3} and not native_canary:
-        raise ValueError("ZIP panel v2/v3 requires native canary evaluation")
+    if version not in {1, 2, 3, 4} or version in {2, 3, 4} and not native_canary:
+        raise ValueError("ZIP panel v2-v4 requires native canary evaluation")
     panel_name = f"zip_metadata_panel_v{version}.json"
     panel = Path(__file__).with_name(panel_name)
     cases = folder / panel_name
@@ -40,10 +40,12 @@ def prepare_fixed_panel(folder, generated, *, native_canary=False, version=1):
             "cases_file": str(canary), "evaluator": generated["curriculum"]["canary_evaluator"],
             "minimum_score": 1.0, "minimum_gain": 0.1, "evaluation_only": True}
         protocol["max_seconds"] = 2400
-    if version in {2, 3}:
-        protocol["development_case_ids"] = (
-            ["development-schema-v2", "development-order-v2"] if version == 2
-            else ["development-filename-v3", "development-order-v3"])
+    if version in {2, 3, 4}:
+        protocol["development_case_ids"] = {
+            2: ["development-schema-v2", "development-order-v2"],
+            3: ["development-filename-v3", "development-order-v3"],
+            4: ["development-literal-v4", "development-bytes-v4"],
+        }[version]
         protocol["procedure_contract"] = {
             "artifact": "manifest.json",
             "output_fields": ["files", "total_file_bytes", "directory_count"],
@@ -52,11 +54,16 @@ def prepare_fixed_panel(folder, generated, *, native_canary=False, version=1):
                                   "and explicitly say to sort files lexicographically before writing manifest.json.")
         protocol["max_attempts"] = 3
         protocol["max_seconds"] = 3600
-    if version == 3:
+    if version in {3, 4}:
         protocol["objective"] += (
             " For every regular ZIP member, the files array must contain the literal ZipInfo.filename"
             " archive member name, unchanged; do not prepend zipfile:// or any URI scheme."
             " Preserve nested relative paths exactly as returned by ZipInfo.filename.")
+    if version == 4:
+        protocol["objective"] += (
+            " Before finishing, read manifest.json as JSON and verify that files equals"
+            " the sorted list of regular members' literal ZipInfo.filename values, with"
+            " exactly the three required keys and integer counts.")
     return protocol
 
 
@@ -72,7 +79,7 @@ def cli(repo, root, env, label, *args):
 
 
 def work(repo, root, env, *, native_canary=False, panel_version=1):
-    deadline = time.monotonic() + (3900 if panel_version in {2, 3} else 2700 if native_canary else 1500)
+    deadline = time.monotonic() + (3900 if panel_version in {2, 3, 4} else 2700 if native_canary else 1500)
     with (root / "work.stdout").open("w", encoding="utf-8") as stdout, (root / "work.stderr").open("w", encoding="utf-8") as stderr:
         child = subprocess.Popen([sys.executable, "-m", "nara_cli.main", "mission", "study-work"],
                                  cwd=repo, env=env, stdout=stdout, stderr=stderr)
@@ -109,9 +116,12 @@ def main():
                         help="Run new frozen ZIP cases and procedure preflight in a disposable profile")
     parser.add_argument("--fixed-panel-v3-native-canary", action="store_true",
                         help="Run preregistered ZIP v3 cases and filename procedure in a disposable profile")
+    parser.add_argument("--fixed-panel-v4-native-canary", action="store_true",
+                        help="Run independent ZIP v4 cases with bounded native canary in a disposable profile")
     args = parser.parse_args()
     selected = sum((args.fixed_panel, args.fixed_panel_native_canary,
-                    args.fixed_panel_v2_native_canary, args.fixed_panel_v3_native_canary))
+                    args.fixed_panel_v2_native_canary, args.fixed_panel_v3_native_canary,
+                    args.fixed_panel_v4_native_canary))
     if selected > 1:
         parser.error("select only one fixed ZIP panel option")
     repo = Path(__file__).resolve().parents[2]
@@ -142,8 +152,9 @@ def main():
         panel_protocol = root / "panel-protocol.json"
         write_json(panel_protocol, prepare_fixed_panel(root, original,
                          native_canary=args.fixed_panel_native_canary or args.fixed_panel_v2_native_canary
-                                       or args.fixed_panel_v3_native_canary,
-                         version=3 if args.fixed_panel_v3_native_canary else 2 if args.fixed_panel_v2_native_canary else 1))
+                                       or args.fixed_panel_v3_native_canary or args.fixed_panel_v4_native_canary,
+                         version=4 if args.fixed_panel_v4_native_canary else 3 if args.fixed_panel_v3_native_canary
+                                 else 2 if args.fixed_panel_v2_native_canary else 1))
         prepared["protocol_file"] = str(panel_protocol)
     gap = cli(repo, root, env, "gap", "gap-record", "archive.zip-manifest",
               "ZIP manifest learning not yet demonstrated",
@@ -158,8 +169,9 @@ def main():
                                         "nara_curriculum": args.curriculum_reasoning, "nara_media_study": "none"}})
     code = work(repo, root, env,
                 native_canary=args.fixed_panel_native_canary or args.fixed_panel_v2_native_canary
-                              or args.fixed_panel_v3_native_canary,
-                panel_version=3 if args.fixed_panel_v3_native_canary else 2 if args.fixed_panel_v2_native_canary else 1)
+                              or args.fixed_panel_v3_native_canary or args.fixed_panel_v4_native_canary,
+                panel_version=4 if args.fixed_panel_v4_native_canary else 3 if args.fixed_panel_v3_native_canary
+                              else 2 if args.fixed_panel_v2_native_canary else 1)
     jobs = cli(repo, root, env, "jobs", "study-jobs")
     current = next(row for row in jobs if row["job_id"] == job["mission_id"])
     activated = bool(list((root / "skills").glob("nara-learned-*")))
