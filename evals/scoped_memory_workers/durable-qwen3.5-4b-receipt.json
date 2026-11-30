@@ -1,0 +1,94 @@
+{
+  "parent_session": "fixture-durable-parent",
+  "tool_call_id": "fixture-read-envelope",
+  "initial": {
+    "pid": 73034,
+    "connection_attempts": [
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 11434)",
+      "('127.0.0.1', 11434)",
+      "('127.0.0.1', 11434)"
+    ],
+    "dispatch_connection_attempts": [
+      "('127.0.0.1', 11434)",
+      "('127.0.0.1', 11434)",
+      "('127.0.0.1', 11434)"
+    ],
+    "http_posts": [
+      "/api/show",
+      "/api/chat",
+      "/api/chat"
+    ],
+    "result": {
+      "results": [
+        {
+          "task_index": 0,
+          "worker_id": "90b480b795d2af985dcd03b00dda32cf",
+          "route": {
+            "backend": "ollama-local-text"
+          },
+          "model": "qwen3.5:4b",
+          "api_calls": 2,
+          "cost_status": "unknown",
+          "reads": [
+            "allowed"
+          ],
+          "read_evidence": {
+            "fixture-jade-record": "a778d9ece69651896e9331e5d776627edbaddda9551c9f641dc26af3088572b3"
+          },
+          "answer_verified": false,
+          "status": "completed",
+          "summary": "SYNTHETIC-JADE-472"
+        }
+      ]
+    }
+  },
+  "replay": {
+    "pid": 73130,
+    "connection_attempts": [
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)",
+      "('127.0.0.1', 1)"
+    ],
+    "dispatch_connection_attempts": [],
+    "http_posts": [],
+    "result": {
+      "results": [
+        {
+          "task_index": 0,
+          "worker_id": "90b480b795d2af985dcd03b00dda32cf",
+          "route": {
+            "backend": "ollama-local-text"
+          },
+          "model": "qwen3.5:4b",
+          "api_calls": 2,
+          "cost_status": "unknown",
+          "reads": [
+            "allowed"
+          ],
+          "read_evidence": {
+            "fixture-jade-record": "a778d9ece69651896e9331e5d776627edbaddda9551c9f641dc26af3088572b3"
+          },
+          "answer_verified": false,
+          "status": "completed",
+          "summary": "SYNTHETIC-JADE-472",
+          "replayed": true,
+          "new_api_calls": 0
+        }
+      ]
+    }
+  },
+  "fixture_passed": true
+}
