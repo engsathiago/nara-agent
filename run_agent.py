@@ -399,6 +399,8 @@ class AIAgent(
         self.session_estimated_cost_usd = 0.0
         self.session_cost_status = "unknown"
         self.session_cost_source = "none"
+        self._session_cost_unknown_seen = False
+        self._session_cost_unknown_source = "none"
 
         # Session boundary: the usage anchor describes the OLD transcript; fall back to full estimation.
         self._usage_anchor = None
