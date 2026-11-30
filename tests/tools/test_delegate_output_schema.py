@@ -353,6 +353,8 @@ class TestDelegateTaskDispatch:
         def fake_build(**kwargs):
             captured.update(kwargs)
             child = _StubChild(['{"city": "Rio"}'])
+            child.max_iterations = kwargs["max_iterations"]
+            child.tools = []
             return child
 
         with (

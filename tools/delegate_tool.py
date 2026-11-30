@@ -14,6 +14,7 @@ tool calls or reasoning.
 import logging
 import time
 import weakref
+from threading import Lock
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,6 +22,7 @@ from tools.terminal_tool import set_approval_callback as _set_subagent_approval_
 from utils import is_truthy_value
 
 logger = logging.getLogger(__name__)
+_ONESHOT_BUDGET_LOCK = Lock()
 
 # The delegate_tool_* siblings hold the pieces split out of this module; every name callers or patching tests reach as
 # ``tools.delegate_tool.<name>`` is re-imported here. Mutable flag globals live only in their owning module.
@@ -579,18 +581,19 @@ def _oneshot_spawn_budget(parent_agent: Any, requested: int) -> Optional[str]:
     from agent.oneshot_footprint import is_single_query_session
     if not is_single_query_session():
         return None
-    cap = _get_oneshot_max_children()
-    if cap <= 0:
+    with _ONESHOT_BUDGET_LOCK:
+        cap = _get_oneshot_max_children()
+        if cap <= 0:
+            return None
+        spent = getattr(parent_agent, "_oneshot_children_spawned", 0)
+        if spent + requested > cap:
+            return (
+                f"Delegation budget for this one-shot run is exhausted ({spent}/{cap} subagents used; "
+                f"delegation.oneshot_max_children). Do the remaining work yourself in this session — reviewing "
+                f"your own diff and running the tests inline is expected here, not a delegated review."
+            )
+        parent_agent._oneshot_children_spawned = spent + requested
         return None
-    spent = getattr(parent_agent, "_oneshot_children_spawned", 0)
-    if spent + requested > cap:
-        return (
-            f"Delegation budget for this one-shot run is exhausted ({spent}/{cap} subagents used; "
-            f"delegation.oneshot_max_children). Do the remaining work yourself in this session — reviewing "
-            f"your own diff and running the tests inline is expected here, not a delegated review."
-        )
-    parent_agent._oneshot_children_spawned = spent + requested
-    return None
 
 
 def delegate_task(
@@ -649,7 +652,8 @@ def delegate_task(
             max_iterations, default_max_iter,
         )
     max_children = _get_max_concurrent_children()
-    task_list, err = _normalize_task_list(goal, context, tasks, output_schema, top_role, max_children)
+    task_list, err = _normalize_task_list(goal, context, tasks, output_schema, top_role, max_children,
+        max_additional_tasks=max_children if cfg.get("scoped_memory_workers") is None else 0)
     if not err and cfg.get("scoped_memory_workers") is not None:
         from tools.delegate_memory_reader import run_memory_workers
         return run_memory_workers(cfg, parent_agent, task_list, credentials_cfg=credentials_cfg,
@@ -664,6 +668,9 @@ def delegate_task(
         # delegation section, kept together with its fallback policy through child construction). Explicit-pin
         # preflight failures (e.g. pinned delegation.command missing from PATH) refuse the spawn loudly (#80450).
         routes, err = _routes_for(task_list, cfg, credentials_cfg, parent_agent)
+    if not err:
+        from tools.delegate_execution_pair import task_admission_error
+        err = task_admission_error(task_list, routes, max_children)
     if err:
         return tool_error(err)
     if any(route.scoped_execution is not None for route in routes):

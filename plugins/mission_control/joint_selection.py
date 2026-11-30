@@ -192,8 +192,9 @@ def choose_joint(task, resolver, decision, profiles, config, base, capabilities)
             raise DelegationRouteError('No specialist/model/profile combination supplies the required capabilities')
     measured = _historical(pool, task, base)
     if measured:
-        return _freeze(min(measured, key=_rank), decision, 'verified_joint_outcomes', pool, excluded, config)
-    winner, decision, basis = _legacy_choice(pool, resolver, decision, task)
+        winner, basis = min(measured, key=_rank), 'verified_joint_outcomes'
+    else:
+        winner, decision, basis = _legacy_choice(pool, resolver, decision, task)
     if filtered_to_generic:
         basis = 'capability_filtered_fallback'
     if winner is None and decision['selected'] is None:
@@ -203,4 +204,6 @@ def choose_joint(task, resolver, decision, profiles, config, base, capabilities)
         winner, decision, _ = _legacy_choice(generic, resolver, decision, task)
     if winner is None:
         raise DelegationRouteError('No fallback combination supplies the required capabilities')
-    return _freeze(winner, decision, basis, pool, excluded, config)
+    from plugins.mission_control.worker_exploration import propose_challenger
+    result = _freeze(winner, decision, basis, pool, excluded, config)
+    return propose_challenger(result, winner, pool, task, config, decision, excluded)

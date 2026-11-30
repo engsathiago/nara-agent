@@ -73,7 +73,10 @@ def _plans(parent, tasks, routes, cfg, context, images, output_schema, role, bac
     steps = cfg.get("max_iterations", 8)
     if type(steps) is not int or steps < 1:
         raise ValueError("Scoped max_iterations must be positive")
-    return home, [_plan(task, route, steps) for task, route in zip(tasks, routes)]
+    from tools.delegate_execution_pair import validate_pairs
+    plans = [_plan(task, route, steps) for task, route in zip(tasks, routes)]
+    validate_pairs(plans)
+    return home, plans
 
 
 def _require_joined(parent, background):
@@ -99,15 +102,16 @@ def _plan(task, route, steps):
     return {"goal": goal, "instructions": instructions, "model": route.creds["model"],
             "steps": min(steps, route.worker_profile["max_iterations"], 8),
             "execution": route.scoped_execution, "route": route.report(), "observation_context": route.observation_context,
-            "worker_profile": route.worker_profile, "provider": route.creds["provider"]}
+            "worker_profile": route.worker_profile, "provider": route.creds["provider"],
+            **({"execution_pair": route.execution_pair} if route.execution_pair is not None else {})}
 
 
-def _execute(index, plan, parent, home, journal):
+def _execute(index, plan, parent, home, journal, snapshot=None):
     from tools.delegate_memory_journal import deliver_receipt
     from tools.delegate_memory_reader import MemoryBroker
     spec = plan["execution"]
-    broker = MemoryBroker(home, lambda: parent.is_interrupted is True)
     prior = journal.existing(index, claim=True)
+    broker = MemoryBroker(home, lambda: parent.is_interrupted is True, snapshot=snapshot if prior is None else None)
     if prior is not None:
         try:
             result = deliver_receipt(broker, parent.session_id, plan["goal"], spec["memory_ids"], prior)
@@ -116,7 +120,8 @@ def _execute(index, plan, parent, home, journal):
     else:
         result = _run_plan(broker, parent, plan, index=index, call_id=journal.key[1])
         journal.finish(index, result)
-    return {"task_index": index, **result}
+    return {"task_index": index, **result,
+            **({"execution_pair": plan["execution_pair"]} if "execution_pair" in plan else {})}
 
 
 def _run_plan(broker, parent, plan, *, index, call_id):
@@ -136,7 +141,7 @@ def _run_plan(broker, parent, plan, *, index, call_id):
             provider="ollama-local-terminal", kind="scoped_memory",
             observation=descriptor(plan["goal"], plan["instructions"], call_id=call_id, index=index,
                 opaque=plan["observation_context"], profile=plan["worker_profile"], max_iterations=plan["steps"],
-                environment=environment, capabilities=capabilities,
+                environment=environment, capabilities=capabilities, execution_pair=plan.get("execution_pair"),
                 planned={"model": plan["model"], "provider": plan["provider"]}))
         return {**result, "route": plan["route"], "execution_backend": spec["backend"]}
     finally:
@@ -144,9 +149,7 @@ def _run_plan(broker, parent, plan, *, index, call_id):
 
 
 def _dispatch(parent, home, plans, call_id, max_children):
-    from tools.delegate_memory_reader import _verify_model
     from tools.delegate_memory_journal import WorkerJournal
-    from tools.delegate_tool import _oneshot_spawn_budget
     from agent.delegation_environment import admit_execution_snapshot
     admit_execution_snapshot(parent, call_id)
 
@@ -155,14 +158,12 @@ def _dispatch(parent, home, plans, call_id, max_children):
               if plan.get("observation_context") is None else plan for plan in plans]
     journal = WorkerJournal(home, parent.session_id, call_id, [(p["goal"], p["execution"]["memory_ids"]) for p in plans],
                             None, None, execution={"routed_terminal": frozen})
-    pending = [p for index, p in enumerate(plans) if journal.existing(index) is None]
-    # Probe every pending selected local route before any worker is admitted.
-    for model, port in sorted({(p["model"], p["execution"]["port"]) for p in pending}):
-        _verify_model(model, port=port)
-    if pending and (refusal := _oneshot_spawn_budget(parent, len(pending))):
+    from tools.delegate_execution_pair import prepare_snapshots, admit_pending
+    plans, snapshots = prepare_snapshots(plans, journal, home, parent)
+    if refusal := admit_pending(parent, plans, journal):
         return tool_error(refusal, worker_api_calls=0)
     with ThreadPoolExecutor(max_workers=min(max_children, len(plans)), thread_name_prefix="scoped-route") as pool:
-        futures = [pool.submit(copy_context().run, _execute, index, plan, parent, home, journal)
+        futures = [pool.submit(copy_context().run, _execute, index, plan, parent, home, journal, snapshots.get(index))
                    for index, plan in enumerate(plans)]
         results = []
         for index, future in enumerate(futures):
@@ -170,7 +171,8 @@ def _dispatch(parent, home, plans, call_id, max_children):
                 results.append(future.result())
             except (OSError, ValueError, RuntimeError, sqlite3.Error, http.client.HTTPException):
                 results.append({"task_index": index, "status": "indeterminate", "api_calls": None,
-                                "inference_status": "unknown", "error": "Scoped execution receipt unavailable"})
+                                "inference_status": "unknown", "error": "Scoped execution receipt unavailable",
+                                **({"execution_pair": plans[index]["execution_pair"]} if "execution_pair" in plans[index] else {})})
     if any(not row.get("replayed") and row.get("api_calls") != 0 and row.get("new_api_calls") != 0 for row in results):
         from tools.delegate_tool_results import _rollup_children_cost
         _rollup_children_cost(parent, 0.0, unknown_child=True)

@@ -21,14 +21,15 @@ def observation_context(value):
 
 
 def descriptor(goal, context, *, call_id=None, index=None, opaque=None, profile=None, max_iterations=None,
-               effective_context=None, tools=None, planned=None, environment=None, capabilities=None, callable_surface=None):
+               effective_context=None, tools=None, planned=None, environment=None, capabilities=None, callable_surface=None, execution_pair=None):
     return {"tool_call_id": call_id, "task_index": index, "observation_context": observation_context(opaque),
             "input": {"goal_sha256": text_digest(goal), "context_sha256": text_digest(context)},
             "runtime": {"max_iterations": max_iterations, "worker_profile": profile,
                         "callable_surface": callable_surface,
                         "effective_context_sha256": text_digest(context if effective_context is None else effective_context),
                         **tool_surface(tools), "tools_basis": "configured_surface" if tools is not None else "unknown"},
-            "planned": planned, "execution_environment": environment, "execution_capabilities": capabilities}
+            "planned": planned, "execution_environment": environment, "execution_capabilities": capabilities,
+            **({"execution_pair": execution_pair} if execution_pair is not None else {})}
 
 
 def _usage(attempts):
@@ -76,6 +77,7 @@ def payload(metadata, observation, *, evidence=None, result=None, status=None, e
             "observation_context": observation.get("observation_context"), "input": observation.get("input"),
             "execution_environment": observation.get("execution_environment"),
             "execution_capabilities": observation.get("execution_capabilities"),
+            **({"execution_pair": observation["execution_pair"]} if observation.get("execution_pair") is not None else {}),
             "runtime": runtime, "route": {"planned": observation.get("planned") or {
                 "model": metadata.get("model"), "provider": metadata.get("provider")},
                 **{key: value for key, value in evidence.items() if key != "callable_surface"}},

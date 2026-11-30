@@ -1053,10 +1053,29 @@ Requisito indisponível impediu a criação do worker; repetir a observação n�
 reavaliou nem duplicou amostras. A suite direcionada de integração passou em
 216 testes. Isso verifica o circuito, não raciocínio de LLMs reais: pesquisa
 usou uma fonte sintética local, e a exploração foi induzida explicitamente.
-Exploração automática, classificação de categorias, ganho representativo
+Nesse incremento, exploração automática, classificação de categorias, ganho representativo
 com LLMs reais e demais requisitos de equipe permanecem abertos.
 Contrato: `docs/NARA_JOINT_SPECIALIST_SELECTION.md`; evidências e diferenças
 de protocolo da base: `research/NARA_JOINT_ALLOCATION_2026-11-30.md`.
+
+**Exploração automática controlada local (30/11/2026):** categorias configuradas
+com avaliador e terminal isolado agora podem acrescentar um desafiante compatível
+sem substituir o worker original. A quota pertence à missão e conta admissões
+observadas; reservas, inclusive recusadas, sobrevivem ao replay e à reconstrução.
+O par recebe o mesmo snapshot durável de memórias, ferramentas e limites, além do
+mesmo oracle privado. Somente duas entregas comparáveis e verificadas permitem
+que o par influencie a reputação. Falha, falta de modelo ou de orçamento do extra
+preservam o original e não produzem promoção.
+
+Quatro gates com HTTP controlado, terminal Docker e avaliadores reais passaram:
+sucesso, falha do desafiante, modelo indisponível e perfil incompatível. O circuito
+A/A/A/(A+B) passou a escolher B numa missão seguinte; a base continuou em A.
+Replay e recriação do pai com restauração nativa não repetiram inferência nem
+avaliação. Isso valida o mecanismo; não mede competência de LLM real. Exploração
+de tarefas convencionais, classificação automática, inventário amplo, Agent
+Profile completo e ganho representativo continuam pendentes. Contrato:
+`docs/NARA_CONTROLLED_WORKER_EXPLORATION.md`; prova e limites:
+`research/NARA_AUTOMATIC_EXPLORATION_2026-11-30.md`.
 
 ### 7.10 Roteamento em camadas
 

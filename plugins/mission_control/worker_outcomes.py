@@ -81,6 +81,8 @@ def validate_execution(execution, bound, task):
         validate_capabilities(bound['execution_capabilities'], bound['execution_environment'])
         if execution.get('execution_capabilities') != bound['execution_capabilities']:
             raise ValueError('Observed host capabilities differ from frozen dispatch')
+    from plugins.mission_control.worker_comparisons import observed_pair
+    observed_pair(execution, bound)
     route = _route(bound)
     trace = execution['route']
     attempts = trace.get('attempts')
@@ -193,6 +195,8 @@ def _finish(row, execution, bound, task):
     with closing(_connection()) as db, db:
         db.execute('UPDATE outcomes SET result_artifact=? WHERE id=? AND result_artifact IS NULL', (result_id, row))
     _publish(result_id, result, task.get('task_category'))
+    from plugins.mission_control.worker_comparisons import publish_comparison
+    publish_comparison(execution, artifacts)
 
 
 def _publish(result_id, result, category):
@@ -215,16 +219,20 @@ def observe_worker_outcome(*, phase, parent_session_id, worker_id, child_session
     row = digest(canonical(identity))
     artifacts = ArtifactStore.open_default()
     if phase == 'start':
+        if execution.get('execution_environment') != bound.get('execution_environment'):
+            raise ValueError('Worker admission environment differs from frozen dispatch')
         start = _put(artifacts, mission_id, execution, 'worker-execution-start')
         with closing(_connection()) as db, db:
             db.execute('INSERT OR IGNORE INTO outcomes VALUES (?,?,?,?,NULL,NULL)', (row, mission_id, worker_id, start))
+            from plugins.mission_control.worker_comparisons import record_start
+            record_start(db, row, execution, bound)
         return
     with closing(_connection()) as db:
         existing = db.execute('SELECT start_artifact,stop_artifact FROM outcomes WHERE id=?', (row,)).fetchone()
     if existing is None:
         raise ValueError('Worker completion has no durable observed start')
     start = _read(artifacts, mission_id, existing[0])
-    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment', 'execution_capabilities')):
+    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment', 'execution_capabilities', 'execution_pair')):
         raise ValueError('Worker completion differs from its observed start')
     _finish(row, execution, bound, task)
 
@@ -238,6 +246,8 @@ def _recover(row, stop_id):
         artifacts = ArtifactStore.open_default()
         result = _read(artifacts, stored[0], stored[2])
         _publish(stored[2], result, result['evaluation']['rubric']['category'])
+        from plugins.mission_control.worker_comparisons import publish_comparison
+        publish_comparison(_read(artifacts, stored[0], stored[1]), artifacts)
 
 
 def observe_outcome_safely(**kwargs):

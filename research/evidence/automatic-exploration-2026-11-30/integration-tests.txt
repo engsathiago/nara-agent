@@ -1,0 +1,43 @@
+▶ not activated — using NARA_PYTHON: /Users/fate/.nara/installs/88091424222fef67/test-environment/gen-e00e72cc4e544184804adc77a68ac8e9/venv/bin/python
+▶ running per-file parallel test suite via run_tests_parallel.py
+  (TZ=UTC LANG=C.UTF-8 PYTHONHASHSEED=0; clean env)
+▶ pre-compiling bytecode cache
+▶ launching test runner
+Discovered 17 test files (~195 tests) under ['tests/plugins/mission_control/test_worker_exploration_store.py', 'tests/plugins/mission_control/test_worker_exploration.py', 'tests/plugins/mission_control/test_worker_exploration_recovery.py', 'tests/plugins/mission_control/test_joint_selection.py', 'tests/plugins/mission_control/test_worker_outcomes.py', 'tests/plugins/mission_control/test_contracts.py', 'tests/plugins/mission_control/test_store.py', 'tests/plugins/mission_control/test_workers.py', 'tests/plugins/mission_control/test_worker_lease_concurrency.py', 'tests/plugins/mission_control/test_scoped_specialist_dispatch.py', 'tests/tools/test_delegate_execution_pair.py', 'tests/tools/test_routed_scoped_workers.py', 'tests/tools/test_delegate_execution_observation.py', 'tests/tools/test_delegate.py', 'tests/tools/test_delegation_backends.py', 'tests/tools/test_delegate_output_schema.py', 'tests/tools/test_delegate_group_schema.py']; running with -j 10
+[  2.6% |     5/~195 | ✓11 | ✗ 0] ✓ tests/plugins/mission_control/test_worker_exploration_store.py (11✓, 11.6s)
+[ 10.3% |    20/~195 | ✓26 | ✗ 0] ✓ tests/tools/test_delegation_backends.py (15✓, 11.9s)
+[ 14.9% |    29/~195 | ✓46 | ✗ 0] ✓ tests/plugins/mission_control/test_scoped_specialist_dispatch.py (20✓, 15.3s)
+[ 17.4% |    34/~195 | ✓52 | ✗ 0] ✓ tests/plugins/mission_control/test_worker_lease_concurrency.py (6✓, 8.7s)
+[ 21.0% |    41/~195 | ✓59 | ✗ 0] ✓ tests/plugins/mission_control/test_store.py (7✓, 5.7s)
+[ 24.6% |    48/~195 | ✓69 | ✗ 0] ✓ tests/plugins/mission_control/test_contracts.py (10✓, 1.9s)
+[ 26.2% |    51/~195 | ✓72 | ✗ 0] ✓ tests/plugins/mission_control/test_workers.py (3✓, 3.7s)
+[ 27.2% |    53/~195 | ✓74 | ✗ 0] ✓ tests/tools/test_delegate_group_schema.py (2✓, 2.5s)
+[ 28.7% |    56/~195 | ✓83 | ✗ 0] ✓ tests/tools/test_routed_scoped_workers.py (9✓, 29.3s)
+[ 39.5% |    77/~195 | ✓104 | ✗  0] ✓ tests/tools/test_delegate_output_schema.py (21✓, 6.4s)
+[ 75.9% |   148/~195 | ✓175 | ✗  0] ✓ tests/tools/test_delegate.py (71✓, 33.5s)
+[ 78.5% |   153/~195 | ✓184 | ✗  0] ✓ tests/tools/test_delegate_execution_observation.py (9✓, 33.8s)
+[ 79.0% |   154/~195 | ✓185 | ✗  0] ✓ tests/plugins/mission_control/test_worker_exploration_recovery.py (1✓, 25.4s)
+[ 83.6% |   163/~195 | ✓209 | ✗  0] ✓ tests/tools/test_delegate_execution_pair.py (24✓, 50.8s)
+[ 89.2% |   174/~195 | ✓222 | ✗  0] ✓ tests/plugins/mission_control/test_joint_selection.py (13✓, 72.4s)
+[ 96.9% |   189/~195 | ✓244 | ✗  0] ✓ tests/plugins/mission_control/test_worker_outcomes.py (22✓, 107.9s)
+[100.0% |   195/~195 | ✓251 | ✗  0] ✓ tests/plugins/mission_control/test_worker_exploration.py (7✓, 111.9s)
+
+=== Summary: 17 files, 251 tests passed, 0 failed (100% complete) in 112.0s (10 workers) ===
+  Durations cached to test_durations.json (17 files)
+
+=== Per-file subprocess time distribution ===
+  Files:   17
+  Total subprocess CPU-wall: 532.6s  (runner wall: 112.0s, parallelism: 10x)
+  P50: 15.30s  P90: 107.92s  P95: 111.88s  P99: 111.88s  Max: 111.88s
+  <1s: 0 files (0%)  <2s: 1 files (6%)
+  Top 10 slowest:
+    111.88s  tests/plugins/mission_control/test_worker_exploration.py
+    107.92s  tests/plugins/mission_control/test_worker_outcomes.py
+     72.42s  tests/plugins/mission_control/test_joint_selection.py
+     50.83s  tests/tools/test_delegate_execution_pair.py
+     33.81s  tests/tools/test_delegate_execution_observation.py
+     33.54s  tests/tools/test_delegate.py
+     29.25s  tests/tools/test_routed_scoped_workers.py
+     25.37s  tests/plugins/mission_control/test_worker_exploration_recovery.py
+     15.30s  tests/plugins/mission_control/test_scoped_specialist_dispatch.py
+     11.90s  tests/tools/test_delegation_backends.py

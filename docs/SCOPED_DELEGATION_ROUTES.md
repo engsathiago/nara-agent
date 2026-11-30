@@ -169,3 +169,62 @@ request tools (a direct name or the admitted bridge for a deferred operation).
 This is availability evidence, not proof that a tool was used or that an external
 service will remain reachable later; the existing actual request evidence remains
 separate from both parent and child snapshots.
+
+## Paired scoped execution
+
+A backend may expand a request into original tasks followed by extra challengers.
+Only scoped terminal routes support the optional trusted `execution_pair` route
+field: `{version: 1, id, role: "control" | "challenger", source_task_index,
+original_context_sha256}`. The ID is a bounded opaque string (1–128 characters);
+the source is the original control's zero-based index. The hash describes the
+original context before specialist instructions. This field is never a model
+argument. The backend freezes original context; core compares the supplied hash,
+exact goal, memory IDs, terminal settings, worker profile and effective iteration
+budget across exactly two members. Final specialist instructions and selected
+local models may differ. Conventional tasks cannot participate in a pair.
+
+The existing WorkerJournal stores one private, immutable snapshot per pair and
+call envelope. The initial read observes all assigned active records within one
+SQLite read transaction (up to 32 records, 16,000 characters each; serialized
+snapshot capped at 2 MiB). Both ordinary scoped supervisors receive independent
+grants over that same snapshot. Every broker read still checks the current active
+record and its content; revocation or alteration denies the read without replacing
+the frozen content. Data already delivered to a running subprocess cannot be
+retracted by this check. Replay loads the stored snapshot and rechecks
+current memory authorization/content without replacing the frozen data. A changed
+or unavailable record refuses replay. Admission without a completion receipt
+remains indeterminate and never starts another inference. The snapshot follows
+the journal's profile-local permissions and retention.
+
+Original result indices remain unchanged; appended challenger results explicitly
+carry `execution_pair.role` and `source_task_index`. Paired lifecycle observations
+and results add `snapshot_sha256` and `execution_budget_sha256` to the pair metadata.
+The latter hashes `{worker_profile, max_iterations, terminal}` using canonical JSON
+(sorted keys, compact separators, UTF-8). The terminal contains its pinned image
+digest and Docker endpoint. It does not hash runtime constants such as the
+1,024-token response cap or 100-second agent budget; the consuming verifier must
+bind the runtime fingerprint for those comparisons. This is a frozen execution
+contract, not evidence that
+a container started or a worker succeeded: actual container inspection, cleanup
+and independent evaluation retain their existing evidence. Nonpaired envelopes
+and results remain unchanged. Task-specific specialist text is not required to be
+identical, and no cached parent prompt is mutated.
+
+Extra workers never displace originals at session admission. Original tasks must
+fit the existing batch limit; backend-validated paired challengers may follow them
+(up to one per original), while the same `max_concurrent_children` executor limit
+still applies. Fan-out goal-length validation counts originals only, preserving a
+valid short single-task goal when a challenger is added; placeholder and template
+validation still checks every task. A limit of one executes a pair sequentially. Unpaired or
+conventional batches retain their original task-count limit, and model-supplied
+pair metadata cannot authorize expansion.
+
+Pending originals are preflighted and charged against the one-shot session budget
+first. If an extra challenger's model is unavailable or no session slot remains,
+the journal durably records `status: skipped`, `api_calls: 0` with its explicit pair
+role and reason. The original proceeds; replay returns the same skip without a
+new probe or inference. Failure of an original still follows ordinary refusal
+semantics. An incomplete pair is not evidence of a successful comparison; its
+consumer must exclude it from paired quality credit. Session charging uses the
+existing counter under a short shared lock; it is separate from plugin exploration
+quota reservations and never refunds an uncertain admission.

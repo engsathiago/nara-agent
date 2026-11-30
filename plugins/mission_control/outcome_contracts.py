@@ -89,7 +89,7 @@ def configuration_key(bound, route):
     """Case input stays separate from the configuration whose outcomes can inform routing."""
     evaluation = bound['evaluation']
     clean_route = {key: value for key, value in route.items()
-                   if key not in {'api_key', 'label', 'observation_context'}}
+                   if key not in {'api_key', 'label', 'observation_context', 'execution_pair'}}
     if 'scoped_execution' in clean_route:
         clean_route['scoped_execution'] = {key: value for key, value in clean_route['scoped_execution'].items()
                                            if key != 'memory_ids'}

@@ -2445,22 +2445,6 @@ def switch_model(
     _persist_switch_billing_route(agent)
 
 
-def _pre_tool_block_message(agent, function_name, function_args, effective_task_id, tool_call_id, middleware_trace):
-    """Plugin pre-tool-call hook verdict: ``(block_message, function_args)``; failures never block."""
-    try:
-        from nara_cli.plugins import _dispatch_pre_tool_call_hooks
-        block_message, modified_args = _dispatch_pre_tool_call_hooks(
-            function_name, function_args, task_id=effective_task_id or "",
-            session_id=getattr(agent, "session_id", "") or "", tool_call_id=tool_call_id or "",
-            turn_id=getattr(agent, "_current_turn_id", "") or "",
-            api_request_id=getattr(agent, "_current_api_request_id", "") or "",
-            middleware_trace=list(middleware_trace),
-        )
-        return block_message, (modified_args if modified_args is not None else function_args)
-    except Exception:
-        return None, function_args
-
-
 def invoke_tool(agent, function_name: str, function_args: dict, effective_task_id: str,
                  tool_call_id: Optional[str] = None, messages: list | None = None,
                  pre_tool_block_checked: bool = False,
@@ -2486,10 +2470,13 @@ def invoke_tool(agent, function_name: str, function_args: dict, effective_task_i
             _tool_middleware_trace = _tool_request_mw.trace
     except Exception as _mw_err:
         logger.debug("tool_request middleware error: %s", _mw_err)
+    from agent.delegation_environment import execution_snapshot, bound_execution_snapshot
+    from agent.tool_invoke_hooks import pre_tool_block_message
+    snapshot = execution_snapshot(agent) if function_name == "delegate_task" and not pre_tool_block_checked else None
     block_message: Optional[str] = None
     if not pre_tool_block_checked:
-        block_message, function_args = _pre_tool_block_message(
-            agent, function_name, function_args, effective_task_id, tool_call_id, _tool_middleware_trace
+        block_message, function_args = pre_tool_block_message(
+            agent, function_name, function_args, effective_task_id, tool_call_id, _tool_middleware_trace, snapshot=snapshot
         )
     if block_message is not None:
         result = json.dumps({"error": block_message}, ensure_ascii=False)
@@ -2536,15 +2523,18 @@ def invoke_tool(agent, function_name: str, function_args: dict, effective_task_i
                 dispatch_kwargs["skip_tool_execution_middleware"] = True
             import model_tools
             return model_tools.handle_function_call(function_name, next_args, effective_task_id, **dispatch_kwargs)
-    if skip_tool_execution_middleware:
-        return _execute(function_args)
-    from nara_cli.middleware import run_tool_execution_middleware
-    return run_tool_execution_middleware(
-        function_name, function_args,
-        lambda next_args: _execute(next_args if isinstance(next_args, dict) else function_args),
-        original_args=function_args, **hook_ids,
-    )
-
+    # The turn executor already owns the expected snapshot when prechecked.
+    # Rebinding here would replace its pre-hook state and bypass admission checks.
+    scope = bound_execution_snapshot(agent, tool_call_id, snapshot) if snapshot is not None else contextlib.nullcontext()
+    with scope:
+        if skip_tool_execution_middleware:
+            return _execute(function_args)
+        from nara_cli.middleware import run_tool_execution_middleware
+        return run_tool_execution_middleware(
+            function_name, function_args,
+            lambda next_args: _execute(next_args if isinstance(next_args, dict) else function_args),
+            original_args=function_args, **hook_ids,
+        )
 
 def repair_tool_call(agent, tool_name: str) -> str | None:
     """Repair a mismatched tool name (case, separators, CamelCase, ``_tool`` suffixes twice so

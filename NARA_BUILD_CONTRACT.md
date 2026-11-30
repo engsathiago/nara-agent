@@ -398,6 +398,13 @@ feature flag, uma classe ou uma tela isolada não altera esse estado.
   anterior. Pesquisa sintética local e exploração explicitamente induzida não
   encerram a prova representativa com LLMs reais nem a exploração automática.
   Escopo e recibos: `research/NARA_JOINT_ALLOCATION_2026-11-30.md`.
+- **Evidência adicional de 30/11/2026:** exploração automática de um desafiante
+  em terminal isolado, quota transacional por missão e comparação independente
+  sobre snapshot compartilhado passaram quatro gates controlados. O original
+  permanece, pares incompletos não ganham reputação e replay/restauração do pai
+  não repetem trabalho. O ensaio usa um especialista e modelos HTTP controlados;
+  não encerra o Agent Profile completo, ambientes gerais ou a prova com LLMs
+  reais. Recibos: `research/NARA_AUTOMATIC_EXPLORATION_2026-11-30.md`.
 
 ### 19. Escritório visual de agentes
 
