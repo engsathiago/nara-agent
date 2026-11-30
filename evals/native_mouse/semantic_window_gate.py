@@ -167,11 +167,12 @@ def _prepare_mission(root: Path, target: dict) -> tuple[MissionStore, ReceiptSto
 
 
 def _execute_target(root: Path, rows: list[dict], receipts: ReceiptStore,
-                    dispatch: dict[str, bool]) -> dict:
+                    dispatch: dict[str, bool], fresh_capture=None) -> dict:
     target, decoy = rows[1], rows[0]
     # The executor resolves field and button from a fresh capture after model selection.
-    fresh = owned._call({"action": "capture", "mode": "ax", "pid": target["child"].pid,
-                         "window_id": target["window_id"]})
+    fresh = (fresh_capture(target) if fresh_capture is not None else
+             owned._call({"action": "capture", "mode": "ax", "pid": target["child"].pid,
+                          "window_id": target["window_id"]}))
     point = owned._point(fresh, owned.TARGET_TITLE)
     button = _element(fresh, "AXButton", "Record")
     actions = [{"action": "click", "coordinate": point},
@@ -245,7 +246,7 @@ def _finish_success(root: Path, missions: MissionStore, evidence: dict,
             "event_count": len(missions.events(MISSION))}
 
 
-def run_gate(root: Path, selector, *, expected_source: str = "nara_AIAgent") -> dict:
+def run_gate(root: Path, selector, *, expected_source: str = "nara_AIAgent", fresh_capture=None) -> dict:
     root = root.resolve()
     root.mkdir(parents=True, exist_ok=False)
     (root / "profile").mkdir()
@@ -267,7 +268,7 @@ def run_gate(root: Path, selector, *, expected_source: str = "nara_AIAgent") -> 
         selection = validate_selection(proposal, rows[1]["window_id"], expected_source=expected_source)
         (root / "model-selection.json").write_text(json.dumps(proposal, sort_keys=True, indent=2) + "\n",
                                                    encoding="utf-8")
-        evidence = _execute_target(root, rows, receipts, dispatch)
+        evidence = _execute_target(root, rows, receipts, dispatch, fresh_capture=fresh_capture)
         result.update(_finish_success(root, missions, evidence, selection, fixture_sha, rows))
     except (OSError, RuntimeError, ValueError, KeyError, TimeoutError, subprocess.SubprocessError) as exc:
         result["reason"] = str(exc)

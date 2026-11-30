@@ -27,6 +27,7 @@ o gate de execução desktop completo ficou **negativo** e não foi repetido.
 Hashes e estados estão em `research/evidence/NARA_LLM_NATIVE_DESKTOP_V5_2026-11-29.json`.
 Uma inspeção dos arquivos do root isolado encontrou zero ocorrências da
 credencial nos 2.064 arquivos da execução; nenhum valor da chave foi impresso.
-O uso de uma credencial mantida pela Athena nesta prova foi barrado em revisão
-automática para continuidade em outra frente. **Não haverá novas chamadas ou
-reuso dessa credencial para Nara sem autorização específica do proprietário.**
+Uma revisão automática barrou inicialmente o reuso da credencial mantida pela
+Athena em outra frente, por falta de autorização específica para o aplicativo.
+O proprietário autorizou depois esse reuso para testes da Nara. Essa decisão
+posterior não altera o protocolo nem a graduação negativa do v5.
