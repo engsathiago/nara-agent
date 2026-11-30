@@ -1,4 +1,4 @@
-"""Wake-word ("Hey Nara") detection — hands-free session trigger.
+"""Wake-word ("Ei, Nara") detection — hands-free session trigger.
 
 One always-on hotword listener shared by CLI, TUI and desktop GUI (a single owner,
 gated by ``wake_surface_enabled``). Engines live in :mod:`tools.wake_word_engines`;
@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16000  # 16 kHz mono int16 — Whisper-native and what every engine expects.
 
-# Minimum gap between two wake fires, so one "hey nara" can't retrigger across
+# Minimum gap between two wake fires, so one "Ei, Nara" can't retrigger across
 # several frames while the caller is still reacting.
 _FIRE_COOLDOWN_SECONDS = 2.0
 _START_TIMEOUT_SECONDS = 5.0
@@ -76,7 +76,7 @@ class WakeWordInUse(RuntimeError):
 # frames via wake.feed), or "auto" (local when a device exists, else client).
 _DEFAULTS: dict[str, Any] = {
     "enabled": False, "surface": "auto", "input_device": None, "capture": "auto",
-    "provider": "auto", "phrase": "hey nara", "sensitivity": 0.6,
+    "provider": "auto", "phrase": "Ei, Nara", "sensitivity": 0.6,
     # detached-spawn: ok — not a spawn: the wake-word config key (fresh chat session on wake)
     "confirmation_frames": _DEFAULT_CONFIRMATION_FRAMES, "start_new_session": True,
 }

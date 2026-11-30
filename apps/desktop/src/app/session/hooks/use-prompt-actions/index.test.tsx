@@ -759,7 +759,7 @@ describe('usePromptActions /wake', () => {
           },
           listening: true,
           owner_surface: 'gui',
-          phrase: 'hey nara',
+          phrase: '',
           provider: 'openwakeword'
         } as never
       }
@@ -789,6 +789,7 @@ describe('usePromptActions /wake', () => {
     expect(requestGateway).not.toHaveBeenCalledWith('command.dispatch', expect.anything())
     expect($wakeWord.get()).toMatchObject({ available: true, enabled: true, listening: true })
     expect(renderedSeedTexts(seeds).join('\n')).toContain('Input: Microphone Array (Windows WASAPI)')
+    expect(renderedSeedTexts(seeds).join('\n')).toContain('Phrase: "Ei, Nara"')
   })
 
   it('uses gateway truth for a bare toggle and stops through wake.stop', async () => {

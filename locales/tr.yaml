@@ -1635,7 +1635,7 @@ slash:
   voice:
     description: "Ses modunu aç/kapat"
   wake:
-    description: "'Hey Nara' uyandırma sözcüğü dinleyicisini aç/kapat"
+    description: "'Ei, Nara' uyandırma sözcüğü dinleyicisini aç/kapat"
   busy:
     description: "Nara çalışırken mesajların nasıl işleneceğini denetle"
   tools:

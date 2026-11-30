@@ -1635,7 +1635,7 @@ slash:
   voice:
     description: "Activar/desactivar el modo de voz"
   wake:
-    description: "Alternar la escucha de la palabra de activación 'Hey Nara'"
+    description: "Alternar la escucha de la palabra de activación 'Ei, Nara'"
   busy:
     description: "Controlar cómo se tratan los mensajes mientras Nara está trabajando"
   tools:

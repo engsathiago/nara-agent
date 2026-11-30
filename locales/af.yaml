@@ -1635,7 +1635,7 @@ slash:
   voice:
     description: "Wissel stemmodus"
   wake:
-    description: "Wissel die 'Hey Nara'-wekwoordluisteraar"
+    description: "Wissel die 'Ei, Nara'-wekwoordluisteraar"
   busy:
     description: "Beheer hoe boodskappe hanteer word terwyl Nara werk"
   tools:

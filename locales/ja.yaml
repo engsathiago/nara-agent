@@ -1635,7 +1635,7 @@ slash:
   voice:
     description: "音声モードを切り替え"
   wake:
-    description: "'Hey Nara' ウェイクワードのリスナーを切り替え"
+    description: "'Ei, Nara' ウェイクワードのリスナーを切り替え"
   busy:
     description: "Nara の作業中にメッセージをどう扱うかを制御"
   tools:

@@ -1,4 +1,4 @@
-"""Tests for tools.wake_word — the "Hey Nara" hotword detector.
+"""Tests for tools.wake_word — the "Ei, Nara" hotword detector.
 
 No live audio or network: the sounddevice import is faked, engines are stubbed,
 and lazy-dep availability is monkeypatched. Covers config resolution, engine
@@ -40,7 +40,7 @@ def test_config_defaults_and_clamping():
     assert ww._sensitivity({"sensitivity": "nope"}) == ww._DEFAULTS["sensitivity"]
     assert ww._sensitivity({}) == ww._DEFAULTS["sensitivity"]
     assert ww.wake_phrase({"phrase": "hey nara"}) == "hey nara"
-    assert ww.wake_phrase({}) == "hey nara"
+    assert ww.wake_phrase({}) == "Ei, Nara"
 
 
 def test_wake_surface_enabled_gate():

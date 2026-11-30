@@ -80,6 +80,25 @@ humana de origem; a revisão do áudio e a escolha antecipada do holdout são
 indispensáveis. O relatório inclui o hash do manifesto para ligar a medição ao
 conjunto avaliado.
 
+Para medir a latência acústica, ouça cada positivo e marque o segundo em que
+termina a fala de “Ei, Nara”, contado do início do WAV. É uma anotação humana;
+o script não consegue deduzir a borda da frase. Depois reexporte o manifesto:
+
+```sh
+python -m evals.voice_presence.dataset annotate-end \
+  --root "$HOME/Nara-Wake-Privado" --id ID_DO_CLIPE --seconds 1.25
+python -m evals.voice_presence.dataset export-holdout --root "$HOME/Nara-Wake-Privado"
+```
+
+O benchmark mede o primeiro disparo menos esse instante e informa p50/p95
+apenas sobre positivos detectados e anotados, além da cobertura das anotações.
+Sem marcações, a latência aparece como `null` e a promoção fica bloqueada.
+O relatório também fixa SHA-256 do modelo TFLite, hash dos parâmetros não
+secretos (provedor, frase, sensibilidade, quadros de confirmação) e perfil
+do hardware e sistema operacional. A proveniência só fica verificada com
+modelo explícito do openWakeWord; ainda é necessário revisar os dados humanos
+e executar o replay no Mac alvo.
+
 O [README oficial do openWakeWord](https://github.com/dscripka/openWakeWord/blob/main/README.md#training-new-models)
 descreve geração sintética de positivos e coleta de negativos para treinar.
 Na documentação consultada em 29/11/2026, o projeto declara suporte principal

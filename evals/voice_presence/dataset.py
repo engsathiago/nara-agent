@@ -6,6 +6,7 @@ import argparse
 import array
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -202,6 +203,7 @@ def audit(root_path: Path) -> dict[str, Any]:
     sessions: dict[str, set[str]] = {split: set() for split in _SPLITS}
     counts = {split: {label: 0 for label in _LABELS} for split in _SPLITS}
     holdout_negative_seconds = 0.0
+    holdout_annotated_positive = 0
     for clip in clips:
         if not isinstance(clip, dict):
             issues.append("invalid clip record in catalog")
@@ -224,6 +226,13 @@ def audit(root_path: Path) -> dict[str, Any]:
             digests.add(digest)
             if abs(duration - clip["duration_seconds"]) > 1 / RATE:
                 raise ValueError("audio duration changed")
+            wake_end = clip.get("wake_end_seconds")
+            if wake_end is not None and (meta["label"] != "positive"
+                                         or isinstance(wake_end, bool)
+                                         or not isinstance(wake_end, (int, float))
+                                         or not math.isfinite(wake_end)
+                                         or not 0 <= wake_end <= duration):
+                raise ValueError("invalid end-of-wake annotation")
             split = meta["split"]
             speakers[split].add(meta["speaker_id"])
             sessions[split].add(meta["session_id"])
@@ -232,6 +241,8 @@ def audit(root_path: Path) -> dict[str, Any]:
                 issues.append(f"{sample_id}: synthetic clip cannot enter real holdout")
             if split == "holdout" and meta["label"] == "negative":
                 holdout_negative_seconds += duration
+            if split == "holdout" and meta["label"] == "positive" and wake_end is not None:
+                holdout_annotated_positive += 1
         except (KeyError, OSError, TypeError, ValueError) as exc:
             issues.append(f"{clip.get('id', 'unknown')}: {exc}")
     for kind, split_sets in (("speaker", speakers), ("session", sessions)):
@@ -242,11 +253,38 @@ def audit(root_path: Path) -> dict[str, Any]:
         issues.append("both splits need positive and negative clips")
     return {"schema_version": 1, "phrase": PHRASE, "clips": len(clips),
             "counts": counts, "holdout_negative_seconds": holdout_negative_seconds,
+            "holdout_annotated_positive": holdout_annotated_positive,
             "speaker_overlap": sorted(speakers["development"] & speakers["holdout"]),
             "session_overlap": sorted(sessions["development"] & sessions["holdout"]),
             "issues": issues,
             "promotion_dataset_ready": not issues and counts["holdout"]["positive"] >= 100
-            and holdout_negative_seconds >= 8 * 3600}
+            and holdout_negative_seconds >= 8 * 3600
+            and holdout_annotated_positive == counts["holdout"]["positive"]}
+
+
+def annotate_wake_end(root_path: Path, sample_id: str, seconds: float) -> dict[str, Any]:
+    """Store the reviewed end of the spoken wake phrase in an existing clip."""
+    root = _root(root_path, create=False)
+    data = _catalog(root)
+    clip = next((item for item in data["clips"] if item["id"] == sample_id), None)
+    if clip is None or clip.get("label") != "positive":
+        raise ValueError("annotation requires an existing positive sample id")
+    duration, digest, _peak = _wav_info(root / clip["path"])
+    if digest != clip["pcm_sha256"]:
+        raise ValueError("audio hash changed before annotation")
+    if not math.isfinite(seconds) or not 0 <= seconds <= duration:
+        raise ValueError("wake phrase end must be within the audio clip")
+    clip["wake_end_seconds"] = seconds
+    _save_catalog(root, data)
+    return clip
+
+
+def holdout_sample(clip: dict[str, Any]) -> dict[str, Any]:
+    sample = {"id": clip["id"], "path": clip["path"], "wake": clip["wake"],
+              "pcm_sha256": clip["pcm_sha256"]}
+    if clip.get("wake_end_seconds") is not None:
+        sample["wake_end_seconds"] = clip["wake_end_seconds"]
+    return sample
 
 
 def export_holdout(root_path: Path) -> Path:
@@ -255,9 +293,8 @@ def export_holdout(root_path: Path) -> Path:
     if report["issues"]:
         raise ValueError("dataset has blocking issues: " + "; ".join(report["issues"]))
     catalog_bytes = (root / CATALOG).read_bytes()
-    samples = [{"id": clip["id"], "path": clip["path"], "wake": clip["wake"],
-                "pcm_sha256": clip["pcm_sha256"]}
-               for clip in _catalog(root)["clips"] if clip["split"] == "holdout"]
+    samples = [holdout_sample(clip) for clip in _catalog(root)["clips"]
+               if clip["split"] == "holdout"]
     target = root / "holdout.json"
     temporary = root / f".holdout-{uuid.uuid4().hex}.tmp"
     try:
@@ -292,6 +329,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             command.add_argument("--device")
     for name in ("audit", "export-holdout"):
         commands.add_parser(name).add_argument("--root", required=True, type=Path)
+    annotation = commands.add_parser("annotate-end")
+    annotation.add_argument("--root", required=True, type=Path)
+    annotation.add_argument("--id", required=True)
+    annotation.add_argument("--seconds", required=True, type=float)
     args = parser.parse_args(argv)
     if args.command == "add":
         result = add_wav(args.root, args.file, label=args.label, speaker=args.speaker,
@@ -302,6 +343,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = record_wav(args.root, seconds=args.seconds, label=args.label,
                             speaker=args.speaker, session=args.session, split=args.split,
                             scenario=args.scenario, device=args.device)
+    elif args.command == "annotate-end":
+        result = annotate_wake_end(args.root, args.id, args.seconds)
     elif args.command == "audit":
         result = audit(args.root)
     else:
