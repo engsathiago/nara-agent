@@ -116,3 +116,53 @@ def prepare_snapshots(plans, journal, home, parent):
             snapshots[index] = copy.deepcopy(records)
             prepared[index]["execution_pair"].update(snapshot_sha256=digest, execution_budget_sha256=_digest(_budget(plan)))
     return prepared, snapshots
+
+
+def task_count_error(tasks, routes, maximum):
+    if len(tasks) <= maximum:
+        return None
+    originals = sum(not route.execution_pair or route.execution_pair['role'] != 'challenger' for route in routes)
+    if (originals <= maximum and all(route.scoped_execution is not None and not route.error for route in routes)):
+        # Full pair validation runs before any scoped admission; raw task metadata
+        # cannot authorize expansion and conventional execution never reaches here.
+        return None
+    return (f"Too many tasks: {len(tasks)} provided, but max_concurrent_children is {maximum}. "
+            "Reduce the original task count or split the delegate_task call.")
+
+
+def _skip(journal, index, reason):
+    if journal.existing(index, claim=True) is None:
+        journal.finish(index, {"status": "skipped", "api_calls": 0, "new_api_calls": 0,
+                               "reason": reason, "error": "Additional paired worker was not started"})
+
+
+def admit_pending(parent, plans, journal):
+    import http.client
+    from tools.delegate_memory_reader import _verify_model
+    from tools.delegate_tool import _oneshot_spawn_budget
+
+    pending = [index for index in range(len(plans)) if journal.existing(index) is None]
+    challengers = [index for index in pending if plans[index].get('execution_pair', {}).get('role') == 'challenger']
+    originals = [index for index in pending if index not in challengers]
+    checked = set()
+    for index in originals:
+        plan = plans[index]
+        identity = (plan['model'], plan['execution']['port'])
+        if identity not in checked:
+            _verify_model(identity[0], port=identity[1])
+            checked.add(identity)
+    if originals and (refusal := _oneshot_spawn_budget(parent, len(originals))):
+        return refusal
+    for index in challengers:
+        plan = plans[index]
+        identity = (plan['model'], plan['execution']['port'])
+        try:
+            if identity not in checked:
+                _verify_model(identity[0], port=identity[1])
+                checked.add(identity)
+        except (ValueError, OSError, http.client.HTTPException):
+            _skip(journal, index, 'challenger_model_unavailable')
+            continue
+        if _oneshot_spawn_budget(parent, 1):
+            _skip(journal, index, 'challenger_session_budget_unavailable')
+    return None

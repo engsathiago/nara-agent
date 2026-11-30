@@ -209,3 +209,20 @@ a container started or a worker succeeded: actual container inspection, cleanup
 and independent evaluation retain their existing evidence. Nonpaired envelopes
 and results remain unchanged. Task-specific specialist text is not required to be
 identical, and no cached parent prompt is mutated.
+
+Extra workers never displace originals at session admission. Original tasks must
+fit the existing batch limit; backend-validated paired challengers may follow them
+(up to one per original), while the same `max_concurrent_children` executor limit
+still applies. A limit of one therefore executes a pair sequentially. Unpaired or
+conventional batches retain their original task-count limit, and model-supplied
+pair metadata cannot authorize expansion.
+
+Pending originals are preflighted and charged against the one-shot session budget
+first. If an extra challenger's model is unavailable or no session slot remains,
+the journal durably records `status: skipped`, `api_calls: 0` with its explicit pair
+role and reason. The original proceeds; replay returns the same skip without a
+new probe or inference. Failure of an original still follows ordinary refusal
+semantics. An incomplete pair is not evidence of a successful comparison; its
+consumer must exclude it from paired quality credit. Session charging uses the
+existing counter under a short shared lock; it is separate from plugin exploration
+quota reservations and never refunds an uncertain admission.

@@ -107,3 +107,62 @@ def test_pair_mismatch_refused_before_any_probe_or_worker(dispatch, monkeypatch,
     result = invoke()
     assert result.get('error') and result.get('worker_api_calls') == 0
     assert not probes
+
+
+@pytest.mark.parametrize('unavailable', ['session_budget', 'model'])
+def test_additional_worker_failure_preserves_original_and_is_durable(dispatch, monkeypatch, unavailable):
+    invoke, _parent, _routes, config, probes, _tasks, _store = paired(dispatch)
+    calls = []
+    if unavailable == 'session_budget':
+        config['oneshot_max_children'] = 1
+    else:
+        def probe(model, **kwargs):
+            probes.append(model)
+            if model == 'fixture-1':
+                raise ValueError('challenger endpoint unavailable')
+        monkeypatch.setattr('tools.delegate_memory_reader._verify_model', probe)
+    def run(broker, grant, model, *args, **kwargs):
+        calls.append(model)
+        return receipt(broker, grant)
+    monkeypatch.setattr('tools.delegate_scoped_terminal.run_terminal_worker', run)
+    rows = invoke()['results']
+    assert rows[0]['task_index'] == 0 and rows[0]['status'] == 'completed'
+    assert rows[1]['task_index'] == 1 and rows[1]['status'] == 'skipped' and rows[1]['api_calls'] == 0
+    assert rows[1]['execution_pair']['role'] == 'challenger'
+    assert calls == ['fixture-0']
+    count = len(probes)
+    replay = invoke()['results']
+    assert all(row['replayed'] and row['new_api_calls'] == 0 for row in replay)
+    assert calls == ['fixture-0'] and len(probes) == count
+
+
+def test_expanded_pair_respects_single_concurrency_slot(dispatch, monkeypatch):
+    invoke, _parent, _routes, config, _probes, _tasks, _store = paired(dispatch)
+    config['max_concurrent_children'] = 1
+    active = threading.Lock()
+    calls = []
+    def run(broker, grant, model, *args, **kwargs):
+        assert active.acquire(blocking=False)
+        try:
+            calls.append(model)
+            return receipt(broker, grant)
+        finally:
+            active.release()
+    monkeypatch.setattr('tools.delegate_scoped_terminal.run_terminal_worker', run)
+    rows = invoke()['results']
+    assert [row['status'] for row in rows] == ['completed', 'completed']
+    assert calls == ['fixture-0', 'fixture-1']
+
+
+@pytest.mark.parametrize('forged', [False, True])
+def test_normal_batch_count_and_model_metadata_cannot_authorize_expansion(dispatch, forged):
+    invoke, _parent, routes, config, probes, tasks, _store = dispatch
+    config['max_concurrent_children'] = 1
+    if forged:
+        tasks[1]['execution_pair'] = {'version': 1, 'role': 'challenger'}
+    else:
+        for route in routes:
+            route.pop('scoped_execution')
+    result = invoke()
+    assert result.get('error') and 'results' not in result
+    assert not probes

@@ -149,9 +149,7 @@ def _run_plan(broker, parent, plan, *, index, call_id):
 
 
 def _dispatch(parent, home, plans, call_id, max_children):
-    from tools.delegate_memory_reader import _verify_model
     from tools.delegate_memory_journal import WorkerJournal
-    from tools.delegate_tool import _oneshot_spawn_budget
     from agent.delegation_environment import admit_execution_snapshot
     admit_execution_snapshot(parent, call_id)
 
@@ -160,13 +158,9 @@ def _dispatch(parent, home, plans, call_id, max_children):
               if plan.get("observation_context") is None else plan for plan in plans]
     journal = WorkerJournal(home, parent.session_id, call_id, [(p["goal"], p["execution"]["memory_ids"]) for p in plans],
                             None, None, execution={"routed_terminal": frozen})
-    from tools.delegate_execution_pair import prepare_snapshots
+    from tools.delegate_execution_pair import prepare_snapshots, admit_pending
     plans, snapshots = prepare_snapshots(plans, journal, home, parent)
-    pending = [p for index, p in enumerate(plans) if journal.existing(index) is None]
-    # Probe every pending selected local route before any worker is admitted.
-    for model, port in sorted({(p["model"], p["execution"]["port"]) for p in pending}):
-        _verify_model(model, port=port)
-    if pending and (refusal := _oneshot_spawn_budget(parent, len(pending))):
+    if refusal := admit_pending(parent, plans, journal):
         return tool_error(refusal, worker_api_calls=0)
     with ThreadPoolExecutor(max_workers=min(max_children, len(plans)), thread_name_prefix="scoped-route") as pool:
         futures = [pool.submit(copy_context().run, _execute, index, plan, parent, home, journal, snapshots.get(index))
