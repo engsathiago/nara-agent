@@ -1,0 +1,73 @@
+[
+  {
+    "case_id": "canary-multidir-v5",
+    "members": [
+      {
+        "name": "c5-multi/",
+        "text": ""
+      },
+      {
+        "name": "c5-multi/X/",
+        "text": ""
+      },
+      {
+        "name": "c5-multi/Y/",
+        "text": ""
+      },
+      {
+        "name": "c5-multi/X/z",
+        "text": "z"
+      },
+      {
+        "name": "c5-multi/Y/a",
+        "text": "a"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-dots-v5",
+    "members": [
+      {
+        "name": "c5-dot/.hidden",
+        "text": "secret"
+      },
+      {
+        "name": "c5-dot/",
+        "text": ""
+      },
+      {
+        "name": "c5-dot/.empty/",
+        "text": ""
+      },
+      {
+        "name": "c5-dot/Z",
+        "text": "Z"
+      },
+      {
+        "name": "c5-base",
+        "text": "root"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-multibyte-v5",
+    "members": [
+      {
+        "name": "c5-bytes/",
+        "text": ""
+      },
+      {
+        "name": "c5-bytes/é.txt",
+        "text": "é"
+      },
+      {
+        "name": "c5-bytes/漢.txt",
+        "text": "漢字"
+      },
+      {
+        "name": "c5-bytes/a",
+        "text": "a"
+      }
+    ]
+  }
+]

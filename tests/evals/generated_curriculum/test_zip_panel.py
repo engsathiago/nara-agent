@@ -11,6 +11,117 @@ from plugins.mission_control.study_oracle_zip import build_archive, grade_manife
 
 
 class FixedPanelTests(unittest.TestCase):
+    def test_v8_panel_is_fresh_and_oracle_detects_wrong_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            generated = {"objective": "ZIP metadata", "curriculum": {"canary_evaluator": str(folder / "canary.py")}}
+            spec = prepare_fixed_panel(folder, generated, native_canary=True, version=8)
+            self.assertEqual(spec["development_case_ids"],
+                             ["development-branch-v8", "development-unicode-v8"])
+            self.assertEqual((spec["max_attempts"], spec["max_seconds"]), (3, 2400))
+            self.assertTrue(spec["skill_admission"]["evaluation_only"])
+            rows = json.loads(Path(spec["cases_file"]).read_text())
+            canaries = json.loads(Path(spec["skill_admission"]["cases_file"]).read_text())
+            self.assertEqual((len(rows), len(canaries)), (6, 3))
+            self.assertEqual(len({row["case_id"] for row in rows + canaries}), 9)
+            old_names = {member["name"] for version in (1, 2, 3, 4, 5, 6, 7)
+                         for suffix in ("panel", "canary")
+                         for row in json.loads(Path(__file__).parents[3].joinpath(
+                             f"evals/generated_curriculum/zip_metadata_{suffix}_v{version}.json").read_text())
+                         for member in row["members"]}
+            names = [member["name"] for row in rows + canaries for member in row["members"]]
+            self.assertFalse(old_names.intersection(names))
+            self.assertEqual(len(names), len(set(names)))
+            for index, row in enumerate(rows + canaries):
+                archive = build_archive(folder / f"v8-{index}.zip", members({"members": row["members"]}))
+                truth = reference_manifest(archive)
+                self.assertEqual(grade_manifest(truth, truth), 1)
+                wrong = {**truth, "total_file_bytes": truth["total_file_bytes"] + 1}
+                self.assertEqual(grade_manifest(wrong, truth), 0)
+
+    def test_v7_panel_is_fresh_and_oracle_detects_type_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            generated = {"objective": "ZIP metadata", "curriculum": {"canary_evaluator": str(folder / "canary.py")}}
+            spec = prepare_fixed_panel(folder, generated, native_canary=True, version=7)
+            self.assertEqual(spec["development_case_ids"],
+                             ["development-nesting-v7", "development-bytes-v7"])
+            self.assertEqual((spec["max_attempts"], spec["max_seconds"]), (3, 2400))
+            self.assertTrue(spec["skill_admission"]["evaluation_only"])
+            rows = json.loads(Path(spec["cases_file"]).read_text())
+            canaries = json.loads(Path(spec["skill_admission"]["cases_file"]).read_text())
+            self.assertEqual((len(rows), len(canaries)), (6, 3))
+            self.assertEqual(len({row["case_id"] for row in rows + canaries}), 9)
+            old_names = {member["name"] for version in (1, 2, 3, 4, 5, 6)
+                         for suffix in ("panel", "canary")
+                         for row in json.loads(Path(__file__).parents[3].joinpath(
+                             f"evals/generated_curriculum/zip_metadata_{suffix}_v{version}.json").read_text())
+                         for member in row["members"]}
+            names = [member["name"] for row in rows + canaries for member in row["members"]]
+            self.assertFalse(old_names.intersection(names))
+            self.assertEqual(len(names), len(set(names)))
+            for index, row in enumerate(rows + canaries):
+                archive = build_archive(folder / f"v7-{index}.zip", members({"members": row["members"]}))
+                truth = reference_manifest(archive)
+                self.assertEqual(grade_manifest(truth, truth), 1)
+                wrong = {**truth, "files": [{"name": name} for name in truth["files"]] or ["invented"]}
+                self.assertEqual(grade_manifest(wrong, truth), 0)
+
+    def test_v6_panel_has_new_reserved_cases_and_rejects_wrong_artifact(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            generated = {"objective": "ZIP metadata", "curriculum": {"canary_evaluator": str(folder / "canary.py")}}
+            spec = prepare_fixed_panel(folder, generated, native_canary=True, version=6)
+            self.assertEqual(spec["development_case_ids"],
+                             ["development-utf8-v6", "development-schema-v6"])
+            self.assertTrue(spec["skill_admission"]["evaluation_only"])
+            rows = json.loads(Path(spec["cases_file"]).read_text())
+            canaries = json.loads(Path(spec["skill_admission"]["cases_file"]).read_text())
+            self.assertEqual((len(rows), len(canaries)), (6, 3))
+            self.assertEqual(len({row["case_id"] for row in rows + canaries}), 9)
+            old_names = {member["name"] for version in (1, 2, 3, 4, 5)
+                         for suffix in ("panel", "canary")
+                         for row in json.loads(Path(__file__).parents[3].joinpath(
+                             f"evals/generated_curriculum/zip_metadata_{suffix}_v{version}.json").read_text())
+                         for member in row["members"]}
+            names = [member["name"] for row in rows + canaries for member in row["members"]]
+            self.assertFalse(old_names.intersection(names))
+            self.assertEqual(len(names), len(set(names)))
+            for index, row in enumerate(rows + canaries):
+                archive = build_archive(folder / f"v6-{index}.zip", members({"members": row["members"]}))
+                truth = reference_manifest(archive)
+                self.assertEqual(grade_manifest(truth, truth), 1)
+                wrong = {**truth, "files": [{"name": name} for name in truth["files"]] or ["invented"]}
+                self.assertEqual(grade_manifest(wrong, truth), 0)
+
+    def test_v5_cloud_panel_is_disjoint_and_oracle_distinguishes_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            generated = {"objective": "ZIP metadata", "curriculum": {"canary_evaluator": str(folder / "canary.py")}}
+            spec = prepare_fixed_panel(folder, generated, native_canary=True, version=5)
+            self.assertEqual(spec["development_case_ids"],
+                             ["development-types-v5", "development-nested-v5"])
+            self.assertTrue(spec["skill_admission"]["evaluation_only"])
+            self.assertIn("array of literal ZipInfo.filename strings", spec["objective"])
+            rows = json.loads(Path(spec["cases_file"]).read_text())
+            canaries = json.loads(Path(spec["skill_admission"]["cases_file"]).read_text())
+            self.assertEqual((len(rows), len(canaries)), (6, 3))
+            self.assertEqual(len({row["case_id"] for row in rows + canaries}), 9)
+            old_names = {member["name"] for version in (1, 2, 3, 4)
+                         for suffix in ("panel", "canary")
+                         for row in json.loads(Path(__file__).parents[3].joinpath(
+                             f"evals/generated_curriculum/zip_metadata_{suffix}_v{version}.json").read_text())
+                         for member in row["members"]}
+            names = [member["name"] for row in rows + canaries for member in row["members"]]
+            self.assertFalse(old_names.intersection(names))
+            self.assertEqual(len(names), len(set(names)))
+            for index, row in enumerate(rows + canaries):
+                archive = build_archive(folder / f"v5-{index}.zip", members({"members": row["members"]}))
+                truth = reference_manifest(archive)
+                self.assertEqual(grade_manifest(truth, truth), 1)
+                wrong_type = {**truth, "files": [{"name": name} for name in truth["files"]]}
+                self.assertEqual(grade_manifest(wrong_type, truth), 0)
+
     def test_failed_job_sets_nonzero_runner_exit_after_writing_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

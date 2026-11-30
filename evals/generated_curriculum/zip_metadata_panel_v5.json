@@ -1,0 +1,136 @@
+[
+  {
+    "case_id": "development-types-v5",
+    "members": [
+      {
+        "name": "d5-ledger/",
+        "text": ""
+      },
+      {
+        "name": "d5-ledger/zeta.txt",
+        "text": "z"
+      },
+      {
+        "name": "d5-ledger/áudio.md",
+        "text": "ação"
+      },
+      {
+        "name": "d5-ledger/ALPHA",
+        "text": "A"
+      }
+    ]
+  },
+  {
+    "case_id": "development-nested-v5",
+    "members": [
+      {
+        "name": "d5-matrix/Z/last.csv",
+        "text": "xy"
+      },
+      {
+        "name": "d5-matrix/",
+        "text": ""
+      },
+      {
+        "name": "d5-matrix/a.csv",
+        "text": "a"
+      },
+      {
+        "name": "d5-matrix/Z/",
+        "text": ""
+      },
+      {
+        "name": "d5-root",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-casefold-v5",
+    "members": [
+      {
+        "name": "t5-case/z.md",
+        "text": "z"
+      },
+      {
+        "name": "t5-case/B.md",
+        "text": "B"
+      },
+      {
+        "name": "t5-case/a.md",
+        "text": "a"
+      },
+      {
+        "name": "t5-case/",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-utf8-v5",
+    "members": [
+      {
+        "name": "t5-unicode/école.txt",
+        "text": "café"
+      },
+      {
+        "name": "t5-unicode/",
+        "text": ""
+      },
+      {
+        "name": "t5-unicode/sub/",
+        "text": ""
+      },
+      {
+        "name": "t5-unicode/sub/Ω.txt",
+        "text": "ô"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-empty-v5",
+    "members": [
+      {
+        "name": "t5-empty/",
+        "text": ""
+      },
+      {
+        "name": "t5-empty/data",
+        "text": ""
+      },
+      {
+        "name": "t5-empty/B",
+        "text": ""
+      },
+      {
+        "name": "t5-top",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-depth-v5",
+    "members": [
+      {
+        "name": "t5-depth/",
+        "text": ""
+      },
+      {
+        "name": "t5-depth/a/",
+        "text": ""
+      },
+      {
+        "name": "t5-depth/a/b/",
+        "text": ""
+      },
+      {
+        "name": "t5-depth/a/b/inside",
+        "text": "abc"
+      },
+      {
+        "name": "t5-depth/out",
+        "text": "out"
+      }
+    ]
+  }
+]
