@@ -1117,6 +1117,17 @@ isolado em vez do JSON exigido. O parser bloqueou antes de input, sem efeito
 nas janelas; missão, recibos e verificação ficaram negativos. Isso não promove
 controle via LLM. Recibos: `research/NARA_LLM_NATIVE_DESKTOP_V4_PROTOCOL_2026-11-29.md`
 e `research/NARA_LLM_NATIVE_DESKTOP_V4_RESULT_2026-11-29.md`.
+O gate v5 com `AIAgent` cloud retornou JSON correto para Report, mas a captura
+AX fresca falhou antes de input; missão e verificação ficaram negativas. Um
+pré-teste determinístico v6 com relistagem e até três tentativas somente de
+leitura AX passou. No v6 pré-registrado, uma inferência cloud escolheu Report
+em JSON; o `computer_use` executou na janela própria, AX confirmou texto,
+marker independente confirmou o botão e Draft permaneceu intacta. Missão,
+dois recibos e verificação passaram. Isso comprova o caminho **guiado entre
+duas janelas próprias** pela rota Nara cloud, sem estabelecer controle de
+aplicativos arbitrários, custo total ou modelo servido atestado. Recibos:
+`research/NARA_LLM_NATIVE_DESKTOP_V5_RESULT_2026-11-29.md` e
+`research/NARA_LLM_NATIVE_DESKTOP_V6_RESULT_2026-11-29.md`.
 
 ### 7.16 Voz e palavra de ativação
 
