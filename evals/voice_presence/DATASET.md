@@ -71,7 +71,14 @@ python -m evals.voice_presence.benchmark "$HOME/Nara-Wake-Privado/holdout.json"
 8 horas de negativos reais e isolamento sem problemas. Ainda falta instalar
 um **detector próprio** e passar o benchmark de pelo menos 95% de detecção e
 até um falso disparo; o benchmark lê somente o holdout exportado. O SHA-256 de
-PCM em cada clipe permite revalidar bytes antes de qualquer medição.
+PCM em cada clipe permite revalidar bytes antes de qualquer medição. Para
+`promotion_ready`, o benchmark exige o manifesto v2 exportado pelo coletor,
+confere o SHA-256 do catálogo privado e repete a auditoria de origem e splits.
+Manifestos escritos à mão continuam servindo a diagnósticos, mas não podem
+promover o detector. O campo `imported_real` continua sendo uma declaração
+humana de origem; a revisão do áudio e a escolha antecipada do holdout são
+indispensáveis. O relatório inclui o hash do manifesto para ligar a medição ao
+conjunto avaliado.
 
 O [README oficial do openWakeWord](https://github.com/dscripka/openWakeWord/blob/main/README.md#training-new-models)
 descreve geração sintética de positivos e coleta de negativos para treinar.
