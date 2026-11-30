@@ -50,7 +50,9 @@ contêineres próprios restantes. O replay devolveu também recibos de erro reai
 1. **A quota de duas requisições foi um limite do ensaio.** `max_iterations=2`
    limita o laço de iterações, mas a finalização normal em
    `agent/turn_finalizer.py::_resolve_budget_fallback` pode fazer uma requisição
-   adicional sem ferramentas para resumir o resultado. O proxy barrou exatamente
+   adicional pedindo um resumo sem novas chamadas de ferramentas. Os corpos
+   observados ainda incluíam o schema de `terminal`, sem `tool_choice`; não eram
+   requisições com a lista de ferramentas removida. O proxy barrou exatamente
    três dessas requisições antes do upstream. Esses workers ficaram sem nota;
    não representam três respostas erradas nem demonstram incapacidade de concluir
    com o orçamento normal. A nota prévia sobre grace call de fallback Codex fica
