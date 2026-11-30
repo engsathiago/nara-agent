@@ -16,6 +16,7 @@ from plugins.mission_control.contracts import Mission, Verification, Verificatio
 from plugins.mission_control.learning_acceptance import validate_minimum_score
 from plugins.mission_control.learning_cli import open_learning_lab
 from plugins.mission_control.learning_fabric import LearningFabric
+from plugins.mission_control.learning_failure import EvaluationFailure
 from plugins.mission_control.learning_runner import load_evaluation_cases
 from plugins.mission_control.study_checkpoint import StudyBusyError, read_checkpoint, study_lock
 from plugins.mission_control.study_cycle import run_study_cycle
@@ -230,6 +231,8 @@ class StudyJobs:
                     idempotency_key="admission-cleanup:" + uuid.uuid4().hex)
                 return {"job_id": job.mission_id, "status": "reconciliation_required", "reason": str(cleanup)}
         result = {"status": "failed", "reason": str(error), "error_type": type(error).__name__}
+        if isinstance(error, EvaluationFailure):
+            result["failure_evidence"] = error.evidence
         state.update(phase="finished", result=result)
         self._checkpoint(job.mission_id, state)
         return self._settle(job, result)

@@ -12,6 +12,7 @@ from typing import Any, Callable
 from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.contracts import utc_now
 from plugins.mission_control.learning import LearningLab
+from plugins.mission_control.learning_failure import EvaluationFailure
 from plugins.mission_control.learning_runner import ProcessEvaluator, load_evaluation_cases
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.study_checkpoint import read_checkpoint, study_lock
@@ -121,9 +122,13 @@ def execute_study(
             "schema_version": 1, "kind": "study_evaluation_failure",
             "plan_id": plan_id, "request_path": str(request_path), "request_sha256": request_hash,
             "error_type": type(exc).__name__, "failed_at": utc_now(),
+            "failure_evidence": exc.evidence if isinstance(exc, EvaluationFailure) else None,
         })
         registry.mark_study_execution(plan_id, failed=True)
-        raise ValueError(f"study execution failed: {exc}; receipt: {failure_path}") from exc
+        message = f"study execution failed: {exc}; receipt: {failure_path}"
+        if isinstance(exc, EvaluationFailure):
+            raise EvaluationFailure(message, exc.evidence) from exc
+        raise ValueError(message) from exc
 
 
 def record_study_proof(registry, lab, plan_id, candidate_id, proof):

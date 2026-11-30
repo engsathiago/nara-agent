@@ -11,6 +11,7 @@ from typing import Any
 from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.learning import LearningLab
 from plugins.mission_control.learning_github_source import _check_cited_source
+from plugins.mission_control.learning_failure import EvaluationFailure
 from plugins.mission_control.learning_runner import ProcessEvaluator, load_evaluation_cases
 from plugins.mission_control.learning_study import study_media
 from plugins.mission_control.study_source_context import validate_source_context
@@ -236,6 +237,9 @@ class StudyCycle:
             return self._finish(str(exc))
         except (ValueError, OSError, KeyError) as exc:
             self.result.update(error_type=type(exc).__name__, reason=str(exc))
+            if isinstance(exc, EvaluationFailure):
+                self.result["failure_evidence"] = exc.evidence
+                self.result["cost_unknown"] = True
             return self._finish("failed")
 
     def _run_attempts(self):

@@ -731,6 +731,43 @@ loop establishes a validated curriculum for its configured task family, not
 learning gain. Real transfer and native canary evaluation remain separate gates.
 
 
+## Unscored evaluator failures
+
+`ProcessEvaluator` archives a content-addressed failure receipt before deleting
+the temporary case directory when a subprocess times out, exits unsuccessfully,
+cannot launch, or returns an invalid result. It raises `EvaluationFailure`, a
+`ValueError` subclass carrying the receipt reference. The receipt has `score:
+null` and `status: unscored`, evaluator/request hashes, failure category and
+bounded diagnostic text. These failures never count as a zero task score.
+
+An evaluator may write `evaluation-diagnostics.json` before execution:
+
+```json
+{"artifact_paths":["worker.stdout","worker.stderr"]}
+```
+
+At most eight relative regular files are accepted, without symlinks or paths
+outside the case directory. Each archived text log is capped at 64 KiB and
+records truncation; the declaration is capped at 8 KiB. The only credential
+forwarded by the evaluator launcher, when enabled, is removed from diagnostics
+before archiving. This is bounded diagnostic retention, not a general secret
+scanner or an overall subprocess output quota. Invalid declarations are recorded
+as rejected and cannot prevent retaining the process exit/timeout metadata.
+The Docker study supervisor declares its worker logs before spawning its child.
+The launcher also writes an `evaluation-context.json` with its monotonic
+deadline. New Docker exports shorten their worker deadline to leave ten seconds
+for the existing cleanup and response path. If that margin is unavailable, they
+stop before spawning a worker. This respects the shortened case timeout near a
+study's overall deadline; existing frozen evaluator bytes remain unchanged.
+
+Study cycles, reserved execution failure receipts, and queued mission results
+retain the failure reference. The same mission artifact can therefore explain
+why a study stopped after its temporary workspace is gone. Diagnostic contents
+are not development feedback, do not initiate a retry, and never reopen a frozen
+holdout. The gap remains unresolved and no skill is activated. An interrupted
+outer process which never reaches this handler still requires reconciliation;
+this mechanism does not prove cleanup after a host crash or invent missing usage.
+
 ## Exact source references for generated teaching
 
 A curriculum brief may opt into `teaching_schema`:
