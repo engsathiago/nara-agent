@@ -225,17 +225,24 @@ def _bounded_turn_limit(exit_code, usage, trace):
 
 def _run_agent(config, prompt, skill_name):
     home = Path(os.environ["NARA_HOME"])
-    settings = {"_setup_done": True, "model": {"provider": "custom", "default": config["model"],
-                "base_url": config["base_url"], "api_key": "local-eval"},
+    provider = config.get("provider", "custom")
+    if provider == "ollama-cloud" and not os.environ.get("OLLAMA_API_KEY"):
+        raise ValueError("cloud oracle credential unavailable in process environment")
+    model_config = {"provider": provider, "default": config["model"], "base_url": config["base_url"]}
+    if provider == "custom":
+        model_config["api_key"] = "local-eval"
+    settings = {"_setup_done": True, "model": model_config,
                 "agent": {"max_turns": 6, "run_budget_seconds": 105, "reasoning_effort": "none"},
                 "terminal": {"backend": "local", "cwd": str(Path.cwd())},
                 "auxiliary": {"transient_retries": 0}, "gateway": {"multiplex_profiles": False}}
     (home / "config.yaml").write_text(json.dumps(settings), encoding="utf-8")
-    env = {key: value for key, value in os.environ.items()
-           if key in {"PATH", "SYSTEMROOT", "WINDIR", "TZ", "LANG", "PYTHONPATH", "NARA_HOME"}}
+    inherited = {"PATH", "SYSTEMROOT", "WINDIR", "TZ", "LANG", "PYTHONPATH", "NARA_HOME"}
+    if provider == "ollama-cloud":
+        inherited.add("OLLAMA_API_KEY")
+    env = {key: value for key, value in os.environ.items() if key in inherited}
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [config["runtime_root"], env.get("PYTHONPATH")]))
     command = [sys.executable, "-m", "nara_cli.main", "-z", prompt, "-t", "terminal",
-               "--provider", "custom", "-m", config["model"], "--usage-file", str(Path("usage.json").resolve())]
+               "--provider", provider, "-m", config["model"], "--usage-file", str(Path("usage.json").resolve())]
     if skill_name:
         command.extend(["-s", skill_name])
     gateway = [sys.executable, "-m", "nara_cli.main", "gateway", "run", "--quiet"]

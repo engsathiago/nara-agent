@@ -60,6 +60,15 @@ class ProcessEvaluator:
                        else [str(self.archived_path)])
             allowed = {"PATH", "SYSTEMROOT", "WINDIR", "TZ", "LANG", "PYTHONPATH"}
             env = {key: value for key, value in os.environ.items() if key in allowed}
+            # Only the exact, caller-pinned ZIP oracle bytes may receive the cloud
+            # credential. Generic evaluators keep their scrubbed environment.
+            # health: allow HX002 -- This eval-only hash gate is ephemeral; it carries no credential.
+            cloud_oracle_hashes = set(filter(None, os.environ.get("NARA_EVAL_CLOUD_ORACLE_SHA256", "").split(",")))
+            if self.sha256 in cloud_oracle_hashes:
+                key = os.environ.get("OLLAMA_API_KEY")
+                if not key:
+                    raise ValueError("pinned cloud oracle credential unavailable")
+                env["OLLAMA_API_KEY"] = key
             env["NARA_HOME"] = str(workdir / "profile")
             try:
                 result = subprocess.run(
