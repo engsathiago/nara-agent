@@ -1,0 +1,25 @@
+{
+  "fixture_passed": false,
+  "model_quality_measured": false,
+  "first": {
+    "error": "Task 0: the delegation backend is 'nara-measured', which does not take 'execution', 'memory_ids', and no installed delegation backend does, so this task was not started. Resend it without 'execution', 'memory_ids'; if this session's delegate_task tool offers 'execution', 'memory_ids', run `/delegation nara-measured --now` to rebuild this session's delegate_task for 'nara-measured', or start a new session with /new. Task 1: the delegation backend is 'nara-measured', which does not take 'execution', 'memory_ids', and no installed delegation backend does, so this task was not started. Resend it without 'execution', 'memory_ids'; if this session's delegate_task tool offers 'execution', 'memory_ids', run `/delegation nara-measured --now` to rebuild this session's delegate_task for 'nara-measured', or start a new session with /new."
+  },
+  "replay": {
+    "error": "Task 0: the delegation backend is 'nara-measured', which does not take 'execution', 'memory_ids', and no installed delegation backend does, so this task was not started. Resend it without 'execution', 'memory_ids'; if this session's delegate_task tool offers 'execution', 'memory_ids', run `/delegation nara-measured --now` to rebuild this session's delegate_task for 'nara-measured', or start a new session with /new. Task 1: the delegation backend is 'nara-measured', which does not take 'execution', 'memory_ids', and no installed delegation backend does, so this task was not started. Resend it without 'execution', 'memory_ids'; if this session's delegate_task tool offers 'execution', 'memory_ids', run `/delegation nara-measured --now` to rebuild this session's delegate_task for 'nara-measured', or start a new session with /new."
+  },
+  "revoked": {
+    "error": "Task 0: the delegation backend is 'nara-measured', which does not take 'execution', 'memory_ids', and no installed delegation backend does, so this task was not started. Resend it without 'execution', 'memory_ids'; if this session's delegate_task tool offers 'execution', 'memory_ids', run `/delegation nara-measured --now` to rebuild this session's delegate_task for 'nara-measured', or start a new session with /new. Task 1: the delegation backend is 'nara-measured', which does not take 'execution', 'memory_ids', and no installed delegation backend does, so this task was not started. Resend it without 'execution', 'memory_ids'; if this session's delegate_task tool offers 'execution', 'memory_ids', run `/delegation nara-measured --now` to rebuild this session's delegate_task for 'nara-measured', or start a new session with /new."
+  },
+  "office": {
+    "tasks": [],
+    "workers": [],
+    "status": "running",
+    "verification_counts": {}
+  },
+  "observations": [],
+  "concurrent_first_requests": false,
+  "new_requests_after_restart": 0,
+  "model_requests": 2,
+  "remaining_containers": 0,
+  "errors": []
+}

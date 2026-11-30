@@ -67,3 +67,79 @@ permanece desconhecido. Esse modo não altera a delegação padrão, não habili
 file/browser/MCP, não executa subdelegação e não foi promovido por qualidade.
 
 Provas e limitações: [relatório da integração](../research/NARA_SCOPED_TERMINAL_WORKER_GATE_2026-11-30.md).
+
+## Seleção dinâmica pela líder
+
+O backend de delegação `nara-measured` também pode enviar tarefas para esse
+mesmo executor. Nesse caminho, a configuração fixa modelos disponíveis,
+imagem e socket uma vez; a líder escolhe os IDs de memória por tarefa.
+Não é necessário cadastrar a sessão nem o texto exato de cada objetivo.
+Use uma sessão one-shot (`nara chat -q`) ou uma sessão com delegação inline;
+a entrega assíncrona de uma sessão interativa comum ainda não é suportada
+por esse executor. Abra uma nova sessão após alterar o backend para atualizar
+os parâmetros de ferramenta preservados no contexto.
+
+```yaml
+delegation:
+  backend: nara-measured
+  max_iterations: 4
+  max_concurrent_children: 2
+  backends:
+    nara-measured:
+      scoped_terminal:
+        image: python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+        docker_host: unix:///caminho/absoluto/docker.sock
+      routes:
+        - provider: custom
+          model: qwen3.5:4b
+          base_url: http://127.0.0.1:11434/v1
+          capabilities:
+            supports_tools: true
+            supports_vision: false
+            supports_reasoning: true
+            context_window: 32000
+```
+
+As capacidades e o limite de contexto devem representar a instalação escolhida;
+o exemplo não mede a capacidade efetiva do modelo. A imagem precisa estar
+disponível no daemon local. A rota aceita somente HTTP em `127.0.0.1`, porta
+explícita e caminho `/v1`; consulta os metadados Ollama reais antes de admitir
+um modelo ainda não executado. Chave, fallback e overrides incompatíveis
+causam recusa, sem mudar silenciosamente para outro executor.
+
+Com essa opção configurada, o `delegate_task` oferece por tarefa:
+
+```json
+{
+  "tasks": [{
+    "goal": "Analise os dados concedidos e calcule o total.",
+    "context": "O conteúdo do registro contém os dados necessários.",
+    "execution": "scoped_terminal",
+    "memory_ids": ["id-real-encontrado-na-memoria"]
+  }]
+}
+```
+
+O hook já existente consulta Legião/skills e carrega somente o especialista
+selecionado. Um binding persistido congela suas instruções, o contexto explícito,
+os IDs concedidos, o modelo selecionado e os limites efetivos. Se não houver
+correspondência, a tarefa usa um worker genérico, sem inventar um especialista.
+O modelo é escolhido entre as rotas locais elegíveis por requisitos e evidências
+de avaliação comparáveis; sem medições, a escolha usa capacidades configuradas.
+Uma atualização do catálogo ou do ranking não reinterpreta uma chamada antiga.
+Alterações na configuração do perfil exigem uma nova chamada; não se troca
+rota silenciosamente durante o replay.
+
+Workers de um mesmo lote scoped podem executar em paralelo, cada um com seu
+grant e contêiner. O resultado continua texto não verificado automaticamente.
+A reentrega confere novamente validade e hashes da memória. Lotes mistos com
+workers convencionais, imagens, schemas de saída, grupos e subdelegação ainda
+são recusados antes de iniciar os filhos. O teto USD continua indisponível nesse
+executor; configurá-lo recusa a execução. O limite de iterações é o menor entre
+global, rota, perfil do especialista e oito.
+
+O cliente de inferência e o supervisor executam em processos no host. Somente
+os comandos da ferramenta executam dentro do Docker sem rede nem montagem do
+host. O contexto explícito pode incluir instruções do especialista; isso não
+autoriza herdar automaticamente a conversa ou a memória inteira do pai.
+Detalhes do contrato genérico: [rotas scoped](SCOPED_DELEGATION_ROUTES.md).

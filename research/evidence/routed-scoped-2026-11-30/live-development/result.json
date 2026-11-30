@@ -1,0 +1,175 @@
+{
+  "development_only": true,
+  "learning_gain_measured": false,
+  "skill_promoted": false,
+  "attempts": 1,
+  "expected_answer": "51",
+  "first": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "3bd39095c06294705ab457434c32f881",
+        "route": {
+          "backend": "nara-measured",
+          "label": "legiao:analista_dados sha256=7de3964c32f8edb646c229204fbb340310182dad073a60f8afc71799026511c3"
+        },
+        "model": "qwen3.5:4b",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "metrics-2c1b7ec7a33a4b7f93c963d1056e9371": "d2c7864f6076b87563ec7355f5e9b41b1c89ebd08b4240b8bee024bed9ff5d3a"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "metrics-2c1b7ec7a33a4b7f93c963d1056e9371"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-3bd39095c06294705ab457434c32f881",
+        "status": "completed",
+        "summary": "**51**",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "9839b1dbd96f8b35f552f5bab889cc96b2267bff0a4035448429ba64a92fb852",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "execution_backend": "ollama-local-terminal"
+      }
+    ]
+  },
+  "replay": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "3bd39095c06294705ab457434c32f881",
+        "route": {
+          "backend": "nara-measured",
+          "label": "legiao:analista_dados sha256=7de3964c32f8edb646c229204fbb340310182dad073a60f8afc71799026511c3"
+        },
+        "model": "qwen3.5:4b",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "metrics-2c1b7ec7a33a4b7f93c963d1056e9371": "d2c7864f6076b87563ec7355f5e9b41b1c89ebd08b4240b8bee024bed9ff5d3a"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "metrics-2c1b7ec7a33a4b7f93c963d1056e9371"
+        ],
+        "inference_status": "observed",
+        "task_id": "scoped-3bd39095c06294705ab457434c32f881",
+        "status": "completed",
+        "summary": "**51**",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "9839b1dbd96f8b35f552f5bab889cc96b2267bff0a4035448429ba64a92fb852",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "execution_backend": "ollama-local-terminal",
+        "replayed": true,
+        "new_api_calls": 0
+      }
+    ]
+  },
+  "office": {
+    "tasks": [
+      {
+        "task_id": "3bd39095c06294705ab457434c32f881",
+        "status": "done"
+      }
+    ],
+    "workers": [
+      {
+        "lease_id": "delegate:3bd39095c06294705ab457434c32f881",
+        "worker_id": "3bd39095c06294705ab457434c32f881",
+        "task_id": "3bd39095c06294705ab457434c32f881",
+        "status": "released",
+        "presence": "released",
+        "claimed_at": "2026-11-30T15:51:40.312359+00:00",
+        "model": "qwen3.5:4b",
+        "provider": "ollama-local-terminal"
+      }
+    ],
+    "status": "running",
+    "verification_counts": {}
+  },
+  "leader_completed": true,
+  "leader_chat_requests": 2,
+  "new_inference_on_replay": 0,
+  "child_inference_requests": 2,
+  "local_metadata_verified": true,
+  "prompt_scope_ok": true,
+  "terminal_only": true,
+  "tool_results": [
+    {
+      "role": "tool",
+      "content": "{\"output\": \"51\", \"exit_code\": 0, \"error\": null}",
+      "tool_call_id": "call_2s7qcqu0"
+    }
+  ],
+  "tool_calls": [
+    {
+      "id": "call_2s7qcqu0",
+      "type": "function",
+      "function": {
+        "name": "terminal",
+        "arguments": "{\"command\":\"cat /opt/nara-worker/context.json | python3 -c \\\"import json,sys; data=json.load(sys.stdin); r=data['records'][0]; c=json.loads(r['content']); print(sum(v for v in c['values'] if isinstance(v,int)))\\\"\"}"
+      }
+    }
+  ],
+  "request_timings": [
+    {
+      "path": "/api/show",
+      "seconds": 0.02056600002106279,
+      "status": 200
+    },
+    {
+      "path": "/api/v1/models",
+      "seconds": 0.00043241691309958696,
+      "status": 404
+    },
+    {
+      "path": "/api/tags",
+      "seconds": 0.028889084002003074,
+      "status": 200
+    },
+    {
+      "path": "/api/show",
+      "seconds": 0.010449292021803558,
+      "status": 200
+    },
+    {
+      "path": "/v1/models",
+      "seconds": 0.009444833965972066,
+      "status": 200
+    },
+    {
+      "path": "/api/show",
+      "seconds": 0.007098250091075897,
+      "status": 200
+    },
+    {
+      "path": "/v1/chat/completions",
+      "seconds": 18.674545834073797,
+      "status": 200
+    },
+    {
+      "path": "/v1/chat/completions",
+      "seconds": 0.7373924580169842,
+      "status": 200
+    }
+  ],
+  "remaining_containers": 0,
+  "answer_verified": false,
+  "office_verified": true,
+  "fixture_passed": false
+}

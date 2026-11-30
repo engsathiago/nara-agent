@@ -1,7 +1,7 @@
 # Scoped terminal execution through delegation routes
 
 A delegation provider can opt a task into the existing isolated terminal executor
-without constructing a child agent or writing an exact-goal worker configuration.
+without constructing a conventional in-process child or writing an exact-goal worker configuration.
 The provider returns ordinary model route fields plus this trusted output:
 
 ```json
@@ -47,6 +47,8 @@ and do not import the parent's conversation, SOUL, skills or prefill. Each task
 selects 1–32 distinct memory IDs. Only the MemoryBroker creates the worker ID and
 the transient grant; records are revalidated on reading and summary redelivery.
 The terminal worker still has no host bind mount or network access.
+The isolated terminal commands run inside Docker. The supervisor and fresh-profile
+AIAgent inference client run in host processes; this is not whole-agent virtualization.
 
 The model, endpoint port, instructions, goals, memory IDs, terminal settings and
 effective limits are frozen into the existing envelope journal before admission.

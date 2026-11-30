@@ -599,6 +599,30 @@ retorna como texto. Contrato, configuração e evidências:
 `docs/NARA_SCOPED_TERMINAL_WORKERS.md` e
 `research/NARA_SCOPED_TERMINAL_WORKER_GATE_2026-11-30.md`.
 
+A rota `nara-measured` também prepara esse executor dinamicamente: a líder
+escolhe IDs de memória por tarefa, e o hook congela especialista, instruções,
+modelo local selecionado, endpoint e limites no binding existente. Imagem,
+socket e modelos são configurados uma vez, sem cadastrar cada objetivo ou
+sessão. Um lote scoped pode executar modelos distintos em paralelo; contexto
+explícito e snapshots concedidos substituem a herança do contexto do pai.
+A prova com líder e modelos HTTP controlados atravessou `run_conversation`,
+hooks reais, terminais Docker e Office: dois especialistas receberam registros
+distintos, o replay após recriar a líder não inferiu, e a revogação bloqueou
+a reentrega do resumo. A prova encontrou e corrigiu perda de `tool_call_id`
+no executor sequencial; o journal agora recebe o envelope também nesse caminho.
+O modo exige entrega joined/inline, aceita apenas modelos Ollama locais e
+terminal, e ainda recusa lotes mistos, imagens, schemas, subdelegação e teto USD.
+Não promove o executor padrão, não prova ganho de equipe nem alimenta reputação
+de qualidade a partir do simples término do filho. Configuração e limites:
+`docs/NARA_SCOPED_TERMINAL_WORKERS.md`; evidências:
+`research/NARA_ROUTED_SCOPED_WORKERS_2026-11-30.md`.
+
+Uma tentativa de desenvolvimento com filho Qwen local percorreu essa cadeia,
+leu a memória e calculou `51` no terminal, mas respondeu `**51**` em vez do
+inteiro exigido. O oracle permaneceu reprovado; replay sem nova inferência,
+estado do Office e limpeza passaram. Não houve promoção nem ganho de aprendizado
+declarado. A líder desse ensaio foi controlada, não planejamento autônomo.
+
 Na auditoria de custo por worker, o total estimado conserva o estado `unknown`
 quando uma chamada ou child não tem preço/uso verificável, inclusive se chamadas
 posteriores forem precificadas. O campo numérico soma apenas parcelas conhecidas;
