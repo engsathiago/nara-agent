@@ -8,6 +8,56 @@ import pytest
 from plugins.mission_control.cli import register_cli, mission_command
 
 
+def test_cloud_oracle_export_has_env_only_credential_and_fails_closed_without_it(tmp_path, monkeypatch):
+    from plugins.mission_control.study_oracles import prepare
+    from plugins.mission_control import study_oracle_zip
+
+    monkeypatch.setenv('OLLAMA_API_KEY', 'synthetic-secret-must-stay-in-memory')
+    destination = tmp_path / 'cloud-oracle'
+    prepared = prepare(destination, 'glm-5.3', 'https://ollama.com/v1', provider='ollama-cloud')
+    system = json.loads((destination / 'system.json').read_text())
+    assert system['provider'] == 'ollama-cloud'
+    for name in ('validator.py', 'transfer.py', 'canary.py'):
+        exported = (destination / name).read_text()
+        assert "'provider': 'ollama-cloud'" in exported
+        assert "'base_url': 'https://ollama.com/v1'" in exported
+        assert 'synthetic-secret-must-stay-in-memory' not in exported
+    assert prepared['model_executed'] is False
+    monkeypatch.delenv('OLLAMA_API_KEY', raising=False)
+    monkeypatch.setenv('NARA_HOME', str(tmp_path / 'isolated-home'))
+    with pytest.raises(ValueError, match='credential unavailable'):
+        study_oracle_zip._run_agent({'provider': 'ollama-cloud', 'model': 'glm-5.3',
+                                     'base_url': 'https://ollama.com/v1'}, 'synthetic', None)
+    assert not (tmp_path / 'isolated-home' / 'config.yaml').exists()
+    with pytest.raises(ValueError, match='endpoint'):
+        prepare(tmp_path / 'bad-endpoint', 'glm-5.3', 'http://127.0.0.1:11434/v1', provider='ollama-cloud')
+
+
+def test_evaluator_forwards_cloud_credential_only_to_pinned_oracle_hash(tmp_path, monkeypatch):
+    from plugins.mission_control.learning_runner import ProcessEvaluator
+
+    script = tmp_path / 'oracle.py'
+    script.write_text('import json, os\nfrom pathlib import Path\n'
+                      'Path("seen.txt").write_text("present" if os.getenv("OLLAMA_API_KEY") else "absent")\n'
+                      'print(json.dumps({"score": 1, "artifact_paths": ["seen.txt"]}))\n')
+    evaluator = ProcessEvaluator(script, tmp_path / 'evidence')
+    monkeypatch.setenv('OLLAMA_API_KEY', 'synthetic-secret-must-stay-in-memory')
+    case = {'case_id': 'synthetic'}
+    def observed():
+        result = evaluator(None, case)
+        return Path(result['evidence'][0]['path']).read_text()
+
+    monkeypatch.delenv('NARA_EVAL_CLOUD_ORACLE_SHA256', raising=False)
+    assert observed() == 'absent'
+    monkeypatch.setenv('NARA_EVAL_CLOUD_ORACLE_SHA256', '0' * 64)
+    assert observed() == 'absent'
+    monkeypatch.setenv('NARA_EVAL_CLOUD_ORACLE_SHA256', evaluator.sha256)
+    assert observed() == 'present'
+    monkeypatch.delenv('OLLAMA_API_KEY')
+    with pytest.raises(ValueError, match='credential unavailable'):
+        evaluator(None, case)
+
+
 def invoke(capsys, *argv):
     import argparse
 

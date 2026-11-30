@@ -22,6 +22,7 @@ def register_oracle_cli(actions):
     command.add_argument("output", type=Path)
     command.add_argument("--model", required=True, help="Installed local model to exercise through Nara")
     command.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
+    command.add_argument("--provider", choices=("custom", "ollama-cloud"), default="custom")
 
 
 def _runtime(root):
@@ -53,10 +54,13 @@ def _brief():
                            "from actual ZipInfo records; do not generate an answer key."}
 
 
-def prepare(output, model, base_url):
+def prepare(output, model, base_url, provider="custom"):
     parsed = urlsplit(base_url)
-    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed.username or parsed.password:
-        raise ValueError("this oracle uses an explicit local HTTP model endpoint without credentials")
+    local = parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    cloud = parsed.scheme == "https" and parsed.netloc == "ollama.com" and parsed.path == "/v1"
+    if parsed.username or parsed.password or parsed.query or parsed.fragment or not (
+            (provider == "custom" and local) or (provider == "ollama-cloud" and cloud)):
+        raise ValueError("oracle endpoint does not match its declared provider")
     if not isinstance(model, str) or not model.strip() or len(model) > 200:
         raise ValueError("oracle model must contain 1-200 characters")
     calibration = study_oracle_zip.calibrate()
@@ -71,7 +75,7 @@ def prepare(output, model, base_url):
     output.mkdir(parents=True)
     hashes = {}
     for mode in ("validator", "transfer", "canary"):
-        config = {"mode": mode, "model": model, "base_url": base_url,
+        config = {"mode": mode, "model": model, "base_url": base_url, "provider": provider,
                   "runtime_root": str(runtime_root), "runtime_identity": identity}
         body = source + "\nif __name__ == '__main__':\n    print(json.dumps(main(" + repr(config) + ")))\n"
         path = output / (mode + ".py")
@@ -79,7 +83,7 @@ def prepare(output, model, base_url):
         hashes[mode] = hashlib.sha256(path.read_bytes()).hexdigest()
     brief = _brief()
     (output / "brief.json").write_text(json.dumps(brief, indent=2), encoding="utf-8")
-    system = {"family": FAMILY, "model": model, "provider": "local-openai-compatible",
+    system = {"family": FAMILY, "model": model, "provider": provider,
               "runtime": identity, "oracle_sources": hashes}
     (output / "system.json").write_text(json.dumps(system, indent=2), encoding="utf-8")
     (output / "calibration.json").write_text(json.dumps({**calibration, "system": system}, indent=2), encoding="utf-8")
@@ -105,4 +109,4 @@ def oracle_command(args):
     if args.mission_action == "study-oracles":
         return [{"family": FAMILY, "execution": "Nara terminal over an actual temporary ZIP",
                  "model_backend": "local HTTP", "calibration": study_oracle_zip.calibrate()}]
-    return prepare(args.output, args.model, args.base_url)
+    return prepare(args.output, args.model, args.base_url, args.provider)
