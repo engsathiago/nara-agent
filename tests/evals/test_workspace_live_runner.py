@@ -59,7 +59,9 @@ def complete_report(declared):
 def test_quality_failure_is_complete_observation_but_transport_failure_is_inconclusive():
     declared = declaration()
     report = complete_report(declared)
+    report['http'].append({'path': '/api/v1/models', 'status': 404, 'request': ''})
     classified = results.classify(report, declared)
+    assert classified['metadata_statuses'][0]['status'] == 404
     assert classified['status'] == 'completed_observation'
     assert classified['scores'] == [1, 0, 0] and not classified['quality_all_passed']
     broken = copy.deepcopy(report)
@@ -70,3 +72,14 @@ def test_quality_failure_is_complete_observation_but_transport_failure_is_inconc
     leaked = copy.deepcopy(report)
     leaked['http'][0]['request'] += plan.PRIVATE_MARKER
     assert not results.classify(leaked, declared)['checks']['private_context_not_forwarded']
+
+
+def test_supervisor_refuses_unpassed_constructor_without_consuming_attempt(tmp_path, monkeypatch):
+    from evals.workspace_handoff_live import run
+    declared = declaration()
+    (tmp_path / 'plan.json').write_text(json.dumps(declared))
+    (tmp_path / 'preflight.json').write_text(json.dumps({'source': declared['source'], 'passed': False}))
+    monkeypatch.setattr(run, 'source_identity', lambda: declared['source'])
+    with pytest.raises(ValueError, match='preflight must pass'):
+        run.supervise(tmp_path)
+    assert not (tmp_path / 'started.json').exists()

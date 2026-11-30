@@ -32,7 +32,7 @@ def classify(report, plan):
         'three_tool_profiles': {frozenset(FILE_TOOLS), frozenset({'terminal'}), frozenset(FILE_TOOLS | {'terminal'})} <= profiles,
         'private_context_not_forwarded': not private_leaked,
         'complete_capture': bool(chats) and all(not row.get('request_truncated') and not row.get('response_truncated') for row in rows),
-        'transport_complete': bool(chats) and all(not row.get('transport_error') and row.get('status') == 200 for row in rows),
+        'transport_complete': bool(chats) and all(not row.get('transport_error') and row.get('status') == 200 for row in chats),
         'three_completed_deliveries': len(deliveries) == 3 and all(row.get('status') == 'completed' for row in deliveries),
         'three_independent_grades': len(proofs) == 3,
         'owned_containers_absent': report.get('remaining_containers') == 0,
@@ -41,6 +41,8 @@ def classify(report, plan):
     complete = all(checks.values()) and not report.get('error')
     return {'status': 'completed_observation' if complete else 'inconclusive', 'checks': checks,
         'chat_requests': len(chats), 'observed_models': sorted(str(model) for model in observed),
+        'metadata_statuses': [{'path': row['path'], 'status': row.get('status'), 'transport_error': row.get('transport_error')}
+                              for row in rows if row not in chats],
         'native_attempts': attempts, 'response_models': sorted(str(model) for model in response_models),
         'served_identity_scope': 'server-reported model IDs plus local manifest weights; not independent hardware attestation',
         'graded_count': len(scores), 'scores': scores, 'quality_all_passed': complete and all(score == 1 for score in scores),

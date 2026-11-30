@@ -43,7 +43,7 @@ def test_metadata_requires_three_local_distinct_weight_sets(monkeypatch, remote)
 def test_read_only_prepare_declares_private_cases_and_no_inference(tmp_path, monkeypatch):
     monkeypatch.setattr(plan, 'source_identity', lambda: {'commit': 'frozen'})
     monkeypatch.setattr(plan, 'local_daemon', lambda: {'upstream': plan.UPSTREAM})
-    monkeypatch.setattr(plan, 'model_metadata', lambda: [{'model': model} for model in plan.MODELS])
+    monkeypatch.setattr(plan, 'model_metadata', lambda: [{'model': model, 'capabilities': {'context_window': 65536}} for model in plan.MODELS])
     output = tmp_path / 'declared'
     declared = plan.prepare(output, 'python@sha256:' + 'a' * 64, 'unix:///tmp/docker.sock')
     assert declared['status'] == 'declared_not_started'
@@ -52,3 +52,12 @@ def test_read_only_prepare_declares_private_cases_and_no_inference(tmp_path, mon
     assert list(output.iterdir()) == [output / 'plan.json']
     with pytest.raises(FileExistsError):
         plan.prepare(output, 'python@sha256:' + 'a' * 64, 'unix:///tmp/docker.sock')
+
+
+def test_prepare_rejects_below_native_context_floor_before_creating_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(plan, 'source_identity', lambda: {'commit': 'frozen'})
+    monkeypatch.setattr(plan, 'local_daemon', lambda: {'upstream': plan.UPSTREAM})
+    monkeypatch.setattr(plan, 'model_metadata', lambda: [{'capabilities': {'context_window': 16384}}])
+    with pytest.raises(ValueError, match='minimum context'):
+        plan.prepare(tmp_path / 'rejected', 'python@sha256:' + 'a' * 64, 'unix:///tmp/docker.sock')
+    assert not (tmp_path / 'rejected').exists()

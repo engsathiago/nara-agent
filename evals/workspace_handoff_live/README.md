@@ -7,20 +7,21 @@ comes from the actual loopback Ollama daemon. No reference converter is supplied
 Commit the checkout, then declare with `python -m evals.workspace_handoff_live.plan
 --output <fresh-directory> --image <digest-pinned-image> --docker-host <explicit-socket>`.
 The declaration checks installed manifests, distinct weight layer identities, native
-metadata and listener ownership without generating tokens. Review `plan.json` before
+metadata and listener ownership without generating tokens. Run `python -m evals.workspace_handoff_live.preflight --output <same-directory>`
+to verify native construction without inference. Review `plan.json` and `preflight.json` before
 executing `python -m evals.workspace_handoff_live.run --output <same-directory>`.
 Never reuse an attempted directory. A source change requires a fresh declaration.
 
 The operator configures file / terminal / file+terminal permissions to cover three
 stages. Native routing still selects the model using its observed capabilities; no
 capability is fabricated and no child model is substituted if unavailable. The three
-models are qwen3.5:4b, qwen38-unc-16k:latest (27B), and llama3.2:3b. The 27B model may
+models are qwen3.5:4b, qwen38-unc-64k:latest (27B), and llama3.2:3b. The 27B model may
 not fit this host's available memory. Such a result stays inconclusive.
 
 Each worker receives 4096 output tokens and 100 seconds, with native iteration limits
 6 / 8 / 8. Iterations are not a strict HTTP request quota: normal finalization may
 require another request. The transparent existing recorder has no experimental
-request-count quota and captures at most 256 KiB per body. Truncation and transport
+request-count quota and captures at most 256 KiB per body. Truncation and chat transport
 errors prevent a complete observation; raw records remain available.
 
 Public specification → real spec.json → real converter.py → reviewed converter.py
@@ -44,3 +45,8 @@ The fixture never removes other processes' containers.
 A complete observation can have zero quality scores. A timeout/incomplete delivery
 is not assigned an invented zero score. This pilot does not measure learned allocation,
 claim general model competence, or close the full three-specialist learning gate.
+
+Revision 3 explicitly replaces the incompatible 16K alias after the archived revision-2
+admission failure. It keeps the same weights, cases and budgets, with a declared 64K
+context and native constructor preflight. Optional metadata HTTP failures are retained
+separately from chat transport status; no original result is rewritten.

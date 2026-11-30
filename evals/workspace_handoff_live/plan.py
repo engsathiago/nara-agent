@@ -11,7 +11,7 @@ import urllib.request
 from evals.workspace_handoff.fixtures import SPEC, write
 
 
-MODELS = ['qwen3.5:4b', 'qwen38-unc-16k:latest', 'llama3.2:3b']
+MODELS = ['qwen3.5:4b', 'qwen38-unc-64k:latest', 'llama3.2:3b']
 ITERATIONS = [6, 8, 8]
 UPSTREAM = 'http://127.0.0.1:11434'
 PRIVATE_MARKER = 'SYNTHETIC-CSV-LIVE-ORACLE-20261130-837'
@@ -115,8 +115,11 @@ def prepare(output, image, docker_host):
     validate_terminal({'image': image, 'docker_host': docker_host})
     source = source_identity()
     daemon, metadata = local_daemon(), model_metadata()
+    from agent.agent_init import MINIMUM_CONTEXT_LENGTH
+    if any(row['capabilities']['context_window'] < MINIMUM_CONTEXT_LENGTH for row in metadata):
+        raise ValueError('A declared local model fails the native minimum context admission requirement')
     output.mkdir(parents=True, exist_ok=False)
-    declaration = {'version': 1, 'status': 'declared_not_started', 'attempt_limit': 1, 'source': source,
+    declaration = {'version': 1, 'plan_revision': 3, 'prior_incomplete_revision': 2, 'status': 'declared_not_started', 'attempt_limit': 1, 'source': source,
         'local_daemon': daemon, 'models': metadata, 'public_spec': SPEC, 'private_cases': CASES,
         'private_cases_sha256': sha(CASES), 'private_marker': PRIVATE_MARKER,
         'image': image, 'docker_host': docker_host, 'iterations': ITERATIONS,

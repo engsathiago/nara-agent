@@ -115,6 +115,9 @@ def supervise(output):
     plan = json.loads((output / 'plan.json').read_text())
     if source_identity() != plan['source']:
         raise ValueError('Plan source does not match the committed runner')
+    admission = json.loads((output / 'preflight.json').read_text())
+    if not admission.get('passed') or admission.get('source') != plan['source']:
+        raise ValueError('Native constructor preflight must pass on the declared source')
     with (output / 'started.json').open('x') as stream:
         json.dump({'started_utc': datetime.now(UTC).isoformat(), 'attempt': 1}, stream)
     environment = {key: os.environ[key] for key in ('PATH', 'LANG', 'TZ', 'TMPDIR') if key in os.environ}
