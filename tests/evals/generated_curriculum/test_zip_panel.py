@@ -1,14 +1,26 @@
 import hashlib
+from contextlib import redirect_stdout
+import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from evals.generated_curriculum.run_zip_study import prepare_fixed_panel
+from evals.generated_curriculum.run_zip_study import finish_run, prepare_fixed_panel
 from plugins.mission_control.study_oracle_zip import build_archive, grade_manifest, members, reference_manifest
 
 
 class FixedPanelTests(unittest.TestCase):
+    def test_failed_job_sets_nonzero_runner_exit_after_writing_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for status, worker_exit, expected in (("completed", 0, 0), ("failed", 0, 1),
+                                                  ("completed", 1, 1)):
+                summary = {"status": status, "worker_exit": worker_exit}
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(finish_run(folder, summary), expected)
+                self.assertEqual(json.loads((folder / "summary.json").read_text()), summary)
+
     def test_v4_panel_is_frozen_independent_and_evaluation_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

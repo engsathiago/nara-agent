@@ -93,6 +93,25 @@ def _missing_required(source):
     return source.get('source_context', {}).get('missing_required_terms', [])
 
 
+def _generation_failure_code(exc):
+    """Classify a model/adapter failure without persisting raw error text."""
+    if isinstance(exc, ValueError):
+        message = str(exc)
+        if message.startswith("Plugin LLM structured output did not match schema:"):
+            return "structured_schema_mismatch"
+        if message.startswith("Actual requests require Chat Completions;"):
+            return "unsupported_transport_route"
+        return "value_error_unclassified"
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    status = getattr(exc, "status_code", None)
+    if isinstance(status, int) and 400 <= status < 500:
+        return "provider_http_4xx"
+    if isinstance(status, int) and 500 <= status < 600:
+        return "provider_http_5xx"
+    return "other_generation_error"
+
+
 def resolve_comparison(parsed, inputs):
     if not isinstance(parsed, dict) or set(parsed) != {"selected_source_id", "decline_reason", "assessments"}:
         raise ValueError("source comparison requires choice, decline reason and assessments")
@@ -164,6 +183,8 @@ class SourceSelection:
         except Exception as exc:
             reason = str(exc) if stage == "validation" and isinstance(exc, ValueError) else type(exc).__name__
             receipt.update(status="failed", failure_stage=stage, reason=reason)
+            if stage == "generation":
+                receipt["failure_code"] = _generation_failure_code(exc)
             artifact_id = self._archive(receipt)
             raise ValueError(f"source comparison failed during {stage}: {reason}; evidence {artifact_id}") from exc
         return self._archive(receipt)
