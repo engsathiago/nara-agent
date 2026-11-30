@@ -9,6 +9,7 @@ import json
 import logging
 import sys
 from typing import Any, List, Optional
+from tools.terminal_tool_result_hints import ci_poller_guidance, process_guidance
 
 logger = logging.getLogger("tools.terminal_tool")
 
@@ -19,8 +20,7 @@ _SILENT_BACKGROUND_HINT = (
     'background=true without notify_on_complete=true means this process runs SILENTLY — you '
     'will not be told when it exits. If this is a bounded task (test suite, build, CI poller, '
     'deploy, anything with a defined end), you almost certainly wanted notify_on_complete=true '
-    'so the system pings you on exit. Re-launch with notify_on_complete=true, or call '
-    "process(action='poll') / process(action='wait') yourself to learn the outcome. Only "
+    'so the system pings you on exit. Use notify_on_complete=true for future bounded tasks. Only '
     'ignore this hint for genuine long-lived processes that never exit (servers, watchers, '
     'daemons).'
 )
@@ -39,25 +39,22 @@ _HOMEBREW_CI_POLLER_HINT = (
     'appear when piped. Use the canonical snippets in the green-ci-policy skill instead: the '
     'exit-code-driven `gh pr checks $PR >/dev/null` (rc 0 = green, 8 = pending, else fail) for '
     'exit-on-first-fail behavior, or the column-2 awk-on-tabs poller (`awk -F"\\t" '
-    '"$2==\\"pending\\""`) for sharded matrices. Load '
-    "skill_view(name='github/nara-agent-dev', file_path='references/green-ci-policy.md') for "
-    'the verbatim snippets. If you must roll a custom loop with rich structured output, write '
-    "each tick to a known file (`tee -a $TMPDIR/ci.log`) and rely on `process(action='log')` to "
-    'read THAT file — do not rely on background-process stdout capture for line-buffered shell '
+    '"$2==\\"pending\\""`) for sharded matrices. If you must roll a custom loop with rich structured output, write '
+    'each tick to a known file (`tee -a $TMPDIR/ci.log`); do not rely on background-process stdout capture for line-buffered shell '
     'loops.'
 )
 
 # A foreground call whose only backgrounding was a trailing `&` is spawned as background=true.
 _AUTO_BACKGROUND_NOTE = (
     "Ran in the background (the trailing & was converted to background=true; Nara tracks the "
-    "process). Do NOT re-run it. Use process_manage (poll/log/wait/kill, session_id above) to check it."
+    "process). Do NOT re-run it."
 )
 
 _ASYNC_UNSUPPORTED_NOTE = (
     'notify_on_complete / watch_patterns are not available in this session — it cannot receive '
     'an async completion after the turn ends (a one-shot runner such as `nara -z`, a /bg '
     'background task, a cron job, a Kanban worker, or a stateless HTTP endpoint). The process is running in the '
-    "background; retrieve its result with process(action='poll') or process(action='wait')."
+    'background.'
 )
 
 # proc_session attribute -> NARA_SESSION_* env var carrying it.
@@ -104,7 +101,7 @@ def _spawn(process_registry, *, env, env_type, command, cwd, effective_task_id, 
     return process_registry.spawn_via_env(env=env, **common)
 
 
-def _apply_async_support(proc_session, result_data, notify_on_complete, watch_patterns):
+def _apply_async_support(proc_session, result_data, notify_on_complete, watch_patterns, enabled_tools=None):
     """Finite sessions (stateless HTTP, one-shot Kanban workers) can't route a
     completion back after the turn ends: drop the flags and tell the agent to
     poll. Otherwise stamp gateway routing. Returns (notify, watch_patterns)."""
@@ -116,7 +113,7 @@ def _apply_async_support(proc_session, result_data, notify_on_complete, watch_pa
         _stamp_gateway_routing(proc_session, get_session_env)
         return notify_on_complete, watch_patterns
     result_data["notify_on_complete"] = False
-    result_data["notify_unsupported"] = _ASYNC_UNSUPPORTED_NOTE
+    result_data["notify_unsupported"] = _ASYNC_UNSUPPORTED_NOTE + ' ' + process_guidance(enabled_tools)
     logger.info("background proc %s: async delivery unsupported on this "
                 "session; notify_on_complete/watch_patterns disabled", proc_session.id)
     return False, None
@@ -156,6 +153,7 @@ def spawn_background_process(
     persist_on_release: bool = False,
     mounted_host: Optional[str] = None,
     auto_backgrounded: bool = False,
+    enabled_tools: Optional[list[str]] = None,
 ) -> str:
     """Spawn *command* as a tracked background process and return the JSON result.
 
@@ -190,16 +188,16 @@ def spawn_background_process(
         if pty_disabled_reason:
             result_data["pty_note"] = pty_disabled_reason
         if auto_backgrounded:
-            result_data["auto_backgrounded"] = _AUTO_BACKGROUND_NOTE
+            result_data["auto_backgrounded"] = _AUTO_BACKGROUND_NOTE + ' ' + process_guidance(enabled_tools, actions='poll/log/wait/kill')
         elif not notify_on_complete and not watch_patterns:
-            result_data["hint"] = _SILENT_BACKGROUND_HINT
+            result_data["hint"] = _SILENT_BACKGROUND_HINT + ' ' + process_guidance(enabled_tools)
         if command and _looks_like_homebrew_ci_poller(command):
             existing = result_data.get("hint", "")
-            result_data["hint"] = (existing + "\n\n" + _HOMEBREW_CI_POLLER_HINT if existing
-                                   else _HOMEBREW_CI_POLLER_HINT)
+            result_data["hint"] = ((existing + "\n\n" if existing else '')
+                                   + _HOMEBREW_CI_POLLER_HINT + ci_poller_guidance(enabled_tools))
 
         notify_on_complete, watch_patterns = _apply_async_support(
-            proc_session, result_data, notify_on_complete, watch_patterns)
+            proc_session, result_data, notify_on_complete, watch_patterns, enabled_tools)
         watch_patterns, conflict_note = _resolve_notification_flag_conflict(
             notify_on_complete=bool(notify_on_complete), watch_patterns=watch_patterns, background=True,
         )
@@ -216,7 +214,7 @@ def spawn_background_process(
             from agent.delegation_context import is_delegated_child_context
             if is_delegated_child_context():
                 result_data["notify_on_complete"] = False
-                result_data["subagent_note"] = _SUBAGENT_NOTIFY_NOTE
+                result_data["subagent_note"] = _SUBAGENT_NOTIFY_NOTE + ' ' + process_guidance(enabled_tools, handoff=True)
             elif heartbeat_seconds:
                 # Heartbeats ride the same delivery path as the completion notice, so they are
                 # only armed where that notice can actually reach the agent.
@@ -236,16 +234,14 @@ def spawn_background_process(
 
 _SUBAGENT_NOTIFY_NOTE = (
     "You are a subagent: this process's completion notice will NOT reach your parent, and the process is killed when "
-    "you finish. Before you finish, either wait for it (process_manage wait), kill it, or hand it to your parent with "
-    "process_manage(action='handoff', session_id=..., data='<purpose>') so the parent receives its completion. For CI "
+    "you finish unless ownership is transferred. For CI "
     "watchers prefer returning the fact (PR number, SHA) and letting the parent watch."
 )
 
 _YIELDED_NOTE = (
     "The user sent a message while this command was running, so it was moved to the "
     "background WITHOUT being killed and is still running. You will be notified when it "
-    "exits (notify_on_complete). Read the user's message and respond to it now; use "
-    "process(action='poll'|'wait'|'log', session_id=...) to check on this command."
+    "exits (notify_on_complete). Read the user's message and respond to it now."
 )
 
 

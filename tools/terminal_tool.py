@@ -40,6 +40,9 @@ def _redact_terminal_error_text(value: Any) -> str:
 
 
 from tools.registry import tool_error
+from tools.terminal_tool_result_hints import (
+    code_argument_note, foreground_pty_note, process_guidance, promoted_note, pty_disabled_note,
+)
 from tools.terminal_tool_lifecycle import (
     _call_in_flight, _cleanup_inactive_envs, _create_configured_env,
     _evict_environment_for_task, cleanup_all_environments, ensure_task_env,
@@ -1166,14 +1169,6 @@ class _ExecPlan:
     auto_background_command: Optional[str] = None
 
 
-_PROMOTED_NOTE = (
-    "Requested foreground timeout {requested}s exceeds the {cap}s cap, so this command was started as a "
-    "tracked background process with notify_on_complete=true instead of being refused. Do NOT re-run it. "
-    "Its completion (exit code + output tail) arrives as a notification; poll with "
-    "process(action=\"poll\", session_id=...) if you need it sooner."
-)
-
-
 def _plan_execution(
     command: Any, *, task_id: Optional[str], timeout: Optional[int],
     background: bool, _host_local: bool,
@@ -1265,28 +1260,6 @@ def _plan_execution(
     )
 
 
-_PROMOTED_NOTE_POLL_ONLY = (
-    "Requested foreground timeout {requested}s exceeds the {cap}s cap, so this command was started as a "
-    "tracked background process instead of being refused. Do NOT re-run it. This session cannot receive "
-    "completion notifications, so poll it with process(action=\"poll\", session_id=...) until it exits."
-)
-
-
-def _with_promoted_note(result_json: str, requested_timeout: int) -> str:
-    """Attach the foreground->background promotion note to a spawn result (unchanged on error). The
-    note only promises a notification when the spawn actually kept notify_on_complete (finite sessions
-    such as one-shot runners cannot route one back; the spawn already said so and cleared the flag)."""
-    try:
-        data = json.loads(result_json)
-    except (TypeError, ValueError):
-        return result_json
-    if not isinstance(data, dict) or data.get("error"):
-        return result_json
-    template = _PROMOTED_NOTE if data.get("notify_on_complete") else _PROMOTED_NOTE_POLL_ONLY
-    data["promoted_from_foreground"] = template.format(requested=requested_timeout, cap=FOREGROUND_MAX_TIMEOUT)
-    return json.dumps(data, ensure_ascii=False)
-
-
 def _acquire_env(plan: _ExecPlan, task_id: Optional[str]) -> Any:
     """Cached env for the task, else create it under the per-task creation lock.
 
@@ -1341,10 +1314,10 @@ def _run_foreground(
     command: str, env: Any, plan: _ExecPlan, *,
     task_id: Optional[str], session_id: Optional[str], session_key: str,
     workdir: Optional[str], approval_note: Optional[str], clear_interrupt: bool,
-    metered: bool = True,
+    host_local: bool = False, enabled_tools: Optional[list[str]] = None,
 ) -> str:
-    """Execute in the foreground with retry on transient errors, then finalize. ``metered``
-    is False for Nara' own control-plane commands (``_host_local``)."""
+    """Execute in the foreground with retry on transient errors, then finalize. Host-local
+    control-plane commands are not metered or evidence of the configured tools' filesystem."""
     from nara_cli.observability.shared_metrics_harness import record_terminal_outcome
     max_retries = 3
     env_type, eff, effective_timeout = plan.env_type, plan.effective_task_id, plan.effective_timeout
@@ -1394,14 +1367,14 @@ def _run_foreground(
         return json.dumps({
             "output": result.get("output", ""), "exit_code": None, "error": None,
             "status": "yielded_to_background", "session_id": result["yielded_session_id"],
-            "pid": result.get("pid"), "notify_on_complete": True, "note": _YIELDED_NOTE,
+            "pid": result.get("pid"), "notify_on_complete": True, "note": _YIELDED_NOTE + " " + process_guidance(enabled_tools),
         }, ensure_ascii=False)
-    if metered:
+    if not host_local:
         record_terminal_outcome(command, env_type, result)
     return finalize_foreground_result(
         command=command, result=result, env=env, env_type=env_type, effective_task_id=eff,
         task_id=task_id, session_id=session_id, session_key=session_key, workdir=workdir,
-        command_cwd=command_cwd, approval_note=approval_note,
+        command_cwd=command_cwd, approval_note=approval_note, enabled_tools=enabled_tools, host_local=host_local,
     )
 
 
@@ -1436,14 +1409,6 @@ def _pre_exec_block(
                    or locked_skill_block(command=command, cwd=cwd, workdir=workdir, session_key=session_key))
         if blocked:
             raise _Rejected(blocked)
-
-
-_PTY_DISABLED_REASON = (
-    "PTY disabled for this command because it expects piped stdin/EOF "
-    "(for example gh auth login --with-token). For local background "
-    "processes, call process(action='close') after writing so it receives "
-    "EOF."
-)
 
 
 def _degraded_result(e: EnvironmentConnectionError, task_id: Optional[str]) -> str:
@@ -1482,6 +1447,7 @@ def terminal_tool(
     _completion_output_chars: int = 0,
     heartbeat: int = 0,
     persist_on_release: bool = False,
+    enabled_tools: Optional[list[str]] = None,
 ) -> str:
     """Execute *command* in the configured terminal environment; returns a JSON string.
 
@@ -1574,20 +1540,20 @@ def terminal_tool(
                     mounted_host=getattr(env, "host_cwd", None) or plan.host_cwd,
                     effective_pty=pty and not pty_disabled, notify_on_complete=notify_on_complete,
                     watch_patterns=watch_patterns, approval_note=verdict.note,
-                    pty_disabled_reason=_PTY_DISABLED_REASON if pty_disabled else None,
-                    completion_output_chars=_completion_output_chars,
+                    pty_disabled_reason=pty_disabled_note(enabled_tools) if pty_disabled else None,
+                    enabled_tools=enabled_tools, completion_output_chars=_completion_output_chars,
                     heartbeat_seconds=heartbeat,
                     persist_on_release=persist_on_release,
                     auto_backgrounded=auto_bg is not None and plan.promoted_from_foreground_timeout is None,
                 )
                 if plan.promoted_from_foreground_timeout is not None:
-                    result = _with_promoted_note(result, plan.promoted_from_foreground_timeout)
+                    result = promoted_note(result, plan.promoted_from_foreground_timeout, FOREGROUND_MAX_TIMEOUT, enabled_tools)
                 return _metered(None if _host_local else plan, result)
             return _metered(None if _host_local else plan, _run_foreground(
                 command, env, plan,
                 task_id=task_id, session_id=session_id, session_key=session_key,
                 workdir=workdir, approval_note=verdict.note, clear_interrupt=verdict.approved_run,
-                metered=not _host_local,
+                host_local=_host_local, enabled_tools=enabled_tools,
             ))
     except _Rejected as r:
         return r.result_json
@@ -1674,11 +1640,7 @@ def _handle_terminal(args, **kw):
     # Models sometimes send execute_code's ``code`` here; name the stray
     # argument and the right tool instead of failing on command=None.
     if "command" not in args and "code" in args:
-        return tool_error(
-            "terminal received a 'code' parameter, but it requires a shell "
-            "command in 'command'. Use execute_code(code=...) for Python; "
-            "for shell, retry as terminal(command=...)."
-        )
+        return tool_error(code_argument_note(kw.get("enabled_tools")))
     # `notify` is the advertised interface (true → notify_on_complete,
     # [...] → watch_patterns); the legacy args stay accepted, explicit
     # `notify` wins. Notification INTENT on a foreground call is refused with
@@ -1704,12 +1666,7 @@ def _handle_terminal(args, **kw):
             )
         heartbeat = 0
         if args.get("pty", False):
-            return tool_error(
-                "pty requires background=true (a PTY session is interacted "
-                "with via process(action='write'/'submit'), which needs a "
-                "tracked background process). Retry as terminal(command=..., "
-                "background=true, pty=true)."
-            )
+            return tool_error(foreground_pty_note(kw.get("enabled_tools")))
         if persist_on_release:
             return tool_error(
                 "persist_on_release only applies to background commands (a foreground "
@@ -1741,7 +1698,7 @@ def _handle_terminal(args, **kw):
         notify_on_complete=notify_on_complete,
         watch_patterns=watch_patterns,
         heartbeat=heartbeat,
-        persist_on_release=persist_on_release,
+        persist_on_release=persist_on_release, enabled_tools=kw.get("enabled_tools"),
     )
 
 

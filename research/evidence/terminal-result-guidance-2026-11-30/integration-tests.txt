@@ -1,0 +1,39 @@
+▶ not activated — using NARA_PYTHON: /Users/fate/.nara/installs/88091424222fef67/test-environment/gen-e00e72cc4e544184804adc77a68ac8e9/venv/bin/python
+▶ running per-file parallel test suite via run_tests_parallel.py
+  (TZ=UTC LANG=C.UTF-8 PYTHONHASHSEED=0; clean env)
+▶ pre-compiling bytecode cache
+▶ launching test runner
+Discovered 11 test files (~86 tests) under ['tests/tools/test_terminal_result_surface.py', 'tests/tools/test_terminal_truncation_spill.py', 'tests/tools/test_terminal_foreground_timeout_cap.py', 'tests/tools/test_terminal_trailing_amp_auto_background.py', 'tests/tools/test_terminal_yield_to_background.py', 'tests/tools/test_notify_on_complete.py', 'tests/tools/test_subagent_process_handoff.py', 'tests/tools/test_model_tools.py', 'tests/tools/test_terminal_background_spawn_failure.py', 'tests/tools/test_terminal_environment_recreated_notice.py', 'tests/tools/test_file_tools_live.py']; running with -j 10
+[  1.2% |     1/~86 | ✓2 | ✗0] ✓ tests/tools/test_terminal_background_spawn_failure.py (2✓, 4.0s)
+[  3.5% |     3/~86 | ✓4 | ✗0] ✓ tests/tools/test_terminal_environment_recreated_notice.py (2✓, 5.1s)
+[  8.1% |     7/~86 | ✓15 | ✗ 0] ✓ tests/tools/test_terminal_trailing_amp_auto_background.py (11✓, 5.4s)
+[ 10.5% |     9/~86 | ✓15 | ✗ 0] ✓ tests/tools/test_terminal_yield_to_background.py (2s, 1.6s)
+[ 18.6% |    16/~86 | ✓22 | ✗ 0] ✓ tests/tools/test_terminal_foreground_timeout_cap.py (7✓, 5.9s)
+[ 24.4% |    21/~86 | ✓24 | ✗ 0] ✓ tests/tools/test_terminal_truncation_spill.py (2✓ 3s, 6.3s)
+[ 41.9% |    36/~86 | ✓39 | ✗ 0] ✓ tests/tools/test_notify_on_complete.py (15✓, 7.0s)
+[ 44.2% |    38/~86 | ✓41 | ✗ 0] ✓ tests/tools/test_subagent_process_handoff.py (2✓, 9.2s)
+[ 72.1% |    62/~86 | ✓66 | ✗ 0] ✓ tests/tools/test_model_tools.py (25✓, 11.0s)
+[ 75.6% |    65/~86 | ✓77 | ✗ 0] ✓ tests/tools/test_terminal_result_surface.py (11✓, 12.7s)
+[100.0% |    86/~86 | ✓99 | ✗ 0] ✓ tests/tools/test_file_tools_live.py (22✓, 12.8s)
+
+=== Summary: 11 files, 99 tests passed, 0 failed, 5 skipped (100% complete) in 12.9s (10 workers) ===
+
+  note: platforms('linux') tests (in 2 files) were SKIPPED on this host (darwin); they run on the main Linux CI lane.
+  Durations cached to test_durations.json (11 files)
+
+=== Per-file subprocess time distribution ===
+  Files:   11
+  Total subprocess CPU-wall: 81.0s  (runner wall: 12.9s, parallelism: 10x)
+  P50: 6.31s  P90: 12.67s  P95: 12.84s  P99: 12.84s  Max: 12.84s
+  <1s: 0 files (0%)  <2s: 1 files (9%)
+  Top 10 slowest:
+     12.84s  tests/tools/test_file_tools_live.py
+     12.67s  tests/tools/test_terminal_result_surface.py
+     10.97s  tests/tools/test_model_tools.py
+      9.18s  tests/tools/test_subagent_process_handoff.py
+      6.98s  tests/tools/test_notify_on_complete.py
+      6.31s  tests/tools/test_terminal_truncation_spill.py
+      5.88s  tests/tools/test_terminal_foreground_timeout_cap.py
+      5.44s  tests/tools/test_terminal_trailing_amp_auto_background.py
+      5.09s  tests/tools/test_terminal_environment_recreated_notice.py
+      4.02s  tests/tools/test_terminal_background_spawn_failure.py
