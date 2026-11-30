@@ -31,6 +31,7 @@ with a name allows that one name only.
 | `nara_cli.model_setup` | whole module | developer-guide / plugins docs |
 | `agent.image_gen_provider` | whole module | developer-guide / plugins docs |
 | `agent.memory_manager` | whole module | developer-guide / plugins docs |
+| `agent.model_inventory` | `snapshot_configured_routes` | developer-guide / plugins docs |
 | `agent.memory_provider` | whole module | developer-guide / plugins docs |
 | `agent.secret_scope` | whole module | developer-guide / plugins docs |
 | `agent.secret_sources.base` | whole module | developer-guide / plugins docs |

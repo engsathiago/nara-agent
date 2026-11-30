@@ -64,12 +64,14 @@ def _specialist(task: dict, resolver: SpecialistResolver | None, decision=None) 
             "instructions": instructions, "model_recommendation": decision["model"]}
 
 
-def _bind_task(task, resolver, profiles, config, session_id, dispatch_settings, execution_environment, execution_capabilities):
+def _bind_task(task, resolver, profiles, config, session_id, dispatch_settings, execution_environment, execution_capabilities, model_inventory=None):
     from plugins.mission_control.outcome_contracts import freeze_evaluation
     from plugins.mission_control.joint_selection import choose_joint
     scoped = task.get('execution') == 'scoped_terminal'
     base = {'execution_environment': copy.deepcopy(execution_environment),
             'dispatch_settings': {**dispatch_settings, **{key: task[key] for key in ('role', 'output_schema') if key in task}}}
+    if model_inventory is not None:
+        base['model_inventory'] = copy.deepcopy(model_inventory)
     evaluation = freeze_evaluation(task, config, session_id)
     if evaluation:
         base['evaluation'] = evaluation
@@ -81,7 +83,7 @@ def _bind_task(task, resolver, profiles, config, session_id, dispatch_settings, 
         base.update(fields, execution_capabilities=copy.deepcopy(execution_capabilities))
     bound = {**_specialist(task, resolver, decision), **base}
     selected = bound['selected']
-    if selected is None and not scoped and not evaluation and not joint:
+    if selected is None and not scoped and not evaluation and not joint and model_inventory is None:
         return None
     label = f"{selected['source']}:{selected['specialist_id']}" if selected else None
     profile = profiles.get(label) if label else None
@@ -90,7 +92,7 @@ def _bind_task(task, resolver, profiles, config, session_id, dispatch_settings, 
             raise ValueError('specialist_worker_profiles requires delegation.backend: nara-measured')
         from tools.delegate_tool_routes import _worker_profile
         bound['operator_profile'] = _worker_profile(profile)
-    if evaluation and not scoped and not joint:
+    if (evaluation or model_inventory is not None) and not scoped and not joint:
         from plugins.mission_control.worker_routing import prepare_ordinary_route
         bound.update(prepare_ordinary_route(task, config, bound))
     if scoped and not joint:
@@ -98,14 +100,14 @@ def _bind_task(task, resolver, profiles, config, session_id, dispatch_settings, 
             raise ValueError('scoped_terminal requires delegation.backend: nara-measured')
         from plugins.mission_control.specialist_scoped_routes import prepare_scoped_route
         bound.update(prepare_scoped_route(task, config, bound))
-    if profile is not None or scoped or evaluation or joint:
+    if profile is not None or scoped or evaluation or joint or model_inventory is not None:
         token = secrets.token_hex(24)
         task['delegation_binding'] = token
         bound['binding_token'] = token
     return bound
 
 
-def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = "", tool_call_id: str = "", execution_environment=None, execution_capabilities=None) -> dict:
+def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = "", tool_call_id: str = "", execution_environment=None, execution_capabilities=None, model_inventory=None) -> dict:
     prepared = copy.deepcopy(args)
     resolver = SpecialistResolver.open_default() if specialists_enabled else None
     config = load_config_readonly() or {}
@@ -113,9 +115,11 @@ def _prepare(args: dict, *, specialists_enabled: bool = True, session_id: str = 
     profiles = settings.get("specialist_worker_profiles") or {}
     if not isinstance(profiles, dict):
         raise ValueError("specialist_worker_profiles must be a mapping")
+    from plugins.mission_control.model_inventory import validate_inventory_config
+    validate_inventory_config(model_inventory, config.get('delegation') or {})
     original_tasks = copy.deepcopy(_tasks(prepared))
     bindings = [_bind_task(task, resolver, profiles, config.get("delegation") or {}, session_id,
-                           {key: prepared[key] for key in ("max_iterations", "role", "output_schema") if key in prepared}, execution_environment, execution_capabilities)
+                           {key: prepared[key] for key in ("max_iterations", "role", "output_schema") if key in prepared}, execution_environment, execution_capabilities, model_inventory)
                 for task in _tasks(prepared)]
     if "tasks" not in prepared and prepared.get("delegation_binding"):
         prepared["tasks"] = [{key: prepared[key] for key in (*_BOUND_TASK_FIELDS, "delegation_binding")
@@ -136,14 +140,22 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
             modes = {task.get("execution") == "scoped_terminal" for task in _tasks(args)}
             if len(modes) > 1:
                 raise ValueError("Mixed conventional and scoped tasks require separate delegate_task calls")
+            from plugins.mission_control.model_inventory import inventory_settings
+            inventory_enabled = inventory_settings((load_config_readonly() or {}).get('delegation') or {}) is not None
             enabled = _enabled()
-            if enabled or any(task.get("execution") == "scoped_terminal" or task.get("required_tools") is not None for task in _tasks(args)) or (
+            if enabled or inventory_enabled or any(task.get("execution") == "scoped_terminal" or task.get("required_tools") is not None for task in _tasks(args)) or (
                     (((load_config_readonly() or {}).get('delegation') or {}).get('backends') or {}).get(
                         'nara-measured', {}).get('outcome_evaluators')):
+                inventory_state = {}
+                def prepare_inventory():
+                    from plugins.mission_control.model_inventory import capture_inventory
+                    inventory_state['snapshot'] = capture_inventory((load_config_readonly() or {}).get('delegation') or {})
                 prepared = freeze_call(args, session_id, tool_call_id,
                                        lambda: _prepare(args, specialists_enabled=enabled, session_id=session_id, tool_call_id=tool_call_id,
-                                                        execution_environment=execution_environment, execution_capabilities=execution_capabilities),
-                                       execution_environment=execution_environment)["args"]
+                                                        execution_environment=execution_environment, execution_capabilities=execution_capabilities,
+                                                        model_inventory=inventory_state.get('snapshot')),
+                                       execution_environment=execution_environment,
+                                       before_build=prepare_inventory if inventory_enabled else None)["args"]
         except (ValueError, KeyError, TypeError, OSError, sqlite3.Error, MissionStoreError) as exc:
             logger.exception("Specialist delegation preparation failed")
             return {"action": "error", "message": f"Specialist delegation preparation failed: {exc}"}
@@ -159,6 +171,7 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
 def _outcome_environment(args, execution_environment):
     from plugins.mission_control.outcome_contracts import configured_evaluator, validate_execution_environment
     config = (load_config_readonly() or {}).get('delegation') or {}
-    if any(configured_evaluator(task, config) is not None or task.get('required_tools') is not None for task in _tasks(args)):
+    from plugins.mission_control.model_inventory import inventory_settings
+    if inventory_settings(config) is not None or any(configured_evaluator(task, config) is not None or task.get('required_tools') is not None for task in _tasks(args)):
         return validate_execution_environment(execution_environment)
     return None  # Preserve the binding identity of already-issued unevaluated tasks.

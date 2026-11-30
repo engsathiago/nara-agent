@@ -74,6 +74,8 @@ def prepare_scoped_route(task, config, bound):
     scoped_request(task)
     terminal = _terminal(config)
     candidates, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
+    from plugins.mission_control.model_inventory import inventory_pool
+    candidates, routes = inventory_pool(candidates, routes, bound.get('model_inventory'), local_only=True)
     profiles = {}
     for candidate in candidates:
         key = (candidate.provider, candidate.model)

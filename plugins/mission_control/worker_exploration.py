@@ -86,6 +86,8 @@ def expand_comparisons(prepared, bindings, original_tasks, resolver, session_id,
         challenger = {**_specialist(task, resolver, proposal['decision']),
                       **{key: copy.deepcopy(bound[key]) for key in ('evaluation', 'dispatch_settings', 'execution_environment', 'execution_capabilities')},
                       **candidate, 'exploration': receipt}
+        if bound.get('model_inventory') is not None:
+            challenger['model_inventory'] = copy.deepcopy(bound['model_inventory'])
         task['delegation_binding'] = secrets.token_hex(24)
         challenger['binding_token'] = task['delegation_binding']
         metadata = {'version': 1, 'id': pair_id, 'source_task_index': index,

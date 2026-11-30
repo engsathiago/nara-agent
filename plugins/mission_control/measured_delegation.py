@@ -35,8 +35,10 @@ def _pool(settings):
         raise DelegationRouteError('Configure 1-32 routes in delegation.backends.nara-measured.routes')
     candidates, indexed = [], {}
     for route in routes:
-        if not isinstance(route, dict) or set(route) - ((ROUTE_KEYS - {'profile', 'label', 'scoped_execution', 'observation_context'}) | {'capabilities'}):
+        if not isinstance(route, dict) or set(route) - ((ROUTE_KEYS - {'profile', 'label', 'scoped_execution', 'observation_context'}) | {'capabilities', 'catalog'}):
             raise DelegationRouteError('nara-measured route fields are invalid; profile routes are not supported')
+        if route.get('catalog', 'provider') not in {'provider', 'ollama'}:
+            raise DelegationRouteError('route.catalog must be provider or ollama')
         candidate = _candidate(route)
         key = (candidate.provider, candidate.model)
         if key in indexed:
@@ -73,6 +75,10 @@ class MeasuredDelegationProvider(DelegationProvider):
     @property
     def summary(self):
         return 'Choose each child model from configured routes using verified category results.'
+
+    @property
+    def route_keys(self):
+        return ('capabilities', 'catalog')
 
     def task_parameters(self, config):
         from plugins.mission_control.specialist_scoped_routes import scoped_parameters
@@ -114,6 +120,9 @@ class MeasuredDelegationProvider(DelegationProvider):
             if bound.get('ordinary_route'):
                 from plugins.mission_control.worker_routing import frozen_ordinary_route
                 return frozen_ordinary_route(bound, config)
+        from plugins.mission_control.model_inventory import inventory_settings
+        if inventory_settings(config) is not None:
+            raise DelegationRouteError('Inventory routing requires a host-prepared delegation binding')
         candidates, routes = _pool(self.settings(config))
         requirements = _requirements(task)
         selected = ModelCapabilityRegistry(candidates).select(**requirements)

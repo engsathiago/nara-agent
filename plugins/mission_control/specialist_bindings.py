@@ -30,7 +30,7 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[[], dict], *, execution_environment=None) -> dict:
+def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[[], dict], *, execution_environment=None, before_build: Callable[[], None] | None = None) -> dict:
     """Serialize first preparation; replays never re-resolve a changed catalog."""
     request = args if execution_environment is None else {'args': args, 'execution_environment': execution_environment}
     request_hash = digest(canonical(request))
@@ -45,18 +45,15 @@ def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[
                    "payload TEXT NOT NULL, payload_hash TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS task_bindings (token TEXT PRIMARY KEY, binding_id TEXT NOT NULL, "
                    "task_index INTEGER NOT NULL)")
+        if before_build is not None:
+            existing = _existing_binding(db, binding_id, request_hash)
+            if existing is not None:
+                return existing
+            before_build()  # Read-only discovery must not hold the profile-wide SQLite write lock.
         with db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT request_hash, payload, payload_hash FROM bindings WHERE id=?",
-                             (binding_id,)).fetchone()
-            if row is not None:
-                if row[0] != request_hash:
-                    raise ValueError("delegation arguments changed for an existing specialist binding")
-                if digest(row[1]) != row[2]:
-                    raise ValueError("specialist binding hash mismatch")
-                payload = json.loads(row[1])
-                if not isinstance(payload, dict) or not isinstance(payload.get("args"), dict):
-                    raise ValueError("invalid specialist binding payload")
+            payload = _existing_binding(db, binding_id, request_hash)
+            if payload is not None:
                 return payload
             payload = build()
             encoded = canonical(payload)
@@ -67,6 +64,20 @@ def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[
                     db.execute("INSERT INTO task_bindings VALUES (?, ?, ?)",
                                (specialist["binding_token"], binding_id, index))
             return payload
+
+
+def _existing_binding(db, binding_id, request_hash):
+    row = db.execute("SELECT request_hash, payload, payload_hash FROM bindings WHERE id=?", (binding_id,)).fetchone()
+    if row is None:
+        return None
+    if row[0] != request_hash:
+        raise ValueError("delegation arguments changed for an existing specialist binding")
+    if digest(row[1]) != row[2]:
+        raise ValueError("specialist binding hash mismatch")
+    payload = json.loads(row[1])
+    if not isinstance(payload, dict) or not isinstance(payload.get("args"), dict):
+        raise ValueError("invalid specialist binding payload")
+    return payload
 
 
 _BOUND_TASK_FIELDS = ("goal", "context", "task_category", "benchmark_scope", "requires_vision", "min_context",

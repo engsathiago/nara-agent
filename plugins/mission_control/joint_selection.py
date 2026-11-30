@@ -72,6 +72,10 @@ def _combinations(task, config, base, specialists, candidates, routes, profiles,
             original = routes[(model.provider, model.model)]
             route, reason = _effective_route(original, bound, task, config, terminal)
             tools = effective_tools(route, capabilities) if route else set()
+            inventory_row = next((item for item in (base.get('model_inventory') or {}).get('routes', [])
+                                  if (item['provider'], item['model']) == (model.provider, model.model)), {})
+            if scoped and inventory_row.get('metadata', {}).get('remote'):
+                reason = 'inventory_model_is_remote'
             reason = reason or _incompatibility(model, tools, needed, requirements)
             if reason:
                 excluded.append({**_candidate_record(specialist, model, original, None, tools), 'reason': reason})
@@ -169,7 +173,7 @@ def choose_joint(task, resolver, decision, profiles, config, base, capabilities)
     """No alternate executor: return the native route and specialist binding to freeze."""
     explicit = task.get('required_tools') is not None
     required_tools(task)
-    active = config.get('backend') == 'nara-measured' and (base.get('evaluation') or explicit)
+    active = config.get('backend') == 'nara-measured' and (base.get('evaluation') or base.get('model_inventory') or explicit)
     capabilities = validate_capabilities(capabilities, base.get('execution_environment')) if active else None
     eligible_mode = active and capabilities
     if not eligible_mode:
@@ -178,11 +182,15 @@ def choose_joint(task, resolver, decision, profiles, config, base, capabilities)
         return None
     from plugins.mission_control.measured_delegation import _pool
     candidates, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
+    from plugins.mission_control.model_inventory import inventory_pool
+    candidates, routes = inventory_pool(candidates, routes, base.get('model_inventory'))
     profiles = _profile_pool(profiles, routes)
     specialists = resolver.lexical_candidates(task['goal']) if resolver else []
     if _identity(decision['selected']) not in {_identity(item) for item in specialists}:
         specialists.append(decision['selected'])
     pool, excluded = _combinations(task, config, base, specialists, candidates, routes, profiles, capabilities)
+    from plugins.mission_control.model_inventory import inventory_exclusions
+    excluded.extend(inventory_exclusions(base.get('model_inventory')))
     filtered_to_generic = not pool
     if not pool:
         decision = {**decision, 'selected': None}

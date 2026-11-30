@@ -9,6 +9,7 @@ from plugins.mission_control.store import MissionStoreError
 
 
 def register_model_cli(actions):
+    actions.add_parser('model-inventory', help='Inspect configured model availability without inference')
     enqueue = actions.add_parser('model-benchmark-enqueue', help='Freeze model comparison inputs and independent grader')
     enqueue.add_argument('--protocol-file', type=Path, required=True)
     run = actions.add_parser('model-benchmark-run', help='Execute or resume a frozen model comparison')
@@ -20,7 +21,9 @@ def register_model_cli(actions):
 
 def model_command(args, llm=None):
     try:
+        from plugins.mission_control.model_inventory import inventory_status
         actions = {
+            'model-inventory': inventory_status,
             'model-benchmark-enqueue': lambda: ModelBenchmarks.open_default(None).enqueue(
                 json.loads(args.protocol_file.read_text(encoding='utf-8-sig'))),
             'model-benchmark-run': lambda: ModelBenchmarks.open_default(llm).run(args.mission_id),
