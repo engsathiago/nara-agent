@@ -618,6 +618,19 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
             session_id = emb_id
             if emb_profile and (profile is None or not str(profile).strip()):
                 profile = emb_profile
+    # A child shares its parent's process and may have a read handle for its own
+    # history, but an explicit profile name must not switch that handle to a
+    # different profile. Check after decoding @session links and before opening
+    # any named profile's database.
+    from agent.delegation_context import is_delegated_child_process_context
+    if is_delegated_child_process_context() and profile is not None and str(profile).strip():
+        from nara_cli.profiles import get_profile_dir
+        from nara_constants import nara_home_key
+        try:
+            if nara_home_key(get_profile_dir(profile)) != nara_home_key():
+                return tool_error("Delegated children cannot search sessions in another profile.", success=False)
+        except (OSError, RuntimeError, ValueError):
+            return tool_error("Delegated children cannot resolve that profile for session search.", success=False)
     # Cross-profile: swap in the named profile's DB (read-only) for every shape;
     # current-lineage guards key off ids that won't collide, so they stay inert.
     try:
