@@ -242,9 +242,8 @@ def _build_child_agent(
     from tools.delegate_tool_routes import delegated_profile_scope
     # Role is depth-derived: a child may delegate iff the kill switch is on and
     # depth budget remains below max_spawn_depth. The `role` arg is ignored.
-    child_depth = getattr(parent_agent, "_delegate_depth", 0) + 1
-    max_spawn = _get_max_spawn_depth()
-    effective_role = "orchestrator" if _get_orchestrator_enabled() and child_depth < max_spawn else "leaf"
+    from tools.delegate_capabilities import child_role
+    effective_role, child_depth, max_spawn = child_role(parent_agent)
 
     # One subagent_id shared by the progress callback, spawn_requested event and
     # the live registry; parent_id is set when THIS parent is itself a subagent.
@@ -486,6 +485,11 @@ def _build_children(
     ``(children, None)`` or ``([], error)`` on an explicit-pin preflight failure."""
     from tools.delegation_live_log import wrap_progress_callback
     from tools.delegation_output_schema import append_output_contract
+    from agent.delegation_environment import admit_execution_snapshot
+    try:
+        environment, capabilities = admit_execution_snapshot(parent_agent, tool_call_id)
+    except ValueError as exc:
+        return [], str(exc)
     children = []
     for i, t in enumerate(task_list):
         route = routes[i]
@@ -513,10 +517,11 @@ def _build_children(
             return [], str(exc)
         pin_child_service_tier(child, route.creds)
         from tools.delegate_execution_payload import descriptor
-        from agent.delegation_environment import execution_environment
+        from tools.delegate_capabilities import callable_surface
         child._execution_descriptor = descriptor(t["goal"], t.get("context"), call_id=tool_call_id, index=i,
             opaque=route.observation_context, profile=route.worker_profile, max_iterations=child.max_iterations,
-            effective_context=_child_context, tools=child.tools, environment=execution_environment(parent_agent),
+            effective_context=_child_context, tools=child.tools, environment=environment, capabilities=capabilities,
+            callable_surface=callable_surface(child),
             planned={"model": route.creds.get("model"), "provider": route.creds.get("provider")})
         if _task_schema is not None:
             with _quiet("Could not attach output schema to child %d", i):

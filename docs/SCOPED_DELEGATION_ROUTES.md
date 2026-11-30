@@ -119,3 +119,53 @@ components. Execution start/stop carry the host snapshot from child construction
 or scoped admission; consumers
 must match it to the frozen preselection envelope and exclude unknown environments
 from comparative routing. No raw instructions or prefill are published.
+
+## Host capabilities before route selection
+
+New executions use `execution_environment.version: 2`. Its sixth component,
+`capabilities_sha256`, binds a names-only `execution_capabilities` envelope supplied
+to `pre_tool_call` and carried into execution observations. Version 1 remains an
+older observation format; it does not supply capability evidence for joint selection.
+The version-1 capabilities envelope has exactly `version`, `status`, `role`,
+`tools`, `toolsets`, `default_tools`, `sha256`, and `environment_sha256`.
+
+A known snapshot contains the current depth-derived child role, a sorted union of
+allowed tool names, a mapping from each admitted strict-profile toolset to its
+available tool names, and the default child surface when no profile narrows it.
+A present toolset with an empty list has no available operation; an absent toolset
+is not admitted by the strict-profile resolver. Neither grants a missing capability.
+Aliases, composites, inherited disabled toolsets and role-specific exclusions use
+the same resolver as child construction. Orchestrator delegation is an explicit
+role grant only in the default child surface, matching the existing runtime.
+
+The inventory checks the live session-scoped registry catalog and the parent's
+actual tool names and schemas. Installed tools hidden from that session do not
+count. When an admitted `tool_call` bridge exists, its canonical uncollapsed
+catalog supplies deferred operations; otherwise only directly admitted schemas
+count. Environment v2 hashes both visible and callable schemas without exposing
+those schemas, prompts, paths or credentials in the capability envelope.
+
+The capability digest hashes canonical JSON of `version`, `status`, `role`,
+`tools`, `toolsets`, and `default_tools`. The environment then includes that digest;
+`environment_sha256` points back to the resulting environment hash, without a
+circular digest. Snapshots permit at most 128 toolsets, 512 distinct tools, names of
+at most 128 characters and 64 KiB of serialized capability metadata. Missing or
+inconsistent state produces unknown status, null role/hashes, empty lists and an
+empty mapping. A known empty surface stays distinct from unknown.
+
+The host revalidates after preparation and before constructing or admitting any
+child. A changed snapshot refuses that call. A parent-and-call-scoped ContextVar
+carries the admitted snapshot into ordinary and parallel scoped observations;
+its token resets on every exit, including exceptions and cancellation. This does
+not mutate model-facing arguments, the parent's schemas or its cached prompt.
+
+`runtime.callable_surface` separately records the actual constructed child's
+available names and canonical schema hash, with `status: known|unknown`.
+Conventional children supply it after construction; scoped children supply it
+from the fresh process after the terminal-only restriction. Unknown has an empty
+list and null hash. It uses the same 512-name, 128-character and 64-KiB bounds.
+Consumers checking required operations must combine this surface with observed
+request tools (a direct name or the admitted bridge for a deferred operation).
+This is availability evidence, not proof that a tool was used or that an external
+service will remain reachable later; the existing actual request evidence remains
+separate from both parent and child snapshots.

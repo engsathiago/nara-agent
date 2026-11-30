@@ -64,11 +64,12 @@ categoria podem ter dificuldades diferentes; suas notas não são um benchmark
 controlado. O histórico de benchmarks mantém seu protocolo e seus grupos de
 comparação próprios.
 
-Este incremento escolhe o modelo dentro do especialista já selecionado. Não
-substitui a resolução lexical de especialistas por uma busca conjunta de todas
-as combinações, não descobre uma categoria desconhecida, não inventa um
-oráculo confiável e não agenda automaticamente comparações entre modelos.
-Esses pontos continuam requisitos distintos do projeto.
+O incremento inicial escolhia o modelo dentro do especialista já selecionado.
+A seleção conjunta agora também compara especialistas relevantes quando o host
+fornece capacidades conhecidas: veja `NARA_JOINT_SPECIALIST_SELECTION.md`.
+Ela não percorre todo o catálogo sem critério, não descobre uma categoria
+desconhecida, não inventa um oráculo confiável e não agenda automaticamente
+comparações entre modelos. Esses pontos continuam requisitos distintos do projeto.
 
 O avaliador que expira, falha ou devolve evidência inválida não produz uma
 nota inventada. Uma entrega objetivamente errada e uma avaliação que não
@@ -91,8 +92,9 @@ automaticamente atestados apenas por um hash do código da Nara.
 
 O ambiente do agente principal também participa dessa separação antes da
 escolha: ferramentas e seus schemas, instruções estáveis, contexto inicial
-herdado e contexto de construção do filho. O host fornece hashes; o modelo
-não declara esse ambiente. IDs de sessão e chamada não definem equivalência.
+herdado e contexto de construção do filho. O host fornece hashes e, no contrato
+v2, um inventário de capacidades ligado a esses hashes; o modelo não declara
+esse ambiente. IDs de sessão e chamada não definem equivalência.
 Se o ambiente necessário não for conhecido, a entrega ainda pode ser
 registrada, mas seu histórico não recebe vantagem no roteamento.
 

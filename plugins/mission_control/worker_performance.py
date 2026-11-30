@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 import json
+import hashlib
 
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.ledger import ExperienceLedger
@@ -19,7 +20,7 @@ def verify_outcome(artifacts, mission_id, result_id):
         return None
     execution = read(result['execution_artifact_id'])
     start = read(result['start_artifact_id'])
-    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment')):
+    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment', 'execution_capabilities')):
         raise ValueError('Outcome start evidence differs from its completion')
     from plugins.mission_control.worker_outcomes import _connection
     from contextlib import closing
@@ -69,11 +70,11 @@ def verify_outcome(artifacts, mission_id, result_id):
         artifacts.read_bytes_bounded(mission_id, evidence, max_bytes=10_000_000)
     runtime = execution['runtime']
     actual = {key: runtime.get(key) for key in ('kind', 'max_iterations', 'worker_profile', 'tools',
-                                                'tools_schema_sha256', 'tools_basis')}
+                                                'tools_schema_sha256', 'tools_basis', 'callable_surface')}
     actual['attempt_routes'] = sorted({canonical({key: item.get(key) for key in
         ('model', 'provider', 'endpoint_sha256', 'response_model', 'served_model', 'tools', 'tools_schema_sha256')})
         for item in execution['route']['attempts']})
-    return {**result, 'runtime_key': digest(canonical(actual)), 'outcome': execution['outcome'],
+    return {**result, 'result_artifact_id': result_id, 'runtime_key': digest(canonical(actual)), 'outcome': execution['outcome'],
             'execution_environment': bound.get('execution_environment')}
 
 
@@ -127,6 +128,7 @@ class WorkerPerformance:
 def _summary(category, key, runtime, rows, eligible):
     costs = [row['outcome'].get('cost_usd') for row in rows if row['outcome'].get('cost_status') == 'actual']
     costs = [cost for cost in costs if type(cost) in (int, float) and cost >= 0]
+    evidence = [{'mission_id': row['mission_id'], 'result_artifact_id': row['result_artifact_id']} for row in rows]
     return {'source': 'ordinary-worker-outcomes', 'category': category, 'configuration_key': key,
             'runtime_key': runtime, 'routing_eligible': eligible and all(known_execution_environment(row) for row in rows),
             'execution_environment': rows[0]['execution_environment'], 'provider': rows[0]['provider'],
@@ -138,4 +140,24 @@ def _summary(category, key, runtime, rows, eligible):
             'mean_score': sum(row['score'] for row in rows) / len(rows),
             'mean_duration_ms': sum(row['outcome']['duration_ms'] for row in rows) / len(rows),
             'mean_cost_usd': sum(costs) / len(costs) if len(costs) == len(rows) else None,
-            'evidence_missions': sorted({row['mission_id'] for row in rows})}
+            'evidence_missions': sorted({row['mission_id'] for row in rows}),
+            'evidence_results': evidence[-16:], 'evidence_result_count': len(evidence),
+            'evidence_results_sha256': _sequence_digest(evidence)}
+
+
+def _sequence_digest(values):
+    """Hash internal history without applying the model/binding wire-size limit."""
+    hasher = hashlib.sha256(b'[')
+    for index, value in enumerate(values):
+        if index:
+            hasher.update(b',')
+        hasher.update(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode())
+    hasher.update(b']')
+    return hasher.hexdigest()
+
+
+def routing_performance(row):
+    """Bound dispatch receipts while the inspection API retains its mission inventory."""
+    missions = row['evidence_missions']
+    return {**row, 'evidence_missions': missions[-16:], 'evidence_mission_count': len(missions),
+            'evidence_missions_sha256': _sequence_digest(missions)}

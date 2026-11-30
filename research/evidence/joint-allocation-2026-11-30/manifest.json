@@ -1,0 +1,423 @@
+{
+  "kind": "controlled joint allocation end-to-end evidence",
+  "baseline_manifest_path": "/private/tmp/nara-joint-allocation-base-manifest.json",
+  "baseline_manifest_sha256": "1c0fb0e2c6d4be833a5c8c1667931f1ed6618a07f148e3c477e133d4540b9dfa",
+  "baseline": {
+    "kind": "controlled joint specialist/model/profile circuit baseline",
+    "base_commit": "8c14f9155cb6c4df1e25c476934dbeeac4c5cabf",
+    "harness_sha256": "e8c6d625506ef3bf98120cde5677d16b56e7038eed45c430b7bd9daaadfeedde",
+    "evaluator_sha256": "0b5f135455313343d07f3e364bc5ac854196f4c46e823117ca9ec78bef2f78b8",
+    "result_path": "/private/tmp/nara-joint-allocation-base-final/result.json",
+    "result_sha256": "36ad04650e8a8469fbe31bc6a8ebf54d64af5c60bac81ffdde93f93e7fd377ca",
+    "fixture_passed": false,
+    "initial_mission_pairs": [
+      [
+        "source_reader",
+        "joint-reader-16k"
+      ],
+      [
+        "dashboard_builder",
+        "joint-reasoning-32k"
+      ],
+      [
+        "automation_builder",
+        "joint-engineering-64k"
+      ]
+    ],
+    "next_mission_pair": [
+      [
+        "dashboard_builder",
+        "joint-reasoning-32k"
+      ]
+    ],
+    "scores": [
+      [
+        "research-1",
+        1.0
+      ],
+      [
+        "implementation-1",
+        0.0
+      ],
+      [
+        "alternative-1",
+        1.0
+      ],
+      [
+        "implementation-2",
+        0.0
+      ]
+    ],
+    "office_task_counts": [
+      3,
+      1
+    ],
+    "schema_adapter": {
+      "unsupported_required_tools_count": 5,
+      "unsupported_fields": [
+        [
+          "read_file"
+        ],
+        [
+          "terminal"
+        ],
+        [
+          "terminal"
+        ],
+        [
+          "terminal"
+        ],
+        [
+          "browser_navigate"
+        ]
+      ],
+      "claims_identical_protocol": false
+    },
+    "artifact_checks": [
+      {
+        "case_id": "implementation-1",
+        "output_path": "/private/tmp/nara-joint-allocation-base-final/profile/implementation-1.py",
+        "was_absent_before_worker": true,
+        "observed_write_call": true,
+        "sha256": "cc308781b4aeb67ca01d3998a721f1572f83b639f978ca075756ade32b5350b0",
+        "matches_evaluated_artifact": true
+      },
+      {
+        "case_id": "alternative-1",
+        "output_path": "/private/tmp/nara-joint-allocation-base-final/profile/alternative-1.py",
+        "was_absent_before_worker": true,
+        "observed_write_call": true,
+        "sha256": "cb91e1735cb5f31b0ec14888455987d3c490cc6d76a054c07d1ad4a3b6917554",
+        "matches_evaluated_artifact": true
+      },
+      {
+        "case_id": "implementation-2",
+        "output_path": "/private/tmp/nara-joint-allocation-base-final/profile/implementation-2.py",
+        "was_absent_before_worker": true,
+        "observed_write_call": true,
+        "sha256": "cc308781b4aeb67ca01d3998a721f1572f83b639f978ca075756ade32b5350b0",
+        "matches_evaluated_artifact": true
+      }
+    ],
+    "extra_unavailable_check_workers": 1,
+    "replay": {
+      "kind": "observation replay only",
+      "new_http": 0,
+      "new_evaluator_calls": 0,
+      "events_unchanged": true
+    },
+    "real_llm_calls": 0,
+    "learning_gain_measured": false,
+    "autonomous_exploration_claimed": false,
+    "excluded_setup": "/private/tmp/nara-joint-allocation-base-development",
+    "harness_commit": "e69c328d65ea4c72ddd791eb4e1e5a97b4d35560",
+    "checks": "scripts/check: 16 checks OK, health 0 blocking/0 advisory",
+    "harness_archive": {
+      "file": "baseline-harness.py.gz",
+      "encoding": "gzip",
+      "sha256": "cf485ac1e5ebecb8a89bddb7cfce3cf291e8c50bc126a3a2a98ebf96c0f66704",
+      "uncompressed_sha256": "e8c6d625506ef3bf98120cde5677d16b56e7038eed45c430b7bd9daaadfeedde"
+    }
+  },
+  "green": {
+    "result_path": "/private/tmp/nara-joint-allocation-green-final/result.json",
+    "result_sha256": "f51c119c0639bf46a2fd5df31ba6d9bf54e5a6f6011327a0b2d29a2972a08c83",
+    "runtime_commit": "f32cd78c7fe81e0c9a93e48a7af0c8cda7f91c89",
+    "harness_sha256": "1dae070ab74de90810169589dd5882fe917748c70a6ec460be1d7bce2e7de39f",
+    "evaluator_sha256": "0b5f135455313343d07f3e364bc5ac854196f4c46e823117ca9ec78bef2f78b8",
+    "fixture_passed": true,
+    "pairs": [
+      [
+        "source_reader",
+        "joint-reader-16k"
+      ],
+      [
+        "dashboard_builder",
+        "joint-reasoning-32k"
+      ],
+      [
+        "automation_builder",
+        "joint-engineering-64k"
+      ],
+      [
+        "automation_builder",
+        "joint-engineering-64k"
+      ]
+    ],
+    "scores": [
+      [
+        "research-1",
+        1.0
+      ],
+      [
+        "implementation-1",
+        0.0
+      ],
+      [
+        "alternative-1",
+        1.0
+      ],
+      [
+        "implementation-2",
+        1.0
+      ]
+    ],
+    "http_requests": 18,
+    "evaluator_calls": 4,
+    "schemas": [
+      [
+        "patch",
+        "read_file",
+        "search_files",
+        "write_file"
+      ],
+      [
+        "process_manage",
+        "terminal"
+      ],
+      [
+        "patch",
+        "process_manage",
+        "read_file",
+        "search_files",
+        "terminal",
+        "write_file"
+      ],
+      [
+        "patch",
+        "process_manage",
+        "read_file",
+        "search_files",
+        "terminal",
+        "write_file"
+      ]
+    ],
+    "office_task_counts": [
+      3,
+      1
+    ],
+    "decision_checks": {
+      "available": true,
+      "passed": true,
+      "checks": {
+        "joint_history_basis": true,
+        "selected_identity": true,
+        "instruction_hash_matches": true,
+        "instructions_delivered_in_full": true,
+        "configuration_matches_grade": true,
+        "profile_hash_matches": true,
+        "tools_match_real_schema": true,
+        "reason_persisted": true,
+        "prior_grade_reference": true,
+        "incompatible_specialist_excluded": true
+      },
+      "chosen": {
+        "configuration_key": "a1287dccea0de930d2e6307bce4a5e544d5e876346156e198b6501c4f13950dc",
+        "effective_tool_count": 6,
+        "effective_tools": [
+          "patch",
+          "process_manage",
+          "read_file",
+          "search_files",
+          "terminal",
+          "write_file"
+        ],
+        "effective_tools_sha256": "b49a8d9dd4b784af58c43764b47d9701d55ce59117c4a448e8560438382713cf",
+        "model": "joint-engineering-64k",
+        "performance": {
+          "category": "synthetic_implementation",
+          "configuration_key": "a1287dccea0de930d2e6307bce4a5e544d5e876346156e198b6501c4f13950dc",
+          "cost_status_counts": {
+            "unknown": 1
+          },
+          "evidence_mission_count": 1,
+          "evidence_missions": [
+            "joint-mission-1"
+          ],
+          "evidence_missions_sha256": "6d0a26dc8256ece1671a73eaea8dd92aa154101787b601b5bb8ecec506041430",
+          "evidence_result_count": 1,
+          "evidence_results": [
+            {
+              "mission_id": "joint-mission-1",
+              "result_artifact_id": "sha256:b87cc36af104d20467274f446b0c5c63083c2821d5b0426aa4cbc79c72a8140b"
+            }
+          ],
+          "evidence_results_sha256": "8ffd6d07a87f4f5a7e82ff47c2dbe6e2add498d5fc784bc579be850bb0e8df85",
+          "execution_environment": {
+            "components": {
+              "capabilities_sha256": "b48f0231d93e3af296bc09fadcff81e19a501b59f3b361e68e6b66ab2aff1694",
+              "delegation_context_sha256": "7c0e58334cc39f9ab6dae1906fba5c8801a517de2bd472e0c8d7f1adc6ddb98c",
+              "instruction_prefix_sha256": "617f0a44163ae3368f6756474bc7a71920b9029a6882bb3bb583584d3526d32e",
+              "prefill_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "tools_sha256": "13fe786e9e4abf7af4f936d1b342bae38fda085ba727c12359c4f55f35f8614f",
+              "toolsets_sha256": "ba40d3c470636e41e8e30879a8a2e1763440b94f4a7e0349f940f27c1a67c3cb"
+            },
+            "sha256": "efead8d2b81250210468c7d8f0bb4ddb569863addb2500c435d0aee88ff769ef",
+            "status": "known",
+            "version": 2
+          },
+          "graded_count": 1,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 2171.0,
+          "mean_score": 1.0,
+          "model": "joint-engineering-64k",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "rate_basis": "independently_graded_deliveries_only",
+          "routing_eligible": true,
+          "runtime_key": "d1c16d92b16079964a191ad429bce03be238d7288f8761e8d07e77dd60d26d03",
+          "sample_count": 1,
+          "source": "ordinary-worker-outcomes",
+          "success_rate": 1.0
+        },
+        "profile_hash": "3de840a098b47853e99a5388e87747d861d17b2c40222d791e042eb546b92e8f",
+        "prompt_hash": "46c381973806e4affef0bd57676968a2c91d29b3ee18b2139fa8d4cb20c7140a",
+        "provider": "custom",
+        "source": "legiao",
+        "specialist_id": "automation_builder"
+      },
+      "excluded_file_only": [
+        {
+          "configuration_key": null,
+          "effective_tool_count": 4,
+          "effective_tools_sha256": "df5068fddc3af15686d31995ffd9b0d8bc2d6fcaebda7d845b72ab55222c0b40",
+          "model": "joint-reasoning-32k",
+          "performance": null,
+          "profile_hash": "3de840a098b47853e99a5388e87747d861d17b2c40222d791e042eb546b92e8f",
+          "prompt_hash": "7e9d942b43b774fe5e1d0bbd29583ac41a3a3ca599d950aa759ea9f4aa6af0dd",
+          "provider": "custom",
+          "reason": "required_tools_unavailable",
+          "source": "legiao",
+          "specialist_id": "source_reader"
+        },
+        {
+          "configuration_key": null,
+          "effective_tool_count": 4,
+          "effective_tools_sha256": "df5068fddc3af15686d31995ffd9b0d8bc2d6fcaebda7d845b72ab55222c0b40",
+          "model": "joint-engineering-64k",
+          "performance": null,
+          "profile_hash": "3de840a098b47853e99a5388e87747d861d17b2c40222d791e042eb546b92e8f",
+          "prompt_hash": "7e9d942b43b774fe5e1d0bbd29583ac41a3a3ca599d950aa759ea9f4aa6af0dd",
+          "provider": "custom",
+          "reason": "required_tools_unavailable",
+          "source": "legiao",
+          "specialist_id": "source_reader"
+        },
+        {
+          "configuration_key": null,
+          "effective_tool_count": 4,
+          "effective_tools_sha256": "df5068fddc3af15686d31995ffd9b0d8bc2d6fcaebda7d845b72ab55222c0b40",
+          "model": "joint-reader-16k",
+          "performance": null,
+          "profile_hash": "3de840a098b47853e99a5388e87747d861d17b2c40222d791e042eb546b92e8f",
+          "prompt_hash": "7e9d942b43b774fe5e1d0bbd29583ac41a3a3ca599d950aa759ea9f4aa6af0dd",
+          "provider": "custom",
+          "reason": "required_tools_unavailable",
+          "source": "legiao",
+          "specialist_id": "source_reader"
+        }
+      ]
+    },
+    "artifact_checks": [
+      {
+        "case_id": "implementation-1",
+        "output_path": "/private/tmp/nara-joint-allocation-green-final/profile/implementation-1.py",
+        "was_absent_before_worker": true,
+        "observed_write_call": true,
+        "sha256": "cc308781b4aeb67ca01d3998a721f1572f83b639f978ca075756ade32b5350b0",
+        "matches_evaluated_artifact": true
+      },
+      {
+        "case_id": "alternative-1",
+        "output_path": "/private/tmp/nara-joint-allocation-green-final/profile/alternative-1.py",
+        "was_absent_before_worker": true,
+        "observed_write_call": true,
+        "sha256": "cb91e1735cb5f31b0ec14888455987d3c490cc6d76a054c07d1ad4a3b6917554",
+        "matches_evaluated_artifact": true
+      },
+      {
+        "case_id": "implementation-2",
+        "output_path": "/private/tmp/nara-joint-allocation-green-final/profile/implementation-2.py",
+        "was_absent_before_worker": true,
+        "observed_write_call": true,
+        "sha256": "cb91e1735cb5f31b0ec14888455987d3c490cc6d76a054c07d1ad4a3b6917554",
+        "matches_evaluated_artifact": true
+      }
+    ],
+    "feedback_replay": {
+      "kind": "observation replay only",
+      "new_http": 0,
+      "new_evaluator_calls": 0,
+      "events_unchanged": true
+    },
+    "unavailable_capability": {
+      "new_workers": 0,
+      "new_evaluations": 0,
+      "tool_result": [
+        {
+          "call_id": "joint-negative-0",
+          "result": {
+            "error": "Tool preparation failed: Specialist delegation preparation failed: No specialist/model/profile combination supplies the required capabilities"
+          }
+        }
+      ]
+    },
+    "schema_adapter_unsupported_calls": 0,
+    "oracle_not_forwarded": true,
+    "harness_commit": "36e2216cd5e8c0daa20688b57bb215e2168e79b7"
+  },
+  "protocol_notes": [
+    "The baseline schema lacked required_tools; five requests omitted that field and are recorded. Green advertises and receives it.",
+    "The green harness adds receipt/provenance assertions; baseline evidence remains unchanged.",
+    "Generated task outputs were absent before execution, have unique task paths, and their evaluated bytes match actual write-call artifacts."
+  ],
+  "limits": [
+    "Controlled HTTP determines leader and child actions, not real-model reasoning.",
+    "Research reads one local synthetic source, not live web research.",
+    "Alternative exploration is explicitly induced by wording and min_context, not autonomously discovered.",
+    "No general learning gain, comparable benchmark, or universal model competence is claimed.",
+    "Observation replay is idempotent; ordinary task execution replay is not claimed.",
+    "Oracle check covers HTTP forwarding, not host-filesystem isolation.",
+    "Office projects done/released tasks; missions remain running without global completion verification."
+  ],
+  "real_llm_calls": 0,
+  "learning_gain_measured": false,
+  "comparable_benchmark_claimed": false,
+  "checks": "16 checks OK; 25 files vs 8c14f9155cb6; 0 blocking, 0 advisory",
+  "offline_tools_digest_verified": true,
+  "repository_archives": [
+    {
+      "phase": "base",
+      "file": "base.json.gz",
+      "encoding": "gzip",
+      "sha256": "220fec664b16c1e01884b2465801514b82da423b6770dce4c02ecea6fc248ab0",
+      "uncompressed_sha256": "36ad04650e8a8469fbe31bc6a8ebf54d64af5c60bac81ffdde93f93e7fd377ca",
+      "uncompressed_bytes": 519716,
+      "compressed_bytes": 51108,
+      "credential_shape_matches": 0
+    },
+    {
+      "phase": "green",
+      "file": "green.json.gz",
+      "encoding": "gzip",
+      "sha256": "2d00d2b6cf807ddd97e4458071714e3e2a78b7a5742cb2cab00251b519ae36d8",
+      "uncompressed_sha256": "f51c119c0639bf46a2fd5df31ba6d9bf54e5a6f6011327a0b2d29a2972a08c83",
+      "uncompressed_bytes": 573421,
+      "compressed_bytes": 49484,
+      "credential_shape_matches": 0
+    }
+  ],
+  "integration": {
+    "source_commit": "17da5d30e922ec703ec8757285d5e65c25f70493",
+    "production_matches_exercised_tree": true,
+    "harness_hash_matches": true,
+    "tests_passed": 216,
+    "test_files": 15,
+    "failed": 0,
+    "tests_log": "integration-tests.txt",
+    "checks_passed": 16,
+    "checks_log": "final-checks.txt",
+    "coverage": "targeted integration; not the full repository suite",
+    "real_llm_calls": 0
+  }
+}

@@ -334,10 +334,13 @@ class SpecialistResolver:
         self, task: str, *, requires_tools: bool = True, requires_vision: bool = False,
         min_context: int = 0, max_candidates: int = 5,
         category: str | None = None, benchmark_scope: str | None = None,
+        allowed_specialists: set[tuple[str, str]] | None = None,
     ) -> dict[str, Any]:
         candidates = self.skills.search(task, limit=max_candidates)
         if self.legiao is not None:
             candidates.extend(self.legiao.search(task, limit=max_candidates))
+        if allowed_specialists is not None:
+            candidates = [item for item in candidates if (item.source, item.specialist_id) in allowed_specialists]
         task_tokens = _tokens(task)
         observed_competence = [item for item in self.competence.current() if (
             task_tokens & _tokens(item["category"] + " " + json.dumps(item["system"], ensure_ascii=False))
@@ -378,6 +381,17 @@ class SpecialistResolver:
                 "specialist exceeded the match threshold and candidate margin"
                 if selected else "specialist evidence is weak or ambiguous; keep the task with the leader"),
         }
+
+    def lexical_candidates(self, task, *, limit=5):
+        """Relevant metadata only; legacy competence never grants historical routing advantage."""
+        candidates = self.skills.search(task, limit=limit)
+        if self.legiao is not None:
+            candidates.extend(self.legiao.search(task, limit=limit))
+        unique = {}
+        for item in sorted(candidates, key=lambda item: (-item.score, item.source, item.specialist_id)):
+            if item.score >= 0.4:
+                unique.setdefault((item.source, item.specialist_id), item.to_dict())
+        return list(unique.values())[:limit]
 
     def load_selected(self, source: str, specialist_id: str) -> dict[str, Any]:
         if source == "legiao" and self.legiao is not None:

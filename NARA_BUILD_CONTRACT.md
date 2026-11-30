@@ -392,6 +392,12 @@ feature flag, uma classe ou uma tela isolada não altera esse estado.
   modelos diferentes, cada um recebe ferramentas distintas, o router explica as
   escolhas, o verificador mede os resultados e a missão seguinte melhora a
   alocação com base nos resultados anteriores.
+- **Evidência parcial de 30/11/2026:** seleção conjunta e ciclo acima exercitados
+  com três identidades de modelo HTTP controladas, ferramentas e avaliadores
+  reais. A missão seguinte mudou especialista e modelo com referência à nota
+  anterior. Pesquisa sintética local e exploração explicitamente induzida não
+  encerram a prova representativa com LLMs reais nem a exploração automática.
+  Escopo e recibos: `research/NARA_JOINT_ALLOCATION_2026-11-30.md`.
 
 ### 19. Escritório visual de agentes
 

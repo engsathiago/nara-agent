@@ -76,6 +76,11 @@ def validate_execution(execution, bound, task):
     validate_evaluation_config(bound)
     if execution.get('execution_environment') != bound.get('execution_environment'):
         raise ValueError('Observed parent execution environment differs from frozen dispatch')
+    if bound.get('execution_capabilities') is not None:
+        from plugins.mission_control.joint_capabilities import validate_capabilities
+        validate_capabilities(bound['execution_capabilities'], bound['execution_environment'])
+        if execution.get('execution_capabilities') != bound['execution_capabilities']:
+            raise ValueError('Observed host capabilities differ from frozen dispatch')
     route = _route(bound)
     trace = execution['route']
     attempts = trace.get('attempts')
@@ -98,6 +103,7 @@ def validate_execution(execution, bound, task):
     expected_profile = route.get('worker_profile')
     if expected_profile is not None and runtime.get('worker_profile') != expected_profile:
         raise ValueError('Actual worker profile differs from frozen route')
+    _required_tool_evidence(execution, bound, task, route)
     outcome = execution['outcome']
     summary = outcome.get('summary')
     if (outcome.get('status') != 'completed' or outcome.get('summary_truncated')
@@ -218,7 +224,7 @@ def observe_worker_outcome(*, phase, parent_session_id, worker_id, child_session
     if existing is None:
         raise ValueError('Worker completion has no durable observed start')
     start = _read(artifacts, mission_id, existing[0])
-    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment')):
+    if any(start.get(key) != execution.get(key) for key in ('identity', 'input', 'observation_context', 'execution_environment', 'execution_capabilities')):
         raise ValueError('Worker completion differs from its observed start')
     _finish(row, execution, bound, task)
 
@@ -247,3 +253,24 @@ def observe_outcome_safely(**kwargs):
         ExperienceLedger.open_default().record(kind='worker.outcome.rejected', event_id='worker-outcome-rejected:' + key,
             mission_id=mission.mission_id, task_id=worker_id, status='indeterminate',
             payload={'reason': str(exc)[:1000]})
+
+
+def _required_tool_evidence(execution, bound, task, route):
+    from plugins.mission_control.joint_capabilities import required_tools
+    needed = required_tools(task)
+    if not needed:
+        return
+    observed = {name for attempt in execution['route']['attempts'] for name in attempt.get('tools', [])}
+    surface = execution['runtime'].get('callable_surface')
+    # Legacy receipts without an actual child snapshot can prove directly exposed
+    # tools only. Joint allocation additionally requires the admitted child catalog.
+    if bound.get('joint_decision'):
+        if (not isinstance(surface, dict) or surface.get('status') != 'known' or not _tool_surface(surface)
+                or not needed <= set(surface['tools'])):
+            raise ValueError('Required tools are absent from the actual child callable surface')
+    if needed <= observed:
+        return
+    if surface and surface.get('status') == 'known' and _tool_surface(surface) and (
+            needed <= set(surface['tools']) and 'tool_call' in observed):
+        return  # The real child bridge exposes these deferred tools; this is not a tool-use claim.
+    raise ValueError('Required tools were not available on the observed worker surface')

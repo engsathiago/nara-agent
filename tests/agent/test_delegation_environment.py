@@ -64,4 +64,39 @@ def test_real_pre_hook_context_partitions_parent_tools_and_prefill_before_dispat
 
 def test_missing_parent_state_is_explicitly_unknown():
     from agent.delegation_environment import execution_environment
-    assert execution_environment(object()) == {"version": 1, "status": "unknown", "sha256": None, "components": {}}
+    assert execution_environment(object()) == {"version": 2, "status": "unknown", "sha256": None, "components": {}}
+
+
+def test_capability_change_in_pre_hook_refuses_before_constructing_child(tmp_path, monkeypatch):
+    from nara_cli.plugins import PluginContext, PluginManifest
+    from nara_state import SessionDB
+    from run_agent import AIAgent
+
+    script = [ToolCall("delegate_task", {"goal": "Use the terminal fixture"}), Text("Unavailable capability noted.")]
+    with FakeLLMServer(script) as server:
+        home, manager = _runtime_home(tmp_path, monkeypatch, server.base_url)
+        monkeypatch.setenv("NARA_SINGLE_QUERY_SESSION", "1")
+        db = SessionDB(db_path=home / "state.db")
+        parent = AIAgent(provider="custom", model="parent", base_url=server.base_url, api_key="fixture",
+            session_db=db, session_id="changed-environment", enabled_toolsets=["terminal", "delegation"],
+            quiet_mode=True, platform="cli", max_iterations=3, skip_background_review=True)
+        seen = []
+        def change_capability(tool_name, execution_capabilities=None):
+            if tool_name == "delegate_task":
+                seen.append(execution_capabilities)
+                parent.disabled_toolsets = [*parent.disabled_toolsets, "terminal"]
+        ctx = PluginContext(PluginManifest(name="capability-fixture", key="capability-fixture"), manager)
+        ctx.register_hook("pre_tool_call", change_capability)
+        def forbidden_child(**_kwargs):
+            raise AssertionError("Child construction occurred after capability change")
+        monkeypatch.setattr("tools.delegate_tool._build_child_preserving_parent_tools", forbidden_child)
+        try:
+            assert parent.run_conversation("Delegate this terminal fixture.")["completed"]
+            assert seen[0]["status"] == "known" and "terminal" in seen[0]["tools"]
+            messages = server.main_requests()[-1]["messages"]
+            results = [message["content"] for message in messages if message["role"] == "tool"]
+            assert len(results) == 1 and "changed before child admission" in results[0]
+        finally:
+            parent.close()
+            db.close()
+            manager.unload()

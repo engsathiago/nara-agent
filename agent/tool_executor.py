@@ -284,6 +284,7 @@ class _ToolCallRef:
     task_id: str
     call_id: str
     trace: list
+    execution_snapshot: Any = None
 
     def middleware_kwargs(self) -> dict[str, Any]:
         """Keyword form ``_run_agent_tool_execution_middleware`` (and tests patching it) expect."""
@@ -664,14 +665,17 @@ def _pre_tool_block(agent, ref: _ToolCallRef):
     hook-modified args applied. Hook failures never block."""
     try:
         from nara_cli.plugins import _dispatch_pre_tool_call_hooks
-        from agent.delegation_environment import execution_environment
+        from agent.delegation_environment import execution_snapshot
+
+        ref.execution_snapshot = execution_snapshot(agent) if ref.name == "delegate_task" else None
+        environment, capabilities = ref.execution_snapshot or (None, None)
 
         block_msg, modified_args = _dispatch_pre_tool_call_hooks(
             ref.name,
             ref.args,
             **tool_hook_ids(agent, ref.task_id, ref.call_id),
             middleware_trace=list(ref.trace),
-            execution_environment=execution_environment(agent) if ref.name == "delegate_task" else None,
+            execution_environment=environment, execution_capabilities=capabilities,
         )
         return block_msg, (ref.args if modified_args is None else modified_args)
     except Exception:
@@ -746,7 +750,9 @@ def _dispatch_authorized_once(
     _advance_start_order(lambda: _begin_tool_execution(agent, ref, display_index))
     from agent.tool_progress_relay import bound_tool_progress
     from tools.connectors.data_use import collect_data_use
-    with bound_tool_progress(agent.tool_progress_callback, ref.name, ref.call_id), collect_data_use() as data_use:
+    from agent.delegation_environment import bound_execution_snapshot
+    with (bound_tool_progress(agent.tool_progress_callback, ref.name, ref.call_id), collect_data_use() as data_use,
+          bound_execution_snapshot(agent, ref.call_id, ref.execution_snapshot)):
         try:
             return _run_with_activity_heartbeat(agent, ref.name, lambda: execute(ref.args))
         finally:

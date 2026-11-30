@@ -29,13 +29,13 @@ def effective_profile(route, bound):
 def select_worker(candidates, routes, task, bound):
     from plugins.mission_control.measured_delegation import _requirements
     from plugins.mission_control.specialists import ModelCapabilityRegistry
-    from plugins.mission_control.worker_performance import WorkerPerformance
+    from plugins.mission_control.worker_performance import WorkerPerformance, routing_performance
 
     requirements = _requirements(task)
     if not bound.get('evaluation') or not known_execution_environment(bound) or task.get('benchmark_scope'):
         return ModelCapabilityRegistry(candidates).select(**requirements)
     rows = WorkerPerformance.open_default().summaries(task['task_category'])
-    indexed = {row['configuration_key']: row for row in rows if row['routing_eligible']}
+    indexed = {row['configuration_key']: routing_performance(row) for row in rows if row['routing_eligible']}
     decorated = []
     for candidate in candidates:
         key = configuration_key(bound, routes[(candidate.provider, candidate.model)])
@@ -69,7 +69,11 @@ def prepare_ordinary_route(task, config, bound):
 
 def frozen_ordinary_route(bound, config):
     from plugins.mission_control.measured_delegation import _pool
-    validate_evaluation_config(bound)
+    from plugins.mission_control.specialist_scoped_routes import _config_hash
+    if bound.get('evaluation'):
+        validate_evaluation_config(bound)
+    elif bound.get('routing_config_hash') != _config_hash(config):
+        raise DelegationRouteError('Frozen worker routing configuration changed')
     _, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
     reference = bound['ordinary_route']
     key = (reference['provider'], reference['model'])
@@ -78,7 +82,8 @@ def frozen_ordinary_route(bound, config):
     route = effective_profile(routes[key], bound)
     if digest(canonical(route)) != bound['ordinary_route_hash']:
         raise DelegationRouteError('Frozen ordinary worker route configuration changed')
-    route['observation_context'] = {'version': 1, 'binding_token': bound['binding_token']}
+    if bound.get('evaluation'):
+        route['observation_context'] = {'version': 1, 'binding_token': bound['binding_token']}
     route['label'] = _label(bound)
     return route
 
