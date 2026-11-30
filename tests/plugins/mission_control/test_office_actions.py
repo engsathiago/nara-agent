@@ -9,9 +9,42 @@ from fastapi.testclient import TestClient
 from nara_cli import web_server
 from plugins.mission_control.contracts import EffectStatus, Mission, MissionStatus, Receipt
 from plugins.mission_control.store import MissionStore
+from plugins.mission_control.workers import WorkerLeaseService
+from plugins.mission_control.effect_hooks import pre_tool_call, post_tool_call
 
 
 BASE = "/api/plugins/mission-control/missions/office-owned/actions"
+
+
+def test_office_activity_is_authenticated_bounded_and_excludes_tool_secrets(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    store = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    store.create(Mission(mission_id="office-owned", objective="Inspect activity",
+                         completion_criteria=["visible"]))
+    store.request_task("office-owned", "request", {"title": "real task"})
+    store.link_task("office-owned", "request", "task-real", "active")
+    WorkerLeaseService(store).claim("office-owned", "task-real", "worker-real")
+    pre_tool_call(tool_name="terminal", args={"command": "secret-token"}, task_id="task-real",
+                  session_id="session-secret", tool_call_id="call-real")
+    post_tool_call(tool_name="terminal", result="secret-token", task_id="task-real",
+                   session_id="session-secret", tool_call_id="call-real", status="ok", duration_ms=12)
+
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    url = "/api/plugins/mission-control/state"
+    assert client.get(url).status_code == 401
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+    response = client.get(url)
+    assert response.status_code == 200, response.text
+    activity = response.json()["activity"]
+    assert {event["kind"] for event in activity} == {"tool.completed", "tool.started"}
+    assert all(event["worker_id"] == "worker-real" for event in activity)
+    assert all(event["tool"] == "terminal" and event["task_id"] == "task-real" for event in activity)
+    assert all(set(event) == {"event_id", "mission_id", "task_id", "worker_id", "kind",
+                              "status", "tool", "duration_ms", "occurred_at"} for event in activity)
+    assert "secret-token" not in response.text
+    assert "session-secret" not in response.text
 
 
 def test_office_resume_cancel_are_versioned_and_replay_safe(tmp_path, monkeypatch):

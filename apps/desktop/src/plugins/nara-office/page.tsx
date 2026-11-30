@@ -118,6 +118,20 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
             </div>
           </article>)}
         </section>
+        <section aria-label={t('recentActivity')} className="office-activity">
+          <h2>{t('recentActivity')}</h2>
+          {!data.activity_available ? <p className="office-activity-empty" role="status">{t('activityUnavailable')}</p> :
+            data.activity.length === 0 ? <p className="office-activity-empty">{t('noActivity')}</p> :
+            <ol>{data.activity.map(event => <li key={event.event_id}>
+              <span aria-hidden="true" className={`office-activity-dot office-activity-dot--${event.status}`} />
+              <div className="office-activity-content">
+                <strong>{event.tool}</strong>
+                <span>{t(event.kind === 'tool.started' ? 'toolStarted' : 'toolCompleted')} · {event.status}</span>
+                <small>{event.worker_id ?? t('unassignedWorker')} · {event.mission_id}{event.task_id ? ` / ${event.task_id}` : ''}</small>
+              </div>
+              <time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>
+            </li>)}</ol>}
+        </section>
       </>}
     </div>
   )

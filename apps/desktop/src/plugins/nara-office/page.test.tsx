@@ -21,8 +21,21 @@ const mission = (status: string, version: number): MissionRow => ({
 })
 
 const state = (row: MissionRow): OfficeState => ({
-  authority: 'mission_control', missions: [row],
+  activity: [], activity_available: true, authority: 'mission_control', missions: [row],
   summary: { active: row.status === 'running' ? 1 : 0, artifacts: 0, missions: 1, workers: 0 }
+})
+
+it('shows only tool activity returned by the profile-scoped Office API', async () => {
+  const rest: OfficeRest = async () => ({ ...state(mission('running', 1)), activity: [{
+    event_id: 'hashed-event', mission_id: 'office-one', task_id: 'task-one', worker_id: 'worker-one',
+    kind: 'tool.completed', status: 'ok', tool: 'terminal', duration_ms: 12,
+    occurred_at: '2026-11-29T12:00:00Z'
+  }] }) as never
+
+  mount(rest)
+  expect(await screen.findByRole('region', { name: 'Recent tool activity' })).toBeTruthy()
+  expect(await screen.findByText('terminal')).toBeTruthy()
+  expect(screen.getByText(/worker-one.*office-one.*task-one/)).toBeTruthy()
 })
 
 let disposeLocales: () => void

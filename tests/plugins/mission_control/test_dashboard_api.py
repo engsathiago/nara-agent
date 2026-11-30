@@ -5,6 +5,7 @@ from plugins.mission_control.contracts import Mission
 from plugins.mission_control.dashboard import plugin_api
 from plugins.mission_control.evolution import EvolutionLab
 from plugins.mission_control.fleet import FleetCoordinator
+from plugins.mission_control.ledger import ExperienceLedger, OFFICE_ACTIVITY_LIMIT
 from plugins.mission_control.policy import PolicyEngine
 from plugins.mission_control.privacy import PrivacyControl
 from plugins.mission_control.reverse_lab import ReverseEngineeringLab
@@ -47,3 +48,42 @@ def test_office_state_projects_canonical_stores_without_fake_workers(tmp_path, m
     assert state["reverse_engineering_lab"]["investigations"] == []
     assert state["policy"]["active"]["mode"] == "observe_only"
     assert state["privacy"]["telemetry"] == "disabled"
+    assert state["activity_available"] is True
+
+
+def test_office_keeps_missions_when_activity_ledger_is_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    missions = MissionStore(tmp_path / "missions.db")
+    missions.create(Mission(mission_id="mission-office", objective="Keep mission visible",
+                            completion_criteria=["visible"]))
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: missions))
+    def unavailable(*_args, **_kwargs):
+        raise OSError("locked")
+
+    monkeypatch.setattr(ExperienceLedger, "recent_tool_activity", unavailable)
+    state = plugin_api.office_state()
+    assert state["missions"][0]["mission_id"] == "mission-office"
+    assert state["activity"] == []
+    assert state["activity_available"] is False
+
+
+def test_office_ledger_projection_is_scoped_bounded_and_sanitized(tmp_path):
+    ledger = ExperienceLedger(tmp_path / "profile-a" / "ledger.db")
+    other = ExperienceLedger(tmp_path / "profile-b" / "ledger.db")
+    for index in range(OFFICE_ACTIVITY_LIMIT + 5):
+        ledger.record(kind="tool.completed", mission_id="mission-a", task_id="task-a",
+                      tool="terminal", status="ok", payload={"secret": "never-return"},
+                      event_id=f"event-{index:02d}")
+    ledger.record(kind="tool.completed", mission_id="orphan", tool="terminal")
+    ledger.record(kind="llm.completed", mission_id="mission-a", model="private-model")
+    ledger.record(kind="tool.started", mission_id="mission-a", tool="secret/path?token=x",
+                  status="untrusted", event_id="unsafe-tool")
+    other.record(kind="tool.completed", mission_id="mission-a", tool="profile-b-only")
+
+    result = ledger.recent_tool_activity(["mission-a"])
+    assert len(result) == OFFICE_ACTIVITY_LIMIT
+    assert all(item["mission_id"] == "mission-a" for item in result)
+    assert all(item["tool"] != "profile-b-only" for item in result)
+    assert all("payload" not in item and "session_id" not in item for item in result)
+    assert result[0]["tool"] == "tool"
+    assert result[0]["status"] == "unknown"
