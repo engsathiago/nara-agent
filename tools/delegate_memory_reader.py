@@ -106,8 +106,8 @@ def _task_plan(task, profiles, toolset="memory_get"):
 _OLLAMA_PORT = 11434
 
 
-def _post(path, payload, timeout, max_bytes):
-    connection = http.client.HTTPConnection("127.0.0.1", _OLLAMA_PORT, timeout=timeout)
+def _post(path, payload, timeout, max_bytes, *, port=None):
+    connection = http.client.HTTPConnection("127.0.0.1", _OLLAMA_PORT if port is None else port, timeout=timeout)
     try:
         connection.request("POST", path, json.dumps(payload), {"Content-Type": "application/json"})
         response = connection.getresponse()
@@ -124,8 +124,8 @@ def _post(path, payload, timeout, max_bytes):
         connection.close()
 
 
-def _verify_model(model):
-    info = _post("/api/show", {"model": model}, 5, 2 ** 20)
+def _verify_model(model, *, port=None):
+    info = _post("/api/show", {"model": model}, 5, 2 ** 20, **({"port": port} if port is not None else {}))
     metadata = info.get("model_info")
     if (info.get("remote_model") or info.get("remote_host") or not isinstance(metadata, dict)
             or not metadata.get("general.architecture")):
