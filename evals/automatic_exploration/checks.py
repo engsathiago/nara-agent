@@ -46,7 +46,13 @@ def check(report):
     child_http = [row for row in report["http"] if row["request"].get("model") in MODELS
                   and isinstance(row["request"].get("messages"), list)]
     wire = json.dumps([row["request"] for row in child_http])
+    restart = report["restarted_replay"]
     result = {
+        "native_restart_restores_equal_environment": restart["original_environment"] == restart["restored_environment"],
+        "native_restart_replays_without_effects": restart["new_http"] == 0 and restart["new_evaluations"] == 0
+            and restart["credit_unchanged"] and restart["events_unchanged"]
+            and len(restart["joined"].get("results", [])) == len(rows)
+            and all(row.get("replayed") and row.get("new_api_calls") == 0 for row in restart["joined"].get("results", [])),
         "three_native_baselines_before_quota": all(
             len(step["joined"].get("results", [])) == 1
             and step["joined"]["results"][0].get("model") == MODELS[0]
@@ -87,6 +93,14 @@ def check(report):
     else:
         result["incompatible_candidate_never_called"] = len(rows) == 1 and all(
             row["request"].get("model") != MODELS[1] for row in report["http"])
+    next_decision = report["decisions"][-1]["joint_decision"]
+    result["durable_next_route_reason"] = (next_decision["basis"] == "verified_joint_outcomes"
+        and next_decision["chosen"]["model"] == MODELS[int(success)]
+        and next_decision["chosen"]["performance"]["evidence_results"])
+    if scenario == "incompatible":
+        result["incompatible_excluded_before_ranking"] = all(any(
+            row["model"] == MODELS[1] and row["reason"] == "scoped_route_without_terminal"
+            for row in decision["joint_decision"]["excluded"]) for decision in report["decisions"])
     if success:
         comparison = report["comparisons"][0]["result"] if report["comparisons"] else {}
         result["independent_pair_scores"] = comparison.get("control_score") == 0 and comparison.get("challenger_score") == 1

@@ -211,6 +211,7 @@ def _run_steps(home, url, models, http, records, evaluations):
 def _receipts(report):
     from plugins.mission_control.artifacts import ArtifactStore
     from plugins.mission_control.worker_performance import WorkerPerformance
+    from plugins.mission_control.specialist_bindings import bound_execution
     artifacts, grades, comparisons = ArtifactStore.open_default(), [], []
     for event in [*report["events"], *report["next_mission"]["events"]]:
         if event["kind"] not in {"worker.outcome.graded", "worker.comparison.verified"}:
@@ -223,7 +224,14 @@ def _receipts(report):
             grades.append(row)
         else:
             comparisons.append(row)
-    return {"grades": grades, "comparisons": comparisons,
+    decisions = []
+    for hook in report["execution_hooks"]:
+        if hook["phase"] == "stop":
+            execution = hook["execution"]
+            bound, _ = bound_execution(execution["observation_context"]["binding_token"], execution["identity"])
+            decisions.append({"identity": execution["identity"], "joint_decision": bound["joint_decision"],
+                              "exploration": bound.get("exploration")})
+    return {"grades": grades, "comparisons": comparisons, "decisions": decisions,
             "performance": WorkerPerformance.open_default().summaries(CATEGORY)}
 
 
