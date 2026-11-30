@@ -546,6 +546,12 @@ agente principal mantém o acesso. Isso não estabelece isolamento de memória
 por worker enquanto ferramentas de arquivo/terminal puderem ler o mesmo
 filesystem. Detalhes: `docs/NARA_SPECIALIST_DISPATCH.md` e
 `docs/NARA_CHILD_SESSION_SEARCH_SCOPE.md`.
+Uma revisão posterior confirmou que o perfil v1 recusa grants de memória,
+mesmo para workers somente com `session_search`: ainda não há identidade de
+filho antes da construção, broker com revogação ou separação de processo para
+dois filhos no mesmo perfil. O desenho e a prova sintética estão em
+`research/NARA_WORKER_MEMORY_BOUNDARY_DESIGN_2026-11-29.md`; este gate
+continua aberto.
 Na auditoria de custo por worker, o total estimado conserva o estado `unknown`
 quando uma chamada ou child não tem preço/uso verificável, inclusive se chamadas
 posteriores forem precificadas. O campo numérico soma apenas parcelas conhecidas;
