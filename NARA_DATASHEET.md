@@ -1870,20 +1870,26 @@ geram agentes decorativos. A API autenticada, o manifesto, o frontend e o teste 
 fictícios fazem parte do plugin, sem acoplamento novo no core. O build Web real foi produzido e
 servido em `127.0.0.1:9119`; a API autenticada respondeu `200` e projetou a missão de aceitação
 concluída com um artefato e uma verificação aprovada.
-Uma primeira sala 2D na página nativa do Office mostra somente workers com
-leases `claimed`/`active` em missões em andamento, agrupados por identidade
-para não duplicar a mesma pessoa visual. Leases encerrados e missões concluídas
+Uma primeira sala 2D na página nativa do Office mostra agentes dos leases reais
+das missões em andamento, agrupados por identidade. O lease mais recente de cada
+tarefa define o desk; um prazo `expires_at` vencido aparece `offline` sem mutar a
+leitura da API. Reclaim pelo mesmo agente e substituição por outro surgem como
+transições curtas somente quando há leases persistidos no mesmo `task_id`.
+O contador soma agentes presentes únicos; missões concluídas e leases históricos
 não criam personagens. Um feed autenticado projeta até 24 eventos reais
 `tool.started`/`tool.completed` do ExperienceLedger, vinculados à missão e à
 tarefa; associa o worker somente quando o lease é inequívoco e não expõe
 argumentos, resultados ou IDs de sessão. Se o ledger ficar indisponível, as
 missões continuam visíveis e a atividade é marcada como indisponível.
-Testes da API e interface, build e smoke do Electron passaram com hooks de
-produção e resultado de ferramenta simulado localmente. O escritório ainda
-não prova animação completa, replay de todas as transições nem autonomia
-irrestrita no Desktop. Análise da referência:
-`research/NARA_MANU_LITE_ASSESSMENT_2026-11-29.md` e
-`research/NARA_OFFICE_ACTIVITY_2026-11-29.md`.
+Testes de store/API/UI, build e smoke Electron local cobrem perda de heartbeat,
+reclaim e substituição. O teste usa hooks de produção e resultado de ferramenta
+simulado localmente. Após diferentes workers assumirem a mesma tarefa, a
+atividade antiga fica sem atribuição de worker quando o ledger não prova o
+autor. O escritório ainda não prova animação completa nem autonomia irrestrita
+no Desktop. Análise e limites:
+`research/NARA_MANU_LITE_ASSESSMENT_2026-11-29.md`,
+`research/NARA_OFFICE_ACTIVITY_2026-11-29.md` e
+`research/NARA_OFFICE_LEASE_TRANSITIONS_2026-11-29.md`.
 O pacote macOS bundled do commit `00aa567` também abriu o Office e mostrou
 uma missão criada pelo CLI no mesmo perfil descartável; o recibo e os limites
 estão em `research/NARA_BUNDLED_MACOS_BUILD_00AA567_2026-11-29.md`.

@@ -10,6 +10,13 @@ import { useOfficeText } from './i18n'
 const RESUMABLE = new Set(['planned', 'waiting'])
 const CANCELLABLE = new Set(['draft', 'planned', 'running', 'waiting', 'needs_input'])
 
+const STATUS_KEYS: Record<string, string> = {
+  draft: 'statusDraft', planned: 'statusPlanned', running: 'statusRunning', waiting: 'statusWaiting',
+  needs_input: 'statusNeedsInput', verifying: 'statusVerifying', completed: 'statusCompleted',
+  failed: 'statusFailed', cancelled: 'statusCancelled', pending: 'statusPending',
+  ok: 'statusOk', unknown: 'statusUnknown'
+}
+
 function errorText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
   const json = message.indexOf('{')
@@ -36,21 +43,37 @@ function OfficeFloorView({ missions }: { missions: MissionRow[] }) {
   return <section aria-label={t('liveOffice')} className="office-floor">
     <div className="office-floor-heading"><h2>{t('liveOffice')}</h2><span>{t('floorSource')}</span></div>
     <div className="office-floor-room">
-      <div className="office-floor-desk office-floor-leader">
-        <span aria-hidden="true" className="office-floor-avatar">N</span>
-        <div><strong>Nara</strong><small>{t('liveMissionCount', floor.missionCount)}</small></div>
-      </div>
-      {floor.desks.map(desk => <div className="office-floor-desk" key={desk.workerId}>
-        <span aria-hidden="true" className="office-floor-avatar">{desk.workerId.slice(0, 1).toUpperCase()}</span>
-        <div>
-          <strong>{desk.workerId}</strong>
-          <small>{t('workerTasks', desk.taskCount, desk.missionCount)}</small>
-          {(desk.model || desk.provider) && <small>{[desk.provider, desk.model].filter(Boolean).join(' · ')}</small>}
+      <div className="office-floor-zone office-floor-zone-lead">
+        <h3>{t('leadZone')}</h3>
+        <div className="office-floor-desk office-floor-leader">
+          <span aria-hidden="true" className="office-floor-avatar">N</span>
+          <div><strong>Nara</strong><small>{t('liveMissionCount', floor.missionCount)}</small></div>
         </div>
-        <span className={`office-floor-presence office-floor-presence-${desk.status}`}>{t(desk.status === 'active' ? 'working' : 'claimed')}</span>
-      </div>)}
-      {floor.desks.length === 0 && <p className="office-floor-empty">{t('noActiveWorkers')}</p>}
+      </div>
+      <div className="office-floor-zone office-floor-zone-work">
+        <h3>{t('workZone')}</h3>
+        <div className="office-floor-worker-grid">
+          {floor.desks.map(desk => <div className={`office-floor-desk office-floor-desk-${desk.status}`} key={desk.workerId}>
+            <span aria-hidden="true" className="office-floor-avatar">{desk.workerId.slice(0, 1).toUpperCase()}</span>
+            <div>
+              <strong>{desk.workerId}</strong>
+              <small>{t('workerTasks', desk.taskCount, desk.missionCount)}</small>
+              {(desk.model || desk.provider) && <small>{[desk.provider, desk.model].filter(Boolean).join(' · ')}</small>}
+            </div>
+            <span className={`office-floor-presence office-floor-presence-${desk.status}`}>{t(desk.status === 'offline' ? 'offline' : desk.status === 'active' ? 'working' : 'claimed')}</span>
+          </div>)}
+          {floor.desks.length === 0 && <p className="office-floor-empty">{t('noActiveWorkers')}</p>}
+        </div>
+      </div>
     </div>
+    {floor.handoffs.length > 0 && <div className="office-floor-handoffs">
+      <h3>{t('recentHandoffs')}</h3>
+      <ol>{floor.handoffs.map(handoff => <li key={`${handoff.missionId}\0${handoff.taskId}\0${handoff.claimedAt}`}>
+        {handoff.kind === 'reclaimed'
+          ? t('handoffReclaimed', handoff.toWorkerId, handoff.taskId)
+          : t('handoffReplaced', handoff.fromWorkerId, handoff.toWorkerId, handoff.taskId)}
+      </li>)}</ol>
+    </div>}
   </section>
 }
 
@@ -67,6 +90,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
 
   const [busyId, setBusyId] = useState<null | string>(null)
   const [notice, setNotice] = useState('')
+  const statusText = (status: string) => t(STATUS_KEYS[status] ?? status)
 
   const act = async (mission: MissionRow, action: 'cancel' | 'resume') => {
     if (busyId !== null) {
@@ -82,7 +106,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
 
     try {
       const result = await applyOfficeAction(rest, mission, action, randomUuid())
-      setNotice(`${t('actionDone', mission.mission_id, result.mission.status)}${result.effect_warning ? ` · ${t('unresolved', result.mission.unresolved_effect_count)}` : ''}`)
+      setNotice(`${t('actionDone', mission.mission_id, statusText(result.mission.status))}${result.effect_warning ? ` · ${t('unresolved', result.mission.unresolved_effect_count)}` : ''}`)
     } catch (failure) {
       setNotice(t('actionFailed', errorText(failure)))
     } finally {
@@ -109,7 +133,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
         <section aria-label={t('missions')} className="office-missions">
           {data.missions.length === 0 && <p className="office-empty">{t('noMissions')}</p>}
           {data.missions.map(mission => <article className="office-mission" key={mission.mission_id}>
-            <div className="office-mission-head"><div><small>{mission.mission_id}</small><h2>{mission.objective}</h2></div><span className="office-status">{mission.status}</span></div>
+            <div className="office-mission-head"><div><small>{mission.mission_id}</small><h2>{mission.objective}</h2></div><span className="office-status">{statusText(mission.status)}</span></div>
             <div className="office-meta"><span>{t('tasks', mission.tasks.length)}</span><span>{mission.artifact_count} {t('artifacts')}</span></div>
             {mission.unresolved_effect_count > 0 && <p className="office-warning">{t('unresolved', mission.unresolved_effect_count)}</p>}
             <div className="office-actions">
@@ -126,7 +150,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
               <span aria-hidden="true" className={`office-activity-dot office-activity-dot--${event.status}`} />
               <div className="office-activity-content">
                 <strong>{event.tool}</strong>
-                <span>{t(event.kind === 'tool.started' ? 'toolStarted' : 'toolCompleted')} · {event.status}</span>
+                <span>{t(event.kind === 'tool.started' ? 'toolStarted' : 'toolCompleted')} · {statusText(event.status)}</span>
                 <small>{event.worker_id ?? t('unassignedWorker')} · {event.mission_id}{event.task_id ? ` / ${event.task_id}` : ''}</small>
               </div>
               <time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>

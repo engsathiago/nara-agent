@@ -9,8 +9,9 @@ const mission = (id: string, status: string, workers: MissionRow['workers']): Mi
   verification_counts: {}, version: 1, workers
 })
 
-const lease = (leaseId: string, workerId: string, status: string, taskId: string) => ({
+const lease = (leaseId: string, workerId: string, status: string, taskId: string, claimedAt = '2026-11-29T00:00:00Z') => ({
   lease_id: leaseId, worker_id: workerId, task_id: taskId, status,
+  presence: status === 'expired' ? 'offline' : status, claimed_at: claimedAt,
   model: 'model-a', provider: 'ollama'
 })
 
@@ -26,8 +27,35 @@ it('shows only current leased workers and never duplicates a person across tasks
   ])
 
   expect(floor.missionCount).toBe(2)
+  expect(floor.handoffs).toEqual([])
   expect(floor.desks).toEqual([{
     workerId: 'worker-a', status: 'active', taskCount: 3, missionCount: 2,
     model: 'model-a', provider: 'ollama'
+  }])
+})
+
+it('projects offline, reclaim and replacement from successive leases on one task', () => {
+  const first = lease('lease-1', 'worker-a', 'active', 'task-1', '2026-11-29T00:00:00Z')
+  const offline = { ...first, presence: 'offline' }
+  const reclaimed = lease('lease-2', 'worker-a', 'active', 'task-1', '2026-11-29T00:01:00Z')
+  const replacement = lease('lease-3', 'worker-b', 'active', 'task-1', '2026-11-29T00:02:00Z')
+
+  const disconnected = projectOfficeFloor([mission('mission-1', 'running', [offline])])
+  expect(disconnected.desks.map(desk => [desk.workerId, desk.status])).toEqual([['worker-a', 'offline']])
+
+  const recovered = projectOfficeFloor([mission('mission-1', 'running', [
+    { ...offline, status: 'expired' }, reclaimed
+  ])])
+
+  expect(recovered.desks.map(desk => [desk.workerId, desk.status])).toEqual([['worker-a', 'active']])
+  expect(recovered.handoffs.map(handoff => handoff.kind)).toEqual(['reclaimed'])
+
+  const replaced = projectOfficeFloor([mission('mission-1', 'running', [
+    { ...offline, status: 'expired' }, { ...reclaimed, status: 'expired', presence: 'offline' }, replacement
+  ])])
+
+  expect(replaced.desks.map(desk => [desk.workerId, desk.status])).toEqual([['worker-b', 'active']])
+  expect(replaced.handoffs).toMatchObject([{
+    fromWorkerId: 'worker-a', toWorkerId: 'worker-b', taskId: 'task-1', kind: 'replaced'
   }])
 })

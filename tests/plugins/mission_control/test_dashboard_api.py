@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
+from fastapi.testclient import TestClient
+
+from nara_cli import web_server
 from plugins.mission_control.competence import CompetenceRegistry
-from plugins.mission_control.contracts import Mission
+from plugins.mission_control.contracts import LeaseStatus, Mission, MissionStatus
 from plugins.mission_control.dashboard import plugin_api
 from plugins.mission_control.evolution import EvolutionLab
 from plugins.mission_control.fleet import FleetCoordinator
@@ -11,6 +16,7 @@ from plugins.mission_control.privacy import PrivacyControl
 from plugins.mission_control.reverse_lab import ReverseEngineeringLab
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.trading_lab import TradingLab
+from plugins.mission_control.workers import WorkerLeaseService
 
 
 def test_office_state_projects_canonical_stores_without_fake_workers(tmp_path, monkeypatch):
@@ -87,3 +93,50 @@ def test_office_ledger_projection_is_scoped_bounded_and_sanitized(tmp_path):
     assert all("payload" not in item and "session_id" not in item for item in result)
     assert result[0]["tool"] == "tool"
     assert result[0]["status"] == "unknown"
+
+
+def test_office_projects_offline_reclaim_and_replacement_from_one_task(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    missions = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: missions))
+    missions.create(Mission(mission_id="mission-office", objective="Recover one task",
+                            completion_criteria=["done"]))
+    missions.request_task("mission-office", "request", {"title": "one task"})
+    missions.link_task("mission-office", "request", "task-one", "active")
+    missions.transition("mission-office", MissionStatus.PLANNED)
+    missions.transition("mission-office", MissionStatus.RUNNING)
+    leases = WorkerLeaseService(missions)
+    start = datetime.now(UTC) - timedelta(seconds=22)
+    first = leases.claim("mission-office", "task-one", "worker-a", lease_id="lease-one",
+                         ttl_seconds=5, now=start)
+
+    offline = plugin_api.office_state(observed_at=start + timedelta(seconds=6))
+    assert offline["summary"]["workers"] == 0
+    assert offline["missions"][0]["workers"][0]["status"] == "active"
+    assert offline["missions"][0]["workers"][0]["presence"] == "offline"
+    assert leases.get("mission-office", first.lease_id).status is LeaseStatus.ACTIVE
+
+    reclaimed = leases.claim("mission-office", "task-one", "worker-a", lease_id="lease-two",
+                             ttl_seconds=5, now=start + timedelta(seconds=6))
+    recovered = plugin_api.office_state(observed_at=start + timedelta(seconds=7))
+    assert recovered["summary"]["workers"] == 1
+    assert [item["presence"] for item in recovered["missions"][0]["workers"]] == ["offline", "active"]
+    assert leases.get("mission-office", first.lease_id).status is LeaseStatus.EXPIRED
+
+    replacement = leases.claim("mission-office", "task-one", "worker-b", lease_id="lease-three",
+                               ttl_seconds=300, now=start + timedelta(seconds=12))
+    assert leases.get("mission-office", reclaimed.lease_id).status is LeaseStatus.EXPIRED
+    assert replacement.status is LeaseStatus.ACTIVE
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    url = "/api/plugins/mission-control/state"
+    assert client.get(url).status_code == 401
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+    response = client.get(url)
+    assert response.status_code == 200, response.text
+    workers = response.json()["missions"][0]["workers"]
+    assert [(item["worker_id"], item["presence"]) for item in sorted(workers, key=lambda item: item["claimed_at"])] == [
+        ("worker-a", "offline"), ("worker-a", "offline"), ("worker-b", "active")]
+    assert response.json()["summary"]["workers"] == 1
+    assert "heartbeat_at" not in response.text
+    assert "expires_at" not in response.text
