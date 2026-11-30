@@ -13,6 +13,33 @@ from tools.delegate_memory_journal import WorkerJournal
 from tools.delegate_scoped_terminal import _environment, validate_terminal
 
 
+@pytest.mark.parametrize("backend", ["ollama-local-text", "ollama-local-terminal"])
+def test_scoped_workers_refuse_cost_cap_even_with_other_route_contract(tmp_path, monkeypatch, backend):
+    from run_agent import AIAgent
+    from nara_state import SessionDB
+    from tests.fakes.fake_llm_provider import FakeLLMServer, Text
+    from tests.agent.test_request_cost_budget import contract
+
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    with FakeLLMServer([Text("must not execute")]) as server:
+        cfg = {"max_worker_cost_usd": .01, "worker_request_cost_contracts": contract(server.base_url),
+               "scoped_memory_workers": {"session_id": "parent", "backend": backend, "model": "fixture",
+                                         "workers": {"read": {"memory_ids": ["one"],
+                                         "toolsets": ["terminal" if backend.endswith("terminal") else "memory_get"]}}}}
+        monkeypatch.setattr("tools.delegate_tool._load_config", lambda: cfg)
+        db = SessionDB(db_path=tmp_path / "state.db")
+        parent = AIAgent(provider="custom", base_url=server.base_url, api_key="fixture", model="parent-model",
+                         session_db=db, session_id="parent", quiet_mode=True, platform="cli",
+                         enabled_toolsets=["delegation"], skip_background_review=True)
+        try:
+            receipt = json.loads(parent._invoke_tool("delegate_task", {"goal": "read"}, "task", tool_call_id="capped"))
+            assert receipt["reason"] == "worker_cost_bound_unknown"
+            assert receipt["worker_api_calls"] == 0 and not server.main_requests()
+        finally:
+            parent.close()
+            db.close()
+
+
 def test_dispatch_identity_includes_terminal_and_keeps_text_receipts(tmp_path):
     plans = [("goal", ("record",))]
     text = WorkerJournal(tmp_path, "session", "call", plans, "model", 4)
