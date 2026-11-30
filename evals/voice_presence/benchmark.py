@@ -50,6 +50,36 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
     return samples
 
 
+def _audited_holdout(path: Path, samples: list[dict[str, Any]]) -> bool:
+    """Only the private collector's current, fully audited holdout can be promoted.
+
+    Older hand-written manifests remain useful for diagnostics, but their
+    counts cannot establish a real PT-BR dataset or split isolation.
+    """
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("schema_version") != 2:
+        return False
+    from evals.voice_presence.dataset import CATALOG, PHRASE, _catalog, audit
+
+    if payload.get("phrase") != PHRASE:
+        raise ValueError("wake benchmark phrase differs from the product phrase")
+    catalog_path = path.parent / CATALOG
+    if not catalog_path.is_file():
+        raise ValueError("audited holdout requires its private catalog")
+    actual_hash = hashlib.sha256(catalog_path.read_bytes()).hexdigest()
+    if payload.get("catalog_sha256") != actual_hash:
+        raise ValueError("holdout catalog changed after manifest export")
+    report = audit(path.parent)
+    if report["issues"]:
+        raise ValueError("holdout catalog failed audit: " + "; ".join(report["issues"]))
+    expected = [{"id": clip["id"], "path": clip["path"], "wake": clip["wake"],
+                 "pcm_sha256": clip["pcm_sha256"]}
+                for clip in _catalog(path.parent)["clips"] if clip["split"] == "holdout"]
+    if samples != expected:
+        raise ValueError("holdout samples differ from the audited catalog")
+    return report["promotion_dataset_ready"]
+
+
 def _measure(path: Path, detector: Any, expected_wake: bool,
              expected_hash: str | None = None) -> tuple[int, float]:
     frame_length = int(getattr(detector, "frame_length", 1280))
@@ -88,6 +118,7 @@ def evaluate(
     detector_factory: Callable[[], Any],
 ) -> dict[str, Any]:
     samples = load_manifest(manifest_path)
+    audited_dataset_ready = _audited_holdout(manifest_path, samples)
     results = []
     for spec in samples:
         path = (manifest_path.parent / spec["path"]).resolve()
@@ -113,6 +144,8 @@ def evaluate(
         "schema_version": 2,
         "kind": "nara.voice.wake_benchmark",
         "status": "measured",
+        "audited_dataset_ready": audited_dataset_ready,
+        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
         "positive_samples": len(positives),
         "negative_samples": len(negatives),
         "negative_duration_seconds": negative_seconds,
@@ -121,7 +154,7 @@ def evaluate(
         "false_fire_rate": sum(item.detected for item in negatives) / len(negatives) if negatives else None,
         "false_fires_per_hour": false_fires / (negative_seconds / 3600) if negative_seconds else None,
         "promotion_ready": (
-            len(positives) >= 100 and negative_seconds >= _MIN_NEGATIVE_SECONDS
+            audited_dataset_ready and len(positives) >= 100 and negative_seconds >= _MIN_NEGATIVE_SECONDS
             and true_positive / len(positives) >= 0.95 and false_fires <= 1
         ),
         "results": [asdict(item) for item in results],

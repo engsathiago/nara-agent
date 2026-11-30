@@ -46,6 +46,9 @@ def test_holdout_manifest_excludes_development_and_reports_insufficient_audio(tm
     assert report["promotion_dataset_ready"] is False
     assert report["holdout_negative_seconds"] == 1
     manifest = export_holdout(root)
+    exported = json.loads(manifest.read_text(encoding="utf-8"))
+    assert exported["schema_version"] == 2
+    assert exported["phrase"] == "Ei, Nara"
     samples = load_manifest(manifest)
     assert {sample["id"] for sample in samples} == {held_positive["id"], held_negative["id"]}
     assert all((root / sample["path"]).is_file() for sample in samples)
@@ -60,7 +63,33 @@ def test_holdout_manifest_excludes_development_and_reports_insufficient_audio(tm
             return False
 
     _wav(root / held_positive["path"], 999)
-    with pytest.raises(ValueError, match="PCM hash differs"):
+    with pytest.raises(ValueError, match="audio hash mismatch"):
+        evaluate(manifest, NeverWake)
+
+
+def test_holdout_benchmark_rejects_catalog_change_after_export(tmp_path):
+    root = tmp_path / "private"
+    root.mkdir(mode=0o700)
+    _add(root, _wav(tmp_path / "dev-pos.wav", 100), label="positive",
+         speaker="person-a", session="room-a", split="development")
+    _add(root, _wav(tmp_path / "dev-neg.wav", 200), label="negative",
+         speaker="person-a", session="room-a", split="development")
+    _add(root, _wav(tmp_path / "held-pos.wav", 300), label="positive",
+         speaker="person-b", session="room-b", split="holdout")
+    _add(root, _wav(tmp_path / "held-neg.wav", 400), label="negative",
+         speaker="person-b", session="room-b", split="holdout")
+    manifest = export_holdout(root)
+
+    class NeverWake:
+        frame_length = 1280
+
+        def process(self, _frame):
+            return False
+
+    assert evaluate(manifest, NeverWake)["audited_dataset_ready"] is False
+    catalog = root / "catalog.json"
+    catalog.write_text(catalog.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="catalog changed"):
         evaluate(manifest, NeverWake)
 
 

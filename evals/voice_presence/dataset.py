@@ -254,6 +254,7 @@ def export_holdout(root_path: Path) -> Path:
     report = audit(root)
     if report["issues"]:
         raise ValueError("dataset has blocking issues: " + "; ".join(report["issues"]))
+    catalog_bytes = (root / CATALOG).read_bytes()
     samples = [{"id": clip["id"], "path": clip["path"], "wake": clip["wake"],
                 "pcm_sha256": clip["pcm_sha256"]}
                for clip in _catalog(root)["clips"] if clip["split"] == "holdout"]
@@ -262,7 +263,9 @@ def export_holdout(root_path: Path) -> Path:
     try:
         with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
                        "w", encoding="utf-8") as output:
-            output.write(json.dumps({"samples": samples}, indent=2, sort_keys=True) + "\n")
+            output.write(json.dumps({"schema_version": 2, "phrase": PHRASE,
+                                     "catalog_sha256": hashlib.sha256(catalog_bytes).hexdigest(),
+                                     "samples": samples}, indent=2, sort_keys=True) + "\n")
         temporary.replace(target)
     finally:
         temporary.unlink(missing_ok=True)

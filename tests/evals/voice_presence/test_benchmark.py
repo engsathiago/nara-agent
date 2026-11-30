@@ -5,6 +5,7 @@ import wave
 
 import pytest
 
+from evals.voice_presence import benchmark
 from evals.voice_presence.benchmark import evaluate
 
 
@@ -48,7 +49,7 @@ def test_benchmark_measures_without_promoting_a_tiny_dataset(tmp_path):
     assert report["promotion_ready"] is False
 
 
-def test_hundred_positive_clips_cannot_replace_eight_hours_of_negatives(tmp_path):
+def test_hundred_positive_clips_cannot_replace_eight_hours_of_negatives(tmp_path, monkeypatch):
     samples = []
     for index in range(100):
         path = f"positive-{index}.wav"
@@ -63,6 +64,11 @@ def test_hundred_positive_clips_cannot_replace_eight_hours_of_negatives(tmp_path
     assert report["positive_samples"] == 100 and report["detection_rate"] == 1.0
     assert report["negative_duration_seconds"] == pytest.approx(0.08)
     assert report["promotion_ready"] is False
+
+    # Even when all numerical thresholds pass, an ad hoc manifest cannot
+    # establish that these clips were real, held out and independently audited.
+    monkeypatch.setattr(benchmark, "_MIN_NEGATIVE_SECONDS", 0)
+    assert evaluate(manifest, _Detector)["promotion_ready"] is False
 
     samples[1]["path"] = samples[0]["path"]
     manifest.write_text(json.dumps({"samples": samples}), encoding="utf-8")
