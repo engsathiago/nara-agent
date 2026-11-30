@@ -94,7 +94,7 @@ def observation(task, route, call, answer='42', environment=DEFAULT_ENVIRONMENT,
 
 def emit(execution, phase):
     identity = execution['identity']
-    observe_delegate_worker(phase=phase, parent_session_id=identity['parent_session_id'],
+    return observe_delegate_worker(phase=phase, parent_session_id=identity['parent_session_id'],
         child_session_id=identity['child_session_id'], worker_id=identity['worker_id'], worker_kind='delegate',
         status='completed' if phase == 'stop' else None,
         model=execution['route']['planned']['model'], provider=execution['route']['planned']['provider'],
@@ -136,6 +136,24 @@ def test_unmatched_specialist_still_evaluates_actual_result(outcome_profile):
     emit(execution, 'start')
     emit(execution, 'stop')
     assert WorkerPerformance.open_default().summaries('metrics')[0]['success_rate'] == 1
+
+
+def test_missing_duration_never_wins_latency_tiebreak_by_omission(outcome_profile):
+    for call, minimum, duration in [('timed', 0, 100), ('recovered', 64000, None), ('fast', 64000, 0)]:
+        task, route = prepare(outcome_profile, call, minimum=minimum)
+        execution = observation(task, route, call)
+        execution['outcome']['duration_ms'] = duration
+        emit(execution, 'start')
+        emit(execution, 'stop')
+    rows = {row['model']: row for row in WorkerPerformance.open_default().summaries('metrics')}
+    assert rows['large']['mean_duration_ms'] == 0
+    assert rows['large']['timed_sample_count'] == rows['large']['unknown_duration_count'] == 1
+    assert rows['large']['sample_count'] == 2 and rows['large']['success_rate'] == 1
+    from plugins.mission_control.worker_performance import routing_performance
+    assert routing_performance(rows['large'])['mean_duration_ms'] is None
+    assert routing_performance(rows['small'])['mean_duration_ms'] == 100
+    _, route = prepare(outcome_profile, 'next')
+    assert route['model'] == 'small'
 
 
 @pytest.mark.parametrize('mutation', ['truncated', 'redacted', 'hash', 'response_model', 'unknown'])

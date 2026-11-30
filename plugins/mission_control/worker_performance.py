@@ -3,13 +3,14 @@
 from collections import Counter, defaultdict
 import json
 import hashlib
+import math
 
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.outcome_contracts import MAX_ARTIFACT_BYTES, known_execution_environment
 from plugins.mission_control.specialist_bindings import bound_execution, canonical, digest
 from plugins.mission_control.store import MissionStore, MissionStoreError
-from plugins.mission_control.worker_outcomes import validate_execution
+from plugins.mission_control.worker_outcomes import MAX_EVALUATION_REQUEST_BYTES, validate_execution
 
 
 def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True):
@@ -40,7 +41,7 @@ def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True)
         raise ValueError('Worker configuration fingerprint changed')
     if result['provider'] != route['provider'] or result['model'] != route['model']:
         raise ValueError('Worker outcome route changed')
-    request = read(result['request_artifact_id'])
+    request = json.loads(artifacts.read_bytes_bounded(mission_id, result['request_artifact_id'], max_bytes=MAX_EVALUATION_REQUEST_BYTES))
     case = request['case']
     if (request.get('candidate') is not None or case['execution'] != execution
             or case['outcome'] != execution['outcome']
@@ -50,9 +51,13 @@ def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True)
     _, _, oracle = read_contract(bound['evaluation'])
     if case['oracle'] != oracle:
         raise ValueError('Worker evaluator oracle differs from frozen contract')
+    if route.get('scoped_execution', {}).get('version') == 2:
+        from plugins.mission_control.worker_deliveries import evaluation_artifacts
+        if case['artifacts'] != evaluation_artifacts(artifacts, mission_id, execution):
+            raise ValueError('Worker evaluator did not receive the authorized workspace delivery')
     for item in case['artifacts']:
         import base64
-        content = artifacts.read_bytes_bounded(mission_id, item['artifact_id'], max_bytes=MAX_ARTIFACT_BYTES)
+        content = artifacts.read_bytes_bounded(mission_id, item['artifact_id'], max_bytes=1024 * 1024)
         if base64.b64encode(content).decode() != item['content_base64']:
             raise ValueError('Worker evaluator artifact input changed')
     if (not result['evidence_artifact_ids'] or type(result['score']) not in (int, float)
@@ -73,7 +78,7 @@ def verify_outcome(artifacts, mission_id, result_id, *, require_comparison=True)
         verify_comparison(artifacts, execution['execution_pair']['id'])
     runtime = execution['runtime']
     actual = {key: runtime.get(key) for key in ('kind', 'max_iterations', 'worker_profile', 'tools',
-                                                'tools_schema_sha256', 'tools_basis', 'callable_surface')}
+                                                'tools_schema_sha256', 'tools_basis', 'callable_surface', 'workspace_execution')}
     actual['attempt_routes'] = sorted({canonical({key: item.get(key) for key in
         ('model', 'provider', 'endpoint_sha256', 'response_model', 'served_model', 'tools', 'tools_schema_sha256')})
         for item in execution['route']['attempts']})
@@ -131,6 +136,8 @@ class WorkerPerformance:
 def _summary(category, key, runtime, rows, eligible):
     costs = [row['outcome'].get('cost_usd') for row in rows if row['outcome'].get('cost_status') == 'actual']
     costs = [cost for cost in costs if type(cost) in (int, float) and cost >= 0]
+    durations = [row['outcome'].get('duration_ms') for row in rows]
+    durations = [duration for duration in durations if type(duration) in (int, float) and math.isfinite(duration) and duration >= 0]
     evidence = [{'mission_id': row['mission_id'], 'result_artifact_id': row['result_artifact_id']} for row in rows]
     return {'source': 'ordinary-worker-outcomes', 'category': category, 'configuration_key': key,
             'runtime_key': runtime, 'routing_eligible': eligible and all(known_execution_environment(row) for row in rows),
@@ -141,7 +148,8 @@ def _summary(category, key, runtime, rows, eligible):
             'cost_status_counts': dict(Counter(row['outcome'].get('cost_status', 'unknown') for row in rows)),
             'success_rate': sum(row['passed'] for row in rows) / len(rows),
             'mean_score': sum(row['score'] for row in rows) / len(rows),
-            'mean_duration_ms': sum(row['outcome']['duration_ms'] for row in rows) / len(rows),
+            'mean_duration_ms': sum(durations) / len(durations) if durations else None,
+            'timed_sample_count': len(durations), 'unknown_duration_count': len(rows) - len(durations),
             'mean_cost_usd': sum(costs) / len(costs) if len(costs) == len(rows) else None,
             'evidence_missions': sorted({row['mission_id'] for row in rows}),
             'evidence_results': evidence[-16:], 'evidence_result_count': len(evidence),
@@ -162,5 +170,6 @@ def _sequence_digest(values):
 def routing_performance(row):
     """Bound dispatch receipts while the inspection API retains its mission inventory."""
     missions = row['evidence_missions']
-    return {**row, 'evidence_missions': missions[-16:], 'evidence_mission_count': len(missions),
+    return {**row, 'mean_duration_ms': None if row.get('unknown_duration_count', 0) else row['mean_duration_ms'],
+            'evidence_missions': missions[-16:], 'evidence_mission_count': len(missions),
             'evidence_missions_sha256': _sequence_digest(missions)}

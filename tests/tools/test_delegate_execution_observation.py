@@ -161,13 +161,14 @@ def test_scoped_observation_contract_is_frozen_with_envelope_and_replay_does_not
 def test_scoped_changed_capability_refuses_before_probe_or_admission(dispatch, monkeypatch):
     from agent.delegation_environment import execution_snapshot, bound_execution_snapshot
     from toolsets import TOOLSETS
-    invoke, parent, _routes, _config, probes, _tasks, _store = dispatch
+    _invoke, parent, _routes, _config, probes, tasks, _store = dispatch
     monkeypatch.setitem(TOOLSETS, "fixture-process", {"tools": ["process_manage"]})
     parent._cached_system_prompt_static = "Fixture rendered stable prefix"
     snapshot = execution_snapshot(parent)
     assert snapshot[1]["status"] == "known" and "terminal" in snapshot[1]["tools"]
     with bound_execution_snapshot(parent, "call", snapshot):
         parent.disabled_toolsets = [*parent.disabled_toolsets, "fixture-process"]
-        result = invoke()
+        result = json.loads(parent._invoke_tool('delegate_task', {'tasks': tasks}, 'turn',
+                                               tool_call_id='call', pre_tool_block_checked=True))
     assert "changed before child admission" in result["error"]
     assert not probes

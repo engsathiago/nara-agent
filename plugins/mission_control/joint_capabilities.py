@@ -58,4 +58,7 @@ def effective_tools(route, capabilities):
         result.update(capabilities['toolsets'][name])
     if route.get('scoped_execution', {}).get('backend') == 'ollama-local-terminal':
         result.intersection_update({'terminal'})
+    if route.get('scoped_execution', {}).get('backend') == 'ollama-local-workspace':
+        from plugins.mission_control.workspace_routing import WORKSPACE_TOOLS
+        result.intersection_update(set().union(*WORKSPACE_TOOLS.values()))
     return result

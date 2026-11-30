@@ -120,6 +120,22 @@ class DelegationProvider(ProviderBase):
         as :meth:`task_parameters`)."""
         return ""
 
+    def prepare_workspace(self, request: dict[str, Any], config: Mapping[str, Any]) -> dict[str, Any]:
+        """Authorize immutable input artifacts for a native scoped workspace (plain bounded JSON).
+
+        Called after the worker's native start observation. Never return host paths;
+        core validates the manifest and copies only the returned bytes into Docker.
+        """
+        raise DelegationRouteError("This delegation backend does not provide scoped workspaces")
+
+    def commit_workspace_delivery(self, request: dict[str, Any], config: Mapping[str, Any]) -> dict[str, Any]:
+        """Commit/revalidate a host-sealed outbox idempotently for its authenticated identity.
+
+        Retries carry the identical durable bundle, never another worker execution.
+        The provider must reauthorize both inputs and existing output receipts.
+        """
+        raise DelegationRouteError("This delegation backend does not commit scoped workspace deliveries")
+
     @abc.abstractmethod
     def route_task(self, task: Mapping[str, Any], config: Mapping[str, Any]) -> dict[str, Any]:
         """Return the route for one task (vocabulary in the module docstring).

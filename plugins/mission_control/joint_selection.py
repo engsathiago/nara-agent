@@ -24,6 +24,9 @@ def _profile_pool(profiles, routes):
 
 def _effective_route(route, bound, task, config, terminal):
     from plugins.mission_control.worker_routing import effective_profile
+    if task.get('execution') == 'scoped_workspace':
+        from plugins.mission_control.workspace_routing import workspace_route
+        return workspace_route(route, bound, task, config)
     if task.get('execution') != 'scoped_terminal':
         left, right = bound.get('operator_profile'), route.get('worker_profile')
         if left and right and not set(left['toolsets']) & set(right['toolsets']):
@@ -58,10 +61,10 @@ def _combinations(task, config, base, specialists, candidates, routes, profiles,
     from plugins.mission_control.measured_delegation import _requirements
     from plugins.mission_control.specialist_scoped_routes import _terminal, scoped_request
     requirements = _requirements(task)
-    scoped = task.get('execution') == 'scoped_terminal'
+    scoped = task.get('execution') in ('scoped_terminal', 'scoped_workspace')
     if scoped:
         scoped_request(task)
-    terminal = _terminal(config) if scoped else None
+    terminal = _terminal(config) if task.get('execution') == 'scoped_terminal' else None
     needed, eligible, excluded = required_tools(task), [], []
     for specialist in specialists:
         bound = {**base, 'selected': specialist}

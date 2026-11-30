@@ -18,6 +18,7 @@ from plugins.plugin_storage import plugin_db
 
 
 logger = logging.getLogger(__name__)
+MAX_EVALUATION_REQUEST_BYTES = 4 * 1024 * 1024
 
 
 def _connection():
@@ -30,7 +31,13 @@ def _connection():
 
 
 def _put(artifacts, mission_id, value, kind):
-    return artifacts.put_bytes(mission_id, canonical(value).encode(), producer_id='worker-outcome-verifier',
+    if kind == 'worker-evaluation-request':
+        encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()
+        if len(encoded) > MAX_EVALUATION_REQUEST_BYTES:
+            raise ValueError('Worker evaluation request exceeds bounded transfer envelope')
+    else:
+        encoded = canonical(value).encode()
+    return artifacts.put_bytes(mission_id, encoded, producer_id='worker-outcome-verifier',
                                media_type='application/json', metadata={'kind': kind}).artifact_id
 
 
@@ -84,6 +91,14 @@ def validate_execution(execution, bound, task):
     from plugins.mission_control.worker_comparisons import observed_pair
     observed_pair(execution, bound)
     route = _route(bound)
+    if route.get('scoped_execution', {}).get('version') == 2:
+        from plugins.mission_control.worker_deliveries import evaluation_artifacts
+        spec = route['scoped_execution']
+        expected = {'version': 1, 'input_manifest_sha256': spec['workspace']['input_manifest_sha256'],
+                    'output_contract_sha256': digest(canonical(spec['workspace']['output_contract'])), 'budgets': spec['budgets']}
+        if execution['runtime'].get('workspace_execution') != expected:
+            raise ValueError('Observed workspace contract or budget differs from frozen execution')
+        evaluation_artifacts(ArtifactStore.open_default(), bound['evaluation']['mission_id'], execution)
     trace = execution['route']
     attempts = trace.get('attempts')
     if trace.get('provenance') != 'observed_attempts' or trace.get('truncated') or not attempts:
@@ -135,10 +150,15 @@ def _evaluate(bound, task, execution):
     artifacts, _, oracle = read_contract(evaluation)
     rubric, mission_id = evaluation['rubric'], evaluation['mission_id']
     mission = artifacts.missions.get(mission_id)
+    if _route(bound).get('scoped_execution', {}).get('version') == 2:
+        from plugins.mission_control.worker_deliveries import evaluation_artifacts
+        produced = evaluation_artifacts(artifacts, mission_id, execution)
+    else:
+        produced = _task_artifacts(artifacts, mission, execution['identity']['worker_id'])
     case = {'task': {'goal': task['goal'], 'context': task.get('context') or '',
                      'category': task.get('task_category')}, 'outcome': execution['outcome'],
             'execution': execution, 'oracle': oracle,
-            'artifacts': _task_artifacts(artifacts, mission, execution['identity']['worker_id'])}
+            'artifacts': produced}
     request_id = _put(artifacts, mission_id, {'schema_version': 1, 'case': case, 'candidate': None},
                       'worker-evaluation-request')
     evaluator = artifacts.get(mission_id, rubric['evaluator_artifact_id'])

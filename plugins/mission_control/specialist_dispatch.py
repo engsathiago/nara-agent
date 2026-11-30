@@ -67,11 +67,14 @@ def _specialist(task: dict, resolver: SpecialistResolver | None, decision=None) 
 def _bind_task(task, resolver, profiles, config, session_id, dispatch_settings, execution_environment, execution_capabilities, model_inventory=None):
     from plugins.mission_control.outcome_contracts import freeze_evaluation
     from plugins.mission_control.joint_selection import choose_joint
-    scoped = task.get('execution') == 'scoped_terminal'
+    scoped = task.get('execution') in ('scoped_terminal', 'scoped_workspace')
     base = {'execution_environment': copy.deepcopy(execution_environment),
             'dispatch_settings': {**dispatch_settings, **{key: task[key] for key in ('role', 'output_schema') if key in task}}}
     if model_inventory is not None:
         base['model_inventory'] = copy.deepcopy(model_inventory)
+    if task.get('execution') == 'scoped_workspace':
+        from plugins.mission_control.workspace_routing import freeze_workspace_spec
+        base['workspace_spec'] = freeze_workspace_spec(task, config, session_id)
     evaluation = freeze_evaluation(task, config, session_id)
     if evaluation:
         base['evaluation'] = evaluation

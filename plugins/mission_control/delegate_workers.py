@@ -91,5 +91,9 @@ def _observe_delegate_worker(*, phase, parent_session_id, child_session_id, work
 def observe_delegate_worker(**kwargs):
     """Keep execution state and independent evaluation distinct; neither replaces the other."""
     _observe_delegate_worker(**kwargs)
+    execution = kwargs.get('execution') or {}
+    if kwargs.get('phase') == 'stop' and execution.get('runtime', {}).get('workspace_execution') is not None:
+        from plugins.mission_control.workspace_observation import acknowledge_workspace_stop
+        return acknowledge_workspace_stop(**kwargs)
     from plugins.mission_control.worker_outcomes import observe_outcome_safely
     observe_outcome_safely(**kwargs)

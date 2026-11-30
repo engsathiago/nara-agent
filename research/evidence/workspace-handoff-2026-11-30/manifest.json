@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "source_commit": "17da57f6a0fbd9dea073fb613981f4875f50593a",
+  "source_commit_after_run": "17da57f6a0fbd9dea073fb613981f4875f50593a",
+  "exact_head_run": true,
+  "fixture": "evals.workspace_handoff.run",
+  "controlled_http": true,
+  "real_llm_calls": 0,
+  "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+  "files": [
+    {
+      "path": "result.json.gz",
+      "compressed_bytes": 103981,
+      "compressed_sha256": "018c332f2c70e0bb3ab85f9177bdb820ac74667690c594196d304acc877b2e80",
+      "raw_bytes": 580795,
+      "raw_sha256": "f0d16ae93e6c40c32d1159fa13296c0638e2e75433183fa39b56a89a1a8f4234"
+    },
+    {
+      "path": "run.log.gz",
+      "compressed_bytes": 350,
+      "compressed_sha256": "88849a87a832670b513fc7fe9878d81ae86835234239a8707ab3a663811beb37",
+      "raw_bytes": 704,
+      "raw_sha256": "2aa98d2884e6820d8e2af133f3f50dab04a71ef9500fc22d326fb1ac15bf2a25"
+    }
+  ],
+  "audit_sha256": "be603d4b924ac35ed084a46aea992f0729a683dc30de685d1247efebfd6f4603",
+  "archive_scope": "Exact raw synthetic result and log; no profile database or user credentials. Repository context includes its already-published local paths."
+}

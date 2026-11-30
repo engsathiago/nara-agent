@@ -9,18 +9,25 @@ from plugins.mission_control.specialist_bindings import canonical, digest
 
 
 def scoped_parameters(settings):
-    if settings.get('scoped_terminal') is None:
+    if settings.get('scoped_terminal') is None and settings.get('scoped_workspace') is None:
         return {}
+    from plugins.mission_control.workspace_routing import workspace_parameters
     return {
-        'execution': {'type': 'string', 'enum': ['default', 'scoped_terminal'],
-                      'description': 'Use scoped_terminal for a local terminal worker with only assigned memory records. Requires joined/inline execution, such as CLI one-shot; background execution is unsupported.'},
-        'memory_ids': {'type': 'array', 'items': {'type': 'string', 'minLength': 1, 'maxLength': 128}, 'minItems': 1, 'maxItems': 32,
+        'execution': {'type': 'string', 'enum': ['default'] + (['scoped_terminal'] if settings.get('scoped_terminal') else []) + (['scoped_workspace'] if settings.get('scoped_workspace') else []),
+                      'description': 'Use scoped_terminal for assigned memory records, or scoped_workspace for isolated file handoff. Workspace inputs are in /opt/nara-worker/inbox; write required output files in /opt/nara-worker/outbox. Requires joined/inline execution.'},
+        'memory_ids': {'type': 'array', 'items': {'type': 'string', 'minLength': 1, 'maxLength': 128}, 'minItems': 0, 'maxItems': 32,
                        'uniqueItems': True, 'description': 'Exact existing memory record IDs granted to this scoped task.'},
+        **workspace_parameters(settings),
     }
 
 
 def scoped_request(task):
     mode = task.get('execution', 'default')
+    if mode == 'scoped_workspace':
+        from plugins.mission_control.workspace_routing import workspace_request
+        return workspace_request(task)
+    if task.get('input_artifacts') is not None:
+        raise DelegationRouteError('input_artifacts requires execution scoped_workspace')
     if mode not in ('default', 'scoped_terminal'):
         raise DelegationRouteError('execution must be default or scoped_terminal')
     if mode == 'default':
@@ -71,6 +78,10 @@ def prepare_scoped_route(task, config, bound):
     """Select once before dispatch; later statistics cannot silently reroute a replay."""
     from plugins.mission_control.measured_delegation import _pool, scoped_worker_profile
 
+    if task.get('execution') == 'scoped_workspace':
+        from plugins.mission_control.workspace_routing import prepare_workspace_route
+        return prepare_workspace_route(task, config, bound)
+
     scoped_request(task)
     terminal = _terminal(config)
     candidates, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
@@ -114,7 +125,8 @@ def prepare_scoped_route(task, config, bound):
 
 
 def frozen_scoped_route(bound, config):
-    _terminal(config)
+    if bound.get('scoped_route', {}).get('scoped_execution', {}).get('version') != 2:
+        _terminal(config)
     if bound.get('routing_config_hash') != _config_hash(config):
         raise DelegationRouteError('Scoped delegation configuration changed; prepare a new tool call')
     route = bound.get('scoped_route')
@@ -126,4 +138,6 @@ def frozen_scoped_route(bound, config):
         validate_evaluation_config(bound)
         result['observation_context'] = {'version': 1, 'binding_token': bound['binding_token']}
         result['label'] = _label(bound)
+    if result['scoped_execution'].get('version') == 2:
+        result['observation_context'] = {'version': 1, 'binding_token': bound['binding_token']}
     return result
