@@ -1635,7 +1635,7 @@ slash:
   voice:
     description: "Scoránaigh mód gutha"
   wake:
-    description: "Scoránaigh éisteoir an fhocail dúisithe 'Hey Nara'"
+    description: "Scoránaigh éisteoir an fhocail dúisithe 'Ei, Nara'"
   busy:
     description: "Rialaigh conas a iompraíonn teachtaireachtaí fad atá Nara ag obair"
   tools:

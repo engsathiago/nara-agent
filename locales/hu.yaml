@@ -1652,7 +1652,7 @@ slash:
   voice:
     description: "Hangmód be-/kikapcsolása"
   wake:
-    description: "A 'Hey Nara' ébresztőszó-figyelő be-/kikapcsolása"
+    description: "A 'Ei, Nara' ébresztőszó-figyelő be-/kikapcsolása"
   busy:
     description: "Az üzenetek viselkedésének beállítása, amíg a Nara dolgozik"
   tools:

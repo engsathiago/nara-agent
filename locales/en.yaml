@@ -1706,7 +1706,7 @@ slash:
   voice:
     description: "Toggle voice mode"
   wake:
-    description: "Toggle the 'Hey Nara' wake word listener"
+    description: "Toggle the 'Ei, Nara' wake word listener"
   busy:
     description: "Control how messages behave while Nara is working"
   tools:

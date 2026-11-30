@@ -1635,7 +1635,7 @@ slash:
   voice:
     description: "Перемкнути голосовий режим"
   wake:
-    description: "Перемкнути слухач слова активації 'Hey Nara'"
+    description: "Перемкнути слухач слова активації 'Ei, Nara'"
   busy:
     description: "Керувати поведінкою повідомлень, поки Nara працює"
   tools:

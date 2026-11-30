@@ -1635,7 +1635,7 @@ slash:
   voice:
     description: "تبديل وضع الصوت"
   wake:
-    description: "تبديل مستمع كلمة التنبيه 'Hey Nara'"
+    description: "تبديل مستمع كلمة التنبيه 'Ei, Nara'"
   busy:
     description: "التحكم في سلوك الرسائل أثناء عمل Nara"
   tools:

@@ -1817,7 +1817,7 @@ stt:
 #     model: ""
 #     voice: "default"
 
-# "Hey Nara" hands-free wake word (off by default; toggle with /wake).
+# "Ei, Nara" hands-free wake word (off by default; toggle with /wake).
 # Full engine/provider options inherit from DEFAULT_CONFIG in
 # nara_cli/config_defaults.py — only capture placement is documented here.
 # wake_word:

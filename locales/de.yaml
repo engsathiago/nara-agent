@@ -1635,7 +1635,7 @@ slash:
   voice:
     description: "Sprachmodus umschalten"
   wake:
-    description: "Aktivierungswort-Erkennung für 'Hey Nara' umschalten"
+    description: "Aktivierungswort-Erkennung für 'Ei, Nara' umschalten"
   busy:
     description: "Steuern, wie Nachrichten behandelt werden, während Nara arbeitet"
   tools:
