@@ -1,0 +1,43 @@
+{
+  "fixture_passed": true,
+  "initial": {
+    "task_index": 0,
+    "worker_id": "8086368dcd359d5e7abc5d2b805be1bd",
+    "route": {
+      "backend": "ollama-local-text"
+    },
+    "model": "qwen3.5:4b",
+    "api_calls": 2,
+    "cost_status": "unknown",
+    "reads": [
+      "allowed"
+    ],
+    "read_evidence": {
+      "fixture": "c65cd8fc23688e19774ea0f729c89b6ec014f15e23ce14ebb705e302d266cd0a"
+    },
+    "answer_verified": false,
+    "status": "completed",
+    "summary": "SYNTHETIC-OFFICE-56"
+  },
+  "replayed": true,
+  "office_tasks": [
+    {
+      "task_id": "8086368dcd359d5e7abc5d2b805be1bd",
+      "status": "done"
+    }
+  ],
+  "office_workers": [
+    {
+      "lease_id": "delegate:8086368dcd359d5e7abc5d2b805be1bd",
+      "worker_id": "8086368dcd359d5e7abc5d2b805be1bd",
+      "task_id": "8086368dcd359d5e7abc5d2b805be1bd",
+      "status": "released",
+      "presence": "released",
+      "claimed_at": "2026-11-30T13:05:28.665942+00:00",
+      "model": "qwen3.5:4b",
+      "provider": "ollama-local-text"
+    }
+  ],
+  "mission_status": "running",
+  "verification_counts": {}
+}

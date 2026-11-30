@@ -104,6 +104,7 @@ def register(ctx) -> None:
         trading_init_tool,
         trading_status_tool,
     )
+    from plugins.mission_control.delegate_workers import observe_delegate_worker
     from plugins.mission_control.workers import (
         claim_from_kanban,
         expire_from_kanban,
@@ -169,6 +170,7 @@ def register(ctx) -> None:
     ctx.register_hook("on_gateway_housekeeping", on_housekeeping)
     ctx.register_hook("pre_tool_call", pre_tool_call)
     ctx.register_hook("post_tool_call", post_tool_call)
+    ctx.register_hook("subagent_execution", observe_delegate_worker)
     ctx.register_hook("kanban_task_claimed", claim_from_kanban)
     ctx.register_hook("on_kanban_worker_exited", release_from_kanban)
     ctx.register_hook("on_kanban_worker_stale_claim", expire_from_kanban)

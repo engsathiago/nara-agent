@@ -39,6 +39,7 @@ class WorkerLeaseService:
         *,
         ttl_seconds: int = 300,
         lease_id: str | None = None,
+        delegate_spec: dict | None = None,
         model: str | None = None,
         provider: str | None = None,
         now: datetime | None = None,
@@ -62,7 +63,9 @@ class WorkerLeaseService:
             model=model,
             provider=provider,
         )
-        recorded = self.missions.record_lease(lease, idempotency_key=f"lease-claim:{lease.lease_id}")
+        observation = {"state": "running", "spec": delegate_spec} if delegate_spec is not None else None
+        recorded = self.missions.record_lease(lease, idempotency_key=f"lease-claim:{lease.lease_id}",
+                                              task_observation=observation)
         return load_contract(recorded.leases[lease.lease_id])
 
     def get(self, mission_id: str, lease_id: str) -> WorkerLease:
@@ -102,6 +105,7 @@ class WorkerLeaseService:
         lease_id: str,
         *,
         status: LeaseStatus | str = LeaseStatus.RELEASED,
+        delegate_status: str | None = None,
     ) -> WorkerLease:
         lease = self.get(mission_id, lease_id)
         target = LeaseStatus(status)
@@ -111,7 +115,8 @@ class WorkerLeaseService:
             return lease
         updated = replace(lease, status=target, heartbeat_at=utc_now())
         recorded = self.missions.record_lease(
-            updated, idempotency_key=f"lease-terminal:{lease_id}:{target.value}", expected_lease=lease)
+            updated, idempotency_key=f"lease-terminal:{lease_id}:{target.value}", expected_lease=lease,
+            task_observation={"state": delegate_status} if delegate_status else None)
         return load_contract(recorded.leases[lease_id])
 
     def expire(self, mission_id: str, *, now: datetime | None = None) -> list[WorkerLease]:

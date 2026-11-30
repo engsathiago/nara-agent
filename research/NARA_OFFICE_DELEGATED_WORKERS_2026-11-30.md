@@ -1,0 +1,14 @@
+# Presença de filhos no Office
+
+O supervisor de delegação emite o hook observacional `subagent_execution` ao entrar na execução de um filho, a cada 30 segundos enquanto o supervisor o acompanha, e ao sair. O scheduler mantém o contexto do perfil; o hook é executado no perfil que possui a sessão do pai. A criação de um objeto de agente e a espera anterior na fila não iniciam o lease. O modo restrito emite o evento somente quando um grant novo será executado. A interface do hook inclui identificadores, rota configurada e estado; não transporta prompt, memória, resumo ou credenciais.
+
+O plugin Mission Control vincula a execução à missão não terminal da sessão do pai. Em delegação aninhada, confere a identidade de execução do pai e sua sessão. Para o filho convencional, o task ID é o subagent ID real passado a `run_conversation`; no modo restrito, é o worker ID emitido pelo broker. A task é uma projeção observacional da execução existente em MissionStore. Nenhum card é criado em Kanban e nenhuma fila recebe trabalho adicional.
+
+Cada evento de admissão ou encerramento atualiza task e lease na mesma transação. Um stop tardio resolve o vínculo original pelo ID do filho mesmo depois que o pai troca de missão. Heartbeat renova o lease durante uma espera de modelo, sem exigir chamadas de ferramentas. A perda do supervisor deixa o último prazo vencer e o Office exibe presença offline. As fases descrevem o que o supervisor observou; não medem avanço cognitivo. O model/provider é a configuração do filho na admissão, sem atestação dos pesos nem de roteamento posterior do provedor.
+
+O resultado declarado pelo executor define a task. Falha, interrupção, timeout e truncamento têm estados próprios. Um lease liberado significa que o supervisor terminou a observação. A conclusão da tarefa não confirma a resposta, a missão nem um critério independente de qualidade da equipe.
+
+## Provas
+
+- O teste `tests/plugins/mission_control/test_delegate_office.py` chama `delegate_task` com pai e filho AIAgent, mantém inferência HTTP em espera e consulta o endpoint autenticado `/api/plugins/mission-control/state`. Observa a task e o lease ativos, espera por uma renovação durante a inferência e troca a missão da sessão antes de liberar o filho. O encerramento atinge apenas a missão original. Outros casos exercitam duplicatas, concorrência com heartbeat, estados de falha e identidade do pai em delegação aninhada.
+- O smoke `python -m evals.scoped_memory_workers.office_presence` usa perfil descartável e qwen3.5:4b no Ollama local. O filho fez duas chamadas de inferência e devolveu o rótulo sintético esperado. Após o replay do mesmo envelope, o Office registrou somente uma task e um lease, ambos com o mesmo ID de execução. A missão permaneceu em execução e sem verificações. O recibo está em `evals/scoped_memory_workers/office-qwen3.5-4b-receipt.json`.
