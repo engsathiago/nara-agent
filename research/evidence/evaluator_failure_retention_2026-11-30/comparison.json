@@ -1,0 +1,54 @@
+{
+  "baseline_commit": "344ee9fc5f1e37c313dabb803c6a7195cd0a3cc6",
+  "candidate": "working tree with evaluator failure retention",
+  "baseline": {
+    "error_type": "ValueError",
+    "scored": false,
+    "failure_evidence": null,
+    "receipt": null,
+    "retained_terminal_log": false
+  },
+  "candidate_result": {
+    "error_type": "EvaluationFailure",
+    "scored": false,
+    "failure_evidence": {
+      "path": "/private/tmp/nara-failure-after-344ee/evidence/e1/e15dcf9291490ae9a1e4800f1f1b0d626b3fa5f82b1a2144d70185efb07bc5f8",
+      "sha256": "e15dcf9291490ae9a1e4800f1f1b0d626b3fa5f82b1a2144d70185efb07bc5f8",
+      "bytes": 785
+    },
+    "receipt": {
+      "diagnostics": [
+        {
+          "bytes": 33,
+          "kind": "diagnostic_text",
+          "name": "worker.stderr",
+          "path": "/private/tmp/nara-failure-after-344ee/evidence/83/831e20a076d872953d65b3f3e1651eb19baef03c45c6f28d536a8719703941db",
+          "sha256": "831e20a076d872953d65b3f3e1651eb19baef03c45c6f28d536a8719703941db",
+          "truncated": false
+        }
+      ],
+      "diagnostics_rejected": null,
+      "evaluator_sha256": "13e3c2b58fed2ff03a712ef3fd353c14309aca70eeea1e4b59926b7119178be5",
+      "failure_kind": "process_exit",
+      "kind": "evaluation_failure",
+      "reason": "evaluator exited 7: ",
+      "request_sha256": "27306fc7ac918df92b25fda8e3d923405851b30b86d3199b477c670af41e13ed",
+      "returncode": 7,
+      "schema_version": 1,
+      "score": null,
+      "status": "unscored",
+      "timeout_seconds": null
+    },
+    "retained_terminal_log": true
+  },
+  "archived_files": [
+    {
+      "file": "e15dcf9291490ae9a1e4800f1f1b0d626b3fa5f82b1a2144d70185efb07bc5f8.json",
+      "sha256": "e15dcf9291490ae9a1e4800f1f1b0d626b3fa5f82b1a2144d70185efb07bc5f8"
+    },
+    {
+      "file": "831e20a076d872953d65b3f3e1651eb19baef03c45c6f28d536a8719703941db.txt",
+      "sha256": "831e20a076d872953d65b3f3e1651eb19baef03c45c6f28d536a8719703941db"
+    }
+  ]
+}

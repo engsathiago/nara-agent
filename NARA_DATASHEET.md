@@ -494,6 +494,12 @@ excedeu o prazo e ficou sem nota. A nova bancada não mediu transferência,
 canário nativo nem ganho de aprendizado e não promoveu skill. Requer Docker,
 imagem e VM local previamente preparados; não comprova instalação em VPS.
 Recibo e limites: `research/NARA_ZIP_DOCKER_EXECUTOR_2026-11-30.md`.
+Falhas e timeouts de avaliadores agora preservam recibos sem nota e diagnósticos
+locais limitados, inclusive os logs declarados pelo supervisor Docker. O ciclo
+de estudo e o artefato da missão carregam a referência por hash após a remoção
+do workspace temporário. O diagnóstico não vira feedback reservado, não provoca
+nova tentativa e não promove skill. A prova comparativa e o teste pela fila
+estão em `research/NARA_EVALUATOR_FAILURE_RETENTION_2026-11-30.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;

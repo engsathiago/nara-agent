@@ -8,9 +8,12 @@ import math
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import Any
+
+from plugins.mission_control.learning_failure import archive_failure
 
 
 def load_evaluation_cases(path: Path, development_case_ids: set[str]) -> list[dict[str, Any]]:
@@ -70,60 +73,81 @@ class ProcessEvaluator:
                     raise ValueError("pinned cloud oracle credential unavailable")
                 env["OLLAMA_API_KEY"] = key
             env["NARA_HOME"] = str(workdir / "profile")
-            try:
-                result = subprocess.run(
-                    command, input=json.dumps(request, ensure_ascii=False), text=True,
-                    capture_output=True, cwd=workdir, env=env, timeout=self.timeout, check=False,
-                )
-            except subprocess.TimeoutExpired as exc:
-                raise ValueError(f"evaluator timed out after {self.timeout:g}s") from exc
-            if result.returncode:
-                raise ValueError(f"evaluator exited {result.returncode}: {result.stderr[-500:]}")
-            if len(result.stdout) > 65536:
-                raise ValueError("evaluator response exceeds 64 KiB")
-            try:
-                payload = json.loads(result.stdout)
-            except json.JSONDecodeError as exc:
-                raise ValueError("evaluator must print one JSON result") from exc
-            if not isinstance(payload, dict):
-                raise ValueError("evaluator result must be an object")
-            score = payload.get("score")
-            if isinstance(score, bool) or not isinstance(score, (float, int)) or not math.isfinite(score) or not 0 <= score <= 1:
-                raise ValueError("evaluator score must be a finite number from 0 to 1")
-            paths = payload.get("artifact_paths")
-            if not isinstance(paths, list) or not paths or len(paths) > 20:
-                raise ValueError("evaluator must provide 1-20 artifact paths")
-            evidence = []
-            for name in paths:
-                if not isinstance(name, str) or not name or Path(name).is_absolute():
-                    raise ValueError("evaluator artifact path must be relative")
-                artifact = (workdir / name).resolve()
-                if not artifact.is_relative_to(workdir) or not artifact.is_file():
-                    raise ValueError(f"evaluator artifact is missing or outside workdir: {name}")
-                if artifact.stat().st_size > 10_000_000:
-                    raise ValueError("evaluator artifact exceeds 10 MB")
-                content = artifact.read_bytes()
-                digest = hashlib.sha256(content).hexdigest()
-                destination = self.evidence_root / digest[:2] / digest
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                if not destination.exists():
-                    with NamedTemporaryFile("wb", dir=destination.parent, delete=False) as output:
-                        output.write(content)
-                        staged = Path(output.name)
-                    staged.replace(destination)
-                evidence.append({"sha256": digest, "path": str(destination), "bytes": len(content)})
-            response = {"score": float(score), "evidence": evidence}
-            if "cost_usd" in payload:
-                cost = payload["cost_usd"]
-                if isinstance(cost, bool) or not isinstance(cost, (int, float)) or not math.isfinite(cost) or cost < 0:
-                    raise ValueError("evaluator cost_usd must be a finite nonnegative number")
-                response["cost_usd"] = float(cost)
-            if "feedback" in payload:
-                feedback = payload["feedback"]
-                if not isinstance(feedback, str) or len(feedback) > 4000:
-                    raise ValueError("evaluator feedback must be text of at most 4000 characters")
-                response["feedback"] = feedback
-            return self.finish_result(response, payload, request, workdir)
+            return self._run_process(command, request, env, workdir)
+
+    def _run_process(self, command, request, env, workdir):
+        result = None
+        secrets = tuple(env[key] for key in ("OLLAMA_API_KEY",) if env.get(key))
+        try:
+            (workdir / "evaluation-context.json").write_text(json.dumps({
+                "schema_version": 1, "deadline_monotonic": time.monotonic() + self.timeout,
+            }), encoding="utf-8")
+            result = subprocess.run(
+                command, input=json.dumps(request, ensure_ascii=False).encode("utf-8"),
+                capture_output=True, cwd=workdir, env=env, timeout=self.timeout, check=False,
+            )
+            return self._accept_result(result, request, workdir)
+        except subprocess.TimeoutExpired as exc:
+            raise archive_failure(self.evidence_root, workdir, request, self.sha256, "timeout",
+                                  f"evaluator timed out after {self.timeout:g}s", stdout=exc.stdout,
+                                  stderr=exc.stderr, timeout=self.timeout, secrets=secrets) from None
+        except (ValueError, OSError) as exc:
+            kind = "launch_error" if result is None else "process_exit" if result.returncode else "invalid_result"
+            raise archive_failure(self.evidence_root, workdir, request, self.sha256, kind, exc,
+                                  stdout=result.stdout if result else None, stderr=result.stderr if result else None,
+                                  returncode=result.returncode if result else None,
+                                  timeout=self.timeout, secrets=secrets) from None
+
+    def _accept_result(self, result, request, workdir):
+        if result.returncode:
+            stderr = result.stderr.decode("utf-8", errors="replace")
+            raise ValueError(f"evaluator exited {result.returncode}: {stderr[-500:]}")
+        stdout = result.stdout.decode("utf-8")
+        if len(stdout) > 65536:
+            raise ValueError("evaluator response exceeds 64 KiB")
+        try:
+            payload = json.loads(stdout)
+        except json.JSONDecodeError as exc:
+            raise ValueError("evaluator must print one JSON result") from exc
+        if not isinstance(payload, dict):
+            raise ValueError("evaluator result must be an object")
+        score = payload.get("score")
+        if isinstance(score, bool) or not isinstance(score, (float, int)) or not math.isfinite(score) or not 0 <= score <= 1:
+            raise ValueError("evaluator score must be a finite number from 0 to 1")
+        paths = payload.get("artifact_paths")
+        if not isinstance(paths, list) or not paths or len(paths) > 20:
+            raise ValueError("evaluator must provide 1-20 artifact paths")
+        evidence = []
+        for name in paths:
+            if not isinstance(name, str) or not name or Path(name).is_absolute():
+                raise ValueError("evaluator artifact path must be relative")
+            artifact = (workdir / name).resolve()
+            if not artifact.is_relative_to(workdir) or not artifact.is_file():
+                raise ValueError(f"evaluator artifact is missing or outside workdir: {name}")
+            if artifact.stat().st_size > 10_000_000:
+                raise ValueError("evaluator artifact exceeds 10 MB")
+            content = artifact.read_bytes()
+            digest = hashlib.sha256(content).hexdigest()
+            destination = self.evidence_root / digest[:2] / digest
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if not destination.exists():
+                with NamedTemporaryFile("wb", dir=destination.parent, delete=False) as output:
+                    output.write(content)
+                    staged = Path(output.name)
+                staged.replace(destination)
+            evidence.append({"sha256": digest, "path": str(destination), "bytes": len(content)})
+        response = {"score": float(score), "evidence": evidence}
+        if "cost_usd" in payload:
+            cost = payload["cost_usd"]
+            if isinstance(cost, bool) or not isinstance(cost, (int, float)) or not math.isfinite(cost) or cost < 0:
+                raise ValueError("evaluator cost_usd must be a finite nonnegative number")
+            response["cost_usd"] = float(cost)
+        if "feedback" in payload:
+            feedback = payload["feedback"]
+            if not isinstance(feedback, str) or len(feedback) > 4000:
+                raise ValueError("evaluator feedback must be text of at most 4000 characters")
+            response["feedback"] = feedback
+        return self.finish_result(response, payload, request, workdir)
 
     def prepare_request(self, workdir, candidate, case):
         return {"schema_version": 1, "case": case,

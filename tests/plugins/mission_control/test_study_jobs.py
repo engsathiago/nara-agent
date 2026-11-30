@@ -56,6 +56,29 @@ def command(ctx, parser, capsys, *args):
     return code, json.loads(capsys.readouterr().out)
 
 
+def test_queued_evaluator_failure_keeps_diagnostics_in_mission_artifact(job_profile, capsys):
+    from plugins.mission_control.artifacts import ArtifactStore
+
+    _, parser, registry, plan, spec, path, ctx, calls, _ = job_profile
+    Path(spec["evaluator"]).write_text(
+        "import json\nfrom pathlib import Path\n"
+        "Path('worker.log').write_text('synthetic command failed')\n"
+        "Path('evaluation-diagnostics.json').write_text(json.dumps({'artifact_paths':['worker.log']}))\n"
+        "raise SystemExit(4)\n", encoding="utf-8")
+    _, queued = command(ctx, parser, capsys, "study-enqueue", plan.gap_id, "--protocol-file", str(path))
+    _, result = command(ctx, parser, capsys, "study-work")
+    assert result["status"] == "failed" and len(calls) == 1
+    missions = MissionStore.open_default()
+    mission = missions.get(queued["mission_id"])
+    assert mission.status == "failed" and not mission.verifications
+    artifact = ArtifactStore.open_default()
+    report = json.loads(artifact.read_bytes(mission.mission_id, result["result_artifact_id"]))
+    failure = json.loads(Path(report["failure_evidence"]["path"]).read_text())
+    assert failure["score"] is None and failure["returncode"] == 4
+    assert Path(failure["diagnostics"][0]["path"]).read_text() == "synthetic command failed"
+    assert registry.gap(plan.gap_id)["state"] == "unresolved"
+
+
 def test_research_objective_is_frozen_separately_from_task_delivery(job_profile, capsys):
     _, parser, _, plan, spec, path, ctx, calls, web_calls = job_profile
     spec['research_objective'] = 'Inspect the pinned repository commit'

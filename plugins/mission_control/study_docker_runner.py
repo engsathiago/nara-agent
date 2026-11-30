@@ -1,6 +1,7 @@
 """Docker-only study worker, appended to the calibrated ZIP evaluator at export."""
 
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -105,9 +106,25 @@ def _docker_execute(config):
 
 
 def _supervise(command, request, env, task, timeout=110):
-    # A single worker deadline plus a shared seven seconds for cleanup fits
-    # inside ProcessEvaluator's 120-second external deadline.
+    # Keep cleanup inside the caller's actual deadline, which a study may
+    # shorten below its normal per-case limit when the job budget runs out.
+    context = Path("evaluation-context.json")
+    if context.exists():
+        with context.open("rb") as source:
+            data = source.read(1025)
+        if len(data) > 1024:
+            raise ValueError("evaluator deadline context exceeds 1 KiB")
+        deadline = json.loads(data)["deadline_monotonic"]
+        if isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or not math.isfinite(deadline):
+            raise ValueError("invalid evaluator deadline")
+        timeout = min(timeout, deadline - time.monotonic() - 10)
+        if timeout <= 0:
+            raise TimeoutError("insufficient evaluator time for supervised Docker cleanup")
     with open("worker.stdout", "wb") as out, open("worker.stderr", "wb") as err:
+        # The parent evaluator archives declared diagnostics even when this
+        # supervisor exits without a score. The child cannot access this host file.
+        Path("evaluation-diagnostics.json").write_text(json.dumps({
+            "artifact_paths": ["worker.stdout", "worker.stderr"]}), encoding="utf-8")
         proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=out, stderr=err,
                                 env=env, start_new_session=True)  # detached-spawn: ok — supervisor kills this owned group on timeout
         try:
