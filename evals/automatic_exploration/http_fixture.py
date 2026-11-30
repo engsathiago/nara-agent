@@ -44,7 +44,7 @@ def model_server(reply, models, unavailable_models=()):
                 return
             if self.path == "/api/show":
                 payload = {"model_info": {"general.architecture": "controlled",
-                           "controlled.context_length": 32768}, "capabilities": ["completion", "tools"]}
+                           "controlled.context_length": 65536}, "capabilities": ["completion", "tools"]}
                 record.update(status=200, response=payload, metadata_simulated=True)
                 self.emit(payload)
                 return

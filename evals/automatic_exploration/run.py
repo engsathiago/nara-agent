@@ -48,7 +48,7 @@ def _configure(home, url, image, docker_host, scenario):
                "worker_profile": {"version": 1, "max_iterations": 4,
                                   "toolsets": ["file"] if scenario == "incompatible" and i == 1 else ["terminal"]},
                "capabilities": {"supports_tools": True, "supports_reasoning": i == 0,
-                                "supports_vision": False, "context_window": 32768}}
+                                "supports_vision": False, "context_window": 65536}}
               for i, model in enumerate(MODELS)]
     config = {"updates": {"check": False}, "models_dev": {"url": "http://127.0.0.1:9/api.json"},
               "skills": {"creation_nudge_interval": 0}, "memory": {"nudge_interval": 0},
