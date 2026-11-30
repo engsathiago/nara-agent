@@ -2200,21 +2200,25 @@ retenção e autoridade continuam reservadas ao documento próprio da Fase 9.
 
 ## 19. Próxima entrega e critério de prioridade
 
-As provas locais das Fases 1 a 10 e das trilhas A1/A2 e B1 foram implementadas. A documentação,
-o manifesto e o pacote local foram registrados, e o repositório, o site Pages e seus catálogos estão
-públicos e foram validados por HTTP em 2026-11-25. Depois vêm a instalação e os gates de
-**implantação externa**: repetir o failover em VPS/SSH, medir
-o wake word com dataset PT-BR, ligar apenas as contas e providers escolhidos e executar o período
-paper em dados futuros. Cada resultado volta ao mesmo Mission Control, Event Log, Receipt Store,
-memória, política e Nara Office.
+A documentação, o manifesto e o pacote local foram registrados. O repositório,
+o site Pages e seus catálogos foram validados por HTTP em 2026-11-25. Existem
+implementações e provas locais em várias fases, mas isso não encerra as Fases
+1 a 10 nem todos os gates do contrato.
 
-A prova integrada local já demonstrou:
+As fixtures preparadas demonstraram execução, interrupção, retomada, entrega
+de evidências e o fluxo de extração e avaliação de procedimentos. Os estudos
+ZIP com LLM real não demonstraram ganho positivo nos casos reservados; não
+houve promoção de skill nesses ensaios. Portanto aprendizado autônomo eficaz
+continua um requisito em aberto, junto com ganho mensurável de equipe,
+isolamento dos workers convencionais e autonomia geral no Desktop.
 
-> Nara recebe uma tarefa, executa, é interrompida, retoma, entrega evidências, extrai um
-> procedimento e melhora o desempenho em uma tarefa nova usando o que aprendeu.
-
-Os próximos passos não alteram a arquitetura aprovada. Eles promovem capacidades dependentes do
-ambiente somente depois de repetir seus gates com dados, credenciais e máquinas reais.
+O detector acústico “Ei, Nara” ainda exige dados humanos PT-BR e medição no
+hardware real. Essas provas locais e as lacunas de execução descritas nas
+respectivas seções precedem uma declaração global de pronto. Instalação e
+failover em VPS/SSH ficam para a etapa posterior solicitada pelo usuário;
+contas externas, assinatura/notarização e paper em dados futuros mantêm seus
+próprios gates. Cada resultado deve voltar ao mesmo Mission Control, Event
+Log, Receipt Store, memória e Nara Office.
 
 ## 20. Referências para implementação
 
