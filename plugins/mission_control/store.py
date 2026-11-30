@@ -116,6 +116,13 @@ def _reduce_lease_event(current: Mission, event: MissionEvent) -> Mission:
                    version=current.version + 1)
 
 
+def _reduce_worker_event(current: Mission, event: MissionEvent) -> Mission:
+    if event.event_type == "mission.worker_lease_recorded":
+        return _reduce_lease_event(current, event)
+    from plugins.mission_control.store_exploration import reduce_exploration
+    return reduce_exploration(current, event)
+
+
 def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
     """Pure projection reducer used by live writes and full reconstruction."""
     if event.event_type == "mission.created":
@@ -196,8 +203,9 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
         schedules[schedule_key] = dict(event.payload)
         return replace(
             current, schedules=schedules, updated_at=event.occurred_at, version=current.version + 1)
-    if event.event_type == "mission.worker_lease_recorded":
-        return _reduce_lease_event(current, event)
+    if event.event_type in {"mission.worker_lease_recorded", "mission.worker_baseline_recorded",
+                           "mission.worker_comparison_reserved"}:
+        return _reduce_worker_event(current, event)
     if event.event_type == "mission.diagnostic_recorded":
         diagnostic_id = str(event.payload["diagnostic_id"])
         diagnostics = dict(current.diagnostics)
@@ -422,6 +430,21 @@ class MissionStore:
             mission_id, "mission.diagnostic_recorded", diagnostic,
             actor_id="mission-supervisor", idempotency_key=idempotency_key,
         )
+
+    def record_worker_baseline(self, mission_id: str, *, worker_id: str, binding_token: str) -> Mission:
+        from plugins.mission_control.store_exploration import record_baseline
+        return record_baseline(self, mission_id, worker_id=worker_id, binding_token=binding_token)
+
+    def reserve_worker_comparison(
+        self, mission_id: str, *, reservation_id: str, parent_session_id: str, tool_call_id: str,
+        task_index: int, plan_sha256: str, max_fraction: float, max_challengers: int,
+        participant_configuration_keys: list[str],
+    ) -> dict:
+        from plugins.mission_control.store_exploration import reserve_comparison
+        return reserve_comparison(self, mission_id, reservation_id=reservation_id,
+            parent_session_id=parent_session_id, tool_call_id=tool_call_id, task_index=task_index,
+            plan_sha256=plan_sha256, max_fraction=max_fraction, max_challengers=max_challengers,
+            participant_configuration_keys=participant_configuration_keys)
 
     def record_voice_event(
         self, mission_id: str, voice_event: dict[str, Any], *, idempotency_key: str,
