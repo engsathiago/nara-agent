@@ -37,6 +37,7 @@ class FailoverReason(enum.Enum):
     auth = "auth"                        # Transient auth (401/403) — refresh/rotate
     auth_permanent = "auth_permanent"    # Auth failed after refresh — abort
     billing = "billing"                  # 402 or confirmed credit exhaustion — rotate immediately
+    request_budget = "request_budget"    # Explicit local request ceiling: never retry or rotate around it
     rate_limit = "rate_limit"            # 429 or quota-based throttling — backoff then rotate
     upstream_rate_limit = "upstream_rate_limit"  # Aggregator's upstream model 429 — fallback model, key is healthy
     upstream_blocked = "upstream_blocked"  # 403 from a WAF/CDN/proxy in front of the provider — key is healthy, fallback
@@ -1128,6 +1129,11 @@ def classify_api_error(
     ``api_key`` identifies an anonymous request; a host or fairshare reason alone does not.
     The credential is never included in the returned context."""
     from nara_cli.anon_auth import is_anonymous_request
+    from agent.request_cost_budget import request_cost_error
+    budget_error = request_cost_error(error)
+    if budget_error is not None:
+        return ClassifiedError(reason=FailoverReason.request_budget, provider=provider, model=model,
+                               message=str(budget_error), retryable=False)
     status_code = _extract_status_code(error)
     # Some SDK RateLimitError / AuthenticationError classes set no .status_code; the class names it.
     if status_code is None:

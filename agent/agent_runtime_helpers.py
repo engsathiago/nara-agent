@@ -1901,23 +1901,6 @@ def _profile_for_base_url(base_url: str) -> Any | None:
     return None
 
 
-def _ensure_route_client_headers(client_kwargs: dict, provider: str) -> None:
-    """Defense-in-depth: recovery/restore rebuild from a snapshot without re-running header
-    wiring, and a route whose provider requires its client headers (integration ids) 400s
-    without them. Only ADD missing keys, never override."""
-    from agent.provider_route_hooks import route_answer
-    required = route_answer("client_headers", provider=provider, base_url=str(client_kwargs.get("base_url", "")),
-                            api_key=str(client_kwargs.get("api_key", "") or ""))
-    if not required:
-        return
-    existing = dict(client_kwargs.get("default_headers") or {})
-    existing_lower = {k.lower() for k in existing}
-    for hk, hv in required.items():
-        if hk.lower() not in existing_lower:
-            existing[hk] = hv
-    client_kwargs["default_headers"] = existing
-
-
 def _gemini_native_client(agent, client_kwargs: dict, httpx_verify, *, reason: str, shared: bool):
     """Native Gemini client when the base_url is the Gemini API, else None."""
     from agent.gemini_native_adapter import GeminiNativeClient, is_native_gemini_base_url
@@ -1940,6 +1923,10 @@ def _gemini_native_client(agent, client_kwargs: dict, httpx_verify, *, reason: s
 
 
 def create_openai_client(agent, client_kwargs: dict, *, reason: str, shared: bool) -> Any:
+    from agent.request_cost_budget import current_cost_budget, guard_primary_client, install_budget_http_client
+    cost_budget = current_cost_budget(agent)
+    if cost_budget is not None:
+        cost_budget.validate_client(agent.provider, client_kwargs.get("base_url", ""), agent.api_mode, agent.model)
     from agent.auxiliary_client import (
         _to_openai_base_url,
         _validate_base_url,
@@ -1991,7 +1978,7 @@ def create_openai_client(agent, client_kwargs: dict, *, reason: str, shared: boo
     # before the built-in ladder so a profile registered from ~/.nara/plugins/ or a pip entry
     # point can ship a transport without editing this function (what makes an out-of-tree ACP
     # provider possible). None (the default) falls through, so existing providers are unaffected.
-    provider_client = _provider_supplied_client(agent, client_kwargs)
+    provider_client = None if cost_budget is not None else _provider_supplied_client(agent, client_kwargs)
     if provider_client is not None:
         _ra().logger.info(
             "%s client created from provider profile (%s, shared=%s) %s",
@@ -2027,6 +2014,7 @@ def create_openai_client(agent, client_kwargs: dict, *, reason: str, shared: boo
         configure_bedrock_openai_client_kwargs(
             client_kwargs, timeout=timeout if isinstance(timeout, (int, float)) else None,
         )
+    install_budget_http_client(agent, client_kwargs, httpx_verify)
     if "http_client" not in client_kwargs:
         keepalive_http = agent._build_keepalive_http_client(client_kwargs.get("base_url", ""), verify=httpx_verify)
         if keepalive_http is not None:
@@ -2040,7 +2028,8 @@ def create_openai_client(agent, client_kwargs: dict, *, reason: str, shared: boo
     # (init, switch_model, recovery, restore, request-scoped); auxiliary_client builds its own clients and
     # keeps SDK retries because it is NOT wrapped by the conversation loop.
     client_kwargs.setdefault("max_retries", 0)
-    _ensure_route_client_headers(client_kwargs, str(getattr(agent, "provider", "") or ""))
+    from agent.client_route_headers import ensure_route_client_headers
+    ensure_route_client_headers(client_kwargs, str(getattr(agent, "provider", "") or ""))
     # All primary construction and recovery paths must identify Nara to the official Codex
     # endpoint, including snapshots with custom header overrides.
     from agent.codex_headers import apply_required_codex_headers
@@ -2051,6 +2040,11 @@ def create_openai_client(agent, client_kwargs: dict, *, reason: str, shared: boo
     # ``process_bootstrap.OpenAI`` is a lazy SDK proxy; resolved at call time so tests can patch it.
     from agent import process_bootstrap
     client = process_bootstrap.OpenAI(**client_kwargs)
+    try:
+        guard_primary_client(agent, client)
+    except Exception:
+        client.close()
+        raise
     # Routing proxies name the deployment they served in a response header (#54864).
     from agent.served_model import install_served_model_capture
     install_served_model_capture(agent, client)

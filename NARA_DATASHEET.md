@@ -588,14 +588,19 @@ Na auditoria de custo por worker, o total estimado conserva o estado `unknown`
 quando uma chamada ou child não tem preço/uso verificável, inclusive se chamadas
 posteriores forem precificadas. O campo numérico soma apenas parcelas conhecidas;
 `0.0` não prova gratuidade. A fixture com child real e os testes de regressão
-estão em `research/NARA_WORKER_COST_AUDIT_2026-11-29.md`. Ainda falta um teto
-rígido em USD por worker: `max_iterations` limita passos, mas o custo só é
-conhecido após a resposta e certas rotas não têm tarifa. Configurar
-`delegation.max_worker_cost_usd` recusa novos filhos de `delegate_task` antes
-da primeira chamada, inclusive em nova tentativa. Nenhum adaptador atual atesta
-um limite superior por requisição. Com a chave ausente ou nula, a delegação
-continua disponível; chamadas do principal e filhos já iniciados ficam fora
-desse controle de admissão.
+estão em `research/NARA_WORKER_COST_AUDIT_2026-11-29.md`.
+`delegation.max_worker_cost_usd` agora admite contratos explícitos de teto por
+requisição completa para a inferência principal de workers convencionais com
+`SessionDB` local e rota `custom` Chat Completions. Não cobre gastos de tools,
+serviços externos, outros workers ou do principal; não é teto da missão inteira.
+A reserva atômica precede cada envio e retry, conserva saldo em erro/uso ausente
+e valida a URL e o modelo efetivos. Fallback e inferências auxiliares ficam
+indisponíveis nesse modo. Sem contrato suportado, configurar o teto continua
+recusando o filho antes da primeira inferência; chave ausente ou nula preserva
+execução normal. O contrato é uma afirmação explícita do operador, sem inferir
+tarifas: a fatura externa não foi atestada e o gate financeiro geral continua
+aberto. Escopo, configuração, limitações e testes reais estão em
+`docs/NARA_WORKER_REQUEST_COST_CONTRACTS.md`.
 
 A primeira comparação live local de 29/11/2026 executou dois casos com líder `qwen3.5:4b`,
 filhos `llama3.2:3b`, `delegate_task` real e catálogo Legião. As equipes terminaram, mas

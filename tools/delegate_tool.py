@@ -238,6 +238,7 @@ def _build_child_agent(
     import uuid as _uuid
     from run_agent import AIAgent
     from agent.delegation_context import delegated_child_context
+    from tools.delegate_cost_budget import build_budgeted_child
     from tools.delegate_tool_routes import delegated_profile_scope
     # Role is depth-derived: a child may delegate iff the kill switch is on and
     # depth budget remains below max_spawn_depth. The `role` arg is ignored.
@@ -298,7 +299,7 @@ def _build_child_agent(
         child_checkpoint_required = checkpoint_required_from_config()
         with delegated_child_context():
             try:
-                child = AIAgent(
+                child = build_budgeted_child(AIAgent, delegation_cfg,
                     **rt, max_iterations=max_iterations, prefill_messages=getattr(parent_agent, "prefill_messages", None),
                     enabled_toolsets=child_toolsets, disabled_toolsets=child_disabled_toolsets, quiet_mode=True,
                     ephemeral_system_prompt=child_prompt, log_prefix=f"[subagent-{task_index}]", platform="subagent",
@@ -619,7 +620,9 @@ def delegate_task(
         )
 
     cfg = _load_config()
-    if cfg.get("max_worker_cost_usd") is not None:
+    if cfg.get("max_worker_cost_usd") is not None and (
+        not cfg.get("worker_request_cost_contracts") or cfg.get("scoped_memory_workers") is not None
+    ):
         from tools.delegate_tool_config import worker_cost_refusal
         return worker_cost_refusal(cfg["max_worker_cost_usd"])
     default_max_iter = cfg.get("max_iterations", DEFAULT_MAX_ITERATIONS)

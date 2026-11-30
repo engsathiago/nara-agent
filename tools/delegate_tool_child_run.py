@@ -566,7 +566,8 @@ def _validate_child_output_schema(
         # unmarked turn is misread as the dispatcher-owned worker by every NARA_KANBAN_* gate.
         from agent.delegation_context import delegated_child_context
         from tools.delegate_tool_routes import child_profile_scope
-        with child_profile_scope(child), delegated_child_context(str(getattr(child, "session_id", "") or "")):
+        from agent.request_cost_budget import cost_budget_scope, current_cost_budget
+        with child_profile_scope(child), delegated_child_context(str(getattr(child, "session_id", "") or "")), cost_budget_scope(current_cost_budget(child)):
             _retry_result = child.run_conversation(
                 user_message=build_retry_message(_schema_errors), task_id=child_task_id,
                 stream_callback=relay_child_text,
@@ -683,6 +684,10 @@ def _build_result_entry(
     # Model-visible per-delegation spend (unlike _child_cost_usd above).
     entry["cost_usd"] = round(entry["_child_cost_usd"], 6)
     entry["cost_status"] = _cost_status if isinstance(_cost_status, str) and _cost_status else "unknown"
+    from agent.request_cost_budget import current_cost_budget
+    budget = current_cost_budget(child)
+    if budget is not None:
+        entry["request_cost_budget"] = budget.summary()
     _route = _route_report(child)
     if _route is not None:
         entry["route"] = _route
@@ -935,8 +940,9 @@ class _ChildRun:
             worker_thread_holder["t"] = threading.current_thread()
             from agent.delegation_context import delegated_child_context
             from tools.delegate_tool_routes import child_profile_scope
+            from agent.request_cost_budget import cost_budget_scope, current_cost_budget
             # A profile-routed child converses as that profile (config, secrets, skills, terminal policy).
-            with child_profile_scope(child), delegated_child_context(str(getattr(child, "session_id", "") or "")):
+            with child_profile_scope(child), delegated_child_context(str(getattr(child, "session_id", "") or "")), cost_budget_scope(current_cost_budget(child)):
                 return child.run_conversation(
                     user_message=user_message, task_id=self.child_task_id, stream_callback=self.relay_text,
                 )
