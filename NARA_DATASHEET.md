@@ -473,6 +473,12 @@ sem skill ativa. A configuração local possui apenas Ollama/Qwen 4B como
 rota selecionada; os ensaios seguintes exigem mudança de capacidade ou
 hipótese, não repetição do mesmo painel. Recibo:
 `research/NARA_ZIP_NATIVE_CANARY_V4_GATE_2026-11-29.md`.
+O gerador de estudo agora recebe também um diagnóstico de tipos derivado
+somente da prática abaixo do mínimo, como `array<object>` versus
+`array<string>`, com limite de tamanho e rejeição de IDs reservados. Um teste
+vertical mostrou revisão, nova prática e entrada no holdout sintético;
+isso ainda não demonstra que o Qwen 4B corrigirá o ZIP real. Detalhes:
+`research/NARA_TYPED_DEVELOPMENT_FEEDBACK_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;

@@ -15,6 +15,7 @@ from plugins.mission_control.learning_runner import ProcessEvaluator, load_evalu
 from plugins.mission_control.learning_study import study_media
 from plugins.mission_control.study_source_context import validate_source_context
 from plugins.mission_control.study_procedure_contract import check_procedure, validate_contract
+from plugins.mission_control.study_development_feedback import build_development_feedback
 from plugins.mission_control.study_checkpoint import initial_result, read_checkpoint, study_lock, verify_evaluator_result
 from plugins.mission_control.study_execution import _archive, execute_study, record_study_proof
 
@@ -272,9 +273,9 @@ class StudyCycle:
                     continue
             if self._practice(candidate, attempt):
                 return self._transfer(candidate.candidate_id, generation)
-            feedback = {"previous_steps": list(candidate.steps), "cases": [
-                {key: row[key] for key in ("case_id", "case", "score", "feedback") if key in row}
-                for row in attempt["practice"]]}
+            feedback = build_development_feedback(
+                candidate.steps, attempt["practice"], self.plan.development_case_ids,
+                self.plan.minimum_candidate_score)
         return self._finish("exhausted")
 
 
