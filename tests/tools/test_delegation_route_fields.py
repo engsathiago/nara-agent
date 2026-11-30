@@ -72,6 +72,33 @@ def _spawn(routes, *, cfg=None, parent=None, construct=_construct, provider=None
     return result, [call.kwargs for call in agent.call_args_list], children
 
 
+def test_worker_profile_reaches_real_child_constructor_and_caps_global_budget():
+    parent = _parent()
+    parent.enabled_toolsets = ["file", "web", "terminal", "mcp-private"]
+    route = {**LOCAL, "worker_profile": {"version": 1, "toolsets": ["file"], "max_iterations": 3}}
+    result, (built,), _ = _spawn([route], cfg={"max_iterations": 8}, parent=parent)
+    assert result == {"status": "built"}
+    assert built["max_iterations"] == 3
+    assert built["enabled_toolsets"] == ["file"]
+    assert "mcp-private" not in built["enabled_toolsets"]
+
+
+def test_worker_profile_cannot_add_parent_tools_and_refuses_bad_version():
+    parent = _parent()
+    parent.enabled_toolsets = ["file"]
+    elevated = {**LOCAL, "worker_profile": {"version": 1, "toolsets": ["terminal"], "max_iterations": 3}}
+    result, built, _ = _spawn([elevated], cfg={"max_iterations": 8}, parent=parent)
+    assert "unavailable to parent" in json.dumps(result)
+    assert built == []
+    wrong_version = {**LOCAL, "worker_profile": {"version": 2, "toolsets": ["file"], "max_iterations": 3}}
+    result, built, _ = _spawn([wrong_version], cfg={"max_iterations": 8}, parent=parent)
+    assert "worker_profile requires version 1" in json.dumps(result) and built == []
+    parent.enabled_toolsets = ["file", "delegation"]
+    blocked = {**LOCAL, "worker_profile": {"version": 1, "toolsets": ["delegation"], "max_iterations": 3}}
+    result, built, _ = _spawn([blocked], cfg={"max_iterations": 8}, parent=parent)
+    assert "blocked child toolset" in json.dumps(result) and built == []
+
+
 def test_route_tier_reaches_the_child_and_its_sibling_keeps_the_default():
     result, (fast, plain), _ = _spawn([{**CODEX, "service_tier": "fast"}, None])
     assert result == {"status": "built"}

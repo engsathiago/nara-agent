@@ -55,10 +55,32 @@ reported without child dispatch. This proves wiring, not model quality or three-
 team performance.
 
 The stored model recommendation is advisory. Actual model routing remains owned by
-the configured delegation backend, including `nara-measured`. This feature does not
-freeze a full Agent Profile, apply new per-worker tool/MCP permissions, allocate new
-budgets or memory scopes, or grant orchestrator authority from catalog metadata.
-Those integrations and the real varied-model acceptance remain open.
+the configured delegation backend, including `nara-measured`.
+
+The trusted backend route may now carry a versioned, reducing worker profile:
+
+```yaml
+worker_profile:
+  version: 1
+  toolsets: [file]
+  max_iterations: 4
+```
+
+For `nara-measured`, put this block on an entry in
+`delegation.backends.nara-measured.routes`. The child gets only listed toolsets
+that its parent owns; MCP toolsets and delegation are not silently inherited.
+Unknown parent toolsets, malformed profiles and unsupported versions refuse the
+task. The iteration cap is the lower of the route value and global
+`delegation.max_iterations`. This profile is trusted operator configuration,
+not a model-supplied task parameter. A local-provider vertical test verifies a
+real child HTTP request with only the selected tools; separate constructor
+tests verify the iteration cap and refusal of tool elevation.
+
+This is the first delegation seam for specialist profiles, not automatic binding
+of a catalog specialist to a route profile. Catalog-selected instructions still
+travel independently through the pre-tool hook. Cost limits, memory scope,
+specialist-specific profile selection, varied-model acceptance and explicit
+orchestrator authority remain open.
 
 
 A check against the actual 91-agent Legião catalog found a weak-word false match
