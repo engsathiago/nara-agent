@@ -39,6 +39,16 @@ smoke do Electron com hooks reais passaram usando resultado local simulado;
 detalhes em `research/NARA_OFFICE_ACTIVITY_2026-11-29.md`. O frontend não lê
 `state.db` diretamente e não cria outra autoridade de execução.
 
+Atualização de 30/11: o Office agora abre detalhes do worker e prévias de
+artefatos verificados, e o supervisor de delegação publica início, heartbeat e
+encerramento dos filhos que realmente executa. Um smoke com `qwen3.5:4b`
+confirmou a task e a lease do filho, sem duplicá-las ao repetir o mesmo envelope.
+A missão continuou em execução, sem inventar uma verificação de qualidade.
+Isso amplia a implementação própria da Nara; não importa o runtime, os papéis,
+as imagens ou o código de voz do Manu Lite. Prova e limites em
+`NARA_OFFICE_DELEGATED_WORKERS_2026-11-30.md`; o contrato do Office no datasheet
+detalha a prévia e os campos ainda indisponíveis.
+
 Referências diretas:
 
 - [README do manu-lite](https://github.com/thiagomurtasoares/manu-lite/blob/673830ce6a46feb8b019e35fe22e863cac2558b1/README.md)

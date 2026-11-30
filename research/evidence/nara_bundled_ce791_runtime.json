@@ -1,0 +1,89 @@
+{
+  "source_commit": "ce791cd0aacf90ec93ebd0ce195ebd01f3595d1a",
+  "stamp": {
+    "schemaVersion": 1,
+    "commit": "ce791cd0aacf90ec93ebd0ce195ebd01f3595d1a",
+    "branch": null,
+    "builtAt": "2026-11-30T14:13:26.989Z",
+    "dirty": false,
+    "source": "commit-build",
+    "commitDate": null,
+    "baseVersion": "0.0.0",
+    "displayVersion": "0.0.0",
+    "distance": null,
+    "receiverProtocol": 1,
+    "payload": "bundled",
+    "distribution": "desktop-app",
+    "updateMechanism": "external",
+    "tag": null,
+    "bundleEnv": {},
+    "runtime": {
+      "repoDir": "nara-agent",
+      "toolsDir": "tools",
+      "storePython": "tools/python-3.14.9+20261021-darwin-arm64/bin/python3",
+      "sitePackages": "venv/lib/python3.14/site-packages",
+      "commands": {
+        "nara": "bin/nara-ce791cd",
+        "nara-agent": "bin/nara-ce791cd-agent",
+        "nara-acp": "bin/nara-ce791cd-acp"
+      }
+    }
+  },
+  "cli": {
+    "exit_code": 0,
+    "elapsed_seconds": 14.32,
+    "stdout": "Nara Agent v0.0.0 · commit-build · ce791cd0aacf\nInstall directory: /Users/fate/Desktop/Nara/apps/desktop/release/mac-arm64/Nara Agent ce791cd.app/Contents/Resources/agent-payload/nara-agent\nInstall method: unknown\nPython: 3.14.9\nOpenAI SDK: 2.54.0\n",
+    "stderr": ""
+  },
+  "office": {
+    "exit_code": 0,
+    "elapsed_seconds": 11.19,
+    "runtime": "bundled Python 3.14.9 and packaged nara-agent",
+    "harness": "evals/scoped_memory_workers/office_presence.py (from matching source checkout; evals not distributed)",
+    "harness_sha256": "45d377ce7386a8dacab0a4bf6437548844aecc0c4185c80ec7b064e9838a6c1f",
+    "receipt": {
+      "fixture_passed": true,
+      "initial": {
+        "task_index": 0,
+        "worker_id": "4b20f306f85fa95d907535fe3fe104b0",
+        "route": {
+          "backend": "ollama-local-text"
+        },
+        "model": "qwen3.5:4b",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "reads": [
+          "allowed"
+        ],
+        "read_evidence": {
+          "fixture": "c65cd8fc23688e19774ea0f729c89b6ec014f15e23ce14ebb705e302d266cd0a"
+        },
+        "answer_verified": false,
+        "status": "completed",
+        "summary": "SYNTHETIC-OFFICE-56"
+      },
+      "replayed": true,
+      "office_tasks": [
+        {
+          "task_id": "4b20f306f85fa95d907535fe3fe104b0",
+          "status": "done"
+        }
+      ],
+      "office_workers": [
+        {
+          "lease_id": "delegate:4b20f306f85fa95d907535fe3fe104b0",
+          "worker_id": "4b20f306f85fa95d907535fe3fe104b0",
+          "task_id": "4b20f306f85fa95d907535fe3fe104b0",
+          "status": "released",
+          "presence": "released",
+          "claimed_at": "2026-11-30T14:18:30.080492+00:00",
+          "model": "qwen3.5:4b",
+          "provider": "ollama-local-text"
+        }
+      ],
+      "mission_status": "running",
+      "verification_counts": {}
+    }
+  },
+  "scope": "CLI and authenticated Office API using a real local Ollama child; no packaged GUI run in this receipt"
+}
