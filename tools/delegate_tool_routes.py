@@ -317,6 +317,8 @@ def _route_one(provider: DelegationProvider, declared: dict[str, dict[str, Any]]
         if error:
             raise DelegationRouteError(error)
     payload = {"goal": task.get("goal"), "context": task.get("context"), "index": index, **params}
+    if task.get("delegation_binding") is not None:
+        payload["delegation_binding"] = task["delegation_binding"]
     try:
         return _clean_route(provider.name, provider.route_task(payload, config))
     except DelegationRouteError as exc:

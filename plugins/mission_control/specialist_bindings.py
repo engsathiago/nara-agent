@@ -8,6 +8,8 @@ from __future__ import annotations
 from contextlib import closing
 import hashlib
 import json
+import re
+import sqlite3
 from typing import Callable
 import uuid
 
@@ -40,6 +42,8 @@ def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[
         db.execute("PRAGMA busy_timeout=1000")
         db.execute("CREATE TABLE IF NOT EXISTS bindings (id TEXT PRIMARY KEY, request_hash TEXT NOT NULL, "
                    "payload TEXT NOT NULL, payload_hash TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS task_bindings (token TEXT PRIMARY KEY, binding_id TEXT NOT NULL, "
+                   "task_index INTEGER NOT NULL)")
         with db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT request_hash, payload, payload_hash FROM bindings WHERE id=?",
@@ -57,4 +61,45 @@ def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[
             encoded = canonical(payload)
             db.execute("INSERT INTO bindings VALUES (?, ?, ?, ?)",
                        (binding_id, request_hash, encoded, digest(encoded)))
+            for index, specialist in enumerate(payload.get("specialists") or []):
+                if isinstance(specialist, dict) and specialist.get("binding_token"):
+                    db.execute("INSERT INTO task_bindings VALUES (?, ?, ?)",
+                               (specialist["binding_token"], binding_id, index))
             return payload
+
+
+_BOUND_TASK_FIELDS = ("goal", "context", "task_category", "benchmark_scope", "requires_vision", "min_context")
+
+
+def verified_bound_specialist(token: object, task: dict) -> dict:
+    """Resolve only a frozen hook-issued token; task text and catalog metadata cannot assign policy."""
+    from agent.delegation_provider import DelegationRouteError
+    from tools.delegate_tool_routes import _worker_profile
+
+    if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{48}", token):
+        raise DelegationRouteError("Invalid specialist binding token")
+    try:
+        with closing(plugin_db("mission-control", "specialist-bindings.db")) as db:
+            row = db.execute("SELECT b.payload, b.payload_hash, t.task_index FROM task_bindings t "
+                             "JOIN bindings b ON b.id=t.binding_id WHERE t.token=?", (token,)).fetchone()
+    except sqlite3.Error as exc:
+        raise DelegationRouteError("Specialist binding is missing or unreadable") from exc
+    if row is None or digest(row[0]) != row[1]:
+        raise DelegationRouteError("Specialist binding is missing or corrupt")
+    payload = json.loads(row[0])
+    try:
+        index = row[2]
+        frozen_task = payload["args"]["tasks"][index]
+        bound = payload["specialists"][index]
+        selected = bound["selected"]
+        if (index != task.get("index") or frozen_task["delegation_binding"] != token
+                or bound["binding_token"] != token
+                or any(frozen_task.get(key) != task.get(key) for key in _BOUND_TASK_FIELDS)
+                or not isinstance(selected["source"], str) or not isinstance(selected["specialist_id"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", selected["prompt_hash"])
+                or digest(bound["instructions"]) != selected["prompt_hash"]):
+            raise ValueError("binding fields changed")
+        _worker_profile(bound["operator_profile"])
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise DelegationRouteError(f"Specialist binding failed verification: {exc}") from exc
+    return bound
