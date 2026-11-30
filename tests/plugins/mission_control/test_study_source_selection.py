@@ -90,6 +90,33 @@ def test_job_compares_sources_and_studies_second_with_exact_citations(comparison
     assert registry.gap(plan.gap_id)["state"] == "resolved"
 
 
+@pytest.mark.parametrize("message,code", [
+    ("Plugin LLM structured output did not match schema: PRIVATE-MARKER", "structured_schema_mismatch"),
+    ("PRIVATE-MARKER unknown value error", "value_error_unclassified"),
+])
+def test_generation_error_receipt_classifies_without_raw_message(comparison_job, capsys, message, code):
+    _, parser, _, _, _, _, ctx, _, _ = comparison_job
+    original = ctx.llm.complete_structured
+
+    def failing(**kwargs):
+        if kwargs["task"] == "nara_source_selection":
+            raise ValueError(message)
+        return original(**kwargs)
+
+    ctx.llm = SimpleNamespace(complete_structured=failing)
+    queued = enqueue(comparison_job, capsys)
+    _, result = command(ctx, parser, capsys, "study-work")
+    assert result["status"] == "failed"
+    store = MissionStore.open_default()
+    state = store.get(queued["mission_id"]).diagnostics["study_state"]
+    evidence_id = state["result"]["reason"].rsplit("evidence ", 1)[1]
+    receipt = json.loads(ArtifactStore.open_default().read_bytes(queued["mission_id"], evidence_id))
+    assert receipt["failure_stage"] == "generation"
+    assert receipt["reason"] == "ValueError"
+    assert receipt["failure_code"] == code
+    assert "PRIVATE-MARKER" not in json.dumps(receipt)
+
+
 @pytest.mark.parametrize("failure", ["foreign_id", "missing_review", "bad_span", "declined"])
 def test_invalid_or_declined_comparison_never_falls_back_to_first_source(comparison_job, capsys, failure):
     _, parser, registry, plan, _, _, ctx, calls, _ = comparison_job

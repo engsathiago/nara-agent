@@ -17,6 +17,13 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def finish_run(root, summary):
+    """Persist the receipt and make a failed job visible to shell callers."""
+    write_json(root / "summary.json", summary)
+    print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
+    return 0 if summary["status"] == "completed" and summary["worker_exit"] == 0 else 1
+
+
 def prepare_fixed_panel(folder, generated, *, native_canary=False, version=1):
     """Freeze human-authored transfer and optional disjoint native-skill canary cases."""
     if version not in {1, 2, 3, 4} or version in {2, 3, 4} and not native_canary:
@@ -184,9 +191,8 @@ def main():
                "model_digest": model["digest"], "activated_in_temporary_profile": activated,
                "rollback": rollback, "native_skill_remaining": bool(list((root / "skills").glob("nara-learned-*"))),
                "work_stdout_sha256": hashlib.sha256((root / "work.stdout").read_bytes()).hexdigest()}
-    write_json(root / "summary.json", summary)
-    print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
+    return finish_run(root, summary)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
