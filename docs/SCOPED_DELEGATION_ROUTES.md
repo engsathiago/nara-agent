@@ -71,3 +71,51 @@ conventional batches, output schemas, images, groups, command overrides and
 orchestrator roles are refused before worker admission. Split such work into
 separate calls. This contract does not promote scoped execution to the default
 or claim isolation for other toolsets.
+
+## Execution observations
+
+Conventional and routed scoped children emit `subagent_execution` with an additive
+`execution` version-1 payload. Existing hooks with narrow signatures continue to
+receive only their declared arguments. A trusted delegation backend may return
+`observation_context`, an opaque JSON object of at most 16 KiB, to connect a frozen
+external evaluation protocol to its execution. This field is not model-facing and
+is not executable instructions. Scoped journals include it in the envelope hash;
+replayed receipts do not emit a second execution or trigger a second evaluation.
+
+The payload carries tool-call ID, zero-based task index, runtime worker/session
+IDs, exact goal and task-context SHA-256 values, effective instruction-context
+hash, iteration/profile limits, and the actual requested tool names/schema hash.
+Start has no outcome. Stop includes duration, usage when observed, explicitly
+unknown cost when unpriced, and up to 16,000 characters (at most 64 KiB) of the
+forced-redacted output. The output hash/byte count describe precisely that
+published summary. `summary_redacted` and `summary_truncated` disclose transformations;
+evaluators must not grade transformed or incomplete text as the original answer.
+Completion always carries `answer_verified: false`: it is not a correctness grade
+or evidence that arbitrary filesystem artifacts were validated.
+
+Route attempts come from the child agent's actual request/response/error seams,
+including fallback changes. They report model, provider, sanitized endpoint hash,
+SDK response model, proxy-reported served model, usage, prompt hash and tool schema.
+Endpoint hashes preserve the actual URL path (including a trailing slash), while
+excluding credentials, query and fragment. These observations cover Nara main-turn
+requests, not invisible SDK HTTP retries, auxiliary calls or independent attestation
+of the model server. MoA routes are explicitly unknown because reference calls are
+outside this seam. `pending`, missing response identity or a bounded/truncated
+collector is likewise unknown. API-call totals do not claim a total HTTP count.
+No messages, raw prompts or credentials are retained in the attempt evidence.
+
+Before delegation hooks select a route, the host supplies `execution_environment`
+as hook metadata, never a model-facing argument. Its version-1 envelope has
+`status`, `sha256`, and five hash-only `components`: `toolsets_sha256`,
+`tools_sha256`, `prefill_sha256`, `instruction_prefix_sha256`, and
+`delegation_context_sha256`. The combined SHA-256 hashes canonical JSON of the
+components (sorted keys, compact separators, UTF-8 without ASCII escaping).
+The snapshot covers parent enabled/disabled toolsets and valid names, actual tool
+schemas, inherited prefill, the already-rendered stable instruction prefix plus
+ephemeral instructions, and the child's task-free workspace/role/depth scaffold.
+It excludes the current task input and the volatile timestamp-bearing prompt.
+Missing or unrendered state produces `status: unknown`, `sha256: null`, and empty
+components. Execution start/stop carry the host snapshot from child construction
+or scoped admission; consumers
+must match it to the frozen preselection envelope and exclude unknown environments
+from comparative routing. No raw instructions or prefill are published.

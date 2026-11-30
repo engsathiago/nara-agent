@@ -175,6 +175,8 @@ def redact_child_result(result: dict[str, Any], output_schema=None, *, force: bo
             cleaned[key] = (
                 value if key in _RESULT_METADATA else redact_child_value(value, force=force)
             )
+    if "summary_redacted" in result or cleaned.get("summary") != result.get("summary"):
+        cleaned["summary_redacted"] = bool(result.get("summary_redacted") or cleaned.get("summary") != result.get("summary"))
     if "schema_valid" in result and cleaned.get("summary") != result.get("summary"):
         valid, errors = (
             False,

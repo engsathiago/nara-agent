@@ -41,6 +41,7 @@ class TaskRoute:
     error: Optional[str] = None
     worker_profile: Optional[dict[str, Any]] = None
     scoped_execution: Optional[dict[str, Any]] = None
+    observation_context: Optional[dict[str, Any]] = None
 
     def report(self) -> Optional[dict[str, Any]]:
         """The ``route`` a backend-routed task's result carries (None for the default backend's unlabelled route)."""
@@ -233,20 +234,22 @@ def _with_inherited_fallback(route: dict[str, Any], config: Mapping[str, Any]) -
 
 
 def _resolve_route(route: dict[str, Any], parent_agent: Any, backend: str) -> TaskRoute:
+    from tools.delegate_execution_payload import observation_context
+    opaque = observation_context(route.get("observation_context"))
     worker_profile = _worker_profile(route.get("worker_profile"))
     if "scoped_execution" in route:
         from tools.delegate_scoped_routes import resolve_scoped_route
-        return resolve_scoped_route(route, parent_agent, backend, worker_profile)
+        return replace(resolve_scoped_route(route, parent_agent, backend, worker_profile), observation_context=opaque)
     if route.get("profile"):
         return replace(_profile_route(_profile_home(route["profile"])), backend=backend,
-                       worker_profile=worker_profile)
+                       worker_profile=worker_profile, observation_context=opaque)
     from tools.delegate_tool import _resolve_delegation_credentials  # the facade is the patch seam
     creds = _resolve_delegation_credentials(route, parent_agent)
     if route.get("service_tier") not in (None, ""):
         from tools.delegate_tool_tuning import task_service_tier
         creds = {**creds, **task_service_tier(str(route["service_tier"]), creds, parent_agent)}
     return TaskRoute(creds, route, route.get("reasoning_effort"), None, None, backend,
-                     worker_profile=worker_profile)
+                     worker_profile=worker_profile, observation_context=opaque)
 
 
 def _worker_profile(value: Any) -> Optional[dict[str, Any]]:
@@ -311,8 +314,8 @@ def _undeclared_error(provider: DelegationProvider, index: int, names: list[str]
 
 def _route_one(provider: DelegationProvider, declared: dict[str, dict[str, Any]], index: int,
                task: Mapping[str, Any], config: Mapping[str, Any]) -> dict[str, Any]:
-    if "scoped_execution" in task:
-        raise DelegationRouteError("scoped_execution is trusted backend output, not a task parameter")
+    if {"scoped_execution", "observation_context"} & task.keys():
+        raise DelegationRouteError("scoped_execution and observation_context are trusted backend output, not task parameters")
     undeclared = sorted(name for name, value in task.items()
                         if value is not None and name not in declared and name not in RESERVED_TASK_PARAMETERS)
     if undeclared:
@@ -366,6 +369,6 @@ def route_for_config(routing_cfg: dict[str, Any], parent_agent: Any) -> TaskRout
     """The route an internal caller's explicit config block describes (``/review`` ->
     ``auxiliary.review``); bypasses the provider, as those callers own their route."""
     from tools.delegate_tool import _resolve_delegation_credentials  # the facade is the patch seam
-    if "scoped_execution" in routing_cfg:
-        raise DelegationRouteError("Scoped execution requires a delegation backend route")
+    if {"scoped_execution", "observation_context"} & routing_cfg.keys():
+        raise DelegationRouteError("Scoped execution and observation_context require a delegation backend route")
     return TaskRoute(_resolve_delegation_credentials(routing_cfg, parent_agent), routing_cfg)

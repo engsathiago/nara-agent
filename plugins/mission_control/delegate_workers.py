@@ -39,7 +39,7 @@ def _owner(missions, parent_session_id, parent_worker_id):
     return matches[0] if len(matches) == 1 else None
 
 
-def observe_delegate_worker(*, phase, parent_session_id, child_session_id, worker_id, worker_kind,
+def _observe_delegate_worker(*, phase, parent_session_id, child_session_id, worker_id, worker_kind,
                             status=None, model=None, provider=None, parent_worker_id=None, **_):
     if not parent_session_id or not worker_id:
         return
@@ -86,3 +86,10 @@ def observe_delegate_worker(*, phase, parent_session_id, child_session_id, worke
             # receipt is already final; a heartbeat can only move the expected version.
             if attempt == 2:
                 raise
+
+
+def observe_delegate_worker(**kwargs):
+    """Keep execution state and independent evaluation distinct; neither replaces the other."""
+    _observe_delegate_worker(**kwargs)
+    from plugins.mission_control.worker_outcomes import observe_outcome_safely
+    observe_outcome_safely(**kwargs)

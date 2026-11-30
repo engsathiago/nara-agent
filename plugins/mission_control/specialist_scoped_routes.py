@@ -69,8 +69,7 @@ def _local_route(route):
 
 def prepare_scoped_route(task, config, bound):
     """Select once before dispatch; later statistics cannot silently reroute a replay."""
-    from plugins.mission_control.measured_delegation import _pool, _requirements, scoped_worker_profile
-    from plugins.mission_control.specialists import ModelCapabilityRegistry
+    from plugins.mission_control.measured_delegation import _pool, scoped_worker_profile
 
     scoped_request(task)
     terminal = _terminal(config)
@@ -83,7 +82,15 @@ def prepare_scoped_route(task, config, bound):
             if profile is not None:
                 profiles[key] = profile
     candidates = [candidate for candidate in candidates if (candidate.provider, candidate.model) in profiles]
-    selected = ModelCapabilityRegistry(candidates).select(**_requirements(task))
+    from plugins.mission_control.worker_routing import select_worker
+    effective = {}
+    for key, profile in profiles.items():
+        effective[key] = {name: value for name, value in routes[key].items()
+                          if name in {'provider', 'model', 'base_url', 'api_mode'}}
+        effective[key].update(worker_profile=profile, scoped_execution={
+            'version': 1, 'backend': 'ollama-local-terminal',
+            'memory_ids': copy.deepcopy(task['memory_ids']), 'terminal': terminal})
+    selected = select_worker(candidates, effective, task, bound)
     if selected is None:
         raise DelegationRouteError('No configured local scoped route satisfies this task')
     key = (selected.provider, selected.model)
@@ -96,8 +103,12 @@ def prepare_scoped_route(task, config, bound):
     specialist = bound.get('selected')
     route['label'] = (f"{specialist['source']}:{specialist['specialist_id']} sha256={specialist['prompt_hash']}"
                       if specialist else 'Scoped task without a matching specialist')
-    return {'scoped_route': route, 'routing_config_hash': _config_hash(config),
-            'model_recommendation': selected.to_dict()}
+    result = {'scoped_route': route, 'routing_config_hash': _config_hash(config),
+              'model_recommendation': selected.to_dict()}
+    if bound.get('evaluation'):
+        from plugins.mission_control.outcome_contracts import configuration_key
+        result['configuration_key'] = configuration_key(bound, route)
+    return result
 
 
 def frozen_scoped_route(bound, config):
@@ -107,4 +118,10 @@ def frozen_scoped_route(bound, config):
     route = bound.get('scoped_route')
     if not isinstance(route, dict) or not isinstance(route.get('scoped_execution'), dict):
         raise DelegationRouteError('Scoped delegation has no frozen execution route')
-    return copy.deepcopy(route)
+    result = copy.deepcopy(route)
+    if bound.get('evaluation'):
+        from plugins.mission_control.worker_routing import validate_evaluation_config, _label
+        validate_evaluation_config(bound)
+        result['observation_context'] = {'version': 1, 'binding_token': bound['binding_token']}
+        result['label'] = _label(bound)
+    return result

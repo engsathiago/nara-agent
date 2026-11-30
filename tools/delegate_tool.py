@@ -379,10 +379,13 @@ def _build_child_agent(
 
 def _run_single_child(task_index, goal, child=None, parent_agent=None, **kwargs):
     from tools.delegate_execution_observer import observe_execution
+    from agent.execution_evidence import ExecutionEvidence
+    child._execution_evidence = ExecutionEvidence()
     return observe_execution(
         lambda: _execute_single_child(task_index, goal, child, parent_agent, **kwargs), parent_agent,
         worker_id=getattr(child, "_subagent_id", None), session_id=getattr(child, "session_id", None),
         model=getattr(child, "model", None), provider=getattr(child, "provider", None), kind="delegate",
+        observation=getattr(child, "_execution_descriptor", None), evidence=child._execution_evidence,
     )
 
 
@@ -477,6 +480,7 @@ def _build_children(
     task_list: list[dict[str, Any]], task_schemas: list[Optional[dict[str, Any]]], routes: list[Any], *,
     top_role: str, max_iterations: int, parent_agent,
     live_deleg_id: Optional[str], live_writers: list, task_images: Optional[list[Optional[list[str]]]] = None,
+    tool_call_id: Optional[str] = None,
 ) -> tuple[list[tuple], Optional[str]]:
     """Build every child on the main thread (construction is not thread-safe), each on its task's route;
     ``(children, None)`` or ``([], error)`` on an explicit-pin preflight failure."""
@@ -508,6 +512,12 @@ def _build_children(
                 _close_child(built, "Failed to close child after a refused sibling")
             return [], str(exc)
         pin_child_service_tier(child, route.creds)
+        from tools.delegate_execution_payload import descriptor
+        from agent.delegation_environment import execution_environment
+        child._execution_descriptor = descriptor(t["goal"], t.get("context"), call_id=tool_call_id, index=i,
+            opaque=route.observation_context, profile=route.worker_profile, max_iterations=child.max_iterations,
+            effective_context=_child_context, tools=child.tools, environment=execution_environment(parent_agent),
+            planned={"model": route.creds.get("model"), "provider": route.creds.get("provider")})
         if _task_schema is not None:
             with _quiet("Could not attach output schema to child %d", i):
                 child._delegate_output_schema = _task_schema
@@ -697,6 +707,7 @@ def delegate_task(
     children, err = _build_children(
         task_list, task_schemas, routes, top_role=top_role, max_iterations=default_max_iter, parent_agent=parent_agent,
         live_deleg_id=live_deleg_id, live_writers=live_writers, task_images=task_images,
+        tool_call_id=tool_call_id,
     )
     if err:
         return tool_error(err)

@@ -168,6 +168,8 @@ class ApiRequestHooksMixin:
         reason: Optional[str] = None,
     ) -> None:
         # Lazy module import (not from-import) so tests can replace lifecycle dispatch at this call site.
+        from agent.execution_evidence import request_finished
+        request_finished(self, api_request_id, error=True)
         with suppress(Exception):
             from nara_cli import lifecycle as _lifecycle
             if not _lifecycle.has_hook("api_request_error"):

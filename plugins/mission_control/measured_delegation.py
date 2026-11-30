@@ -35,7 +35,7 @@ def _pool(settings):
         raise DelegationRouteError('Configure 1-32 routes in delegation.backends.nara-measured.routes')
     candidates, indexed = [], {}
     for route in routes:
-        if not isinstance(route, dict) or set(route) - ((ROUTE_KEYS - {'profile', 'label', 'scoped_execution'}) | {'capabilities'}):
+        if not isinstance(route, dict) or set(route) - ((ROUTE_KEYS - {'profile', 'label', 'scoped_execution', 'observation_context'}) | {'capabilities'}):
             raise DelegationRouteError('nara-measured route fields are invalid; profile routes are not supported')
         candidate = _candidate(route)
         key = (candidate.provider, candidate.model)
@@ -79,7 +79,7 @@ class MeasuredDelegationProvider(DelegationProvider):
 
         # Measurement history never changes the cached tool schema within a session.
         return {
-            'task_category': {'type': 'string', 'description': 'Exact benchmark category; omit when unknown.'},
+            'task_category': {'type': 'string', 'description': 'Exact task category for configured independent evaluation or benchmarks; omit when unknown.'},
             'benchmark_scope': {'type': 'string', 'description': 'Optional exact frozen benchmark cohort hash.'},
             'requires_vision': {'type': 'boolean', 'description': 'Whether this task requires a vision model.'},
             'min_context': {'type': 'integer', 'minimum': 0, 'maximum': 8_000_000,
@@ -102,6 +102,11 @@ class MeasuredDelegationProvider(DelegationProvider):
         if scoped_request(task):
             bound = verified_bound_specialist(task.get('delegation_binding'), task)
             return frozen_scoped_route(bound, config)
+        if task.get('delegation_binding'):
+            bound = verified_bound_specialist(task['delegation_binding'], task)
+            if bound.get('ordinary_route'):
+                from plugins.mission_control.worker_routing import frozen_ordinary_route
+                return frozen_ordinary_route(bound, config)
         candidates, routes = _pool(self.settings(config))
         requirements = _requirements(task)
         selected = ModelCapabilityRegistry(candidates).select(**requirements)

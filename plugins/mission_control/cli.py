@@ -150,6 +150,9 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
         "ledger", help="Show the mission-task-agent-turn-tool-artifact evidence tree")
     ledger.add_argument("mission_id")
 
+    outcomes = actions.add_parser('worker-performance', help='Inspect verified ordinary worker outcomes and pending evaluations')
+    outcomes.add_argument('--category')
+
     competence = actions.add_parser(
         "competence", help="Show observed competence separately from model capabilities")
     competence.add_argument("--category")
@@ -344,8 +347,8 @@ def mission_command(
             ))
         elif action == "ledger":
             _print(ExperienceLedger.open_default().mission_tree(store, args.mission_id))
-        elif action in {"competence", "gap-list", "gap-record", "study-plan", "study-evaluate", "study-show", "study-run", "study-resume", "study-research", "study-enqueue", "study-work", "study-jobs", "study-rollback", "study-oracles", "study-oracle-prepare"}:
-            _print(competence_command(store, args, llm=llm, dispatch_tool=dispatch_tool))
+        elif action in {"worker-performance", "competence", "gap-list", "gap-record", "study-plan", "study-evaluate", "study-show", "study-run", "study-resume", "study-research", "study-enqueue", "study-work", "study-jobs", "study-rollback", "study-oracles", "study-oracle-prepare"}:
+            _print(_competence_dispatch(store, args, llm=llm, dispatch_tool=dispatch_tool))
         elif action.startswith("learn-"):
             _print(dispatch_learning(store, args, llm=llm))
         elif action == "rebuild":
@@ -356,3 +359,10 @@ def mission_command(
         _print({"error": type(exc).__name__, "message": str(exc)})
         return 1
 
+
+
+def _competence_dispatch(store, args, **kwargs):
+    if args.mission_action == 'worker-performance':
+        from plugins.mission_control.worker_performance import WorkerPerformance
+        return WorkerPerformance.open_default().inspect(args.category)
+    return competence_command(store, args, **kwargs)

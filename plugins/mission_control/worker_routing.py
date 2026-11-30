@@ -1,0 +1,101 @@
+"""Frozen ordinary-task routing with separately verified observational outcomes."""
+
+import copy
+from dataclasses import replace
+
+from agent.delegation_provider import DelegationRouteError
+from plugins.mission_control.outcome_contracts import configuration_key, known_execution_environment, read_contract, runtime_fingerprint
+from plugins.mission_control.model_benchmark_schema import execution_fingerprint
+from plugins.mission_control.specialist_bindings import canonical, digest
+
+
+def effective_profile(route, bound):
+    from tools.delegate_tool_routes import _worker_profile
+    profile = bound.get('operator_profile')
+    if profile is None:
+        return copy.deepcopy(route)
+    result = copy.deepcopy(route)
+    existing = result.get('worker_profile')
+    if existing is not None:
+        current = _worker_profile(existing)
+        profile = {'version': 1, 'toolsets': [name for name in profile['toolsets'] if name in current['toolsets']],
+                   'max_iterations': min(profile['max_iterations'], current['max_iterations'])}
+        if not profile['toolsets']:
+            raise DelegationRouteError('Specialist and model worker profiles have no common toolset')
+    result['worker_profile'] = profile
+    return result
+
+
+def select_worker(candidates, routes, task, bound):
+    from plugins.mission_control.measured_delegation import _requirements
+    from plugins.mission_control.specialists import ModelCapabilityRegistry
+    from plugins.mission_control.worker_performance import WorkerPerformance
+
+    requirements = _requirements(task)
+    if not bound.get('evaluation') or not known_execution_environment(bound) or task.get('benchmark_scope'):
+        return ModelCapabilityRegistry(candidates).select(**requirements)
+    rows = WorkerPerformance.open_default().summaries(task['task_category'])
+    indexed = {row['configuration_key']: row for row in rows if row['routing_eligible']}
+    decorated = []
+    for candidate in candidates:
+        key = configuration_key(bound, routes[(candidate.provider, candidate.model)])
+        observation = indexed.get(key)
+        decorated.append(replace(candidate, observed_score=observation['success_rate'], performance=observation)
+                         if observation else candidate)
+    # Observational records never enter benchmark cohorts. If no matching verified
+    # observation exists, keep the backend's existing benchmark/capability fallback.
+    if not any(candidate.performance for candidate in decorated):
+        return ModelCapabilityRegistry(candidates).select(**requirements)
+    requirements.update(category=None, benchmark_scope=None)
+    return ModelCapabilityRegistry(decorated).select(**requirements)
+
+
+def prepare_ordinary_route(task, config, bound):
+    from plugins.mission_control.measured_delegation import _pool
+    if config.get('backend') != 'nara-measured':
+        raise ValueError('Outcome routing requires delegation.backend: nara-measured')
+    candidates, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
+    effective = {key: effective_profile(route, bound) for key, route in routes.items()}
+    selected = select_worker(candidates, effective, task, bound)
+    if selected is None:
+        raise DelegationRouteError('No configured ordinary worker route satisfies this task')
+    route = effective[(selected.provider, selected.model)]
+    # Store a route identity/hash, not credentials or arbitrary provider overrides.
+    return {'ordinary_route': {'provider': selected.provider, 'model': selected.model},
+            'ordinary_route_hash': digest(canonical(route)),
+            'configuration_key': configuration_key(bound, route),
+            'model_recommendation': selected.to_dict()}
+
+
+def frozen_ordinary_route(bound, config):
+    from plugins.mission_control.measured_delegation import _pool
+    validate_evaluation_config(bound)
+    _, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
+    reference = bound['ordinary_route']
+    key = (reference['provider'], reference['model'])
+    if key not in routes:
+        raise DelegationRouteError('Frozen ordinary worker route is unavailable')
+    route = effective_profile(routes[key], bound)
+    if digest(canonical(route)) != bound['ordinary_route_hash']:
+        raise DelegationRouteError('Frozen ordinary worker route configuration changed')
+    route['observation_context'] = {'version': 1, 'binding_token': bound['binding_token']}
+    route['label'] = _label(bound)
+    return route
+
+
+def _label(bound):
+    performance = (bound.get('model_recommendation') or {}).get('performance') or {}
+    selected = bound.get('selected')
+    specialist = f"{selected['source']}:{selected['specialist_id']}" if selected else 'No matching specialist'
+    if performance.get('source') == 'ordinary-worker-outcomes':
+        return (f"{specialist}; {performance['sample_count']} verified ordinary outcomes; "
+                f"{performance['success_rate']:.1%} within matching configuration")
+    return specialist + '; no matching ordinary outcome history'
+
+
+def validate_evaluation_config(bound):
+    evaluation = bound['evaluation']
+    read_contract(evaluation)
+    if (evaluation['config_hash'] != execution_fingerprint()
+            or evaluation['runtime_hash'] != runtime_fingerprint()):
+        raise DelegationRouteError('Outcome configuration/runtime changed; prepare a new tool call')

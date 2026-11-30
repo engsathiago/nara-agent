@@ -30,9 +30,10 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[[], dict]) -> dict:
+def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[[], dict], *, execution_environment=None) -> dict:
     """Serialize first preparation; replays never re-resolve a changed catalog."""
-    request_hash = digest(canonical(args))
+    request = args if execution_environment is None else {'args': args, 'execution_environment': execution_environment}
+    request_hash = digest(canonical(request))
     identity = [session_id, tool_call_id] if session_id and tool_call_id else [uuid.uuid4().hex]
     binding_id = digest(canonical(identity))
     root = plugin_data_dir("mission-control")
@@ -69,12 +70,12 @@ def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[
 
 
 _BOUND_TASK_FIELDS = ("goal", "context", "task_category", "benchmark_scope", "requires_vision", "min_context",
-                      "execution", "memory_ids")
+                      "execution", "memory_ids", "role", "output_schema")
 
 
 def _verify_selected(bound):
     selected = bound["selected"]
-    if selected is None and isinstance(bound.get("scoped_route"), dict):
+    if selected is None and (isinstance(bound.get("scoped_route"), dict) or bound.get("evaluation")):
         if bound["instructions"] != "":
             raise ValueError("Unmatched scoped task has unexpected specialist instructions")
         return
@@ -113,8 +114,25 @@ def verified_bound_specialist(token: object, task: dict) -> dict:
             if frozen_task.get("execution") != "scoped_terminal":
                 raise ValueError("Scoped execution mode changed")
             _worker_profile(bound["scoped_route"]["worker_profile"])
-        else:
+        elif bound.get("operator_profile") is not None:
             _worker_profile(bound["operator_profile"])
     except (KeyError, IndexError, TypeError, ValueError) as exc:
         raise DelegationRouteError(f"Specialist binding failed verification: {exc}") from exc
     return bound
+
+
+def bound_execution(token, identity):
+    """Join a host-observed execution to its immutable dispatch, never its self-report."""
+    if not isinstance(token, str) or not re.fullmatch(r'[0-9a-f]{48}', token):
+        raise ValueError('Invalid outcome binding token')
+    with closing(plugin_db('mission-control', 'specialist-bindings.db')) as db:
+        row = db.execute('SELECT b.id,b.payload,b.payload_hash,t.task_index FROM task_bindings t '
+                         'JOIN bindings b ON b.id=t.binding_id WHERE t.token=?', (token,)).fetchone()
+    expected = digest(canonical([identity['parent_session_id'], identity['tool_call_id']]))
+    if (row is None or row[0] != expected or digest(row[1]) != row[2]
+            or row[3] != identity['task_index']):
+        raise ValueError('Observed execution does not match its frozen binding')
+    payload = json.loads(row[1])
+    task = payload['args']['tasks'][row[3]]
+    bound = verified_bound_specialist(token, {**task, 'index': row[3]})
+    return bound, task
