@@ -142,35 +142,36 @@ def bounded_planner(root: Path, endpoint: str, model: str, digest: str):
 
 
 def record_pre_dispatch_failure(root: Path, missions: MissionStore, receipts: ReceiptStore,
-                                rows: list[dict], reason: str) -> dict[str, Any]:
+                                rows: list[dict], reason: str, *, mission_id: str = MISSION,
+                                criterion: str = CRITERION, key_prefix: str = "two-window") -> dict[str, Any]:
     """Close a rejected plan as a verified mission failure with no dispatched input."""
     no_marker = len(rows) == 2 and all(not row["marker"].exists() for row in rows)
     effect = EffectStatus.FAILED if no_marker else EffectStatus.UNKNOWN
     receipt_verification = VerificationStatus.PASS if no_marker else VerificationStatus.INCONCLUSIVE
     for receipt_id in ("text-entry", "button-record"):
-        current = receipts.get(MISSION, receipt_id)
+        current = receipts.get(mission_id, receipt_id)
         if current is not None and current.effect_status is EffectStatus.PENDING:
-            receipts.settle(MISSION, receipt_id, effect,
+            receipts.settle(mission_id, receipt_id, effect,
                             observed_result={"dispatched": False, "effect": "none" if no_marker else "unknown"},
                             error=f"input withheld before dispatch: {reason}",
                             verification_method="gate input counter and both owned marker paths",
                             verification_status=receipt_verification,
-                            idempotency_key=f"two-window:{receipt_id}:pre-dispatch-failed")
+                            idempotency_key=f"{key_prefix}:{receipt_id}:pre-dispatch-failed")
     evidence = root / "pre-dispatch-failure.json"
     evidence.write_text(json.dumps({"reason": reason, "desktop_actions_dispatched": 0,
                                     "owned_markers_absent": no_marker},
                                    sort_keys=True, indent=2) + "\n", encoding="utf-8")
     artifacts = ArtifactStore(missions, root / "artifacts")
-    artifact = artifacts.put_file(MISSION, evidence, producer_id="independent-verifier",
+    artifact = artifacts.put_file(mission_id, evidence, producer_id="independent-verifier",
                                   media_type="application/json")
     VerificationService(missions, artifacts).record(Verification(
-        verification_id="two-window-pre-dispatch-failure", mission_id=MISSION, criterion=CRITERION,
+        verification_id=f"{key_prefix}-pre-dispatch-failure", mission_id=mission_id, criterion=criterion,
         verifier_id="independent-verifier", executor_id="nara-native-control",
         status=VerificationStatus.FAIL, evidence_artifact_ids=[artifact.artifact_id],
         method="plan validation before dispatch and owned marker absence",
         explanation="the model plan did not satisfy the two-window mission; no input was dispatched"))
-    mission = missions.transition(MISSION, "failed", actor_id="native-gate",
-                                  reason=reason, idempotency_key="two-window:pre-dispatch-failed")
+    mission = missions.transition(mission_id, "failed", actor_id="native-gate",
+                                  reason=reason, idempotency_key=f"{key_prefix}:pre-dispatch-failed")
     return {"mission_status": mission.status.value, "receipt_effect_status": effect.value,
             "receipt_verification_status": receipt_verification.value,
             "verification_status": VerificationStatus.FAIL.value,

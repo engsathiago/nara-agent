@@ -1,0 +1,38 @@
+{
+  "kind": "nara_llm_semantic_two_window_v4_single_inference",
+  "preregistered_commit": "3ddaee1383ce158dee23ed09f6078a4eba09ed7e",
+  "protocol_sha256": "642f861a632535bf597bb3bef55461471143e2ef16d247e0fb1969d113c50ba3",
+  "model": "qwen3.5:4b",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "deadline_seconds": 90,
+  "pre_model_invocation": {
+    "status": "blocked_before_model",
+    "reason": "one exact owned window is not visible",
+    "result_sha256": "82f6a797079d44c3dd0693838eec1b4ebd87f1dbfc1a27b2889335b5ce830c02",
+    "model_invocation_file_present": false,
+    "desktop_actions_dispatched": 0
+  },
+  "single_model_inference": {
+    "raw_response": "19706",
+    "raw_response_sha256": "d622ce5f6d46541861a113a4db017f2382f61f0985482118db0b331346b3bdfd",
+    "owned_observation_sha256": "7d9aefb005ec793315d48314486af25234b4cbcfa316c79f06f1e09131d4a3c7",
+    "model_invocation_sha256": "c0347d27446247f9f8edd3b306221fb83c72d64d4ed4cba2eb72a27b0ceca57c",
+    "result_sha256": "15009ed54c3b81125196afaa111879b79c0864e2ecf7700e2cb9766d2720efbe",
+    "failure_artifact_sha256": "6cbf220eba997cb3d1d3726d20dc5523774cac579107b4c7c7463931c826ef06",
+    "mission_db_sha256": "8ccba2aa903202a73d79d65aa68b4cd875357735d46f71341c5dd4649b4b0b46",
+    "fixture_binary_sha256": "a4dfc0b005730e418a9a7175a2d2a53669d5b09e8186c0eb27e7b2ffa24a7057",
+    "observed_draft_window_id": 19703,
+    "observed_report_window_id": 19706,
+    "semantic_id_correct": true,
+    "required_json_object_returned": false,
+    "status": "blocked_before_input",
+    "desktop_actions_dispatched": 0,
+    "draft_marker_present": false,
+    "report_marker_present": false,
+    "mission_status": "failed",
+    "receipts": {"text-entry": "failed/no_effect", "button-record": "failed/no_effect"},
+    "verification_status": "fail",
+    "fixture_processes_exited": true
+  },
+  "decision": "no_semantic_two_window_capability_promotion"
+}
