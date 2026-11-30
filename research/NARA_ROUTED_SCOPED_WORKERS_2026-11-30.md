@@ -109,6 +109,9 @@ scoped quando o provider recusava sua rota. Nesse caso, a parte convencional
 continuava elegível para execução. A correção recusa o lote misto no hook,
 antes de preparar ou recuperar o binding. O mesmo caminho precisa cobrir
 `action: spawn`; ações de controle permanecem fora da preparação.
+Quatro casos falharam na base e passaram com a correção (nova chamada e
+replay, com spawn implícito e explícito). A rodada dessa correção passou
+40 testes, incluindo regressões; não houve nova inferência de modelo.
 
 ## Validação automatizada
 
