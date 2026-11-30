@@ -1,6 +1,6 @@
 """Configuration-specific ordinary outcomes, distinct from controlled model benchmarks."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 
 from plugins.mission_control.artifacts import ArtifactStore
@@ -128,7 +128,10 @@ def _summary(category, key, runtime, rows, eligible):
     costs = [cost for cost in costs if type(cost) in (int, float) and cost >= 0]
     return {'source': 'ordinary-worker-outcomes', 'category': category, 'configuration_key': key,
             'runtime_key': runtime, 'routing_eligible': eligible, 'provider': rows[0]['provider'],
-            'model': rows[0]['model'], 'sample_count': len(rows),
+            'model': rows[0]['model'], 'sample_count': len(rows), 'graded_count': len(rows),
+            'rate_basis': 'independently_graded_deliveries_only',
+            'priced_sample_count': len(costs),
+            'cost_status_counts': dict(Counter(row['outcome'].get('cost_status', 'unknown') for row in rows)),
             'success_rate': sum(row['passed'] for row in rows) / len(rows),
             'mean_score': sum(row['score'] for row in rows) / len(rows),
             'mean_duration_ms': sum(row['outcome']['duration_ms'] for row in rows) / len(rows),

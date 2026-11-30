@@ -243,3 +243,25 @@ def test_runtime_surface_variants_are_visible_but_never_pooled_for_ranking(outco
     summaries = WorkerPerformance.open_default().summaries('metrics')
     assert len(summaries) == 2
     assert all(row['sample_count'] == 1 and not row['routing_eligible'] for row in summaries)
+
+
+def test_known_model_cost_remains_distinct_from_unknown_and_estimated_costs(outcome_profile):
+    task, route = prepare(outcome_profile, 'priced')
+    execution = observation(task, route, 'priced')
+    execution['outcome'].update(cost_usd=0.25, cost_status='actual')
+    emit(execution, 'start')
+    emit(execution, 'stop')
+    measured = WorkerPerformance.open_default().summaries('metrics')[0]
+    assert measured['mean_cost_usd'] == 0.25 and measured['priced_sample_count'] == 1
+    run(outcome_profile, 'unpriced')
+    mixed = WorkerPerformance.open_default().summaries('metrics')[0]
+    assert mixed['mean_cost_usd'] is None and mixed['priced_sample_count'] == 1
+    task, route = prepare(outcome_profile, 'estimated')
+    execution = observation(task, route, 'estimated')
+    execution['outcome'].update(cost_usd=0.1, cost_status='estimated')
+    emit(execution, 'start')
+    emit(execution, 'stop')
+    all_costs = WorkerPerformance.open_default().summaries('metrics')[0]
+    assert all_costs['cost_status_counts'] == {'actual': 1, 'unknown': 1, 'estimated': 1}
+    assert all_costs['mean_cost_usd'] is None
+    assert all_costs['rate_basis'] == 'independently_graded_deliveries_only'
