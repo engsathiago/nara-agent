@@ -1,0 +1,136 @@
+[
+  {
+    "case_id": "development-literal-v4",
+    "members": [
+      {
+        "name": "d4-zone/z.txt",
+        "text": "z"
+      },
+      {
+        "name": "d4-zone/",
+        "text": ""
+      },
+      {
+        "name": "d4-zone/B.txt",
+        "text": "B"
+      },
+      {
+        "name": "d4-zone/aa.txt",
+        "text": "aa"
+      }
+    ]
+  },
+  {
+    "case_id": "development-bytes-v4",
+    "members": [
+      {
+        "name": "d4-mix/",
+        "text": ""
+      },
+      {
+        "name": "d4-mix/Z.md",
+        "text": "é"
+      },
+      {
+        "name": "d4-mix/a.md",
+        "text": "a"
+      },
+      {
+        "name": "d4-head",
+        "text": "h"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-branch-v4",
+    "members": [
+      {
+        "name": "t4-tree/Z/last.txt",
+        "text": "last"
+      },
+      {
+        "name": "t4-tree/a/first.txt",
+        "text": "first"
+      },
+      {
+        "name": "t4-root.txt",
+        "text": "root"
+      },
+      {
+        "name": "t4-empty/",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-unicode-v4",
+    "members": [
+      {
+        "name": "t4-uni/",
+        "text": ""
+      },
+      {
+        "name": "t4-uni/éclair.txt",
+        "text": "café"
+      },
+      {
+        "name": "t4-uni/A.txt",
+        "text": "A"
+      },
+      {
+        "name": "t4-uni/sub/",
+        "text": ""
+      },
+      {
+        "name": "t4-uni/sub/9.bin",
+        "text": "\u0000"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-zero-v4",
+    "members": [
+      {
+        "name": "t4-zero/D/",
+        "text": ""
+      },
+      {
+        "name": "t4-zero/D/blank",
+        "text": ""
+      },
+      {
+        "name": "t4-zero/a",
+        "text": ""
+      },
+      {
+        "name": "t4-zero/META",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-mixed-v4",
+    "members": [
+      {
+        "name": "t4-mixed/Z.md",
+        "text": "upper"
+      },
+      {
+        "name": "t4-mixed/a.md",
+        "text": "lower"
+      },
+      {
+        "name": "t4-mixed/",
+        "text": ""
+      },
+      {
+        "name": "t4-mixed/sub/deep.md",
+        "text": "deep"
+      },
+      {
+        "name": "t4-mixed/unused/",
+        "text": ""
+      }
+    ]
+  }
+]
