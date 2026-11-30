@@ -1,0 +1,26 @@
+[
+  {
+    "toolset": "session_search",
+    "v1_shape_accepted": true,
+    "with_grant_shape_accepted": false,
+    "reason": "worker_profile requires version 1, toolsets and max_iterations"
+  },
+  {
+    "toolset": "file",
+    "v1_shape_accepted": true,
+    "with_grant_shape_accepted": false,
+    "reason": "worker_profile requires version 1, toolsets and max_iterations"
+  },
+  {
+    "toolset": "terminal",
+    "v1_shape_accepted": true,
+    "with_grant_shape_accepted": false,
+    "reason": "worker_profile requires version 1, toolsets and max_iterations"
+  },
+  {
+    "toolset": "mcp-generic-fixture",
+    "v1_shape_accepted": true,
+    "with_grant_shape_accepted": false,
+    "reason": "worker_profile requires version 1, toolsets and max_iterations"
+  }
+]
