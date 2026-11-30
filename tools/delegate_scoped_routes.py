@@ -123,6 +123,7 @@ def _run_plan(broker, parent, plan, *, index, call_id):
     from tools.delegate_scoped_terminal import run_terminal_worker
     from tools.delegate_execution_observer import observe_execution
     from tools.delegate_execution_payload import descriptor
+    from agent.delegation_environment import execution_environment
 
     spec = plan["execution"]
     grant = broker.issue(parent.session_id, plan["goal"], spec["memory_ids"])
@@ -134,6 +135,7 @@ def _run_plan(broker, parent, plan, *, index, call_id):
             provider="ollama-local-terminal", kind="scoped_memory",
             observation=descriptor(plan["goal"], plan["instructions"], call_id=call_id, index=index,
                 opaque=plan["observation_context"], profile=plan["worker_profile"], max_iterations=plan["steps"],
+                environment=execution_environment(parent),
                 planned={"model": plan["model"], "provider": plan["provider"]}))
         return {**result, "route": plan["route"], "execution_backend": spec["backend"]}
     finally:

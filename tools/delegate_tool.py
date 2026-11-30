@@ -513,9 +513,10 @@ def _build_children(
             return [], str(exc)
         pin_child_service_tier(child, route.creds)
         from tools.delegate_execution_payload import descriptor
+        from agent.delegation_environment import execution_environment
         child._execution_descriptor = descriptor(t["goal"], t.get("context"), call_id=tool_call_id, index=i,
             opaque=route.observation_context, profile=route.worker_profile, max_iterations=child.max_iterations,
-            effective_context=_child_context, tools=child.tools,
+            effective_context=_child_context, tools=child.tools, environment=execution_environment(parent_agent),
             planned={"model": route.creds.get("model"), "provider": route.creds.get("provider")})
         if _task_schema is not None:
             with _quiet("Could not attach output schema to child %d", i):

@@ -53,7 +53,10 @@ def test_real_child_loop_records_actual_attempts_and_narrow_observers(tmp_path, 
                                            "base_url": server.base_url, "api_key": "fixture-key"}]
         monkeypatch.setattr("tools.delegate_tool_routes._active_provider", lambda _: EvidenceRoute(route))
         observations, narrow = [], []
+        environments = []
         ctx = PluginContext(PluginManifest(name="evidence-fixture", key="evidence-fixture"), manager)
+        ctx.register_hook("pre_tool_call", lambda tool_name, execution_environment: environments.append(execution_environment)
+                          if tool_name == "delegate_task" else None)
         ctx.register_hook("subagent_execution", lambda phase, execution: observations.append((phase, execution)))
         ctx.register_hook("subagent_execution", lambda phase, worker_id: narrow.append((phase, worker_id)))
         db = SessionDB(db_path=home / "state.db")
@@ -66,6 +69,8 @@ def test_real_child_loop_records_actual_attempts_and_narrow_observers(tmp_path, 
             start = next(row for phase, row in observations if phase == "start")
             stop = next(row for phase, row in observations if phase == "stop")
             assert start["outcome"] is None
+            assert environments[0]["status"] == "known"
+            assert start["execution_environment"] == stop["execution_environment"] == environments[0]
             assert stop["identity"]["tool_call_id"] == "call_fake_1"
             assert stop["identity"]["task_index"] == 0
             assert stop["observation_context"] == route["observation_context"]

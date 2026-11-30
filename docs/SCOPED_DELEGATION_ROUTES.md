@@ -103,3 +103,19 @@ of the model server. MoA routes are explicitly unknown because reference calls a
 outside this seam. `pending`, missing response identity or a bounded/truncated
 collector is likewise unknown. API-call totals do not claim a total HTTP count.
 No messages, raw prompts or credentials are retained in the attempt evidence.
+
+Before delegation hooks select a route, the host supplies `execution_environment`
+as hook metadata, never a model-facing argument. Its version-1 envelope has
+`status`, `sha256`, and five hash-only `components`: `toolsets_sha256`,
+`tools_sha256`, `prefill_sha256`, `instruction_prefix_sha256`, and
+`delegation_context_sha256`. The combined SHA-256 hashes canonical JSON of the
+components (sorted keys, compact separators, UTF-8 without ASCII escaping).
+The snapshot covers parent enabled/disabled toolsets and valid names, actual tool
+schemas, inherited prefill, the already-rendered stable instruction prefix plus
+ephemeral instructions, and the child's task-free workspace/role/depth scaffold.
+It excludes the current task input and the volatile timestamp-bearing prompt.
+Missing or unrendered state produces `status: unknown`, `sha256: null`, and empty
+components. Execution start/stop carry the host snapshot from child construction
+or scoped admission; consumers
+must match it to the frozen preselection envelope and exclude unknown environments
+from comparative routing. No raw instructions or prefill are published.

@@ -21,13 +21,13 @@ def observation_context(value):
 
 
 def descriptor(goal, context, *, call_id=None, index=None, opaque=None, profile=None, max_iterations=None,
-               effective_context=None, tools=None, planned=None):
+               effective_context=None, tools=None, planned=None, environment=None):
     return {"tool_call_id": call_id, "task_index": index, "observation_context": observation_context(opaque),
             "input": {"goal_sha256": text_digest(goal), "context_sha256": text_digest(context)},
             "runtime": {"max_iterations": max_iterations, "worker_profile": profile,
                         "effective_context_sha256": text_digest(context if effective_context is None else effective_context),
                         **tool_surface(tools), "tools_basis": "configured_surface" if tools is not None else "unknown"},
-            "planned": planned}
+            "planned": planned, "execution_environment": environment}
 
 
 def _usage(attempts):
@@ -71,6 +71,7 @@ def payload(metadata, observation, *, evidence=None, result=None, status=None, e
                 "parent_session_id", "worker_id", "child_session_id")}
             | {"tool_call_id": observation.get("tool_call_id"), "task_index": observation.get("task_index")},
             "observation_context": observation.get("observation_context"), "input": observation.get("input"),
+            "execution_environment": observation.get("execution_environment"),
             "runtime": runtime, "route": {"planned": observation.get("planned") or {
                 "model": metadata.get("model"), "provider": metadata.get("provider")}, **evidence},
             "outcome": _outcome(result, status, elapsed, attempts) if stopped else None}

@@ -664,12 +664,14 @@ def _pre_tool_block(agent, ref: _ToolCallRef):
     hook-modified args applied. Hook failures never block."""
     try:
         from nara_cli.plugins import _dispatch_pre_tool_call_hooks
+        from agent.delegation_environment import execution_environment
 
         block_msg, modified_args = _dispatch_pre_tool_call_hooks(
             ref.name,
             ref.args,
             **tool_hook_ids(agent, ref.task_id, ref.call_id),
             middleware_trace=list(ref.trace),
+            execution_environment=execution_environment(agent) if ref.name == "delegate_task" else None,
         )
         return block_msg, (ref.args if modified_args is None else modified_args)
     except Exception:
