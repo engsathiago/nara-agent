@@ -133,9 +133,11 @@ def test_selected_specialist_operator_profile_reaches_real_child(
                          enabled_toolsets=['file', 'delegation'], skip_background_review=True)
         try:
             parent.run_conversation('Delegate the spreadsheet analysis.')
-            children = [row for row in server.main_requests() if row['model'] == 'child-model']
-            assert bool(children) is child_expected
             if child_expected:
+                from tools.async_delegation import has_live_for_session
+                children = wait_until(lambda: [row for row in server.main_requests()
+                    if row['model'] == 'child-model'], timeout=20,
+                    what='profiled child model HTTP request')
                 names = {tool['function']['name'] for tool in children[0]['tools']}
                 assert 'read_file' in names and 'execute_code' not in names
                 wire = json.dumps(children[0]['messages'], ensure_ascii=False)
@@ -152,9 +154,13 @@ def test_selected_specialist_operator_profile_reaches_real_child(
                                 for msg in row['messages'] for call in msg.get('tool_calls', [])]
                 assert parent_calls and all('delegation_binding' not in call['function']['arguments']
                                             for call in parent_calls)
+                wait_until(lambda: not has_live_for_session(parent_session_id=parent.session_id),
+                           timeout=20, what='profiled child delegation completion')
             else:
-                parent_requests = [row for row in server.main_requests() if row['model'] == 'parent-model']
-                assert 'unavailable to parent' in json.dumps(parent_requests[-1]['messages'])
+                wait_until(lambda: any('unavailable to parent' in json.dumps(row['messages'])
+                    for row in server.main_requests() if row['model'] == 'parent-model'),
+                    timeout=20, what='parent receives profile tool elevation refusal')
+                assert not [row for row in server.main_requests() if row['model'] == 'child-model']
         finally:
             parent.close()
             manager.unload()
