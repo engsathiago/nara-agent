@@ -5,6 +5,7 @@ import json
 import pytest
 
 from plugins.mission_control.study_procedure_contract import check_procedure, validate_contract
+from plugins.mission_control.study_jobs import freeze_protocol
 from tests.plugins.mission_control.test_learning_study import _model
 from tests.plugins.mission_control.test_study_jobs import command
 
@@ -28,6 +29,13 @@ def test_procedure_preflight_rejects_wrong_schema_and_missing_order():
     assert check_procedure(good, CONTRACT)["passed"] is True
     with pytest.raises(ValueError, match="ordered_field"):
         validate_contract({**CONTRACT, "ordered_field": "unknown"})
+
+
+def test_generated_curriculum_rejects_ignored_procedure_contract(tmp_path):
+    spec = {"objective": "Study ZIP metadata", "domains": ["docs.python.org"],
+            "curriculum": {}, "procedure_contract": CONTRACT}
+    with pytest.raises(ValueError, match="procedure contract"):
+        freeze_protocol(tmp_path, spec)
 
 
 def test_study_job_revises_procedure_before_reserved_transfer(job_profile, capsys):
