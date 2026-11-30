@@ -55,16 +55,23 @@ def prepare_ordinary_route(task, config, bound):
     if config.get('backend') != 'nara-measured':
         raise ValueError('Outcome routing requires delegation.backend: nara-measured')
     candidates, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
+    from plugins.mission_control.model_inventory import inventory_pool
+    candidates, routes = inventory_pool(candidates, routes, bound.get('model_inventory'))
     effective = {key: effective_profile(route, bound) for key, route in routes.items()}
     selected = select_worker(candidates, effective, task, bound)
     if selected is None:
         raise DelegationRouteError('No configured ordinary worker route satisfies this task')
     route = effective[(selected.provider, selected.model)]
     # Store a route identity/hash, not credentials or arbitrary provider overrides.
-    return {'ordinary_route': {'provider': selected.provider, 'model': selected.model},
+    result = {'ordinary_route': {'provider': selected.provider, 'model': selected.model},
             'ordinary_route_hash': digest(canonical(route)),
-            'configuration_key': configuration_key(bound, route),
             'model_recommendation': selected.to_dict()}
+    if bound.get('evaluation'):
+        result['configuration_key'] = configuration_key(bound, route)
+    else:
+        from plugins.mission_control.specialist_scoped_routes import _config_hash
+        result['routing_config_hash'] = _config_hash(config)
+    return result
 
 
 def frozen_ordinary_route(bound, config):

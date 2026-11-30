@@ -1,0 +1,34 @@
+▶ not activated — using NARA_PYTHON: /Users/fate/.nara/installs/88091424222fef67/test-environment/gen-e00e72cc4e544184804adc77a68ac8e9/venv/bin/python
+▶ running per-file parallel test suite via run_tests_parallel.py
+  (TZ=UTC LANG=C.UTF-8 PYTHONHASHSEED=0; clean env)
+▶ pre-compiling bytecode cache
+▶ launching test runner
+Discovered 9 test files (~70 tests) under ['tests/plugins/mission_control/test_model_inventory.py', 'tests/plugins/test_plugin_storage.py', 'tests/nara_cli/test_sqlite_util_canonical.py', 'tests/plugins/mission_control/test_joint_selection.py', 'tests/plugins/mission_control/test_scoped_specialist_dispatch.py', 'tests/plugins/mission_control/test_worker_exploration.py', 'tests/plugins/mission_control/test_worker_exploration_recovery.py', 'tests/plugins/mission_control/test_worker_exploration_store.py', 'tests/plugins/mission_control/test_worker_outcomes.py']; running with -j 10
+[  8.6% |     6/~70 | ✓13 | ✗ 0] ✓ tests/plugins/test_plugin_storage.py (13✓, 2.8s)
+[ 14.3% |    10/~70 | ✓25 | ✗ 0] ✓ tests/nara_cli/test_sqlite_util_canonical.py (12✓, 5.3s)
+[ 21.4% |    15/~70 | ✓36 | ✗ 0] ✓ tests/plugins/mission_control/test_worker_exploration_store.py (11✓, 12.4s)
+[ 34.3% |    24/~70 | ✓56 | ✗ 0] ✓ tests/plugins/mission_control/test_scoped_specialist_dispatch.py (20✓, 13.2s)
+[ 35.7% |    25/~70 | ✓57 | ✗ 0] ✓ tests/plugins/mission_control/test_worker_exploration_recovery.py (1✓, 24.9s)
+[ 54.3% |    38/~70 | ✓71 | ✗ 0] ✓ tests/plugins/mission_control/test_model_inventory.py (14✓, 30.5s)
+[ 70.0% |    49/~70 | ✓84 | ✗ 0] ✓ tests/plugins/mission_control/test_joint_selection.py (13✓, 68.4s)
+[ 91.4% |    64/~70 | ✓106 | ✗  0] ✓ tests/plugins/mission_control/test_worker_outcomes.py (22✓, 102.8s)
+[100.0% |    70/~70 | ✓113 | ✗  0] ✓ tests/plugins/mission_control/test_worker_exploration.py (7✓, 107.1s)
+
+=== Summary: 9 files, 113 tests passed, 0 failed (100% complete) in 107.2s (10 workers) ===
+  Durations cached to test_durations.json (9 files)
+
+=== Per-file subprocess time distribution ===
+  Files:   9
+  Total subprocess CPU-wall: 367.2s  (runner wall: 107.2s, parallelism: 10x)
+  P50: 24.86s  P90: 107.12s  P95: 107.12s  P99: 107.12s  Max: 107.12s
+  <1s: 0 files (0%)  <2s: 0 files (0%)
+  Top 10 slowest:
+    107.12s  tests/plugins/mission_control/test_worker_exploration.py
+    102.77s  tests/plugins/mission_control/test_worker_outcomes.py
+     68.39s  tests/plugins/mission_control/test_joint_selection.py
+     30.45s  tests/plugins/mission_control/test_model_inventory.py
+     24.86s  tests/plugins/mission_control/test_worker_exploration_recovery.py
+     13.18s  tests/plugins/mission_control/test_scoped_specialist_dispatch.py
+     12.37s  tests/plugins/mission_control/test_worker_exploration_store.py
+      5.26s  tests/nara_cli/test_sqlite_util_canonical.py
+      2.81s  tests/plugins/test_plugin_storage.py

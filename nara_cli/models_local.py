@@ -227,8 +227,7 @@ def probe_ollama_local_models(
     """Probe local Ollama-compatible models from native ``/api/tags`` (Ollama's authoritative local
     catalog; ``/v1/models`` is not required for local servers). ``None`` when the endpoint cannot be
     reached or returns malformed data; a list (possibly empty) when it was reachable."""
-    from nara_cli.models import _get_ollama_base_url, _urlopen_model_catalog_request
-    from nara_cli.version_info import nara_user_agent
+    from nara_cli.models import _get_ollama_base_url
     root = _root_for_ollama_native_api(base_url or _get_ollama_base_url())
     if not root:
         return None
@@ -242,14 +241,8 @@ def probe_ollama_local_models(
         if time.monotonic() - failed_at < _OLLAMA_LOCAL_PROBE_FAILURE_TTL:
             return None
         _OLLAMA_LOCAL_PROBE_FAILURE_CACHE.pop(failure_key, None)
-    try:
-        request_headers = {"User-Agent": nara_user_agent(), **(headers or {})}
-        req = urllib.request.Request(root.rstrip("/") + "/api/tags", headers=request_headers)
-        with _urlopen_model_catalog_request(req, timeout=timeout) as resp:
-            models = _parse_ollama_tags(json.loads(resp.read().decode()))
-    except (ValueError, OSError, TimeoutError, http.client.HTTPException, urllib.error.URLError,
-            json.JSONDecodeError, UnicodeDecodeError):
-        models = None
+    observation = probe_ollama_catalog(root, timeout=timeout, headers=headers)
+    models = observation['models']
     if models is None:
         _remember_ollama_cache(_OLLAMA_LOCAL_PROBE_REACHABLE, cache_key, False)
         _remember_ollama_cache(_OLLAMA_LOCAL_PROBE_FAILURE_CACHE, failure_key, time.monotonic())
@@ -258,6 +251,34 @@ def probe_ollama_local_models(
     _OLLAMA_LOCAL_PROBE_FAILURE_CACHE.pop(failure_key, None)
     _remember_ollama_cache(_OLLAMA_LOCAL_MODELS_CACHE, cache_key, (tuple(models), time.monotonic()))
     return models
+
+
+def probe_ollama_catalog(base_url: str, *, timeout: float = 2.0, headers=None) -> dict:
+    """Fresh diagnostic used by routing; the picker retains its existing cache contract.
+
+    A missing/forbidden catalog is not proof that the inference endpoint is unavailable.
+    No exception text or request credentials cross this result boundary.
+    """
+    from nara_cli.models import _urlopen_model_catalog_request
+    from nara_cli.version_info import nara_user_agent
+    root = _root_for_ollama_native_api(base_url)
+    request = urllib.request.Request(root.rstrip('/') + '/api/tags',
+                                    headers={'User-Agent': nara_user_agent(), **(headers or {})})
+    try:
+        with _urlopen_model_catalog_request(request, timeout=timeout) as response:
+            body = response.read(2 ** 20 + 1)
+        models = _parse_ollama_tags(json.loads(body.decode())) if len(body) <= 2 ** 20 else None
+        return {'models': models, 'reachable': True,
+                'reason': 'catalog_observed' if models is not None else 'catalog_malformed'}
+    except urllib.error.HTTPError:
+        return {'models': None, 'reachable': True, 'reason': 'catalog_http_unavailable'}
+    except urllib.error.URLError as exc:
+        import socket
+        unavailable = isinstance(exc.reason, (ConnectionRefusedError, socket.gaierror))
+        return {'models': None, 'reachable': False if unavailable else None,
+                'reason': 'endpoint_unreachable' if unavailable else 'catalog_probe_unknown'}
+    except (OSError, TimeoutError, http.client.HTTPException, ValueError, UnicodeDecodeError):
+        return {'models': None, 'reachable': None, 'reason': 'catalog_probe_unknown'}
 
 
 def fetch_ollama_local_models(
@@ -699,3 +720,28 @@ def fetch_ollama_cloud_models(
 
     stale = _load_ollama_cloud_cache(ignore_ttl=True)
     return stale["models"] if stale is not None else merged
+
+
+def probe_ollama_model_metadata(base_url: str, model: str, *, timeout=2.0, headers=None) -> dict:
+    """Read declared native capabilities without loading a model or performing inference."""
+    from nara_cli.models import _urlopen_model_catalog_request
+    from agent.model_metadata import _ollama_show_context
+    request = urllib.request.Request(_root_for_ollama_native_api(base_url) + '/api/show',
+        data=json.dumps({'model': model}).encode(), headers={'Content-Type': 'application/json', **(headers or {})})
+    try:
+        with _urlopen_model_catalog_request(request, timeout=timeout) as response:
+            body = response.read(2 ** 20 + 1)
+        data = json.loads(body) if len(body) <= 2 ** 20 else None
+        if not isinstance(data, dict):
+            return {'status': 'unknown'}
+        capabilities = data.get('capabilities')
+        valid = isinstance(capabilities, list) and all(isinstance(item, str) for item in capabilities)
+        remote = bool(data.get('remote_model') or data.get('remote_host'))
+        return {'status': 'observed', 'remote': remote,
+            'local_architecture': isinstance(data.get('model_info'), dict) and bool(data['model_info'].get('general.architecture')),
+            'capabilities': {'supports_tools': 'tools' in capabilities if valid else None,
+                             'supports_vision': 'vision' in capabilities if valid else None,
+                             'supports_reasoning': 'thinking' in capabilities if valid else None,
+                             'context_window': _ollama_show_context(data, gguf_first=False, minimum=1)}}
+    except (OSError, ValueError, TypeError, AttributeError, http.client.HTTPException):
+        return {'status': 'unknown'}

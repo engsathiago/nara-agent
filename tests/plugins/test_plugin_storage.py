@@ -63,3 +63,35 @@ def test_plugin_db_rejects_path_shaped_filenames(nara_home):
         plugin_db("board", filename="../outside.db")
     with pytest.raises(ValueError):
         plugin_db("board", filename="")
+
+
+def test_cold_wal_lock_is_retried_through_shared_helper(nara_home, monkeypatch):
+    import sqlite3
+    import nara_state_wal
+    from contextlib import closing
+    calls = []
+    real = nara_state_wal.apply_wal_with_fallback
+    def transient(conn, **kwargs):
+        calls.append(kwargs['db_label'])
+        if len(calls) == 1:
+            raise sqlite3.OperationalError('database is locked')
+        return real(conn, **kwargs)
+    monkeypatch.setattr(nara_state_wal, 'apply_wal_with_fallback', transient)
+    with closing(plugin_db('cold-start')) as conn:
+        conn.execute('CREATE TABLE successful_start (value INTEGER)')
+        assert conn.execute('PRAGMA foreign_keys').fetchone()[0] == 1
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize('error,expected_calls', [('database is locked', 5), ('disk I/O error', 1)])
+def test_wal_retries_are_bounded_and_do_not_swallow_other_failures(nara_home, monkeypatch, error, expected_calls):
+    import sqlite3
+    import nara_state_wal
+    calls = []
+    def fail(conn, **kwargs):
+        calls.append(kwargs['db_label'])
+        raise sqlite3.OperationalError(error)
+    monkeypatch.setattr(nara_state_wal, 'apply_wal_with_fallback', fail)
+    with pytest.raises(sqlite3.OperationalError, match=error):
+        plugin_db('cold-start')
+    assert len(calls) == expected_calls

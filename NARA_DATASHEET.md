@@ -1077,6 +1077,16 @@ Profile completo e ganho representativo continuam pendentes. Contrato:
 `docs/NARA_CONTROLLED_WORKER_EXPLORATION.md`; prova e limites:
 `research/NARA_AUTOMATIC_EXPLORATION_2026-11-30.md`.
 
+**Inventário das rotas configuradas (30/11/2026):** o backend medido pode
+consultar catálogos antes de preparar o worker, incorporar capacidades
+declaradas e excluir ausências locais confirmadas. A observação é congelada
+na decisão; replay não consulta novamente nem muda a rota. A opção é explícita,
+sem varredura de serviços ou inferência. O ensaio real no Ollama reconheceu um
+modelo instalado e excluiu um nome inexistente; a integração passou em 203
+testes. Isso não encerra o inventário amplo, a classificação automática ou
+o ganho com LLMs reais. Contrato: `docs/NARA_MODEL_INVENTORY_ROUTING.md`;
+evidência: `research/NARA_MODEL_INVENTORY_2026-11-30.md`.
+
 ### 7.10 Roteamento em camadas
 
 | Trabalho | Camada preferida |
