@@ -103,6 +103,13 @@ class TestCostInResultEntry(unittest.TestCase):
         entry = result["results"][0]
         self.assertEqual(entry["cost_usd"], 0.0)
 
+    def test_unknown_child_cost_stays_unknown_after_priced_rollup(self):
+        child = _make_mock_child(cost=0.25, cost_status="unknown")
+        parent, result = self._run(child)
+        self.assertEqual(result["results"][0]["cost_status"], "unknown")
+        self.assertAlmostEqual(parent.session_estimated_cost_usd, 0.25, places=6)
+        self.assertEqual(parent.session_cost_status, "unknown")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -546,6 +546,13 @@ agente principal mantém o acesso. Isso não estabelece isolamento de memória
 por worker enquanto ferramentas de arquivo/terminal puderem ler o mesmo
 filesystem. Detalhes: `docs/NARA_SPECIALIST_DISPATCH.md` e
 `docs/NARA_CHILD_SESSION_SEARCH_SCOPE.md`.
+Na auditoria de custo por worker, o total estimado conserva o estado `unknown`
+quando uma chamada ou child não tem preço/uso verificável, inclusive se chamadas
+posteriores forem precificadas. O campo numérico soma apenas parcelas conhecidas;
+`0.0` não prova gratuidade. A fixture com child real e os testes de regressão
+estão em `research/NARA_WORKER_COST_AUDIT_2026-11-29.md`. Ainda falta um teto
+rígido em USD por worker: `max_iterations` limita passos, mas o custo só é
+conhecido após a resposta e certas rotas não têm tarifa.
 
 A primeira comparação live local de 29/11/2026 executou dois casos com líder `qwen3.5:4b`,
 filhos `llama3.2:3b`, `delegate_task` real e catálogo Legião. As equipes terminaram, mas

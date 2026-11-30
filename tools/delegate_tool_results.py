@@ -391,9 +391,12 @@ def _fire_subagent_stop_hooks(results, child_by_index, parent_agent) -> float:
             logger.debug("subagent_stop hook invocation failed", exc_info=True)
     return children_cost_total
 
-def _rollup_children_cost(parent_agent, children_cost_total: float) -> None:
+def _rollup_children_cost(parent_agent, children_cost_total: float, *, unknown_child: bool = False) -> None:
     """Fold the children's spend into the parent's session cost (source/status
     only set when the parent had none of its own)."""
+    if unknown_child:
+        from agent.session_cost import fold_session_cost_status
+        fold_session_cost_status(parent_agent, "unknown", "subagent")
     if children_cost_total <= 0.0:
         return
     try:
@@ -401,7 +404,8 @@ def _rollup_children_cost(parent_agent, children_cost_total: float) -> None:
         parent_agent.session_estimated_cost_usd = current + children_cost_total
         if getattr(parent_agent, "session_cost_source", "none") in {None, "", "none"}:
             parent_agent.session_cost_source = "subagent"
-        if getattr(parent_agent, "session_cost_status", "unknown") in {None, "", "unknown"}:
+        if (getattr(parent_agent, "_session_cost_unknown_seen", False) is not True
+                and getattr(parent_agent, "session_cost_status", "unknown") in {None, "", "unknown"}):
             parent_agent.session_cost_status = "estimated"
     except Exception:
         logger.debug("Subagent cost rollup failed", exc_info=True)
@@ -425,7 +429,10 @@ def _finalize_child_results(
                 entry["summary"] = parent_copy(entry["summary"], forced)
         _apply_summary_budget(results, parent_agent)
         _notify_memory_manager(results, task_list, child_by_index, parent_agent)
-        _rollup_children_cost(parent_agent, _fire_subagent_stop_hooks(results, child_by_index, parent_agent))
+        _rollup_children_cost(
+            parent_agent, _fire_subagent_stop_hooks(results, child_by_index, parent_agent),
+            unknown_child=any(entry.get("cost_status") == "unknown" for entry in results),
+        )
 
 def _run_child_lifecycle(task_index: int, goal: str, child=None, parent_agent=None) -> dict[str, Any]:
     """Run one child and apply the same host lifecycle used by delegate_task."""
