@@ -98,6 +98,12 @@ As provas verticais acima são adicionais e usam respostas HTTP controladas.
 O conjunto final passou as 16 verificações de `scripts/check`, sem achados
 bloqueantes ou consultivos de code health nos 30 arquivos Python alterados.
 
+A primeira rodada de CI encontrou três falhas no dublê compartilhado de
+construção de workers usado pelos testes antigos de roteamento. Ele não
+fornecia `max_iterations` e `tools`, campos inicializados no `AIAgent` real.
+A correção mantém as asserções e completa o dublê; não modifica o runtime nem
+remove a validação de observações desconhecidas.
+
 Os arquivos em `research/evidence/worker-reputation-2026-11-30/` preservam os
 JSON originais de base, primeiro resultado aprovado e resultado final, além
 do manifesto com hashes, commits e distinção entre execução e avaliação.
