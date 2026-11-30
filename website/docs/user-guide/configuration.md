@@ -3255,8 +3255,22 @@ issues one opaque in-memory capability per execution. Each read rechecks the gra
 and returns only the current record's ID and content. The loop has at most eight
 inference requests per worker (fewer when `delegation.max_iterations` is lower)
 and a two-minute grant lifetime. A result requires a successful read and includes a hash of the returned text. The model’s free-text answer is unverified. Completion, failure and cancellation invalidate access.
-A supervisor restart destroys all handles. A new authorized spawn receives a new
-grant; there is no durable mid-worker resume.
+A supervisor restart destroys all grants. When a model invokes `delegate_task`, its
+normalized tool-call envelope ID and the parent session identify the operation.
+The supervisor journals each worker admission before inference. Redelivering the
+same envelope restores terminal receipts, including terminal errors, after checking
+current authorization and recorded memory hashes. A replay reports the original
+`api_calls`, `replayed: true`, and `new_api_calls: 0`. A different envelope ID
+starts a new operation even for the same goal. Direct Python calls without an
+envelope ID retain their previous behavior.
+
+If a worker was admitted and the supervisor lost the receipt, replay reports
+`indeterminate` and leaves that worker alone. Previously unstarted siblings can
+still run. Receipt replay requires the same plan, model, step limit and grant.
+There is no automatic recovery scheduler, continuation inside an in-flight
+inference, or guarantee that a new model-generated call represents a retry.
+The profile's private `state/scoped-workers/operations.db` retains the terminal
+summaries until removed with the profile.
 
 The untrusted model receives fresh messages over loopback Ollama JSON chat. It
 can request an ID or return text. There is no generic agent runtime, filesystem

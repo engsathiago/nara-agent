@@ -7,7 +7,9 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from plugins.mission_control.contracts import LeaseStatus, WorkerLease, load_contract, utc_now
-from plugins.mission_control.store import MissionNotFoundError, MissionStore, MissionStoreError
+from plugins.mission_control.store import (
+    MissionNotFoundError, MissionStore, MissionStoreError, MissionVersionConflictError,
+)
 
 
 def _parse(value: str) -> datetime:
@@ -60,8 +62,8 @@ class WorkerLeaseService:
             model=model,
             provider=provider,
         )
-        self.missions.record_lease(lease, idempotency_key=f"lease-claim:{lease.lease_id}")
-        return lease
+        recorded = self.missions.record_lease(lease, idempotency_key=f"lease-claim:{lease.lease_id}")
+        return load_contract(recorded.leases[lease.lease_id])
 
     def get(self, mission_id: str, lease_id: str) -> WorkerLease:
         lease = next((item for item in self.leases(mission_id) if item.lease_id == lease_id), None)
@@ -89,9 +91,10 @@ class WorkerLeaseService:
             heartbeat_at=current_time.isoformat(),
             expires_at=(current_time + timedelta(seconds=max(1, ttl_seconds))).isoformat(),
         )
-        self.missions.record_lease(
-            updated, idempotency_key=f"lease-heartbeat:{lease_id}:{updated.heartbeat_at}")
-        return updated
+        recorded = self.missions.record_lease(
+            updated, idempotency_key=f"lease-heartbeat:{lease_id}:{updated.heartbeat_at}",
+            expected_lease=lease)
+        return load_contract(recorded.leases[lease_id])
 
     def release(
         self,
@@ -107,9 +110,9 @@ class WorkerLeaseService:
         if lease.status in {LeaseStatus.RELEASED, LeaseStatus.CANCELLED}:
             return lease
         updated = replace(lease, status=target, heartbeat_at=utc_now())
-        self.missions.record_lease(
-            updated, idempotency_key=f"lease-terminal:{lease_id}:{target.value}")
-        return updated
+        recorded = self.missions.record_lease(
+            updated, idempotency_key=f"lease-terminal:{lease_id}:{target.value}", expected_lease=lease)
+        return load_contract(recorded.leases[lease_id])
 
     def expire(self, mission_id: str, *, now: datetime | None = None) -> list[WorkerLease]:
         current_time = (now or datetime.now(UTC)).astimezone(UTC)
@@ -120,8 +123,13 @@ class WorkerLeaseService:
                 and _parse(lease.expires_at) <= current_time
             ):
                 updated = replace(lease, status=LeaseStatus.EXPIRED, heartbeat_at=current_time.isoformat())
-                self.missions.record_lease(
-                    updated, idempotency_key=f"lease-expired:{lease.lease_id}:{lease.expires_at}")
+                try:
+                    self.missions.record_lease(
+                        updated, idempotency_key=f"lease-expired:{lease.lease_id}:{lease.expires_at}",
+                        expected_lease=lease)
+                except MissionVersionConflictError:
+                    # A newer heartbeat or terminal transition won the race.
+                    continue
                 expired.append(updated)
         return expired
 
@@ -172,5 +180,9 @@ def expire_from_kanban(
         return
     if lease.status in {LeaseStatus.ACTIVE, LeaseStatus.CLAIMED}:
         updated = replace(lease, status=LeaseStatus.EXPIRED, heartbeat_at=utc_now())
-        missions.record_lease(
-            updated, idempotency_key=f"lease-stale:{lease_id}:{updated.heartbeat_at}")
+        try:
+            missions.record_lease(
+                updated, idempotency_key=f"lease-stale:{lease_id}:{updated.heartbeat_at}",
+                expected_lease=lease)
+        except MissionVersionConflictError:
+            return

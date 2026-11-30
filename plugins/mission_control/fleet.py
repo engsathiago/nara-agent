@@ -196,7 +196,8 @@ class FleetCoordinator:
             if lease.status in {LeaseStatus.ACTIVE, LeaseStatus.CLAIMED}:
                 expired = replace(lease, status=LeaseStatus.EXPIRED, heartbeat_at=moment.isoformat())
                 self.missions.record_lease(
-                    expired, idempotency_key=f"fleet-host-lost:{lease.lease_id}:{moment.isoformat()}")
+                    expired, idempotency_key=f"fleet-host-lost:{lease.lease_id}:{moment.isoformat()}",
+                    expected_lease=lease)
             affected.append(assignment)
         return affected
 

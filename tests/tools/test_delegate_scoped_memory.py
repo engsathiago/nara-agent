@@ -63,7 +63,14 @@ def test_two_children_read_only_their_grants(tmp_path, monkeypatch):
                      platform="cli", quiet_mode=True, skip_background_review=True)
     try:
         tasks = [{"goal": goal} for goal in goals]
-        results = json.loads(parent._dispatch_delegate_task({"tasks": tasks}))["results"]
+        def dispatch(call_id):
+            return json.loads(parent._invoke_tool("delegate_task", {"tasks": tasks}, "turn", tool_call_id=call_id))
+
+        results = dispatch("envelope-one")["results"]
+        replayed = dispatch("envelope-one")["results"]
+        assert [r["worker_id"] for r in replayed] == [r["worker_id"] for r in results]
+        assert all(r["replayed"] and r["new_api_calls"] == 0 for r in replayed)
+        assert len(wire) == 6
         assert len({result["worker_id"] for result in results}) == 2
         for index, result in enumerate(results):
             assert result["status"] == "completed" and result["api_calls"] == 3
@@ -75,6 +82,15 @@ def test_two_children_read_only_their_grants(tmp_path, monkeypatch):
             assert values[1-index] not in json.dumps(final)
             assert json.loads(final[-1]["content"]) == {"error": "unavailable"}
 
+        fresh = dispatch("envelope-two")["results"]
+        assert set(r["worker_id"] for r in fresh).isdisjoint(r["worker_id"] for r in results)
+        store.reject(ids[0])
+        invalidated = dispatch("envelope-one")["results"]
+        assert invalidated[0]["status"] == "error" and "summary" not in invalidated[0]
+        assert invalidated[1]["replayed"]
+        profiles[goals[0]]["memory_ids"] = [ids[1]]
+        assert "another plan" in dispatch("envelope-one")["error"]
+        profiles[goals[0]]["memory_ids"] = [ids[0]]
         for incompatible in ("file", "terminal", "session_search", "mcp-arbitrary", "delegation"):
             profiles[goals[1]]["toolsets"] = [incompatible]
             denied = json.loads(delegate_task(tasks=tasks, parent_agent=parent))
@@ -85,7 +101,7 @@ def test_two_children_read_only_their_grants(tmp_path, monkeypatch):
         config["backend"] = "ollama-local-text"
         delegation["fallback_providers"] = [{"provider": "fixture"}]
         assert json.loads(delegate_task(tasks=tasks, parent_agent=parent))["worker_api_calls"] == 0
-        assert len(wire) == 6
+        assert len(wire) == 12
     finally:
         parent.close()
         db.close()

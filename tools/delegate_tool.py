@@ -573,7 +573,7 @@ def delegate_task(
     max_iterations: Optional[int] = None, role: Optional[str] = None, background: Optional[bool] = None,
     output_schema: Optional[dict[str, Any]] = None, images: Optional[list[str]] = None, action: Optional[str] = None,
     subagent_id: Optional[str] = None, message: Optional[str] = None, parent_agent=None,
-    credentials_cfg: Optional[dict[str, Any]] = None,
+    credentials_cfg: Optional[dict[str, Any]] = None, tool_call_id: Optional[str] = None,
 ) -> str:
     """Spawn child agents (single ``goal`` or ``tasks=[...]`` batch) or control running ones. ``action``
     list/steer/stop run synchronously and bypass the pause gate, depth limit and async dispatch. ``role`` is legacy
@@ -626,7 +626,7 @@ def delegate_task(
     if not err and cfg.get("scoped_memory_workers") is not None:
         from tools.delegate_memory_reader import run_memory_workers
         return run_memory_workers(cfg, parent_agent, task_list, credentials_cfg=credentials_cfg,
-                                  context=context, images=images, output_schema=output_schema, role=top_role)
+                                  context=context, images=images, output_schema=output_schema, role=top_role, call_id=tool_call_id)
     if not err:
         task_schemas, err = _coerce_task_schemas(task_list, output_schema)
     if not err:
