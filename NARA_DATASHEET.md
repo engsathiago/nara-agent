@@ -581,8 +581,23 @@ A prova e o recibo estão em `evals/scoped_memory_workers/`. O modo exclui
 ferramentas genéricas. A reentrega do mesmo envelope de delegação recupera
 recibos terminais sem nova inferência e admite irmãos ainda não iniciados.
 Um filho previamente admitido e sem recibo recebe estado indeterminado;
-retomar uma inferência interrompida continua pendente. O isolamento do executor convencional
-e sua combinação com ferramentas de arquivo ou terminal continuam pendentes.
+retomar uma inferência interrompida continua pendente.
+O backend optativo `ollama-local-terminal` agora usa um AIAgent convencional
+em processo e perfil temporários, oferecendo somente o terminal Docker
+descartável. O broker entrega snapshots dos registros concedidos, sem montar
+o perfil/host nem herdar prefill, memória ou credenciais do pai. A prova com
+modelo HTTP controlado executou dois filhos com fatos distintos, consultou a
+API do Office, repetiu o envelope sem inferência e rejeitou resumo cuja memória
+foi revogada. Cancelamento com HTTP bloqueado removeu o contêiner. Uma morte
+abrupta do supervisor também removeu contêiner/processos e preservou a admissão
+indeterminada, sem reinferir no novo supervisor. O smoke único com Qwen fez
+duas chamadas e executou terminal, mas respondeu o ID em vez do conteúdo:
+a correção da resposta não passou. O modo permanece optativo, com
+`answer_verified: false`; não comprova ganho de equipe ou isolamento de todos
+os toolsets do modo padrão. Arquivos do child são temporários e o resultado
+retorna como texto. Contrato, configuração e evidências:
+`docs/NARA_SCOPED_TERMINAL_WORKERS.md` e
+`research/NARA_SCOPED_TERMINAL_WORKER_GATE_2026-11-30.md`.
 
 Na auditoria de custo por worker, o total estimado conserva o estado `unknown`
 quando uma chamada ou child não tem preço/uso verificável, inclusive se chamadas

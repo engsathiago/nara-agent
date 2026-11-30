@@ -8,7 +8,7 @@ from contextlib import closing, contextmanager
 
 
 class WorkerJournal:
-    def __init__(self, home, session_id, call_id, plans, model, steps):
+    def __init__(self, home, session_id, call_id, plans, model, steps, execution=None):
         if not isinstance(call_id, str) or not 0 < len(call_id) <= 1024:
             raise ValueError("Invalid scoped worker dispatch identity")
         root = home / "state" / "scoped-workers"
@@ -16,7 +16,8 @@ class WorkerJournal:
         self.path = root / "operations.db"
         os.close(os.open(self.path, os.O_CREAT | os.O_RDWR, 0o600))
         self.key = (session_id, call_id)
-        body = json.dumps([1, plans, model, steps], separators=(",", ":"))
+        payload = [1, plans, model, steps] if execution is None else [2, plans, model, steps, execution]
+        body = json.dumps(payload, separators=(",", ":"), sort_keys=True)
         signature = hashlib.sha256(body.encode()).hexdigest()
         with self.transaction() as db:
             db.execute("CREATE TABLE IF NOT EXISTS operations (session TEXT, call TEXT, signature TEXT NOT NULL,"

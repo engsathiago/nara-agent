@@ -1,0 +1,76 @@
+{
+  "development_only": true,
+  "first": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "004e6b68caedf0b1132b1d6d0584d7a7",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "qwen3.5:4b",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "native-fixture": "b117798fb9db96574f3880605aea94e9fd948398ce8ebbb0ac15905161c65d35"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "native-fixture"
+        ],
+        "inference_attempted": true,
+        "task_id": "scoped-004e6b68caedf0b1132b1d6d0584d7a7",
+        "status": "completed",
+        "summary": "native-fixture",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "9ab57c2d2220e10d400d71498e7ad19dadb4ce531692d36beda1e210375ba017",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"
+      }
+    ]
+  },
+  "replay": {
+    "results": [
+      {
+        "task_index": 0,
+        "worker_id": "004e6b68caedf0b1132b1d6d0584d7a7",
+        "route": {
+          "backend": "ollama-local-terminal"
+        },
+        "model": "qwen3.5:4b",
+        "api_calls": 2,
+        "cost_status": "unknown",
+        "answer_verified": false,
+        "read_evidence": {
+          "native-fixture": "b117798fb9db96574f3880605aea94e9fd948398ce8ebbb0ac15905161c65d35"
+        },
+        "context_delivery": "container_snapshot",
+        "provided_memory_ids": [
+          "native-fixture"
+        ],
+        "inference_attempted": true,
+        "task_id": "scoped-004e6b68caedf0b1132b1d6d0584d7a7",
+        "status": "completed",
+        "summary": "native-fixture",
+        "tool_trace": {
+          "tool_names": [
+            "terminal"
+          ],
+          "tool_call_count": 1,
+          "tool_result_count": 1
+        },
+        "container_id": "9ab57c2d2220e10d400d71498e7ad19dadb4ce531692d36beda1e210375ba017",
+        "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+        "replayed": true,
+        "new_api_calls": 0
+      }
+    ]
+  },
+  "fixture_passed": false
+}
