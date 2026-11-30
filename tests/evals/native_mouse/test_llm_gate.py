@@ -37,7 +37,9 @@ def test_model_plan_is_scoped_to_owned_field_button_and_phrase():
 
 def test_model_observation_omits_unrelated_app_and_plan_parser_is_strict():
     prompt = model_prompt(_capture())
-    assert TITLE in prompt and "fixture-input" in prompt and "Record" in prompt
+    assert TITLE in prompt and "Record" in prompt and EXPECTED in prompt
+    assert '"coordinate": [400, 294]' in prompt
+    assert '"element": 2' in prompt
     assert "Personal Notes" not in prompt
     assert parse_plan(json.dumps({"actions": []})) == {"actions": []}
     with pytest.raises(ValueError):
