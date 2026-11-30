@@ -1,0 +1,77 @@
+[
+  {
+    "case_id": "canary-case-v3",
+    "members": [
+      {
+        "name": "c3-case/Z",
+        "text": "Z"
+      },
+      {
+        "name": "c3-case/a",
+        "text": "a"
+      },
+      {
+        "name": "c3-case/",
+        "text": ""
+      },
+      {
+        "name": "c3-case/empty/",
+        "text": ""
+      },
+      {
+        "name": "c3-root",
+        "text": "R"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-nesting-v3",
+    "members": [
+      {
+        "name": "c3-nest/x/B.txt",
+        "text": "B"
+      },
+      {
+        "name": "c3-nest/y/a.txt",
+        "text": "a"
+      },
+      {
+        "name": "c3-nest/",
+        "text": ""
+      },
+      {
+        "name": "c3-nest/y/",
+        "text": ""
+      },
+      {
+        "name": "c3-top.txt",
+        "text": "T"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-hidden-v3",
+    "members": [
+      {
+        "name": "c3-hidden/.secret",
+        "text": "secret"
+      },
+      {
+        "name": "c3-.root",
+        "text": "dot"
+      },
+      {
+        "name": "c3-hidden/A",
+        "text": "A"
+      },
+      {
+        "name": "c3-hidden/.cache/",
+        "text": ""
+      },
+      {
+        "name": "c3-hidden/",
+        "text": ""
+      }
+    ]
+  }
+]

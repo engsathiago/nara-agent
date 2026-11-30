@@ -1,0 +1,136 @@
+[
+  {
+    "case_id": "development-filename-v3",
+    "members": [
+      {
+        "name": "d3/zulu.txt",
+        "text": "z"
+      },
+      {
+        "name": "d3/",
+        "text": ""
+      },
+      {
+        "name": "d3/alpha.txt",
+        "text": "A"
+      },
+      {
+        "name": "d3/café.md",
+        "text": "á"
+      }
+    ]
+  },
+  {
+    "case_id": "development-order-v3",
+    "members": [
+      {
+        "name": "e3/",
+        "text": ""
+      },
+      {
+        "name": "e3/Z.md",
+        "text": "upper"
+      },
+      {
+        "name": "e3/a.md",
+        "text": "lower"
+      },
+      {
+        "name": "e3/00",
+        "text": "zero"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-branches-v3",
+    "members": [
+      {
+        "name": "t3-branch/deep/Z.csv",
+        "text": "3"
+      },
+      {
+        "name": "t3-top.txt",
+        "text": "top"
+      },
+      {
+        "name": "t3-branch/deep/a.csv",
+        "text": "A"
+      },
+      {
+        "name": "t3-empty/",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-bytes-v3",
+    "members": [
+      {
+        "name": "t3-byte/",
+        "text": ""
+      },
+      {
+        "name": "t3-byte/á.txt",
+        "text": "éé"
+      },
+      {
+        "name": "t3-byte/0.dat",
+        "text": ""
+      },
+      {
+        "name": "t3-byte/sub/",
+        "text": ""
+      },
+      {
+        "name": "t3-byte/sub/last.bin",
+        "text": "\u0000\u0001"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-empty-v3",
+    "members": [
+      {
+        "name": "t3-zero/B/",
+        "text": ""
+      },
+      {
+        "name": "t3-zero/B/blank.txt",
+        "text": ""
+      },
+      {
+        "name": "t3-zero/A.txt",
+        "text": ""
+      },
+      {
+        "name": "t3-zero/README",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-deep-v3",
+    "members": [
+      {
+        "name": "t3-deep/z/last.txt",
+        "text": "end"
+      },
+      {
+        "name": "t3-deep/a/first.txt",
+        "text": "start"
+      },
+      {
+        "name": "t3-deep/mid.txt",
+        "text": "middle"
+      },
+      {
+        "name": "t3-deep/unused/",
+        "text": ""
+      },
+      {
+        "name": "t3-deep/a/",
+        "text": ""
+      }
+    ]
+  }
+]

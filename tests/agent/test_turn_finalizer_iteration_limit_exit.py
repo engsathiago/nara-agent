@@ -193,6 +193,33 @@ def test_pending_response_records_kanban_timeout(monkeypatch):
     )
 
 
+def test_empty_budget_summary_after_tool_keeps_iteration_exit(monkeypatch):
+    monkeypatch.setattr("nara_cli.plugins.invoke_hook", lambda *_a, **_kw: [])
+    agent = _LimitAgent(max_iterations=6)
+    agent._handle_max_iterations = lambda _messages, _count: ""
+    agent._emit_diagnostic_status = lambda *_args: None
+    messages = [
+        {"role": "user", "content": "inspect the archive"},
+        {"role": "assistant", "content": "", "tool_calls": [
+            {"id": "c1", "function": {"name": "terminal", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "c1", "content": "tool completed"},
+    ]
+
+    result = finalize_turn(
+        agent, final_response=None, api_call_count=6, interrupted=False, failed=False,
+        messages=messages, conversation_history=[], effective_task_id="task", turn_id="turn",
+        user_message="inspect the archive", original_user_message="inspect the archive",
+        _should_review_memory=False, _turn_exit_reason="unknown",
+    )
+
+    assert result["turn_exit_reason"] == "max_iterations_reached(6/6)"
+    assert result["completed"] is False
+    assert result["failed"] is False
+    assert "iteration budget" in result["final_response"]
+    assert messages[-1]["role"] == "assistant"
+    assert agent.persisted_messages[-1]["role"] == "assistant"
+
+
 def test_published_pending_candidate_is_not_duplicated_by_finalizer(monkeypatch):
     """When budget exhaustion preserves a verification candidate that is
     already the tail assistant message, the finalizer must NOT append a

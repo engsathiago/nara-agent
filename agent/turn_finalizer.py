@@ -195,6 +195,20 @@ def _resolve_budget_fallback(
     return final_response, _turn_exit_reason, preserved_verification_fallback, interrupted
 
 
+def _close_empty_budget_tool_tail(final_response, interrupted, exit_reason, messages):
+    """Keep the budget exit when an empty summary follows a completed tool."""
+    if (
+        not final_response
+        and not interrupted
+        and str(exit_reason).startswith("max_iterations_reached(")
+        and messages
+        and isinstance(messages[-1], dict)
+        and messages[-1].get("role") == "tool"
+    ):
+        return "No reply: the iteration budget ended after a completed tool call."
+    return final_response
+
+
 def _rollback_interrupted_preflight_display(agent, interrupted) -> None:
     """Roll back the preflight-seeded display count only when an interrupt wins before
     any provider response; compaction state (incl. ``-1``) stays with the real-usage
@@ -636,6 +650,14 @@ def finalize_turn(
         _pending_verification_response_previewed=_pending_verification_response_previewed,
         logger=logger,
     )
+
+    # A completed tool result can be the final row when the iteration budget
+    # is exhausted and the extra summary call returns no text. Keep the real
+    # budget exit reason and close the durable transcript with visible status.
+    # Otherwise the generic tool-tail guard below relabels this as
+    # pending_tool_result, hiding the bounded-budget outcome from callers.
+    final_response = _close_empty_budget_tool_tail(
+        final_response, interrupted, _turn_exit_reason, messages)
 
     # A non-interrupted turn that fell out of the loop after a tool result, with no
     # follow-up assistant text, is the Desktop/TUI "silent stop" (#55316, #54756): the
