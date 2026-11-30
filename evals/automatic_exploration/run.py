@@ -171,6 +171,8 @@ def _run_steps(home, url, models, http, records, evaluations):
             steps.append({"call_id": call_id, "joined": _joined(conversation, call_id), "credit": _credit(mission)})
         parent.close()
         parent = _parent(db, url, session)
+        # Render the native prefix after restart; never copy or spoof its environment hash.
+        parent._build_system_prompt()
         before = {"http": len(http), "evaluations": len(evaluations), "credit": _credit(mission), "events": _events(mission)}
         replay_result = json.loads(parent._invoke_tool("delegate_task", {"tasks": [task]}, "restart-replay",
                                                        tool_call_id=steps[-1]["call_id"]))
