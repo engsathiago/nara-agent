@@ -13,10 +13,10 @@ import sys
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
 
-from evals.native_mouse.run_gate import EXPECTED, TITLE, run_gate
+from evals.native_mouse.run_gate import EXPECTED, TITLE, _element, _field_coordinate, run_gate
 
 
-MODEL_SESSION = "nara-owned-native-mouse-model-v1"
+MODEL_SESSION = "nara-owned-native-mouse-model-v2"
 PLANNER_DEADLINE_SECONDS = 90
 
 
@@ -37,21 +37,26 @@ def local_model(endpoint: str, name: str) -> tuple[str, str]:
 
 
 def model_prompt(capture: dict) -> str:
-    """Show the model only the owned window's AX geometry, never other apps."""
-    elements = [{key: row.get(key) for key in ("index", "role", "label", "bounds")}
-                for row in capture.get("elements", [])
-                if (row.get("role"), row.get("label")) in {
-                    ("AXWindow", TITLE), ("AXTextField", "fixture-input"), ("AXButton", "Record")}]
-    return ("You control a disposable Nara-owned AppKit window called " + TITLE + ". "
-            "Return ONLY JSON: {\"actions\":[{\"action\":\"click\",\"coordinate\":[x,y]},"
-            "{\"action\":\"type\",\"text\":\"" + EXPECTED + "\"},"
-            "{\"action\":\"click\",\"element\":button_index}]}. "
-            "Choose the first click inside the text field in window-local screenshot pixels. "
-            "Compute it from the AX text field and AX window bounds and screenshot width/height; "
-            "then choose the Record button index. No other app or action is allowed. "
-            "This is the entire observation:\n" + json.dumps({
-                "width": capture.get("width"), "height": capture.get("height"),
-                "elements": elements}, ensure_ascii=False, sort_keys=True))
+    """Offer precomputed targets from one owned window; keep all other apps out."""
+    field = _element(capture, "AXTextField", "fixture-input")
+    button = _element(capture, "AXButton", "Record")
+    targets = {
+        "window": TITLE,
+        "input_field": {"coordinate": _field_coordinate(capture, field)},
+        "record_button": {"element": button["index"]},
+        "exact_text": EXPECTED,
+    }
+    return ("You are Nara controlling one disposable, Nara-owned AppKit window. "
+            "Objective: enter the exact text into its input field and press Record. "
+            "These are the only available UI targets, computed from this owned window: "
+            + json.dumps(targets, ensure_ascii=False, sort_keys=True) + "\n"
+            "Choose the three computer_use actions in the order needed. "
+            "Return only one JSON object with key actions. Each action must use one of these forms: "
+            "{\"action\":\"click\",\"coordinate\":[integer,integer]}, "
+            "{\"action\":\"type\",\"text\":" + json.dumps(EXPECTED) + "}, "
+            "{\"action\":\"click\",\"element\":integer}. "
+            "Use the numeric target values and literal exact text above, never placeholders or nulls. "
+            "No markdown, extra keys, explanation, or other application.")
 
 
 def parse_plan(answer: str) -> dict:

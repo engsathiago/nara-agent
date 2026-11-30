@@ -1046,6 +1046,15 @@ tempo útil. O validador impediu entrada e não houve efeito no app.
 O harness ganhou prazo rígido próprio de 90 s para ensaios futuros;
 isso não promove controle autônomo por LLM. Recibo:
 `research/NARA_LLM_NATIVE_DESKTOP_V1_GATE_2026-11-29.md`.
+Um protocolo v2 congelado antes da inferência ofereceu ao `AIAgent` local
+somente os alvos calculados da janela própria. Em um único ensaio com
+`qwen3.5:4b`, o modelo devolveu três ações válidas; o `computer_use` de produção
+as executou, a leitura AX confirmou o texto e um marcador independente
+confirmou o botão. Missão, recibos e verificação passaram. A prova cobre
+planejamento guiado e execução supervisionada nessa janela descartável, sem
+promover controle de aplicativos arbitrários. Protocolo e recibo:
+`research/NARA_LLM_NATIVE_DESKTOP_V2_PROTOCOL_2026-11-29.md` e
+`research/NARA_LLM_NATIVE_DESKTOP_V2_RESULT_2026-11-29.md`.
 
 ### 7.16 Voz e palavra de ativação
 
