@@ -24,6 +24,7 @@ from plugins.mission_control.study_source_selection import SourceSelection
 from plugins.mission_control.study_source_context import validate_source_context
 from plugins.mission_control.study_admission import StudyAdmission, prepare_experiment
 from plugins.mission_control.study_admission_protocol import freeze_admission
+from plugins.mission_control.study_procedure_contract import validate_contract
 from plugins.mission_control.study_curriculum import StudyCurriculum
 from plugins.mission_control.study_curriculum_schema import freeze_curriculum, curriculum_version
 from plugins.mission_control.verification import VerificationService
@@ -74,6 +75,9 @@ def _manual_protocol(root, spec, payload):
     admission = freeze_admission(root, spec.get("skill_admission"), development + holdout, _freeze_inputs)
     if admission is not None:
         payload.update(schema_version=3, skill_admission=admission)
+    procedure = validate_contract(spec.get("procedure_contract"))
+    if procedure is not None:
+        payload.update(schema_version=max(8, payload["schema_version"]), procedure_contract=procedure)
     material = spec.get("teaching_material")
     if material is not None:
         if not isinstance(material, dict) or len(json.dumps(material, ensure_ascii=False)) > 16000:
@@ -320,7 +324,7 @@ class StudyJobs:
             source_id=source["source_id"], cases_file=files["cases_file"], evaluator=files["evaluator"],
             system_file=files["system_file"], max_attempts=protocol["max_attempts"],
             max_seconds=remaining, timeout=protocol["timeout"], teaching_material=protocol.get("teaching_material"),
-            source_context=protocol.get("source_context"))
+            source_context=protocol.get("source_context"), procedure_contract=protocol.get("procedure_contract"))
         return run_study_cycle(self.registry, open_learning_lab(self.missions), self.llm, args)
 
     def _settle(self, job, result):

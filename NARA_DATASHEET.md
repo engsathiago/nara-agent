@@ -449,6 +449,13 @@ encontrou regressão em um dos três casos: baseline 2/3, skill 2/3, ganho zero.
 O gate rejeitou a skill, que permaneceu inativa. O perfil normal não foi usado;
 o próximo experimento exige um painel v2 independente antes da geração.
 Recibo: `research/NARA_ZIP_NATIVE_CANARY_V1_GATE_2026-11-29.md`.
+O experimento v2 congelou casos ZIP novos e acrescentou preflight do
+procedimento, seguido de dois arquivos de prática que verificam o
+`manifest.json` real. A primeira candidata passou no preflight, mas
+marcou 1/2 na prática: um arquivo escreveu prefixos `zipfile://` em
+`files`. A segunda geração repetiu os mesmos passos; o estudo terminou
+`no_change`, sem transferência, canário ou skill ativa. Recibo:
+`research/NARA_ZIP_NATIVE_CANARY_V2_GATE_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;

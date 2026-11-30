@@ -17,10 +17,13 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def prepare_fixed_panel(folder, generated, *, native_canary=False):
+def prepare_fixed_panel(folder, generated, *, native_canary=False, version=1):
     """Freeze human-authored transfer and optional disjoint native-skill canary cases."""
-    panel = Path(__file__).with_name("zip_metadata_panel_v1.json")
-    cases = folder / "zip_metadata_panel_v1.json"
+    if version not in {1, 2} or version == 2 and not native_canary:
+        raise ValueError("ZIP panel v2 requires native canary evaluation")
+    panel_name = f"zip_metadata_panel_v{version}.json"
+    panel = Path(__file__).with_name(panel_name)
+    cases = folder / panel_name
     shutil.copyfile(panel, cases)
     protocol = {**{key: value for key, value in generated.items() if key != "curriculum"},
             "domains": ["docs.python.org", "raw.githubusercontent.com"],
@@ -30,12 +33,23 @@ def prepare_fixed_panel(folder, generated, *, native_canary=False):
             "cases_file": str(cases), "development_case_ids": ["development"],
             "minimum_candidate_score": 1.0}
     if native_canary:
-        canary = folder / "zip_metadata_canary_v1.json"
-        shutil.copyfile(Path(__file__).with_name("zip_metadata_canary_v1.json"), canary)
+        canary_name = f"zip_metadata_canary_v{version}.json"
+        canary = folder / canary_name
+        shutil.copyfile(Path(__file__).with_name(canary_name), canary)
         protocol["skill_admission"] = {
             "cases_file": str(canary), "evaluator": generated["curriculum"]["canary_evaluator"],
             "minimum_score": 1.0, "minimum_gain": 0.1, "evaluation_only": True}
         protocol["max_seconds"] = 2400
+    if version == 2:
+        protocol["development_case_ids"] = ["development-schema-v2", "development-order-v2"]
+        protocol["procedure_contract"] = {
+            "artifact": "manifest.json",
+            "output_fields": ["files", "total_file_bytes", "directory_count"],
+            "ordered_field": "files"}
+        protocol["objective"] += (" The procedure must name these exact output keys in one JSON schema step "
+                                  "and explicitly say to sort files lexicographically before writing manifest.json.")
+        protocol["max_attempts"] = 3
+        protocol["max_seconds"] = 3600
     return protocol
 
 
@@ -50,8 +64,8 @@ def cli(repo, root, env, label, *args):
     return json.loads(result.stdout)
 
 
-def work(repo, root, env, *, native_canary=False):
-    deadline = time.monotonic() + (2700 if native_canary else 1500)
+def work(repo, root, env, *, native_canary=False, panel_version=1):
+    deadline = time.monotonic() + (3900 if panel_version == 2 else 2700 if native_canary else 1500)
     with (root / "work.stdout").open("w", encoding="utf-8") as stdout, (root / "work.stderr").open("w", encoding="utf-8") as stderr:
         child = subprocess.Popen([sys.executable, "-m", "nara_cli.main", "mission", "study-work"],
                                  cwd=repo, env=env, stdout=stdout, stderr=stderr)
@@ -84,7 +98,11 @@ def main():
                         help="Use the pre-authored four-case transfer panel without native skill admission")
     parser.add_argument("--fixed-panel-native-canary", action="store_true",
                         help="Add separate pre-authored native canaries in a disposable profile; rollback any activation")
+    parser.add_argument("--fixed-panel-v2-native-canary", action="store_true",
+                        help="Run new frozen ZIP cases and procedure preflight in a disposable profile")
     args = parser.parse_args()
+    if args.fixed_panel_v2_native_canary and (args.fixed_panel or args.fixed_panel_native_canary):
+        parser.error("ZIP panel v2 cannot be combined with v1 options")
     repo = Path(__file__).resolve().parents[2]
     with urlopen("http://127.0.0.1:11434/api/tags", timeout=10) as response:
         installed = json.load(response)["models"]
@@ -108,11 +126,12 @@ def main():
     env["NARA_HOME"] = str(root)
     prepared = cli(repo, root, env, "prepare", "study-oracle-prepare", "zip-manifest",
                    str(root / "protocol"), "--model", args.model)
-    if args.fixed_panel or args.fixed_panel_native_canary:
+    if args.fixed_panel or args.fixed_panel_native_canary or args.fixed_panel_v2_native_canary:
         original = json.loads(Path(prepared["protocol_file"]).read_text(encoding="utf-8"))
         panel_protocol = root / "panel-protocol.json"
         write_json(panel_protocol, prepare_fixed_panel(root, original,
-                                                      native_canary=args.fixed_panel_native_canary))
+                         native_canary=args.fixed_panel_native_canary or args.fixed_panel_v2_native_canary,
+                         version=2 if args.fixed_panel_v2_native_canary else 1))
         prepared["protocol_file"] = str(panel_protocol)
     gap = cli(repo, root, env, "gap", "gap-record", "archive.zip-manifest",
               "ZIP manifest learning not yet demonstrated",
@@ -125,7 +144,9 @@ def main():
                                      "study_config_sha256": hashlib.sha256((root / "config.yaml").read_bytes()).hexdigest(),
                                      "auxiliary_reasoning_effort": {"nara_source_selection": "none",
                                         "nara_curriculum": args.curriculum_reasoning, "nara_media_study": "none"}})
-    code = work(repo, root, env, native_canary=args.fixed_panel_native_canary)
+    code = work(repo, root, env,
+                native_canary=args.fixed_panel_native_canary or args.fixed_panel_v2_native_canary,
+                panel_version=2 if args.fixed_panel_v2_native_canary else 1)
     jobs = cli(repo, root, env, "jobs", "study-jobs")
     current = next(row for row in jobs if row["job_id"] == job["mission_id"])
     activated = bool(list((root / "skills").glob("nara-learned-*")))

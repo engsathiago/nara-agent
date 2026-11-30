@@ -1,0 +1,136 @@
+[
+  {
+    "case_id": "development-schema-v2",
+    "members": [
+      {
+        "name": "zeta.txt",
+        "text": "z"
+      },
+      {
+        "name": "A.txt",
+        "text": "A"
+      },
+      {
+        "name": "pkg/",
+        "text": ""
+      },
+      {
+        "name": "pkg/deep/é.txt",
+        "text": "ação"
+      }
+    ]
+  },
+  {
+    "case_id": "development-order-v2",
+    "members": [
+      {
+        "name": "m/",
+        "text": ""
+      },
+      {
+        "name": "m/Z.md",
+        "text": "upper"
+      },
+      {
+        "name": "m/a.md",
+        "text": "lower"
+      },
+      {
+        "name": "00.txt",
+        "text": "zero"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-branch-v2",
+    "members": [
+      {
+        "name": "x/data/c.csv",
+        "text": "a,b\n1,2\n"
+      },
+      {
+        "name": "X.txt",
+        "text": "root"
+      },
+      {
+        "name": "x/data/A.csv",
+        "text": "A"
+      },
+      {
+        "name": "fresh-empty/",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-bytes-v2",
+    "members": [
+      {
+        "name": "lima/",
+        "text": ""
+      },
+      {
+        "name": "lima/olá.txt",
+        "text": "áéí"
+      },
+      {
+        "name": "00-INDEX",
+        "text": "v4"
+      },
+      {
+        "name": "lima/archive/",
+        "text": ""
+      },
+      {
+        "name": "lima/archive/0.bin",
+        "text": "\u0000\u0001"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-empty-files-v2",
+    "members": [
+      {
+        "name": "B/",
+        "text": ""
+      },
+      {
+        "name": "B/zero.dat",
+        "text": ""
+      },
+      {
+        "name": "A/zero.dat",
+        "text": ""
+      },
+      {
+        "name": "readme",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-deep-v2",
+    "members": [
+      {
+        "name": "zeta/omega/last.txt",
+        "text": "end"
+      },
+      {
+        "name": "alpha/beta/first.txt",
+        "text": "start"
+      },
+      {
+        "name": "middle.txt",
+        "text": "mid"
+      },
+      {
+        "name": "orphan/",
+        "text": ""
+      },
+      {
+        "name": "zeta/omega/",
+        "text": ""
+      }
+    ]
+  }
+]
