@@ -612,15 +612,18 @@ def _bounds_unknown(bounds) -> bool:
         return all(int(v) == 0 for v in bounds)
     return False
 
-def _element_to_dict(e: UIElement) -> dict[str, Any]:
+def _element_to_dict(e: UIElement, coordinate_fallback: Optional[list[int]] = None) -> dict[str, Any]:
     # A zero rect is "geometry unknown", not a position — null it so no coordinate= is ever derived from it (the index still works).
     return {"index": e.index, "role": e.role, "label": e.label[:_MAX_ELEMENT_LABEL_CHARS],
             "bounds": None if _bounds_unknown(e.bounds) else list(e.bounds), "app": e.app,
-            **({"label_truncated": True} if len(e.label) > _MAX_ELEMENT_LABEL_CHARS else {})}
+            **({"label_truncated": True} if len(e.label) > _MAX_ELEMENT_LABEL_CHARS else {}),
+            **({"coordinate_fallback": coordinate_fallback} if coordinate_fallback else {})}
 
-def _format_elements(elements: list[UIElement], max_lines: int = 40) -> list[str]:
+def _format_elements(elements: list[UIElement], max_lines: int = 40,
+                     coordinates: Optional[dict[int, list[int]]] = None) -> list[str]:
     out = [f"  #{e.index} {e.role} {e.label.replace(chr(10), ' ')[:60]!r} "
            + ("@ bounds-unknown (click by element index)" if _bounds_unknown(e.bounds) else f"@ {e.bounds}")
+           + (f" coordinate_fallback={coordinates[e.index]}" if coordinates and e.index in coordinates else "")
            + (f" [{e.app}]" if e.app else "") for e in elements[:max_lines]]
     return out + ([f"  ... +{len(elements) - max_lines} more (call capture with app= to narrow)"] if len(elements) > max_lines else [])
 
@@ -648,6 +651,43 @@ def _bounds_hints(elements: list[UIElement], image_width: int, image_height: int
 _bounds_scale = lambda elements, image_width, image_height: _bounds_hints(elements, image_width, image_height)[0]
 _bounds_space_note = lambda elements, image_width, image_height: _bounds_hints(elements, image_width, image_height)[1]
 
+
+def _mac_window_coordinate_fallbacks(cap: CaptureResult, elements: list[UIElement],
+                                     width: int, height: int) -> dict[int, list[int]]:
+    """Map desktop AX bounds to local Retina pixels for one exact macOS window."""
+    if (sys.platform != "darwin" or cap.mode != "ax" or not cap.window_title
+            or cap.app in {"screen", "desktop"} or min(width, height) <= 0):
+        return {}
+    windows = [e for e in elements if e.role == "AXWindow" and e.label == cap.window_title]
+    if len(windows) != 1:
+        return {}
+    try:
+        wx, wy, ww, wh = (float(value) for value in windows[0].bounds)
+    except (TypeError, ValueError):
+        return {}
+    if min(ww, wh) <= 0:
+        return {}
+    scale_x, scale_y = width / ww, height / wh
+    if abs(scale_x - scale_y) > max(scale_x, scale_y) * 0.1:
+        return {}
+    points: dict[int, list[int]] = {}
+    for element in elements:
+        if element is windows[0]:
+            continue
+        try:
+            ex, ey, ew, eh = (float(value) for value in element.bounds)
+        except (TypeError, ValueError):
+            continue
+        if min(ew, eh) <= 0:
+            continue
+        cx, cy = ex + ew / 2, ey + eh / 2
+        if not (wx < cx < wx + ww and wy < cy < wy + wh):
+            continue
+        x, y = round((cx - wx) * scale_x), round((cy - wy) * scale_y)
+        if 0 < x < width and 0 < y < height:
+            points[element.index] = [x, y]
+    return points
+
 def _capture_view(cap: CaptureResult, max_elements: int) -> SimpleNamespace:
     """One capture's derived facts, computed once for every response branch: ``visible`` is the capped element list,
     ``dims_omitted`` an image below the provider minimum."""
@@ -656,6 +696,12 @@ def _capture_view(cap: CaptureResult, max_elements: int) -> SimpleNamespace:
         dims = image_dimensions_from_bytes(base64.b64decode(cap.png_b64, validate=False)) if cap.png_b64 else None
     width, height = dims or (cap.width, cap.height)
     scale, note = _bounds_hints(visible, width, height)
+    local_points = _mac_window_coordinate_fallbacks(cap, visible, width, height)
+    if local_points:
+        scale = None
+        note = ("AX bounds are desktop points; coordinate= for this macOS window requires window-local "
+                "screenshot pixels. Use coordinate_fallback for the same element only after a failed AX click, "
+                "then verify fresh state before any retry")
     # Capped labels / capped element array: spill the complete tree for on-demand reads.
     lost_detail = len(cap.elements) > len(visible) or any(len(e.label) > _MAX_ELEMENT_LABEL_CHARS for e in visible)
     too_small = bool(dims) and min(dims) < _MIN_PROVIDER_IMAGE_DIMENSION
@@ -665,6 +711,7 @@ def _capture_view(cap: CaptureResult, max_elements: int) -> SimpleNamespace:
     ax_capped = len(cap.elements) >= cap.ax_max_elements > 0
     return SimpleNamespace(cap=cap, visible=visible, total=len(cap.elements), width=width, height=height,
                            truncated=len(cap.elements) - len(visible), bounds_scale=scale, bounds_note=note,
+                           local_points=local_points,
                            ax_capped=cap.ax_max_elements if ax_capped else 0,
                            elements_file=_spill_elements_to_file(cap) if lost_detail else None,
                            screenshot_path=_persist_capture_image(cap) if has_image else None,
@@ -688,7 +735,7 @@ def _capture_summary_lines(v: SimpleNamespace) -> list[str]:
         + (f" app={v.cap.app}" if v.cap.app else "") + (f" window={v.cap.window_title!r}" if v.cap.window_title else ""),
         f"{v.total} interactable element(s):",
         *(f"  ({note})" for note in notes if note),
-        *_format_elements(v.visible),
+        *_format_elements(v.visible, coordinates=v.local_points),
         *([f"  (screenshot omitted: {v.dims_omitted[0]}x{v.dims_omitted[1]} is below the "
            f"{_MIN_PROVIDER_IMAGE_DIMENSION}x{_MIN_PROVIDER_IMAGE_DIMENSION} provider minimum)"] if v.dims_omitted else []),
     ]
@@ -696,9 +743,11 @@ def _capture_summary_lines(v: SimpleNamespace) -> list[str]:
 def _text_capture_payload(v: SimpleNamespace, summary: str, extra: Optional[dict[str, Any]] = None) -> str:
     """JSON text payload shared by the AX, vision-unavailable and aux-vision branches. Key order is contract:
     fixed fields, ``extra`` branch markers, then set optionals."""
+    local_points = getattr(v, "local_points", {})
     return json.dumps({
         "mode": v.cap.mode, "width": v.width, "height": v.height, "app": v.cap.app, "window_title": v.cap.window_title,
-        "elements": [_element_to_dict(e) for e in v.visible], "total_elements": v.total, "summary": summary,
+        "elements": [_element_to_dict(e, local_points.get(e.index)) for e in v.visible],
+        "total_elements": v.total, "summary": summary,
         **(extra or {}),
         **_present(truncated_elements=v.truncated, elements_file=v.elements_file, screenshot_path=v.screenshot_path,
                    bounds_scale=v.bounds_scale),

@@ -22,3 +22,25 @@ def test_independent_marker_requires_exact_text_and_run_id(tmp_path):
         _observe_marker(marker, "expected")
     marker.write_text(json.dumps({"run_id": "expected", "text": "nara-mouse-fixture-OK"}))
     assert _observe_marker(marker, "expected")["run_id"] == "expected"
+
+
+@pytest.mark.platforms("macos")
+def test_mac_ax_capture_provides_exact_window_local_pixel_fallback():
+    from tools.computer_use import tool
+    from tools.computer_use.backend import CaptureResult, UIElement
+
+    cap = CaptureResult(mode="ax", width=800, height=544,
+                        app="nara-native-mouse-fixture", window_title="Nara Native Mouse Fixture",
+                        elements=[
+                            UIElement(index=0, role="AXWindow", label="Nara Native Mouse Fixture",
+                                      bounds=(180, 530, 400, 272), app=""),
+                            UIElement(index=1, role="AXTextField", label="fixture-input",
+                                      bounds=(209, 661, 342, 32), app=""),
+                        ])
+    out = json.loads(tool._capture_response(cap))
+    assert out["elements"][1]["coordinate_fallback"] == [400, 294]
+    assert "window-local" in out["summary"]
+    assert "bounds_scale" not in out
+    cap.height = 200  # screenshot cannot be mapped safely to this window
+    out = json.loads(tool._capture_response(cap))
+    assert "coordinate_fallback" not in out["elements"][1]
