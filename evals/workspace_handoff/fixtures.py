@@ -88,7 +88,8 @@ def configure(home, url, image, docker_host):
         'outcome_evaluators': {category: {'version': 1, 'evaluator_path': str(evaluator),
             'sha256': hashlib.sha256(evaluator.read_bytes()).hexdigest(), 'criterion': 'csv-file-delivery-v1',
             'pass_score': 1.0, 'timeout_seconds': 90, 'oracle_path': str(oracle)} for category in CATEGORIES}}
-    write(home / 'config.yaml', {'updates': {'check': False}, 'models_dev': {'url': 'http://127.0.0.1:9/api.json'},
+    from nara_cli.config import atomic_config_write
+    atomic_config_write(home / 'config.yaml', {'updates': {'check': False}, 'models_dev': {'url': 'http://127.0.0.1:9/api.json'},
         'skills': {'creation_nudge_interval': 0}, 'memory': {'nudge_interval': 0},
         'tools': {'tool_search': {'enabled': 'off'}},
         'plugins': {'enabled': ['mission_control'], 'entries': {'mission_control': {'settings': {
