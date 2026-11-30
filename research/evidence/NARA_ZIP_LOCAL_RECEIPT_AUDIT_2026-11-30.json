@@ -1,0 +1,169 @@
+{
+  "earlier_run_same_panel": {
+    "empty-export": [
+      1.0,
+      1.0
+    ],
+    "export": [
+      0.0,
+      1.0
+    ],
+    "handover": [
+      1.0,
+      1.0
+    ],
+    "snapshot": [
+      0.0,
+      1.0
+    ]
+  },
+  "local_v1": {
+    "canary_panel_sha256": "7fe94f275d6a717fd906fdf51c99f2e134e7b60b874ecdbc828d419eee8cce08",
+    "holdout_rows_with_scores": [
+      {
+        "case_id": "export",
+        "score": 1.0,
+        "variant": "baseline"
+      },
+      {
+        "case_id": "export",
+        "score": 1.0,
+        "variant": "candidate"
+      },
+      {
+        "case_id": "handover",
+        "score": 0.0,
+        "variant": "baseline"
+      },
+      {
+        "case_id": "handover",
+        "score": 1.0,
+        "variant": "candidate"
+      },
+      {
+        "case_id": "empty-export",
+        "score": 1.0,
+        "variant": "baseline"
+      },
+      {
+        "case_id": "empty-export",
+        "score": 1.0,
+        "variant": "candidate"
+      },
+      {
+        "case_id": "snapshot",
+        "score": 0.0,
+        "variant": "baseline"
+      },
+      {
+        "case_id": "snapshot",
+        "score": 1.0,
+        "variant": "candidate"
+      }
+    ],
+    "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "native_canary_from_compact_receipt": {
+      "baseline": 2.0,
+      "candidate": 2.0,
+      "cases": {
+        "canary-directories": {
+          "baseline": 1.0,
+          "candidate": 1.0
+        },
+        "canary-journal": {
+          "baseline": 1.0,
+          "candidate": 0.0
+        },
+        "canary-ledger": {
+          "baseline": 0.0,
+          "candidate": 1.0
+        }
+      },
+      "mean_delta": 0.0,
+      "regressions": [
+        "canary-journal"
+      ]
+    },
+    "native_skill_remaining": false,
+    "practice_scores": [
+      1.0
+    ],
+    "raw_sha256": "f349dcd371051b72ee1662ddd59482cc343f08bba30fc9bdd6baab42defd9f14",
+    "state": "admission_failed",
+    "transfer": {
+      "baseline": 2.0,
+      "candidate": 4.0,
+      "cases": {
+        "empty-export": {
+          "baseline": 1.0,
+          "candidate": 1.0
+        },
+        "export": {
+          "baseline": 1.0,
+          "candidate": 1.0
+        },
+        "handover": {
+          "baseline": 0.0,
+          "candidate": 1.0
+        },
+        "snapshot": {
+          "baseline": 0.0,
+          "candidate": 1.0
+        }
+      },
+      "mean_delta": 0.5,
+      "regressions": []
+    },
+    "transfer_panel_sha256": "539ce700c7186dac5e3916d7932b07c0a74173c5f10759a0f81016f6a773620f"
+  },
+  "local_v2": {
+    "canary_panel_sha256": "1313bc32f9246a8fc44a9265a642bde4db84f81c3ba8ff325222460306306ac9",
+    "holdout_rows_with_scores": [],
+    "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "native_skill_remaining": false,
+    "practice_scores": [
+      0.0,
+      1.0
+    ],
+    "raw_sha256": "b65852dded586aae7374a886edf59044573deacb1c544c1a7152b479995cfb48",
+    "state": "no_change",
+    "transfer_panel_sha256": "6e171ffed60ac0138fd7e6380e782dc54b2619befd87611b060d71b478ae3f23"
+  },
+  "local_v3": {
+    "canary_panel_sha256": "756f75018caf7f2e8c458f97aabdc380bcdb05a4dd277e69d77deb92f5ebd94a",
+    "holdout_rows_with_scores": [
+      {
+        "case_id": "transfer-branches-v3",
+        "score": 0.0,
+        "variant": "baseline"
+      },
+      {
+        "case_id": "transfer-branches-v3",
+        "score": 1.0,
+        "variant": "candidate"
+      }
+    ],
+    "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "native_skill_remaining": false,
+    "practice_scores": [
+      1.0,
+      1.0
+    ],
+    "raw_sha256": "887700664a9c830676c1cb0ccb00f750d882aca4191671d58e29146eea5a9408",
+    "state": "failed",
+    "transfer_panel_sha256": "d86691300da940684f806b14d85dd5a1d1c21cb9bc45f3ca078c80762fb21ca9"
+  },
+  "local_v4": {
+    "canary_panel_sha256": "1e1eceeb8937b62acb450e4d483a11ed6b50d593236d494448d01e2f32ba7976",
+    "holdout_rows_with_scores": [],
+    "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "native_skill_remaining": false,
+    "practice_scores": [
+      1.0,
+      0.0
+    ],
+    "raw_sha256": "816e888894756a006c79fe1ae1a3ca83319e4ce70819b34a00a319ba4ca46c38",
+    "state": "no_change",
+    "transfer_panel_sha256": "ab262c515cb3aa2b8773fc9d3854c1dfe7ad8053238af897b3d340089955c17c"
+  }
+}
