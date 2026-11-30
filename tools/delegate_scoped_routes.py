@@ -98,7 +98,8 @@ def _plan(task, route, steps):
         raise ValueError("Scoped goal/context exceed their 16000/32000 character limits")
     return {"goal": goal, "instructions": instructions, "model": route.creds["model"],
             "steps": min(steps, route.worker_profile["max_iterations"], 8),
-            "execution": route.scoped_execution, "route": route.report()}
+            "execution": route.scoped_execution, "route": route.report(), "observation_context": route.observation_context,
+            "worker_profile": route.worker_profile, "provider": route.creds["provider"]}
 
 
 def _execute(index, plan, parent, home, journal):
@@ -113,14 +114,15 @@ def _execute(index, plan, parent, home, journal):
         except (OSError, ValueError, sqlite3.Error):
             result = {"status": "error", "error": "Stored worker evidence is unavailable", "new_api_calls": 0}
     else:
-        result = _run_plan(broker, parent, plan)
+        result = _run_plan(broker, parent, plan, index=index, call_id=journal.key[1])
         journal.finish(index, result)
     return {"task_index": index, **result}
 
 
-def _run_plan(broker, parent, plan):
+def _run_plan(broker, parent, plan, *, index, call_id):
     from tools.delegate_scoped_terminal import run_terminal_worker
     from tools.delegate_execution_observer import observe_execution
+    from tools.delegate_execution_payload import descriptor
 
     spec = plan["execution"]
     grant = broker.issue(parent.session_id, plan["goal"], spec["memory_ids"])
@@ -129,7 +131,10 @@ def _run_plan(broker, parent, plan):
             lambda: run_terminal_worker(broker, grant, plan["model"], plan["steps"], spec["terminal"],
                                         spec["port"], instructions=plan["instructions"]),
             parent, worker_id=grant.worker_id, session_id=None, model=plan["model"],
-            provider="ollama-local-terminal", kind="scoped_memory")
+            provider="ollama-local-terminal", kind="scoped_memory",
+            observation=descriptor(plan["goal"], plan["instructions"], call_id=call_id, index=index,
+                opaque=plan["observation_context"], profile=plan["worker_profile"], max_iterations=plan["steps"],
+                planned={"model": plan["model"], "provider": plan["provider"]}))
         return {**result, "route": plan["route"], "execution_backend": spec["backend"]}
     finally:
         broker.revoke(grant)
@@ -140,8 +145,11 @@ def _dispatch(parent, home, plans, call_id, max_children):
     from tools.delegate_memory_journal import WorkerJournal
     from tools.delegate_tool import _oneshot_spawn_budget
 
+    # Preserve existing envelope signatures when no observation context was supplied.
+    frozen = [{key: value for key, value in plan.items() if key not in {"provider", "worker_profile", "observation_context"}}
+              if plan.get("observation_context") is None else plan for plan in plans]
     journal = WorkerJournal(home, parent.session_id, call_id, [(p["goal"], p["execution"]["memory_ids"]) for p in plans],
-                            None, None, execution={"routed_terminal": plans})
+                            None, None, execution={"routed_terminal": frozen})
     pending = [p for index, p in enumerate(plans) if journal.existing(index) is None]
     # Probe every pending selected local route before any worker is admitted.
     for model, port in sorted({(p["model"], p["execution"]["port"]) for p in pending}):

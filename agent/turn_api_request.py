@@ -64,6 +64,8 @@ def _fire_pre_api_request_hook(
     turn_id: Any,
 ) -> None:
     from agent.conversation_loop import _system_prompt_for_hooks
+    from agent.execution_evidence import request_started
+    request_started(agent, api_request_id, api_kwargs)
 
     try:
         from nara_cli.lifecycle import has_hook, invoke_hook as _invoke_hook
