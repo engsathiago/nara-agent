@@ -78,6 +78,7 @@ from nara_state_repair import _claim_repair_attempt, preflight_db_writability, r
 from nara_state_titles import SessionTitlesMixin
 from nara_state_prompt_refresh import SessionPromptRefreshMixin
 from nara_state_usage import SessionUsageMixin
+from nara_state_request_costs import SessionRequestCostsMixin
 from nara_state_maintenance import SessionMaintenanceMixin
 from nara_state_gateway import SessionGatewayMixin
 from nara_state_compression import SessionCompressionMixin
@@ -466,7 +467,7 @@ class SessionDB(
     SessionPortabilityMixin, SessionTelegramTopicsMixin, SessionCompressionMixin,
     SessionGatewayMixin, SessionMaintenanceMixin, SessionUsageMixin, SessionTitlesMixin,
     SessionMessagesMixin, SessionPruneRewriteMixin, SessionApiContentMixin, SessionCoverageMixin, SessionRewindMixin, SessionProfileRepairMixin,
-    SessionPromptRefreshMixin,
+    SessionPromptRefreshMixin, SessionRequestCostsMixin,
 ):
     """SQLite-backed session storage with FTS5 search; many reader threads, one writer (WAL)."""
 

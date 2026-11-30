@@ -589,6 +589,22 @@ CREATE TABLE IF NOT EXISTS session_model_usage (
     PRIMARY KEY (session_id, model, billing_provider, billing_base_url, billing_mode, task)
 );
 
+CREATE TABLE IF NOT EXISTS session_request_budgets (
+    session_id TEXT PRIMARY KEY,
+    limit_microusd INTEGER NOT NULL CHECK (limit_microusd >= 0),
+    reserved_microusd INTEGER NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0),
+    contracts_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS session_request_reservations (
+    request_id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES session_request_budgets(session_id),
+    contract_id TEXT NOT NULL,
+    ceiling_microusd INTEGER NOT NULL CHECK (ceiling_microusd >= 0),
+    admitted_at REAL NOT NULL,
+    response_status INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_request_cost_session ON session_request_reservations(session_id);
+
 CREATE TABLE IF NOT EXISTS runtime_epoch (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
     epoch INTEGER NOT NULL CHECK (epoch > 0),

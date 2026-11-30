@@ -72,7 +72,7 @@ def test_api_mode_for_model_decides_responses_routing_per_model(wire_profile):
 
 
 def test_custom_route_to_profile_host_gets_client_headers_and_max_tokens_param(wire_profile):
-    from agent.agent_runtime_helpers import _ensure_route_client_headers
+    from agent.client_route_headers import ensure_route_client_headers
 
     agent = _agent("custom", HOST, model="llama-3.1-8b")
     assert agent._client_kwargs["default_headers"]["X-Wire"] == "1"
@@ -80,21 +80,21 @@ def test_custom_route_to_profile_host_gets_client_headers_and_max_tokens_param(w
 
     # Snapshot rebuilds re-add missing endpoint headers but never override one already set.
     kwargs = {"base_url": HOST, "default_headers": {"x-wire": "user-set"}}
-    _ensure_route_client_headers(kwargs, "custom")
+    ensure_route_client_headers(kwargs, "custom")
     assert kwargs["default_headers"] == {"x-wire": "user-set"}
     kwargs = {"base_url": HOST}
-    _ensure_route_client_headers(kwargs, "custom")
+    ensure_route_client_headers(kwargs, "custom")
     assert kwargs["default_headers"] == {"X-Wire": "1"}
 
 
 def test_other_endpoints_keep_generic_behaviour(wire_profile):
-    from agent.agent_runtime_helpers import _ensure_route_client_headers
+    from agent.client_route_headers import ensure_route_client_headers
 
     agent = _agent("custom", "https://llm.example.test/v1", model="llama-3.1-8b")
     assert "X-Wire" not in (agent._client_kwargs.get("default_headers") or {})
     assert agent._max_tokens_param(7) == {"max_tokens": 7}
     kwargs = {"base_url": "https://llm.example.test/v1"}
-    _ensure_route_client_headers(kwargs, "custom")
+    ensure_route_client_headers(kwargs, "custom")
     assert "default_headers" not in kwargs
 
 

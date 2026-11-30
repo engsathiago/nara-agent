@@ -1,0 +1,160 @@
+"""Opt-in, operator-attested whole-request ceilings; never infer a price from usage."""
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+import json
+import httpx
+from urllib.parse import urlsplit
+
+_CURRENT = ContextVar("request_cost_budget", default=None)
+_MICRO = Decimal(1000000)
+
+
+class RequestCostBudgetError(ValueError):
+    pass
+
+
+def _amount(value, rounding):
+    if type(value) not in (int, float):
+        raise RequestCostBudgetError("request-cost amounts require finite nonnegative numbers")
+    amount = Decimal(str(value))
+    if not amount.is_finite() or amount < 0 or amount > Decimal(1000000000):
+        raise RequestCostBudgetError("invalid request-cost amount")
+    return int((amount * _MICRO).to_integral_value(rounding=rounding))
+
+
+def _endpoint(value):
+    if not isinstance(value, str):
+        raise RequestCostBudgetError("request-cost contract requires an exact endpoint")
+    parsed = urlsplit(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise RequestCostBudgetError("invalid request-cost contract endpoint")
+    return value.rstrip("/") + "/chat/completions"
+
+
+def _contracts(rows):
+    if not isinstance(rows, list) or not rows:
+        raise RequestCostBudgetError("worker request-cost bound unknown")
+    result, identities, ids = [], set(), set()
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"contract_id", "provider", "base_url", "model", "max_request_cost_usd"}:
+            raise RequestCostBudgetError("invalid worker whole-request cost contract")
+        if row["provider"] != "custom" or any(not isinstance(row[key], str) or not row[key].strip()
+                                              for key in ("contract_id", "model")):
+            raise RequestCostBudgetError("request-cost contracts currently support explicit custom chat routes")
+        endpoint = _endpoint(row["base_url"])
+        identity = (endpoint, row["model"])
+        if identity in identities or row["contract_id"] in ids:
+            raise RequestCostBudgetError("duplicate worker request-cost route")
+        identities.add(identity)
+        ids.add(row["contract_id"])
+        result.append({"contract_id": row["contract_id"], "provider": "custom", "endpoint": endpoint,
+                       "model": row["model"], "ceiling_microusd": _amount(row["max_request_cost_usd"], ROUND_CEILING)})
+    return result
+
+
+class RequestCostBudget:
+    def __init__(self, store, session_id, limit, contracts):
+        from nara_state import SessionDB
+        if not isinstance(store, SessionDB):
+            raise RequestCostBudgetError("worker request-cost reservation requires a local SessionDB")
+        self.store, self.session_id = store, session_id
+        self.contracts = _contracts(contracts)
+        self.limit = _amount(limit, ROUND_FLOOR)
+        store.open_request_cost_budget(session_id, self.limit, self.contracts)
+
+    def validate_client(self, provider, base_url, api_mode, model):
+        if provider != "custom" or api_mode != "chat_completions" or not any(
+            row["endpoint"] == _endpoint(str(base_url)) and row["model"] == model for row in self.contracts
+        ):
+            raise RequestCostBudgetError("worker route has no whole-request cost contract")
+
+    def request(self, request):
+        if request.method != "POST":
+            raise RequestCostBudgetError("unsupported request under worker cost contract")
+        if not any(row["endpoint"] == str(request.url) for row in self.contracts):
+            raise RequestCostBudgetError("outbound route/model has no whole-request cost contract")
+        try:
+            body = json.loads(request.content)
+        except (ValueError, UnicodeError, httpx.RequestNotRead) as exc:
+            raise RequestCostBudgetError("unreadable request under worker cost contract") from exc
+        model = body.get("model") if isinstance(body, dict) else None
+        contract = next((row for row in self.contracts if row["endpoint"] == str(request.url) and row["model"] == model), None)
+        if contract is None:
+            raise RequestCostBudgetError("outbound route/model has no whole-request cost contract")
+        try:
+            request.extensions["nara_request_cost_reservation"] = self.store.reserve_request_cost(
+                self.session_id, contract["contract_id"], contract["ceiling_microusd"])
+        except ValueError as exc:
+            raise RequestCostBudgetError(str(exc)) from exc
+
+    def response(self, response):
+        reservation = response.request.extensions.get("nara_request_cost_reservation")
+        if reservation:
+            self.store.observe_request_cost_response(reservation, response.status_code)
+
+    def summary(self):
+        row = self.store.request_cost_budget(self.session_id)
+        return {"scope": "contracted_primary_requests", "worker_session_id": self.session_id, "limit_usd": row["limit_microusd"] / 1000000,
+                "reserved_ceiling_usd": row["reserved_microusd"] / 1000000,
+                "admitted_requests": len(row["reservations"]), "external_invoice_verified": False}
+
+
+@contextmanager
+def cost_budget_scope(budget):
+    token = _CURRENT.set(budget)
+    try:
+        yield
+    finally:
+        _CURRENT.reset(token)
+
+
+def current_cost_budget(agent=None):
+    explicit = getattr(agent, "_request_cost_budget", None)
+    return explicit if isinstance(explicit, RequestCostBudget) else _CURRENT.get()
+
+
+def deny_uncontracted_auxiliary():
+    if _CURRENT.get() is not None:
+        raise RequestCostBudgetError("auxiliary inference has no worker request-cost contract")
+
+
+def request_cost_error(error):
+    seen = set()
+    while error is not None and id(error) not in seen:
+        if isinstance(error, RequestCostBudgetError):
+            return error
+        seen.add(id(error))
+        error = error.__cause__ or error.__context__
+    return None
+
+
+class _BudgetHTTPClient(httpx.Client):
+    """One HTTP transport send per hook admission; no opaque retrying transports."""
+
+    def __init__(self, *, verify=True, timeout=None):
+        from openai import DEFAULT_TIMEOUT
+        super().__init__(transport=httpx.HTTPTransport(verify=verify, retries=0, trust_env=False),
+                         trust_env=False, follow_redirects=True,
+                         timeout=DEFAULT_TIMEOUT if timeout is None else timeout)
+
+
+def install_budget_http_client(agent, client_kwargs, verify):
+    if current_cost_budget(agent) is None:
+        return
+    if "http_client" in client_kwargs:
+        raise RequestCostBudgetError("custom HTTP clients are unsupported under worker request-cost contracts")
+    client_kwargs["http_client"] = _BudgetHTTPClient(verify=verify, timeout=client_kwargs.get("timeout"))
+
+
+def guard_primary_client(agent, client):
+    budget = current_cost_budget(agent)
+    if budget is None:
+        return
+    from openai import OpenAI
+    if type(client) is not OpenAI or type(client._client) is not _BudgetHTTPClient:
+        raise RequestCostBudgetError("unsupported client under worker request-cost contract")
+    budget.validate_client(agent.provider, client.base_url, agent.api_mode, agent.model)
+    client._client.event_hooks["request"].append(budget.request)
+    client._client.event_hooks["response"].append(budget.response)

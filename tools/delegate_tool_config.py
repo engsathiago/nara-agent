@@ -30,7 +30,7 @@ _LEGACY_MAX_ASYNC_WARNED = False
 DEFAULT_CHILD_TIMEOUT: Optional[float] = None
 
 def worker_cost_refusal(limit: Any) -> str:
-    """No current child adapter can attest an upper bound before its first request."""
+    """Reject a configured cap when the worker has no supported request-cost contract."""
     from tools.registry import tool_error
 
     if type(limit) not in (int, float) or limit < 0 or (type(limit) is float and not math.isfinite(limit)):
