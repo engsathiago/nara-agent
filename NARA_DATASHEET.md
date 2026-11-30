@@ -480,6 +480,21 @@ vertical mostrou revisão, nova prática e entrada no holdout sintético;
 isso ainda não demonstra que o Qwen 4B corrigirá o ZIP real. Detalhes:
 `research/NARA_TYPED_DEVELOPMENT_FEEDBACK_2026-11-29.md`.
 
+Em 30/11, `study-oracle-prepare zip-manifest-docker` passou a exportar uma
+nova bancada local macOS sobre a instância Colima `nara-eval`. A imagem é
+fixada por digest; o terminal real do AIAgent executa em contêiner descartável,
+sem rede, perfil do usuário ou diretórios do host montados. A inferência usa o
+endpoint HTTP local fora do contêiner. O supervisor envia o ZIP e coleta o
+manifesto por meio do daemon Docker; a correção é calculada no host por código
+confiável. Baseline e candidata têm os mesmos seis turnos e 105 segundos de
+orçamento do agente. Os avaliadores e painéis ZIP históricos permanecem iguais.
+Um modelo HTTP controlado completou a tarefa pelo terminal real e recebeu nota
+1,0; um timeout controlado confirmou a remoção do contêiner. A tentativa Qwen
+excedeu o prazo e ficou sem nota. A nova bancada não mediu transferência,
+canário nativo nem ganho de aprendizado e não promoveu skill. Requer Docker,
+imagem e VM local previamente preparados; não comprova instalação em VPS.
+Recibo e limites: `research/NARA_ZIP_DOCKER_EXECUTOR_2026-11-30.md`.
+
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
 reabre os mesmos bytes antes do canário e da ativação; fixa sessões em andamento à versão anterior;
