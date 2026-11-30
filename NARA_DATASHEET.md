@@ -1015,6 +1015,26 @@ de delegação existente, quando configurado com rotas e categoria. A montagem
 completa de perfis especialistas e a prova de equipe real com três modelos
 continuam abertas.
 
+**Entregas comuns e reputação observacional (30/11/2026):** categorias com
+avaliador configurado agora congelam o critério antes da delegação, recebem
+observações do runtime e avaliam a entrega em processo separado. O registro
+inclui identidade do worker, rota observada, ferramentas, resultado íntegro,
+artefatos e evidência do avaliador. Apenas entregas avaliadas e compatíveis
+com especialista, código, configuração e ambiente do pai influenciam a escolha
+do modelo na próxima chamada. Ambiente desconhecido não recebe vantagem;
+repetir a observação não executa novamente a avaliação.
+
+A prova vertical controlada percorreu líder, filho, terminal, avaliador e
+armazenamento reais: a escolha A/B/A da base mudou para A/B/B após notas 0/1/1.
+Sessões com prefill ou prompt de especialista diferentes retornaram à seleção
+por capacidades. Isso prova o circuito, não aprendizado geral de um LLM real,
+superioridade de um modelo nem a conclusão automática da missão. A taxa exibida
+se refere somente às entregas com nota verificável. Seleção conjunta de
+especialistas, exploração automática, categorias sem avaliador e demais
+requisitos de equipe continuam abertos. Configuração e limites:
+`docs/NARA_WORKER_OUTCOME_REPUTATION.md`; provas:
+`research/NARA_WORKER_REPUTATION_2026-11-30.md`.
+
 ### 7.10 Roteamento em camadas
 
 | Trabalho | Camada preferida |

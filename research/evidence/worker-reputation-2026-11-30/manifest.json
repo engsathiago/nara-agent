@@ -1,0 +1,195 @@
+{
+  "prior_manifest_path": "/private/tmp/nara-worker-reputation-verification.json",
+  "prior_manifest_sha256": "aeaf47c56ccd78833668a39dac113e1a1bfe70ab7de12eee510a9af23a9d55b6",
+  "previous_comparison": {
+    "kind": "controlled ordinary worker outcome wiring",
+    "real_llm_calls": 0,
+    "learning_gain_measured": false,
+    "universal_competence_claimed": false,
+    "comparable_benchmark_claimed": false,
+    "source_files": {
+      "evals/worker_reputation/run.py": "7cc3d61b14c89f6736654d3c66ef5f097791f35eaf00d79b7690973302d43390",
+      "evals/worker_reputation/evaluator.py": "58380cd3bf397b13e7abdd9b9c97cb12ff351efdfac17a110734fed32a9661a6"
+    },
+    "baseline": {
+      "result_path": "/private/tmp/nara-worker-reputation-base-final-v2/result.json",
+      "sha256": "f4e6ff1532a4d2957b6cb850f4dcbfb2916b60ddd83f640015c8cdd5471e562b",
+      "commit": "a9d58517bd6a6c48d89ef9d753501d4fefd62488",
+      "fixture_passed": false,
+      "routes": [
+        "controlled-reasoning-32k",
+        "controlled-context-64k",
+        "controlled-reasoning-32k"
+      ],
+      "grade_counts": [
+        0,
+        0,
+        0
+      ],
+      "terminal_outputs": [
+        "17",
+        "25",
+        "23"
+      ]
+    },
+    "implementation": {
+      "result_path": "/private/tmp/nara-worker-reputation-green-final/result.json",
+      "sha256": "cfa959418827f4320c70e12191b41400eac388052f5769fb006fe973429477d4",
+      "commit": "8c4cc25c448f4d52088bb65d6afa3acdad226487",
+      "fixture_passed": true,
+      "routes": [
+        "controlled-reasoning-32k",
+        "controlled-context-64k",
+        "controlled-context-64k"
+      ],
+      "scores": [
+        0.0,
+        1.0,
+        1.0
+      ],
+      "grade_counts": [
+        1,
+        1,
+        1
+      ],
+      "http_requests": 16,
+      "evaluator_calls": 4,
+      "terminal_outputs": [
+        "17",
+        "25",
+        "23",
+        "23"
+      ],
+      "feedback_replay": {
+        "kind": "execution-observation replay; not task-execution replay",
+        "evaluator_calls_before_replay": 3,
+        "new_http_requests": 0,
+        "new_evaluator_calls": 0,
+        "events_unchanged": true
+      },
+      "oracle_not_forwarded_to_children": true,
+      "oracle_check_boundary": "HTTP forwarding only; normal children retain host filesystem access",
+      "corruption_excludes_stats": true,
+      "corruption_restores_exactly": true,
+      "changed_prompt_fallback": true,
+      "changed_config_excludes_history": true
+    },
+    "excluded_setup_or_development_runs": [
+      "nara-worker-reputation-red",
+      "nara-worker-reputation-red-v2",
+      "nara-worker-reputation-red-v3",
+      "nara-worker-reputation-base-final"
+    ],
+    "execution_replay_claimed": false
+  },
+  "targeted_followup": {
+    "reason": "New execution_environment binding plus parent-prefill negative; no baseline rerun",
+    "result_path": "/private/tmp/nara-worker-reputation-green-environment/result.json",
+    "result_sha256": "c0d4a6b84c261c73ffa44dea4e5535ccc3dc22b48b2003e2b12bf36c08a5ad6b",
+    "runtime_commit": "e7b703d4774634dc74df2ccdf659d2b40a80cd94",
+    "harness_sha256": "f90c70f4ffc2e7ff7f251040b476f2d98ae63a72dc1d16b64c75a670959fc611",
+    "evaluator_sha256": "58380cd3bf397b13e7abdd9b9c97cb12ff351efdfac17a110734fed32a9661a6",
+    "fixture_passed": true,
+    "all_models": [
+      "controlled-reasoning-32k",
+      "controlled-context-64k",
+      "controlled-context-64k",
+      "controlled-reasoning-32k",
+      "controlled-reasoning-32k"
+    ],
+    "all_terminal_outputs": [
+      "17",
+      "25",
+      "23",
+      "21",
+      "23"
+    ],
+    "evaluator_calls": 5,
+    "http_requests": 20,
+    "first_three_scores": [
+      0.0,
+      1.0,
+      1.0
+    ],
+    "execution_environments": [
+      {
+        "version": 1,
+        "status": "known",
+        "sha256": "5226044c4b053f58816dd0990d511081ab77327d1e774434776637dd37e1fb7f",
+        "components": {
+          "toolsets_sha256": "176fb02dc73e2dbce876b53da34c8e9955798fdf83b36f72330ec8db4b381596",
+          "tools_sha256": "8234cac437145e70f15843dee3bbee224d4fe0b531e5bd62cfecb392ea9a3400",
+          "prefill_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "instruction_prefix_sha256": "617f0a44163ae3368f6756474bc7a71920b9029a6882bb3bb583584d3526d32e",
+          "delegation_context_sha256": "0c8288c05ec2c01e21a48a5901f24b13c8d02c9c4c2058b197114080c814b1f4"
+        }
+      },
+      {
+        "version": 1,
+        "status": "known",
+        "sha256": "5226044c4b053f58816dd0990d511081ab77327d1e774434776637dd37e1fb7f",
+        "components": {
+          "toolsets_sha256": "176fb02dc73e2dbce876b53da34c8e9955798fdf83b36f72330ec8db4b381596",
+          "tools_sha256": "8234cac437145e70f15843dee3bbee224d4fe0b531e5bd62cfecb392ea9a3400",
+          "prefill_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "instruction_prefix_sha256": "617f0a44163ae3368f6756474bc7a71920b9029a6882bb3bb583584d3526d32e",
+          "delegation_context_sha256": "0c8288c05ec2c01e21a48a5901f24b13c8d02c9c4c2058b197114080c814b1f4"
+        }
+      },
+      {
+        "version": 1,
+        "status": "known",
+        "sha256": "5226044c4b053f58816dd0990d511081ab77327d1e774434776637dd37e1fb7f",
+        "components": {
+          "toolsets_sha256": "176fb02dc73e2dbce876b53da34c8e9955798fdf83b36f72330ec8db4b381596",
+          "tools_sha256": "8234cac437145e70f15843dee3bbee224d4fe0b531e5bd62cfecb392ea9a3400",
+          "prefill_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "instruction_prefix_sha256": "617f0a44163ae3368f6756474bc7a71920b9029a6882bb3bb583584d3526d32e",
+          "delegation_context_sha256": "0c8288c05ec2c01e21a48a5901f24b13c8d02c9c4c2058b197114080c814b1f4"
+        }
+      },
+      {
+        "version": 1,
+        "status": "known",
+        "sha256": "1195f4794f445ca14cf3082a6738545c0409664a32baea319b8721c93bd5f24d",
+        "components": {
+          "toolsets_sha256": "176fb02dc73e2dbce876b53da34c8e9955798fdf83b36f72330ec8db4b381596",
+          "tools_sha256": "8234cac437145e70f15843dee3bbee224d4fe0b531e5bd62cfecb392ea9a3400",
+          "prefill_sha256": "75b0b3e28ccd2b7614aa9f74ab400fa2c9cf840b3f1e71d4e7af35563182b824",
+          "instruction_prefix_sha256": "617f0a44163ae3368f6756474bc7a71920b9029a6882bb3bb583584d3526d32e",
+          "delegation_context_sha256": "0c8288c05ec2c01e21a48a5901f24b13c8d02c9c4c2058b197114080c814b1f4"
+        }
+      },
+      {
+        "version": 1,
+        "status": "known",
+        "sha256": "5226044c4b053f58816dd0990d511081ab77327d1e774434776637dd37e1fb7f",
+        "components": {
+          "toolsets_sha256": "176fb02dc73e2dbce876b53da34c8e9955798fdf83b36f72330ec8db4b381596",
+          "tools_sha256": "8234cac437145e70f15843dee3bbee224d4fe0b531e5bd62cfecb392ea9a3400",
+          "prefill_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "instruction_prefix_sha256": "617f0a44163ae3368f6756474bc7a71920b9029a6882bb3bb583584d3526d32e",
+          "delegation_context_sha256": "0c8288c05ec2c01e21a48a5901f24b13c8d02c9c4c2058b197114080c814b1f4"
+        }
+      }
+    ],
+    "feedback_replay": {
+      "kind": "execution-observation replay; not task-execution replay",
+      "evaluator_calls_before_replay": 3,
+      "new_http_requests": 0,
+      "new_evaluator_calls": 0,
+      "events_unchanged": true
+    },
+    "oracle_not_forwarded_to_children": true,
+    "oracle_check_boundary": "HTTP forwarding only; normal children retain host filesystem access",
+    "corruption_excludes_stats": true,
+    "corruption_restores_exactly": true,
+    "changed_prefill_fallback": true,
+    "changed_prompt_fallback": true,
+    "changed_config_excludes_history": true
+  },
+  "real_llm_calls": 0,
+  "learning_gain_measured": false,
+  "comparable_benchmark_claimed": false,
+  "execution_replay_claimed": false
+}
