@@ -1110,6 +1110,13 @@ dispatch como missão falha com recibos sem efeito e verificação negativa,
 sem regraduar a tentativa original. Recibos:
 `research/NARA_LLM_NATIVE_DESKTOP_V3_RESULT_2026-11-29.md` e
 `research/NARA_LLM_NATIVE_DESKTOP_V3_FAILURE_ACCOUNTING_2026-11-29.md`.
+No v4, a hipótese foi reduzida à escolha semântica do ID entre duas janelas;
+o executor obteria AX fresca e calcularia as ações. O pré-teste determinístico
+passou. Na única inferência, o Qwen 4B devolveu o ID correto, mas como número
+isolado em vez do JSON exigido. O parser bloqueou antes de input, sem efeito
+nas janelas; missão, recibos e verificação ficaram negativos. Isso não promove
+controle via LLM. Recibos: `research/NARA_LLM_NATIVE_DESKTOP_V4_PROTOCOL_2026-11-29.md`
+e `research/NARA_LLM_NATIVE_DESKTOP_V4_RESULT_2026-11-29.md`.
 
 ### 7.16 Voz e palavra de ativação
 
