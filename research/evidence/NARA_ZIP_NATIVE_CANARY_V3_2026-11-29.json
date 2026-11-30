@@ -1,0 +1,117 @@
+{
+  "activated_in_temporary_profile": false,
+  "canary_panel_sha256": "756f75018caf7f2e8c458f97aabdc380bcdb05a4dd277e69d77deb92f5ebd94a",
+  "candidate_id": "fb54a2e882827b1ab95c",
+  "candidate_steps": [
+    "Open the source.zip file using the ZipFile class with 'r' mode to access its contents.",
+    "Retrieve a list of all archive members by calling the infolist() method on the open ZipFile object.",
+    "Iterate through each member in the infolist and check if it is a directory using the is_dir() method.",
+    "For members identified as directories, skip them to ensure only regular files are processed for the manifest.",
+    "Extract the filename attribute from each regular file's ZipInfo object to get the literal archive member name.",
+    "Collect all extracted filenames into a list and sort them lexicographically before proceeding to write the manifest.",
+    "Calculate the total file bytes by summing the file_size attribute for each regular member in the infolist.",
+    "Count the number of directories found during the iteration to determine the directory_count value.",
+    "Construct a JSON object containing the sorted files array, total_file_bytes integer, and directory_count integer.",
+    "Write the constructed JSON object to manifest.json using json.dump to ensure valid parseable output."
+  ],
+  "decision": "inconclusive: evaluator runtime failed during second baseline transfer case; no score assigned to that call, no canary or native skill admission",
+  "evaluator_calls": 5,
+  "failure_reason": "Nara execution did not complete (exit 2, pending_tool_result); evaluator assigned no score to the pending baseline case",
+  "failure_type": "ValueError",
+  "frozen_protocol_sha256": "393612c517f1836d631c6beb007c8c6ced627086c2b4d9f6c1e32498e41c9de2",
+  "generation_calls": 1,
+  "grader_source_sha256": "a60e86854b8f5ac4d1f871ec6a870aa6f638dc376f35cb905a07ecfa2872bec8",
+  "holdout_started": true,
+  "job_id": "study-job-1a90ac8c5668dd3bf974e462",
+  "kind": "zip_native_canary_v3_real_local_study",
+  "mission_status": "failed",
+  "model": {
+    "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+    "name": "qwen3.5:4b",
+    "size": 3973305013
+  },
+  "native_canary_observations": 0,
+  "native_skill_remaining": false,
+  "panel_sha256": "d86691300da940684f806b14d85dd5a1d1c21cb9bc45f3ca078c80762fb21ca9",
+  "pending_call": {
+    "call_number": 5,
+    "candidate_id": null,
+    "case_id": "transfer-bytes-v3",
+    "kind": "evaluator",
+    "phase": "holdout",
+    "variant": "baseline"
+  },
+  "practice": [
+    {
+      "case_id": "development-filename-v3",
+      "expected": {
+        "directory_count": 1,
+        "files": [
+          "d3/alpha.txt",
+          "d3/café.md",
+          "d3/zulu.txt"
+        ],
+        "total_file_bytes": 4
+      },
+      "observed": {
+        "directory_count": 1,
+        "files": [
+          "d3/alpha.txt",
+          "d3/café.md",
+          "d3/zulu.txt"
+        ],
+        "total_file_bytes": 4
+      },
+      "score": 1.0
+    },
+    {
+      "case_id": "development-order-v3",
+      "expected": {
+        "directory_count": 1,
+        "files": [
+          "e3/00",
+          "e3/Z.md",
+          "e3/a.md"
+        ],
+        "total_file_bytes": 14
+      },
+      "observed": {
+        "directory_count": 1,
+        "files": [
+          "e3/00",
+          "e3/Z.md",
+          "e3/a.md"
+        ],
+        "total_file_bytes": 14
+      },
+      "score": 1.0
+    }
+  ],
+  "preregistered_patch_sha256": "98d891455701e48338d2a9ce583d2458e71fa6e7756a3e0846e36762e568734b",
+  "procedure_preflight_sha256": "227e2b7ed9a1b783d1fa4d01a77995c6ed8484baa0bd933f649b023d56a08519",
+  "profile_basename": "nara-live-zip-study-2f0uospf",
+  "raw_archive": {
+    "path": "research/evidence/NARA_ZIP_NATIVE_CANARY_V3_2026-11-29.raw.json.gz",
+    "redaction": "temporary profile and source checkout paths replaced",
+    "sha256": "887700664a9c830676c1cb0ccb00f750d882aca4191671d58e29146eea5a9408"
+  },
+  "raw_summary_original_sha256": "fd29c9ed505c947f9cf03a284b2dbac40a6fd930906c7fc36f9936dacdff7314",
+  "schema_version": 1,
+  "source_commit": "f7666250dc24fe86c0fd475bab1e5674b8fb2805",
+  "study_request_sha256": "a36a1dcb83a05defdc382afae083266577c7f76446703ac51b2ed94caae02dfc",
+  "study_status": "failed",
+  "transfer_complete": false,
+  "transfer_observed_before_failure": [
+    {
+      "case_id": "transfer-branches-v3",
+      "score": 0.0,
+      "variant": "baseline"
+    },
+    {
+      "case_id": "transfer-branches-v3",
+      "score": 1.0,
+      "variant": "candidate"
+    }
+  ],
+  "worker_exit": 0
+}

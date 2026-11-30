@@ -456,6 +456,15 @@ marcou 1/2 na prática: um arquivo escreveu prefixos `zipfile://` em
 `files`. A segunda geração repetiu os mesmos passos; o estudo terminou
 `no_change`, sem transferência, canário ou skill ativa. Recibo:
 `research/NARA_ZIP_NATIVE_CANARY_V2_GATE_2026-11-29.md`.
+O painel v3 foi congelado antes de nova inferência. A candidata passou
+2/2 exercícios de prática e superou o baseline no primeiro caso reservado,
+mas a próxima execução parou com `pending_tool_result`; a transferência ficou
+incompleta e nenhum canário rodou. O resultado não admite a skill. Uma
+reprodução independente encontrou uma colisão no finalizador quando o limite
+de iterações termina após resultado de ferramenta e o resumo vem vazio; a
+correção preserva `max_iterations_reached` e fecha o transcript. Os dados do
+ensaio não provam que essa foi a única causa da falha v3, nem regraduam o
+caso interrompido. Recibo: `research/NARA_ZIP_NATIVE_CANARY_V3_GATE_2026-11-29.md`.
 
 O primeiro incremento da Fase 4 está `verified`. O Evolution Lab congela desenvolvimento, holdout,
 limite de regressão, ganho mínimo e custo antes da avaliação; armazena cada variante por SHA-256;
