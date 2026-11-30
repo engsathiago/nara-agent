@@ -1,5 +1,9 @@
 # Build macOS bundled: Office com expiração e troca de agente
 
+Recibo histórico: os caminhos fixos abaixo foram substituídos pelo build
+`ce791cd`, documentado em `NARA_BUNDLED_MACOS_BUILD_CE791CD_2026-11-30.md`.
+Os hashes desta página identificam apenas o artefato anterior.
+
 Fonte limpa: `7056d6c59687775b7854b7365b93862dc948fe24` (PR #159 integrado).
 `scripts/build-bundle.sh --variant bundled` terminou com exit 0. O stamp do
 `.app` registra esse commit exato, `dirty=false`, `source=commit-build`, payload
@@ -14,7 +18,7 @@ somente o CLI e a projeção visual, não executa esse modo de memória.
 
 `hdiutil verify` aprovou o DMG. `zipinfo -t` leu 130.546 entradas, com
 3.900.280.823 bytes descompactados. Os artefatos compartilham nomes com builds
-anteriores; estes hashes identificam o build atual, enquanto o recibo de
+anteriores; estes hashes identificam o build desta rodada, enquanto o recibo de
 `00aa567` permanece histórico.
 
 Com `HOME` e `NARA_HOME` descartáveis, o CLI dentro do `.app` reportou

@@ -1922,6 +1922,12 @@ como offline e a substituição pelo segundo worker, usando o estado persistido
 criado pelo CLI e pelo runtime empacotados. As leases de smoke foram inseridas
 para testar a projeção; não representam execução real dos modelos. Evidência e
 hashes: `research/NARA_BUNDLED_MACOS_BUILD_7056D6C_2026-11-30.md`.
+O build seguinte, `ce791cd`, inclui os detalhes clicáveis do Office e a ligação
+do supervisor aos workers reais. Seu CLI e runtime empacotados passaram pelo
+smoke com Qwen local: duas chamadas, resultado sintético correto e replay sem
+duplicar task/lease, observados pela API autenticada. Essa rodada não reabriu a
+GUI nem mediu ganho de equipe ou aprendizado. Hashes e limites:
+`research/NARA_BUNDLED_MACOS_BUILD_CE791CD_2026-11-30.md`.
 
 ### Trilha opcional A — Nara Trading Lab
 
