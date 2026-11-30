@@ -10,15 +10,17 @@ from urllib.parse import urlsplit
 from plugins.mission_control.study_curriculum_schema import zip_compiler_identity
 from nara_cli.config import get_project_root
 from plugins.mission_control import study_oracle_zip
+from plugins.mission_control.study_docker_runner import IMAGE
 
 
 FAMILY = "zip-manifest"
+DOCKER_FAMILY = "zip-manifest-docker"
 
 
 def register_oracle_cli(actions):
     actions.add_parser("study-oracles", help="List calibrated study task families")
     command = actions.add_parser("study-oracle-prepare", help="Calibrate and export a generated-curriculum protocol")
-    command.add_argument("family", choices=[FAMILY])
+    command.add_argument("family", choices=[FAMILY, DOCKER_FAMILY])
     command.add_argument("output", type=Path)
     command.add_argument("--model", required=True, help="Installed local model to exercise through Nara")
     command.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
@@ -54,7 +56,9 @@ def _brief():
                            "from actual ZipInfo records; do not generate an answer key."}
 
 
-def prepare(output, model, base_url, provider="custom"):
+def prepare(output, model, base_url, provider="custom", family=FAMILY):
+    if family not in {FAMILY, DOCKER_FAMILY} or (family == DOCKER_FAMILY and provider != "custom"):
+        raise ValueError("unsupported oracle family or provider")
     parsed = urlsplit(base_url)
     local = parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
     cloud = parsed.scheme == "https" and parsed.netloc == "ollama.com" and parsed.path == "/v1"
@@ -72,19 +76,30 @@ def prepare(output, model, base_url, provider="custom"):
     runtime_root = get_project_root()
     identity = _runtime(runtime_root)
     source = Path(study_oracle_zip.__file__).read_text(encoding="utf-8-sig")
+    entrypoint = "main"
+    if family == DOCKER_FAMILY:
+        for name in ("study_docker_artifacts.py", "study_docker_runner.py"):
+            source += "\n" + Path(__file__).with_name(name).read_text(encoding="utf-8-sig")
+        entrypoint = "docker_main"
     output.mkdir(parents=True)
     hashes = {}
     for mode in ("validator", "transfer", "canary"):
         config = {"mode": mode, "model": model, "base_url": base_url, "provider": provider,
                   "runtime_root": str(runtime_root), "runtime_identity": identity}
-        body = source + "\nif __name__ == '__main__':\n    print(json.dumps(main(" + repr(config) + ")))\n"
+        if family == DOCKER_FAMILY:
+            config["dependency_roots"] = [str(Path(path).resolve()) for path in sys.path
+                                          if Path(path).name == "site-packages" and Path(path).is_absolute()]
+        body = source + "\nif __name__ == '__main__':\n    print(json.dumps(" + entrypoint + "(" + repr(config) + ")))\n"
         path = output / (mode + ".py")
         path.write_text(body, encoding="utf-8")
         hashes[mode] = hashlib.sha256(path.read_bytes()).hexdigest()
     brief = _brief()
     (output / "brief.json").write_text(json.dumps(brief, indent=2), encoding="utf-8")
-    system = {"family": FAMILY, "model": model, "provider": provider,
+    system = {"family": family, "model": model, "provider": provider,
               "runtime": identity, "oracle_sources": hashes}
+    if family == DOCKER_FAMILY:
+        system.update(image=IMAGE, execution="AIAgent terminal in disposable offline Docker",
+                      max_iterations=6, run_budget_seconds=105)
     (output / "system.json").write_text(json.dumps(system, indent=2), encoding="utf-8")
     (output / "calibration.json").write_text(json.dumps({**calibration, "system": system}, indent=2), encoding="utf-8")
     protocol = {"objective": "Learn a reusable procedure for this task: " + brief["task_result"],
@@ -108,5 +123,7 @@ def prepare(output, model, base_url, provider="custom"):
 def oracle_command(args):
     if args.mission_action == "study-oracles":
         return [{"family": FAMILY, "execution": "Nara terminal over an actual temporary ZIP",
-                 "model_backend": "local HTTP", "calibration": study_oracle_zip.calibrate()}]
-    return prepare(args.output, args.model, args.base_url, args.provider)
+                 "model_backend": "local HTTP", "calibration": study_oracle_zip.calibrate()},
+                {"family": DOCKER_FAMILY, "execution": "AIAgent terminal in disposable offline Docker",
+                 "model_backend": "local HTTP", "image": IMAGE, "calibration": study_oracle_zip.calibrate()}]
+    return prepare(args.output, args.model, args.base_url, args.provider, args.family)

@@ -39,7 +39,7 @@ def _reply(body: dict[str, Any]) -> dict[str, Any]:
 
 
 @contextmanager
-def _model_server():
+def _model_server(reply=_reply):
     calls: list[dict[str, Any]] = []
 
     class ModelHandler(BaseHTTPRequestHandler):
@@ -51,7 +51,7 @@ def _model_server():
             body = json.loads(self.rfile.read(size))
             calls.append(body)
             try:
-                message = _reply(body)
+                message = reply(body)
             except ValueError as exc:
                 self.send_error(400, str(exc))
                 return

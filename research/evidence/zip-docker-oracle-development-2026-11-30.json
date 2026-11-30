@@ -1,0 +1,86 @@
+{
+  "development_only": true,
+  "controlled_http_requests": 3,
+  "evaluation": {
+    "archive_sha256": "ffd6f78baeff85f4072c6c6415e440b775fee42240e71bedf65e447ceb975d4d",
+    "case_id": "development-scripted",
+    "completion_mode": "normal",
+    "expected": {
+      "directory_count": 1,
+      "files": [
+        "lago/folha.txt"
+      ],
+      "total_file_bytes": 5
+    },
+    "model": "fixture-study",
+    "native_preload": null,
+    "native_skill_sha256": null,
+    "observed": {
+      "directory_count": 1,
+      "files": [
+        "lago/folha.txt"
+      ],
+      "total_file_bytes": 5
+    },
+    "runtime_identity": {
+      "commit": "ce791cd0aacf90ec93ebd0ce195ebd01f3595d1a",
+      "dirty": true,
+      "python": "3.14.9"
+    },
+    "score": 1.0,
+    "tool_trace": {
+      "container_id": "e85fb84f0a98adb733ee82c072fc8eb06676af9157130327fbff28962b3dbbdb",
+      "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+      "message_count": 4,
+      "state": "available",
+      "task_id": "zip-study-a8b05f7e471c406f9c31bcc6f666bddf",
+      "tool_call_count": 1,
+      "tool_names": [
+        "terminal"
+      ],
+      "tool_result_count": 1
+    },
+    "usage": {
+      "api_calls": 2,
+      "completed": true,
+      "failed": false,
+      "interrupted": false,
+      "turn_exit_reason": "text_response(finish_reason=stop)"
+    }
+  },
+  "evaluation_sha256": "6addf4b9b11f2eb9c2063454b172d361d3c5f9e05a28290781c5e61309a7a675",
+  "oracle_export": {
+    "family": "zip-manifest-docker",
+    "model": "fixture-study",
+    "provider": "custom",
+    "runtime": {
+      "commit": "ce791cd0aacf90ec93ebd0ce195ebd01f3595d1a",
+      "dirty": true,
+      "python": "3.14.9"
+    },
+    "oracle_sources": {
+      "validator": "c12a97ecfe0ad8a99304baccc9a74920f025e1d6243ce8601eeb1a1e636ff70c",
+      "transfer": "65da1af80ec4a43859ebb0f0e1d91abe4c796e89a4991fe940d361c51633fc1e",
+      "canary": "89090d033eb3b696b55c2249eb5bf967c6a3ef999281c44cfe65f9766b1f65b0"
+    },
+    "image": "python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+    "execution": "AIAgent terminal in disposable offline Docker",
+    "max_iterations": 6,
+    "run_budget_seconds": 105
+  },
+  "timeout_control": {
+    "inference": false,
+    "worker_deadline_seconds": 0.2,
+    "score": null,
+    "container_id": "c0c66ddccb19909f7fbef3ac03c5118d0ef2fad594e1db9f002d06974ca7f556",
+    "docker_ps_after_timeout": []
+  },
+  "qwen_development": {
+    "model": "qwen3.5:4b",
+    "completed_responses_logged": 4,
+    "worker_deadline_seconds": 110,
+    "score": null,
+    "result": "worker_timeout",
+    "cleanup_on_initial_implementation": "container manually removed and absence verified by task label"
+  }
+}
