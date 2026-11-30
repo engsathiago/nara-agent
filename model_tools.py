@@ -484,7 +484,11 @@ def _compose_rewriters(*fns):
     return run
 
 
+from tools.terminal_tool_description import render_terminal_schema
+
+
 _DYNAMIC_SCHEMA_REWRITERS = {
+    "terminal": render_terminal_schema,
     "execute_code": _rewrite_execute_code,
     "discord": _discord_rewriter("get_dynamic_schema_core"),
     "discord_admin": _discord_rewriter("get_dynamic_schema_admin"),

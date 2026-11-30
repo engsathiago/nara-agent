@@ -228,3 +228,24 @@ semantics. An incomplete pair is not evidence of a successful comparison; its
 consumer must exclude it from paired quality credit. Session charging uses the
 existing counter under a short shared lock; it is separate from plugin exploration
 quota reservations and never refunds an uncertain admission.
+
+## Guidance for narrowed tool surfaces
+
+Before the first request, terminal descriptions (including the PTY property)
+and remote-backend environment hints are rendered from the tools actually exposed
+on that session. The normal full surface retains its existing terminal guidance.
+The scoped subprocess reapplies the same renderer after narrowing its schema to
+`terminal`. Rendering copies schema dictionaries; it does not modify the registry,
+other sessions, or previously sent prompt prefixes. Deferred Tool Search catalogs
+and bridges remain available, but the terminal description does not recommend
+calling an absent direct tool name.
+
+This corrects a demonstrated mismatch between advertised tools and scoped prompts;
+it does not establish better model accuracy or attribute every pilot failure to
+that mismatch. Terminal result text remains a separate limitation: truncated-output
+hints in `terminal_tool_result.py` can recommend `read_file`/`search_files`, and
+background-job messages in `terminal_tool_background.py` can recommend
+`process_manage` without a visible management tool. A follow-up should pass the
+existing per-call enabled-tool surface to those result renderers, preserving full
+surface behavior and avoiding new global context. This change does not claim to
+remove every unavailable-tool reference from runtime results or general guidance.

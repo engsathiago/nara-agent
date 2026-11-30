@@ -977,17 +977,27 @@ def _bot_screen_hint() -> str:
         return ""
 
 
-def _remote_backend_hint(backend: str) -> str:
+def _remote_backend_hint(backend: str, available_tools=None) -> str:
     """Backend-only block for remote/sandbox backends (host info deliberately suppressed)."""
-    lead = (f"Terminal backend: {backend}. Your `terminal`, `read_file`, `write_file`, `patch`, and "
-            f"`search_files` tools all operate inside ")
+    names = [name for name in ("terminal", "read_file", "write_file", "patch", "search_files")
+             if available_tools is not None and name in available_tools]
+    if len(names) > 1:
+        label = ", ".join(f"`{name}`" for name in names[:-1]) + f", and `{names[-1]}`"
+        subject = f"Your {label} tools all operate inside "
+    elif names:
+        subject = f"Your `{names[0]}` tool operates inside "
+    else:
+        subject = "When available, shell and file operations run inside "
+    lead = f"Terminal backend: {backend}. " + subject
+    terminal_available = "terminal" in names
     probe = _probe_remote_backend(backend)
     if probe:
         return lead + (
             f"this {backend} environment — NOT on the machine where Nara itself is running. The host OS, "
             f"home, and cwd of the Nara process are irrelevant; only the following backend state matters:\n{probe}\n"
-            f"  The sandbox's current user, $HOME, and working directory are not listed here; if you need them, "
-            f"probe directly with a terminal call like `whoami && pwd`."
+            + ("  The sandbox's current user, $HOME, and working directory are not listed here; if you need them, "
+               "probe directly with a terminal call like `whoami && pwd`." if terminal_available else
+               "  The sandbox's current user, $HOME, and working directory are not listed here.")
         )
     description = (
         _BACKEND_FALLBACK_DESCRIPTIONS.get(backend)
@@ -996,8 +1006,9 @@ def _remote_backend_hint(backend: str) -> str:
     )
     return lead + (
         f"{description} — NOT on the machine where Nara itself runs. The backend probe didn't respond at "
-        f"prompt-build time, so the sandbox's OS, current user, $HOME, and working directory are unknown from here. "
-        f"If you need them, probe directly with a terminal call like `uname -a && whoami && pwd`."
+        f"prompt-build time, so the sandbox's OS, current user, $HOME, and working directory are unknown from here."
+        + (" If you need them, probe directly with a terminal call like `uname -a && whoami && pwd`."
+           if terminal_available else "")
     )
 
 
@@ -1018,13 +1029,13 @@ def _embedder_environment_hint() -> str:
         (_config_readonly("agent.environment_hint").get("agent", {}) or {}).get("environment_hint", "")).strip()
 
 
-def build_environment_hints() -> str:
+def build_environment_hints(*, available_tools=None) -> str:
     """Execution-environment block: local backends get host OS/home/cwd; remote/sandbox
     backends get ONLY the backend's own state (the agent's tools cannot touch the host).
     WSL and embedder hints are appended."""
     backend = (_tenv_read("TERMINAL_ENV") or "local").strip().lower()
     is_remote_backend = backend in _REMOTE_TERMINAL_BACKENDS or _plugin_backend_is_remote(backend)
-    hints = [_remote_backend_hint(backend)] if is_remote_backend else _local_host_hints()
+    hints = [_remote_backend_hint(backend, available_tools)] if is_remote_backend else _local_host_hints()
     # A host-placed Bot Screen is only reachable from a local backend (a sandboxed terminal cannot
     # open windows on the gateway host), and a sandbox-placed one is the sandbox probe's business.
     if not is_remote_backend:

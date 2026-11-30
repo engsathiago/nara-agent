@@ -93,7 +93,8 @@ def run(request):
                         skip_context_files=True, skip_memory=True, skip_background_review=True,
                         max_iterations=request["steps"], max_tokens=1024, run_budget_seconds=100,
                         fallback_model=[], reasoning_config={"enabled": False})
-        agent.tools = [tool for tool in agent.tools if tool["function"]["name"] == "terminal"]
+        from tools.terminal_tool_description import render_terminal_surface
+        agent.tools = render_terminal_surface([tool for tool in agent.tools if tool["function"]["name"] == "terminal"])
         agent.valid_tool_names = {tool["function"]["name"] for tool in agent.tools}
         from agent.execution_evidence import ExecutionEvidence
         from tools.delegate_capabilities import callable_surface

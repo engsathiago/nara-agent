@@ -173,13 +173,10 @@ def _check_all_guards(command: str, env_type: str,
 from tools.environments.base import EnvironmentConnectionError
 
 
-# Tool description for LLM
-TERMINAL_TOOL_DESCRIPTION = """Run shell commands on the OS/shell/backend named in your environment section. The working directory, files and exported variables persist between calls: activate a virtualenv or export once, not before every command.
+# Registry defaults cannot promise tools from a different session surface.
+from tools.terminal_tool_description import terminal_description, terminal_pty_description
 
-Use read_file, search_files, patch and write_file instead of cat/head/tail, grep/find/ls, sed/awk and echo/heredoc. Output is auto-truncated with the full text saved to a file; never pipe through head/tail to shorten it.
-
-Foreground (default) returns as soon as the command finishes. To wait a fixed time, run the wait in the foreground; never background a sleep or polling loop. Background is only for commands that must keep running after this call returns; health-check a server in a separate call and manage jobs with process_manage. When a command changes directory, trust the result's "cwd" instead of prefixing later commands with cd.
-"""
+TERMINAL_TOOL_DESCRIPTION = terminal_description(set())
 
 # Environment lifecycle state.
 _active_environments: dict[str, Any] = {}
@@ -1641,7 +1638,7 @@ TERMINAL_SCHEMA = {
             },
             "pty": {
                 "type": "boolean",
-                "description": "With background=true: pseudo-terminal for interactive CLIs (REPLs, coding agents); drive it with process_manage write/submit. Local backend only.",
+                "description": terminal_pty_description(set()),
                 "default": False
             },
             "notify": {
