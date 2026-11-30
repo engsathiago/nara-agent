@@ -226,9 +226,6 @@ def test_slow_catalogs_do_not_lock_binding_db_and_races_freeze_one_winner(tmp_pa
     from contextlib import closing
     monkeypatch.setenv('NARA_HOME', str(tmp_path))
     built = []
-    # Bootstrap the shared store before testing concurrent discovery, not SQLite's cold WAL migration.
-    with closing(plugin_db('mission-control', 'specialist-bindings.db')):
-        pass
     with catalog_server() as (url, state):
         state['catalog_barrier'] = Barrier(2)
         routes = [{'provider': 'custom', 'model': 'small', 'base_url': url, 'catalog': 'ollama'}]

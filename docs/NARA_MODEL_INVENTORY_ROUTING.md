@@ -49,9 +49,8 @@ that discovery cannot safely support likewise stay unknown rather than changing 
 Preparation discovers a snapshot outside the binding database write transaction, then freezes the
 winning snapshot in the existing specialist binding. Concurrent first preparations may perform
 duplicate read-only catalog requests; the transaction rechecks the binding and discards a losing
-observation. This guarantee concerns an initialized binding store; cold database WAL initialization
-continues to use the existing shared SQLite helper and can report a retryable lock error under
-concurrent first startup. Configuration changes during discovery are rejected before worker creation. Replays reuse the frozen route and snapshot without querying again. A new call
+observation. Cold database startup uses the shared SQLite helper’s bounded WAL-lock retries;
+persistent lock errors still surface before worker creation. Configuration changes during discovery are rejected before worker creation. Replays reuse the frozen route and snapshot without querying again. A new call
 can observe removal or changed capabilities. Inventory timestamps are not configuration identity:
 ordinary verified performance remains partitioned by the existing execution/configuration keys.
 No credentials or raw endpoint query strings are stored in the inventory snapshot.
