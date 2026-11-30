@@ -18,6 +18,12 @@ com `HOME`, `NARA_HOME` e `PATH` mínimos descartáveis, reportou
 `Nara Agent v0.0.0 · commit-build · b98df30ee676`. Em processos separados,
 criou a missão `packaged-smoke-b98df30`, mudou `draft → planned` e reabriu
 com dois eventos (`mission.created`, `mission.status_changed`), sem erro.
+O DMG também foi montado somente para leitura. A primeira invocação de
+`nara --version` diretamente do volume excedeu 60 s, sem diagnóstico conclusivo;
+a segunda terminou em 1,5 s com versão e commit corretos. O volume foi
+desmontado normalmente. Assim, a execução direta do DMG foi observada, mas
+o tempo de primeira abertura ainda requer investigação antes de prometer
+inicialização rápida.
 
 Este é um build local de validação. A interface Electron empacotada ainda não
 foi exercitada manualmente, e o aplicativo não recebeu assinatura Developer ID
