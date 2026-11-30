@@ -610,6 +610,9 @@ def delegate_task(
         )
 
     cfg = _load_config()
+    if cfg.get("max_worker_cost_usd") is not None:
+        from tools.delegate_tool_config import worker_cost_refusal
+        return worker_cost_refusal(cfg["max_worker_cost_usd"])
     default_max_iter = cfg.get("max_iterations", DEFAULT_MAX_ITERATIONS)
     # Caller-supplied max_iterations is ignored: the config value is authoritative
     # so budgets stay predictable (kwarg kept for internal callers/tests).

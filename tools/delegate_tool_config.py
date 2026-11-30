@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -27,6 +28,18 @@ _LEGACY_MAX_ASYNC_WARNED = False
 # models) was being killed mid-task. Stuck-child detection is the heartbeat staleness monitor;
 # delegation.child_timeout_seconds opts back in.
 DEFAULT_CHILD_TIMEOUT: Optional[float] = None
+
+def worker_cost_refusal(limit: Any) -> str:
+    """No current child adapter can attest an upper bound before its first request."""
+    from tools.registry import tool_error
+
+    if type(limit) not in (int, float) or limit < 0 or (type(limit) is float and not math.isfinite(limit)):
+        return tool_error("delegation.max_worker_cost_usd requires a finite nonnegative number or null.",
+                          reason="invalid_worker_cost_limit", worker_api_calls=0)
+    return tool_error("Worker not started: the next request has no verified upper cost bound.",
+                      reason="worker_cost_bound_unknown", max_worker_cost_usd=limit,
+                      worker_api_calls=0)
+
 
 def _cfg() -> dict:
     """The ``delegation`` section, read through the origin so tests can patch it."""

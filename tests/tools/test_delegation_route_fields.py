@@ -221,3 +221,13 @@ def test_an_inherited_fast_tier_is_reported_as_what_ran():
     entry = _build_result_entry(child, {"final_response": "ok", "completed": True}, 0, 1.0,
                                 _SchemaOutcome(None, None, [], 0))
     assert entry["route"]["service_tier"] == "fast"
+
+
+@pytest.mark.parametrize("limit,reason", [(0, "worker_cost_bound_unknown"),
+    (-1, "invalid_worker_cost_limit"), (False, "invalid_worker_cost_limit"),
+    ("1", "invalid_worker_cost_limit"), (float("nan"), "invalid_worker_cost_limit")])
+def test_cost_limit_refuses_batch_before_child_construction(limit, reason):
+    result, built, _ = _spawn([LOCAL, CODEX], cfg={"max_worker_cost_usd": limit})
+    assert result["reason"] == reason
+    assert result["worker_api_calls"] == 0
+    assert not built
