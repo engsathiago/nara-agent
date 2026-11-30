@@ -49,6 +49,49 @@ def test_process_exit_preserves_declared_logs_and_redacts_forwarded_secret(tmp_p
                for row in value["diagnostics"])
 
 
+@pytest.mark.platforms("posix")
+@pytest.mark.parametrize("stop", ["exit", "timeout"])
+def test_docker_supervisor_retains_worker_agent_log_with_empty_process_streams(tmp_path, monkeypatch, stop):
+    from plugins.mission_control import study_docker_runner
+
+    class WorkerEvaluator(ProcessEvaluator):
+        def prepare_request(self, workdir, candidate, case):
+            (workdir / "profile/MEMORY.md").write_text("UNRELATED-PRIVATE-CONTEXT")
+            return super().prepare_request(workdir, candidate, case)
+
+    evaluator = tmp_path / "worker_failure.py"
+    worker = (
+        "import os,threading\nfrom pathlib import Path\n"
+        "logs=Path('profile/logs');logs.mkdir(parents=True,exist_ok=True)\n"
+        "(logs/'agent.log').write_text('terminal syntax error: unexpected EOF '+"
+        "os.environ['OLLAMA_API_KEY']+'\\n'+'x'*70000)\n"
+        + ("raise SystemExit(7)\n" if stop == "exit" else "threading.Event().wait(60)\n")
+    )
+    evaluator.write_text(
+        "import os,sys\nfrom unittest.mock import patch\n"
+        f"sys.path.insert(0,{str(Path(study_docker_runner.__file__).resolve().parents[2])!r})\n"
+        "from plugins.mission_control.study_docker_runner import _supervise\n"
+        # No Docker workload: only the daemon's empty-container response is substituted.
+        "with patch('subprocess.check_output',return_value=b''):\n"
+        f" result=_supervise([sys.executable,'-c',{worker!r}],b'',dict(os.environ),'fixture',timeout=2)\n"
+        "raise SystemExit(result)\n")
+    run = WorkerEvaluator(evaluator, tmp_path / "evidence", timeout=30)
+    monkeypatch.setenv("OLLAMA_API_KEY", "synthetic-worker-credential")
+    monkeypatch.setenv("NARA_EVAL_CLOUD_ORACLE_SHA256", run.sha256)
+    with pytest.raises(EvaluationFailure) as caught:
+        run(None, {"case_id": "development-diagnostics"})
+    value = receipt(caught.value)
+    logs = {row["name"]: row for row in value["diagnostics"]}
+    agent_log = logs["profile/logs/agent.log"]
+    contents = Path(agent_log["path"]).read_text()
+    assert contents.startswith("terminal syntax error: unexpected EOF [REDACTED]\n")
+    assert agent_log["truncated"]
+    assert logs["worker.stdout"]["bytes"] == logs["worker.stderr"]["bytes"] == 0
+    assert all(b"synthetic-worker-credential" not in Path(row["path"]).read_bytes()
+               and b"UNRELATED-PRIVATE-CONTEXT" not in Path(row["path"]).read_bytes()
+               for row in value["diagnostics"])
+
+
 def test_timeout_retains_partial_output_without_promoting_an_outside_diagnostic(tmp_path):
     outside = tmp_path / "outside.txt"
     outside.write_text("OUTSIDE-CONTENT")
