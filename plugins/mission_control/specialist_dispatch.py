@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def _tasks(args: dict) -> list[dict]:
-    if args.get("action"):
+    if str(args.get("action") or "").strip().lower() not in ("", "spawn"):
         return []
     tasks = args.get("tasks")
     if tasks is None:
@@ -110,6 +110,9 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
     prepared = args
     if tool_name == "delegate_task" and isinstance(args, dict) and _tasks(args):
         try:
+            modes = {task.get("execution") == "scoped_terminal" for task in _tasks(args)}
+            if len(modes) > 1:
+                raise ValueError("Mixed conventional and scoped tasks require separate delegate_task calls")
             enabled = _enabled()
             if enabled or any(task.get("execution") == "scoped_terminal" for task in _tasks(args)):
                 prepared = freeze_call(args, session_id, tool_call_id,
