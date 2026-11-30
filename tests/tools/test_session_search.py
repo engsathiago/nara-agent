@@ -493,6 +493,44 @@ class TestCrossProfileRead:
         monkeypatch.setattr(profiles_mod, "profile_exists", lambda n: exists)
         monkeypatch.setattr(profiles_mod, "get_profile_dir", lambda n: home)
 
+    def test_delegated_child_cannot_search_other_profile_but_primary_and_own_profile_can(
+            self, tmp_path, monkeypatch):
+        from agent.delegation_context import delegated_child_context
+        from nara_cli import profiles as profiles_mod
+
+        own_home = tmp_path / "own"
+        other_home = tmp_path / "other"
+        own_home.mkdir()
+        other_home.mkdir()
+        monkeypatch.setenv("NARA_HOME", str(own_home))
+        own = SessionDB(own_home / "state.db")
+        other = SessionDB(other_home / "state.db")
+        own.create_session("s_own", source="cli")
+        own.append_message("s_own", role="user", content="OWN-FIXTURE-CONTENT")
+        other.create_session("s_other", source="cli")
+        other.append_message("s_other", role="user", content="OTHER-FIXTURE-CONTENT")
+        own._conn.commit()
+        other._conn.commit()
+        monkeypatch.setattr(profiles_mod, "normalize_profile_name", lambda name: name)
+        monkeypatch.setattr(profiles_mod, "validate_profile_name", lambda name: None)
+        monkeypatch.setattr(profiles_mod, "profile_exists", lambda name: True)
+        monkeypatch.setattr(profiles_mod, "get_profile_dir",
+                            lambda name: own_home if name == "own" else other_home)
+
+        primary = json.loads(session_search(session_id="s_other", profile="other", db=own))
+        assert primary["success"] is True and "OTHER-FIXTURE-CONTENT" in json.dumps(primary)
+        with delegated_child_context("child-fixture"):
+            from tools.registry import registry
+            own_result = json.loads(session_search(session_id="s_own", profile="own", db=own))
+            cross = json.loads(session_search(session_id="s_other", profile="other", db=own))
+            linked = json.loads(registry.get_entry("session_search").handler(
+                {"session_id": "other/s_other"}, db=own))
+        assert own_result["success"] is True and "OWN-FIXTURE-CONTENT" in json.dumps(own_result)
+        for denied in (cross, linked):
+            assert denied["success"] is False
+            assert "another profile" in denied["error"]
+            assert "OTHER-FIXTURE-CONTENT" not in json.dumps(denied)
+
     def test_bare_id_never_reads_another_profiles_store(self, db, tmp_path, monkeypatch):
         # #106761: profiles are isolated islands. A bare id that misses the caller's
         # store must NOT be located by scanning every other profile's state.db.

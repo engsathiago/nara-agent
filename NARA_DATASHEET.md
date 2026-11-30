@@ -534,7 +534,12 @@ o hook congela identidade, hash do prompt e um token por tarefa; o backend
 os limites da rota. O child real recebeu apenas as ferramentas permitidas;
 token forjado, hash adulterado e tentativa de elevação foram recusados.
 Sem mapeamento, a rota conserva o perfil anterior. Custo, memória e ganho
-de equipe continuam pendentes. Detalhes: `docs/NARA_SPECIALIST_DISPATCH.md`.
+de equipe continuam pendentes. A consulta `session_search` agora recusa
+perfil diferente no contexto de child, inclusive por link de sessão; o
+agente principal mantém o acesso. Isso não estabelece isolamento de memória
+por worker enquanto ferramentas de arquivo/terminal puderem ler o mesmo
+filesystem. Detalhes: `docs/NARA_SPECIALIST_DISPATCH.md` e
+`docs/NARA_CHILD_SESSION_SEARCH_SCOPE.md`.
 
 A primeira comparação live local de 29/11/2026 executou dois casos com líder `qwen3.5:4b`,
 filhos `llama3.2:3b`, `delegate_task` real e catálogo Legião. As equipes terminaram, mas
