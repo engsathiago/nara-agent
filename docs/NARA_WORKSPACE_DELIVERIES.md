@@ -83,6 +83,15 @@ or be used as another worker's input. Outcome replay remains idempotent; it does
 not rerun an admitted evaluator. Revocation or corruption excludes the delivery
 from subsequent verification and routing evidence.
 
+The workspace stop observer returns a digest acknowledgement only after the Office
+lease is terminal and, when evaluation is configured, its matching result artifact
+and ledger event are durable. A swallowed exception is not an acknowledgement.
+Replay can finish interrupted feedback writes using the original stop payload;
+it cannot rerun an evaluator whose admission already lacks a completion receipt.
+Recovered elapsed time remains unknown when the original stop time was not
+observed. Summaries report timed/unknown sample counts, and incomplete timing does
+not win a routing latency tie.
+
 `revoke_delivery(store, mission_id, delivery_id)` in `store_deliveries.py` appends
 a durable revocation event without deleting evidence. The commit reducer checks
 input revocations again under the mission transaction, covering a revocation

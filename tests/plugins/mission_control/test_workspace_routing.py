@@ -89,14 +89,15 @@ def test_native_stop_grades_only_authenticated_file_delivery_and_replay_does_not
     sealed = bundle(request, content=content)
     sealed['manifest']['output_contract_sha256'] = digest(canonical(contract))
     event['workspace_delivery'] = provider.commit_workspace_delivery(sealed, {})
-    emit(event, 'stop')
+    ack = emit(event, 'stop')
+    assert ack == {'workspace_observation_ack': {'version': 1, 'execution_sha256': digest(canonical(event))}}
     rows = WorkerPerformance.open_default().summaries('metrics')
     assert len(rows) == 1 and rows[0]['mean_score'] == float(content == b'print(42)\n')
     assert rows[0]['mean_duration_ms'] == duration
     assert rows[0]['timed_sample_count'] == int(duration is not None)
     assert rows[0]['unknown_duration_count'] == int(duration is None)
     events = ExperienceLedger.open_default().events('ordinary')
-    emit(event, 'stop')
+    assert emit(event, 'stop') == ack
     assert ExperienceLedger.open_default().events('ordinary') == events
 
 

@@ -94,7 +94,7 @@ def observation(task, route, call, answer='42', environment=DEFAULT_ENVIRONMENT,
 
 def emit(execution, phase):
     identity = execution['identity']
-    observe_delegate_worker(phase=phase, parent_session_id=identity['parent_session_id'],
+    return observe_delegate_worker(phase=phase, parent_session_id=identity['parent_session_id'],
         child_session_id=identity['child_session_id'], worker_id=identity['worker_id'], worker_kind='delegate',
         status='completed' if phase == 'stop' else None,
         model=execution['route']['planned']['model'], provider=execution['route']['planned']['provider'],
