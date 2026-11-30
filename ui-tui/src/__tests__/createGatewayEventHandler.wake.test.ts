@@ -8,7 +8,7 @@ import { patchUiState, resetUiState } from '../app/uiStore.js'
 
 beforeEach(() => resetUiState())
 
-it('turns on the shared owner\'s per-session voice mode, not the sidecar flag, before a wake capture', async () => {
+it("turns on the shared owner's per-session voice mode, not the sidecar flag, before a wake capture", async () => {
   const request = vi.fn(async () => null)
   const rpc = vi.fn(async () => null)
 
@@ -25,7 +25,55 @@ it('turns on the shared owner\'s per-session voice mode, not the sidecar flag, b
   patchUiState({ sid: 'owner-session' })
   createGatewayEventHandler(ctx)({ payload: { start_new_session: false }, type: 'wake.detected' } as any)
 
-  await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('voice.record', { action: 'start', session_id: 'owner-session' }))
+  await vi.waitFor(() =>
+    expect(rpc).toHaveBeenCalledWith('voice.record', { action: 'start', session_id: 'owner-session' })
+  )
   expect(request).toHaveBeenCalledWith('slash.exec', { command: 'voice on', session_id: 'owner-session' })
   expect(rpc).not.toHaveBeenCalledWith('voice.toggle', expect.anything())
+})
+
+it('resolves the current mission before opening a new session and resumes on failure', async () => {
+  const request = vi.fn(async () => null)
+
+  const rpc = vi.fn(async (method: string) =>
+    method === 'wake.resolve' ? { reuse_session: true, start_new_session: false } : null
+  )
+
+  const ctx = {
+    composer: { setInput: vi.fn() },
+    gateway: { gw: { isCanonical: true, request }, rpc },
+    session: { colsRef: { current: 80 }, newSession: vi.fn() },
+    submission: { submitRef: { current: vi.fn() } },
+    system: { sys: vi.fn() },
+    transcript: { appendMessage: vi.fn(), panel: vi.fn(), setHistoryItems: vi.fn() },
+    voice: { setProcessing: vi.fn(), setRecording: vi.fn(), setVoiceEnabled: vi.fn() }
+  } as any
+
+  patchUiState({ sid: 'mission-session' })
+  const handle = createGatewayEventHandler(ctx)
+
+  const event = {
+    type: 'wake.detected',
+    payload: {
+      phrase: 'Ei, Nara',
+      request_id: 'wake-1',
+      start_new_session: true
+    }
+  } as any
+
+  handle(event)
+  await vi.waitFor(() =>
+    expect(rpc).toHaveBeenCalledWith('voice.record', {
+      action: 'start',
+      session_id: 'mission-session'
+    })
+  )
+  expect(rpc).toHaveBeenCalledWith('wake.resolve', { ...event.payload, session_id: 'mission-session', surface: 'tui' })
+  expect(ctx.session.newSession).not.toHaveBeenCalled()
+  rpc.mockClear()
+  rpc.mockRejectedValueOnce(new Error('offline'))
+  handle(event)
+  await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('wake.resume', {}))
+  expect(ctx.session.newSession).not.toHaveBeenCalled()
+  expect(rpc).not.toHaveBeenCalledWith('voice.record', expect.anything())
 })

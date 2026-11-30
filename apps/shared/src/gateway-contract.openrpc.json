@@ -4651,6 +4651,24 @@
       }
     },
     {
+      "name": "wake.resolve",
+      "summary": "Apply native lifecycle continuity to the current conversation before wake capture.",
+      "params": [
+        {
+          "name": "params",
+          "schema": {
+            "$ref": "#/components/schemas/WakeResolveParams"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/WakeResolveResult"
+        }
+      }
+    },
+    {
       "name": "wake.resume",
       "summary": "Reclaim the mic after a pause; no-op if the listener isn't armed.",
       "params": [
@@ -48742,6 +48760,18 @@
           "start_new_session": {
             "title": "Start New Session",
             "type": "boolean"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
           }
         },
         "required": [
@@ -48952,6 +48982,76 @@
           "paused"
         ],
         "title": "WakePauseResult",
+        "type": "object"
+      },
+      "WakeResolveParams": {
+        "additionalProperties": false,
+        "description": "Resolve a detected wake against the foreground conversation at handling time.",
+        "properties": {
+          "session_id": {
+            "default": "",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Request Id",
+            "type": "string"
+          },
+          "phrase": {
+            "default": "Ei, Nara",
+            "maxLength": 256,
+            "title": "Phrase",
+            "type": "string"
+          },
+          "surface": {
+            "default": "tui",
+            "maxLength": 32,
+            "title": "Surface",
+            "type": "string"
+          },
+          "start_new_session": {
+            "default": true,
+            "title": "Start New Session",
+            "type": "boolean"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Profile"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "WakeResolveParams",
+        "type": "object"
+      },
+      "WakeResolveResult": {
+        "additionalProperties": false,
+        "properties": {
+          "reuse_session": {
+            "title": "Reuse Session",
+            "type": "boolean"
+          },
+          "start_new_session": {
+            "title": "Start New Session",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reuse_session",
+          "start_new_session"
+        ],
+        "title": "WakeResolveResult",
         "type": "object"
       },
       "WakeResumeResult": {

@@ -806,6 +806,7 @@ class WakeDetectedPayload(Payload):
     phrase: str
     profile: str | None = None
     start_new_session: bool
+    request_id: str | None = None
 
 
 event("voice.status", VoiceStatusPayload, doc="Voice recorder state changed.")

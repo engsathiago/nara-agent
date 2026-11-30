@@ -81,3 +81,39 @@ def test_reconnect_prefers_active_mission_over_recent_terminal_history(tmp_path,
     assert presence["mission_id"] == "active"
     assert len(store.get("active").voice_events) == 3
     assert len(store.get("old").voice_events) == 1
+
+
+def test_wake_replay_retains_first_timestamp_and_current_mission_status(tmp_path, monkeypatch):
+    from plugins.mission_control.store import IdempotencyConflictError
+    import pytest
+
+    store = MissionStore(tmp_path / "missions.db")
+    store.create(Mission(mission_id="wake", objective="build", completion_criteria=["done"]))
+    store.bind_goal("wake", {"session_id": "session"})
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    voice_bridge.on_voice_wake(session_id="session", request_id="same")
+    original = store.get("wake").voice_events
+    store.transition("wake", MissionStatus.CANCELLED)
+    replay = voice_bridge.on_voice_wake(session_id="session", request_id="same")
+    assert replay["reuse_session"] is False
+    assert store.get("wake").voice_events == original
+    with pytest.raises(IdempotencyConflictError):
+        voice_bridge.on_voice_wake(session_id="session", request_id="same", phrase="changed")
+
+
+def test_wake_record_race_accepts_only_matching_committed_payload(tmp_path, monkeypatch):
+    store = MissionStore(tmp_path / "missions.db")
+    store.create(Mission(mission_id="race", objective="build", completion_criteria=["done"]))
+    store.bind_goal("race", {"session_id": "session"})
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    record = store.record_voice_event
+
+    def competing_record(mission_id, payload, *, idempotency_key):
+        record(mission_id, {**payload, "observed_at": "2026-11-30T00:00:00+00:00"},
+               idempotency_key=idempotency_key)
+        return record(mission_id, payload, idempotency_key=idempotency_key)
+
+    monkeypatch.setattr(store, "record_voice_event", competing_record)
+    decision = voice_bridge.on_voice_wake(session_id="session", request_id="raced")
+    assert decision["reuse_session"] is True
+    assert len(store.get("race").voice_events) == 1

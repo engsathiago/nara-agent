@@ -72,6 +72,7 @@ import {
   stderrProblemActivity
 } from './userMessages.js'
 import { handleVoiceCapture } from './voicePartialStore.js'
+import { handleWakeDetected } from './wakeDetected.js'
 import { isWakeUserDisabled } from './wakeState.js'
 
 const NO_PROVIDER_RE = /\bNo (?:LLM|inference) provider configured\b/i
@@ -1420,50 +1421,11 @@ export function createGatewayEventHandler(ctx: GatewayEventHandlerContext): (ev:
         })
 
         return
-      case 'wake.detected': {
-        // "Hey Nara": optionally open a fresh session (start_new_session),
-        // then arm voice capture so the user can speak hands-free. Mirrors CLI.
-        void (async () => {
-          // Multi-profile routing: the TUI is a single-profile process, so a
-          // phrase enrolled by ANOTHER profile can't be routed here — surface
-          // the switch command instead of starting voice on the wrong profile.
-          const wakeProfile = ev.payload?.profile?.trim()
-          const ownProfile = getUiState().info?.profile_name || 'default'
 
-          if (wakeProfile && wakeProfile !== ownProfile) {
-            sys(t('gatewayMsg.wake.otherProfile', wakeProfile))
-            await rpc('wake.resume', {}).catch(() => undefined)
-
-            return
-          }
-
-          if (ev.payload?.start_new_session !== false) {
-            await newSession()
-          }
-
-          const sid = getUiState().sid
-
-          if (!sid) {
-            await rpc('wake.resume', {}).catch(() => undefined)
-
-            return
-          }
-
-          setVoiceEnabled(true)
-          // A shared-owner session's voice mode is the owner's per-session /voice state (T9), the
-          // one voice.record gates on; the sidecar's voice.toggle flips only its global flag.
-          await (gw.isCanonical
-            ? gw.request('slash.exec', { command: 'voice on', session_id: sid })
-            : rpc('voice.toggle', { action: 'on' }))
-          await rpc('voice.record', { action: 'start', session_id: sid })
-        })().catch((e: unknown) => {
-          sys(t('gatewayMsg.wake.failed', rpcErrorMessage(e)))
-
-          void rpc('wake.resume', {}).catch(() => undefined)
-        })
+      case 'wake.detected':
+        void handleWakeDetected(ctx, ev.payload)
 
         return
-      }
 
       case 'gateway.start_timeout':
         reportGatewayStartTimeout(ev.payload?.stderr_tail, setStatus)

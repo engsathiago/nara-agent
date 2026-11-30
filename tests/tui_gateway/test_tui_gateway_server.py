@@ -2065,7 +2065,7 @@ def test_wake_owner_is_sticky_and_routes_detection_to_first_transport(monkeypatc
         assert emitted == [(
             "wake.detected",
             "first-session",
-            {"phrase": "hey nara", "profile": None, "start_new_session": True},
+            {"phrase": "hey nara", "profile": None, "start_new_session": True, "request_id": emitted[-1][2]["request_id"]},
             first,
         )]
         assert state["paused"] is True
@@ -2102,7 +2102,7 @@ def test_wake_owner_is_sticky_and_routes_detection_to_first_transport(monkeypatc
         assert emitted[-1] == (
             "wake.detected",
             "second-session",
-            {"phrase": "hey nara", "profile": None, "start_new_session": True},
+            {"phrase": "hey nara", "profile": None, "start_new_session": True, "request_id": emitted[-1][2]["request_id"]},
             second,
         )
 
