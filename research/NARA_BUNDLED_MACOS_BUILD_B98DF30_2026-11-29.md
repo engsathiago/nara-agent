@@ -24,9 +24,16 @@ a segunda terminou em 1,5 s com versão e commit corretos. O volume foi
 desmontado normalmente. Assim, a execução direta do DMG foi observada, mas
 o tempo de primeira abertura ainda requer investigação antes de prometer
 inicialização rápida.
+O executável Electron do `.app` foi iniciado com `HOME`, `NARA_HOME` e
+`user-data-dir` descartáveis. O Orca Computer Use leu a janela `Nara`,
+acionou o botão `Nara Office`, descartou o onboarding opcional e confirmou
+na árvore AX e na captura de tela o Office com quatro contadores zero e
+`No missions recorded yet`. A instância de teste foi encerrada. A interface
+abriu e renderizou o estado vazio real; esta prova não cobre conversa com
+modelo nem conexão de gateway em operação nesse perfil.
 
 Este é um build local de validação. A interface Electron empacotada ainda não
-foi exercitada manualmente, e o aplicativo não recebeu assinatura Developer ID
+foi testada com uma missão ativa pela UI, e o aplicativo não recebeu assinatura Developer ID
 nem notarização. O macOS usou o ícone `.icns` porque `actool`/Xcode 26 não
 estavam disponíveis. O teste de Linux/VPS pertence à etapa posterior acordada
 com o proprietário. O build não prova os gates ainda negativos de voz,
