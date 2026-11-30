@@ -12,7 +12,7 @@ from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
 from tests.waiting import wait_until
 
 
-def _runtime_home(tmp_path, monkeypatch, base_url, *, worker_profile=None, measured=False):
+def _runtime_home(tmp_path, monkeypatch, base_url, *, worker_profile=None, measured=False, worker_limit=None):
     from nara_cli import plugins as plugins_mod
     from nara_cli.plugins import PluginManager
 
@@ -32,6 +32,8 @@ def _runtime_home(tmp_path, monkeypatch, base_url, *, worker_profile=None, measu
                 'model': 'child-model', 'provider': 'custom', 'base_url': base_url,
                 'api_key': 'fixture-key', 'capabilities': {'supports_tools': True,
                     'supports_vision': False, 'supports_reasoning': False, 'context_window': 32000}}]}}}
+    if worker_limit is not None:
+        config['delegation']['max_worker_cost_usd'] = worker_limit
     (home / 'config.yaml').write_text(yaml.safe_dump(config) + OFFLINE_CONFIG + NO_BACKGROUND_REVIEW,
                                     encoding='utf-8')
     bundled = tmp_path / 'bundled'
@@ -183,6 +185,39 @@ def test_forged_specialist_binding_is_refused_before_child(tmp_path, monkeypatch
                 'delegation_binding': '0' * 48}], parent_agent=parent, background=False))
             assert 'Specialist binding' in json.dumps(result)
             assert not server.main_requests()
+        finally:
+            parent.close()
+            manager.unload()
+
+
+def test_parent_receives_cost_refusal_on_reentry_without_child_http(tmp_path, monkeypatch):
+    from run_agent import AIAgent
+
+    attempts = iter(["first", "second"])
+
+    def respond(request):
+        body = request.get("body", request)
+        if body.get("model") == "parent-model" and (attempt := next(attempts, None)):
+            return ToolCall("delegate_task", {"goal": f"Read the {attempt} spreadsheet"})
+        return Text("DONE")
+
+    with FakeLLMServer(respond) as server:
+        _, manager = _runtime_home(tmp_path, monkeypatch, server.base_url, worker_limit=0.01)
+        parent = AIAgent(provider="custom", base_url=server.base_url, api_key="fixture-key",
+                         model="parent-model", max_iterations=5, session_id="cost-parent",
+                         quiet_mode=True, platform="cli", enabled_toolsets=["delegation"],
+                         skip_background_review=True)
+        try:
+            parent.run_conversation("Delegate both spreadsheet reviews.")
+            rows = server.main_requests()
+            assert [row["model"] for row in rows] == ["parent-model"] * 3
+            receipts = [json.loads(msg["content"]) for msg in rows[-1]["messages"]
+                        if msg["role"] == "tool"]
+            assert len(receipts) == 2
+            for receipt in receipts:
+                assert receipt["reason"] == "worker_cost_bound_unknown"
+                assert receipt["max_worker_cost_usd"] == 0.01
+                assert receipt["worker_api_calls"] == 0
         finally:
             parent.close()
             manager.unload()

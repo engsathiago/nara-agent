@@ -552,7 +552,12 @@ posteriores forem precificadas. O campo numérico soma apenas parcelas conhecida
 `0.0` não prova gratuidade. A fixture com child real e os testes de regressão
 estão em `research/NARA_WORKER_COST_AUDIT_2026-11-29.md`. Ainda falta um teto
 rígido em USD por worker: `max_iterations` limita passos, mas o custo só é
-conhecido após a resposta e certas rotas não têm tarifa.
+conhecido após a resposta e certas rotas não têm tarifa. Configurar
+`delegation.max_worker_cost_usd` recusa novos filhos de `delegate_task` antes
+da primeira chamada, inclusive em nova tentativa. Nenhum adaptador atual atesta
+um limite superior por requisição. Com a chave ausente ou nula, a delegação
+continua disponível; chamadas do principal e filhos já iniciados ficam fora
+desse controle de admissão.
 
 A primeira comparação live local de 29/11/2026 executou dois casos com líder `qwen3.5:4b`,
 filhos `llama3.2:3b`, `delegate_task` real e catálogo Legião. As equipes terminaram, mas
