@@ -520,9 +520,13 @@ A rota confiável de delegação agora também aceita `worker_profile` v1 por
 worker, reduzindo toolsets aos disponíveis no pai e limitando iterações pelo
 teto global. Um child real recebeu somente as ferramentas permitidas; tentativas
 de ampliar ferramentas, delegação implícita ou versão desconhecida foram
-rejeitadas. O especialista selecionado ainda não determina esse perfil
-automaticamente, e custo, memória e ganho de equipe continuam pendentes.
-Detalhes: `docs/NARA_SPECIALIST_DISPATCH.md`.
+rejeitadas. Quando o operador mapeia um `source:id` de especialista,
+o hook congela identidade, hash do prompt e um token por tarefa; o backend
+`nara-measured` confere esse vínculo antes de aplicar o perfil, intersectando
+os limites da rota. O child real recebeu apenas as ferramentas permitidas;
+token forjado, hash adulterado e tentativa de elevação foram recusados.
+Sem mapeamento, a rota conserva o perfil anterior. Custo, memória e ganho
+de equipe continuam pendentes. Detalhes: `docs/NARA_SPECIALIST_DISPATCH.md`.
 
 A primeira comparação live local de 29/11/2026 executou dois casos com líder `qwen3.5:4b`,
 filhos `llama3.2:3b`, `delegate_task` real e catálogo Legião. As equipes terminaram, mas

@@ -5,6 +5,7 @@ import re
 
 from agent.delegation_provider import DelegationProvider, DelegationRouteError, ROUTE_KEYS
 from plugins.mission_control.specialists import ModelCandidate, ModelCapabilityRegistry
+from plugins.mission_control.specialist_bindings import verified_bound_specialist
 
 
 _CAPABILITIES = {'supports_tools', 'supports_vision', 'supports_reasoning', 'context_window'}
@@ -96,12 +97,26 @@ class MeasuredDelegationProvider(DelegationProvider):
         if selected is None:
             raise DelegationRouteError('No configured nara-measured route satisfies this task; revise requirements or routes')
         route = routes[(selected.provider, selected.model)]
+        if task.get('delegation_binding') is not None:
+            bound = verified_bound_specialist(task['delegation_binding'], task)
+            profile = bound['operator_profile']
+            existing = route.get('worker_profile')
+            if existing is not None:
+                from tools.delegate_tool_routes import _worker_profile
+                current = _worker_profile(existing)
+                profile = {'version': 1, 'toolsets': [name for name in profile['toolsets']
+                           if name in current['toolsets']],
+                           'max_iterations': min(profile['max_iterations'], current['max_iterations'])}
+                if not profile['toolsets']:
+                    raise DelegationRouteError('Specialist and model worker profiles have no common toolset')
+            route['worker_profile'] = profile
+            route['label'] = f"{bound['selected']['source']}:{bound['selected']['specialist_id']} sha256={bound['selected']['prompt_hash']}"
         performance = selected.performance
-        if performance:
+        if performance and not task.get('delegation_binding'):
             route['label'] = (f"{selected.model}: {performance['success_rate']:.1%} verified in "
                               f"{performance['category']} ({performance['sample_count']} samples; "
                               f"cohort {performance['benchmark_scope']})")
-        else:
+        elif not task.get('delegation_binding'):
             route['label'] = f'{selected.model}: configured capabilities; no comparable category measurement'
         return route
 

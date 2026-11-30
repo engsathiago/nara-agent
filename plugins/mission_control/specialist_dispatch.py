@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import secrets
 import sqlite3
 from typing import Any
 
@@ -39,7 +40,7 @@ def _enabled() -> bool:
     return (settings.get("settings") or {}).get("specialist_delegation", True) is not False
 
 
-def _bind_task(task: dict, resolver: SpecialistResolver) -> dict | None:
+def _bind_task(task: dict, resolver: SpecialistResolver, profiles: dict, backend: str) -> dict | None:
     decision = resolver.resolve(task["goal"], category=task.get("task_category"))
     selected = decision["selected"]
     if selected is None:
@@ -56,14 +57,33 @@ def _bind_task(task: dict, resolver: SpecialistResolver) -> dict | None:
     section = (f"[Nara specialist {label}; sha256={prompt_hash}; decision={decision['decision_id']}]\n"
                f"{origin}{instructions}\n[End Nara specialist instructions]")
     task["context"] = "\n\n".join(part for part in (task.get("context"), section) if part)
-    return {"selected": selected, "decision_id": decision["decision_id"],
-            "instructions": instructions, "model_recommendation": decision["model"]}
+    bound = {"selected": selected, "decision_id": decision["decision_id"],
+             "instructions": instructions, "model_recommendation": decision["model"]}
+    profile = profiles.get(label)
+    if profile is not None:
+        if backend != "nara-measured":
+            raise ValueError("specialist_worker_profiles requires delegation.backend: nara-measured")
+        from tools.delegate_tool_routes import _worker_profile
+        bound["operator_profile"] = _worker_profile(profile)
+        token = secrets.token_hex(24)
+        task["delegation_binding"] = token
+        bound["binding_token"] = token
+    return bound
 
 
 def _prepare(args: dict) -> dict:
     prepared = copy.deepcopy(args)
     resolver = SpecialistResolver.open_default()
-    bindings = [_bind_task(task, resolver) for task in _tasks(prepared)]
+    config = load_config_readonly() or {}
+    settings = (((config.get("plugins") or {}).get("entries") or {}).get("mission_control") or {}).get("settings") or {}
+    profiles = settings.get("specialist_worker_profiles") or {}
+    if not isinstance(profiles, dict):
+        raise ValueError("specialist_worker_profiles must be a mapping")
+    bindings = [_bind_task(task, resolver, profiles, (config.get("delegation") or {}).get("backend", "default"))
+                for task in _tasks(prepared)]
+    if "tasks" not in prepared and prepared.get("delegation_binding"):
+        prepared["tasks"] = [{key: prepared[key] for key in ("goal", "context", "delegation_binding")
+                              if key in prepared}]
     return {"args": prepared, "specialists": bindings}
 
 

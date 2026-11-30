@@ -76,11 +76,36 @@ not a model-supplied task parameter. A local-provider vertical test verifies a
 real child HTTP request with only the selected tools; separate constructor
 tests verify the iteration cap and refusal of tool elevation.
 
-This is the first delegation seam for specialist profiles, not automatic binding
-of a catalog specialist to a route profile. Catalog-selected instructions still
-travel independently through the pre-tool hook. Cost limits, memory scope,
-specialist-specific profile selection, varied-model acceptance and explicit
-orchestrator authority remain open.
+To bind a selected specialist automatically, enable `nara-measured` and map its
+exact `source:id` in the Mission Control settings:
+
+```yaml
+delegation:
+  backend: nara-measured
+plugins:
+  entries:
+    mission_control:
+      settings:
+        specialist_worker_profiles:
+          legiao:analista_dados:
+            version: 1
+            toolsets: [file]
+            max_iterations: 4
+```
+
+The profile is operator configuration; Legião and skill metadata cannot grant
+tools or change budgets. The pre-tool hook freezes the selected source, ID,
+instruction hash and profile alongside an opaque per-task binding token. The
+measured backend verifies that binding and the task text before routing the
+child. A forged or corrupt binding refuses the task. If the selected model also
+has a route-level profile, the child receives the intersection of toolsets and
+the lower iteration cap. An unmapped specialist retains the route's existing
+profile. A mapped specialist under another backend fails before dispatch.
+
+The real parent-to-child local-provider test verifies instructions, hash and
+restricted tool schema in the child request, plus refusal of a profile seeking
+a tool unavailable to the parent. Cost limits, memory scope, varied-model
+acceptance and explicit orchestrator authority remain open.
 
 
 A check against the actual 91-agent Legião catalog found a weak-word false match

@@ -12,7 +12,7 @@ from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
 from tests.waiting import wait_until
 
 
-def _runtime_home(tmp_path, monkeypatch, base_url):
+def _runtime_home(tmp_path, monkeypatch, base_url, *, worker_profile=None, measured=False):
     from nara_cli import plugins as plugins_mod
     from nara_cli.plugins import PluginManager
 
@@ -23,6 +23,15 @@ def _runtime_home(tmp_path, monkeypatch, base_url):
         'settings': {'legiao_path': str(catalog.root)}}}},
         'delegation': {'model': 'child-model', 'provider': 'custom', 'base_url': base_url,
                        'api_key': 'fixture-key'}}
+    if worker_profile is not None:
+        config['plugins']['entries']['mission_control']['settings']['specialist_worker_profiles'] = {
+            'legiao:analista_dados': worker_profile}
+    if measured:
+        config['delegation'] = {'backend': 'nara-measured', 'max_iterations': 8,
+            'backends': {'nara-measured': {'routes': [{
+                'model': 'child-model', 'provider': 'custom', 'base_url': base_url,
+                'api_key': 'fixture-key', 'capabilities': {'supports_tools': True,
+                    'supports_vision': False, 'supports_reasoning': False, 'context_window': 32000}}]}}}
     (home / 'config.yaml').write_text(yaml.safe_dump(config) + OFFLINE_CONFIG + NO_BACKGROUND_REVIEW,
                                     encoding='utf-8')
     bundled = tmp_path / 'bundled'
@@ -88,6 +97,86 @@ def test_parent_tool_call_automatically_prepares_child_context(tmp_path, monkeyp
             calls = [call for row in parent_requests for msg in row['messages']
                      for call in msg.get('tool_calls', [])]
             assert calls and all('SECRET-DATA-PROMPT' not in call['function']['arguments'] for call in calls)
+        finally:
+            parent.close()
+            manager.unload()
+
+
+@pytest.mark.parametrize('profile_tools, child_expected', [(['file'], True), (['terminal'], False)])
+def test_selected_specialist_operator_profile_reaches_real_child(
+        tmp_path, monkeypatch, profile_tools, child_expected):
+    from nara_state import SessionDB
+    from run_agent import AIAgent
+
+    args = {'tasks': [{'goal': 'analise planilha e dashboard', 'context': 'INPUT-ONLY'}]}
+    issued = False
+
+    def respond(request):
+        nonlocal issued
+        body = request.get('body', request)
+        if body.get('model') == 'child-model':
+            return Text('PROFILE-CHILD-OK')
+        if not issued:
+            issued = True
+            return ToolCall('delegate_task', args)
+        return Text('PARENT-FINISHED')
+
+    with FakeLLMServer(respond) as server:
+        home, manager = _runtime_home(tmp_path, monkeypatch, server.base_url,
+            worker_profile={'version': 1, 'toolsets': profile_tools, 'max_iterations': 2}, measured=True)
+        monkeypatch.setenv('NARA_SECURITY_MODE', 'unrestricted')
+        db = SessionDB(db_path=home / 'state.db')
+        db.ensure_session('profile-parent', source='cli')
+        parent = AIAgent(provider='custom', base_url=server.base_url, api_key='fixture-key',
+                         model='parent-model', max_iterations=4, session_db=db,
+                         session_id='profile-parent', quiet_mode=True, platform='cli',
+                         enabled_toolsets=['file', 'delegation'], skip_background_review=True)
+        try:
+            parent.run_conversation('Delegate the spreadsheet analysis.')
+            children = [row for row in server.main_requests() if row['model'] == 'child-model']
+            assert bool(children) is child_expected
+            if child_expected:
+                names = {tool['function']['name'] for tool in children[0]['tools']}
+                assert 'read_file' in names and 'execute_code' not in names
+                wire = json.dumps(children[0]['messages'], ensure_ascii=False)
+                assert 'SECRET-DATA-PROMPT' in wire and 'INPUT-ONLY' in wire
+                assert 'sha256=' in wire and 'decision=' in wire
+                import sqlite3
+                with sqlite3.connect(home / 'plugin-data' / 'mission-control' / 'specialist-bindings.db') as conn:
+                    payload = json.loads(conn.execute('SELECT payload FROM bindings').fetchone()[0])
+                bound = payload['specialists'][0]
+                assert bound['selected']['specialist_id'] == 'analista_dados'
+                assert bound['selected']['prompt_hash'] in wire
+                assert bound['operator_profile']['toolsets'] == ['file']
+                parent_calls = [call for row in server.main_requests() if row['model'] == 'parent-model'
+                                for msg in row['messages'] for call in msg.get('tool_calls', [])]
+                assert parent_calls and all('delegation_binding' not in call['function']['arguments']
+                                            for call in parent_calls)
+            else:
+                parent_requests = [row for row in server.main_requests() if row['model'] == 'parent-model']
+                assert 'unavailable to parent' in json.dumps(parent_requests[-1]['messages'])
+        finally:
+            parent.close()
+            manager.unload()
+
+
+def test_forged_specialist_binding_is_refused_before_child(tmp_path, monkeypatch):
+    from nara_state import SessionDB
+    from run_agent import AIAgent
+    from tools.delegate_tool import delegate_task
+
+    with FakeLLMServer(default_text='NO-CHILD') as server:
+        home, manager = _runtime_home(tmp_path, monkeypatch, server.base_url, measured=True)
+        db = SessionDB(db_path=home / 'state.db')
+        db.ensure_session('forgery-parent', source='cli')
+        parent = AIAgent(provider='custom', base_url=server.base_url, api_key='fixture-key',
+                         model='parent-model', session_db=db, session_id='forgery-parent', quiet_mode=True,
+                         platform='cli', enabled_toolsets=['file', 'delegation'])
+        try:
+            result = json.loads(delegate_task(tasks=[{'goal': 'analise planilha e dashboard',
+                'delegation_binding': '0' * 48}], parent_agent=parent, background=False))
+            assert 'Specialist binding' in json.dumps(result)
+            assert not server.main_requests()
         finally:
             parent.close()
             manager.unload()

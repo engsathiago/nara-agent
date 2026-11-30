@@ -132,3 +132,50 @@ def test_ambiguous_metadata_does_not_pick_a_specialist_by_identifier(dispatch_pr
     catalog.agents_path.write_text(json.dumps(agents), encoding='utf-8')
     catalog.commands_path.write_text(json.dumps(commands), encoding='utf-8')
     assert invoke(hook, {'goal': 'analise planilha e dashboard'}) is None
+
+
+def test_operator_profile_binding_preserves_specialist_hash_and_fails_on_tamper(dispatch_profile):
+    import sqlite3
+    from agent.delegation_provider import DelegationRouteError
+    from plugins.mission_control.specialist_bindings import canonical, digest, verified_bound_specialist
+
+    home, _, hook = dispatch_profile
+    config_path = home / 'config.yaml'
+    config = json.loads(config_path.read_text(encoding='utf-8'))
+    config['delegation'] = {'backend': 'nara-measured', 'backends': {'nara-measured': {'routes': [
+        {'provider': 'custom', 'model': 'fixture-model', 'base_url': 'http://127.0.0.1:9/v1',
+         'api_key': 'fixture-key', 'capabilities': {'supports_tools': True,
+            'supports_vision': False, 'supports_reasoning': False, 'context_window': 32000}}]}}}
+    config['plugins']['entries']['mission_control']['settings']['specialist_worker_profiles'] = {
+        'legiao:analista_dados': {'version': 1, 'toolsets': ['file'], 'max_iterations': 2}}
+    config_path.write_text(json.dumps(config), encoding='utf-8')
+    prepared = invoke(hook, {'tasks': [{'goal': 'analise planilha e dashboard'}]}, 'bound-hash')
+    assert prepared['action'] == 'modify'
+    task = {**prepared['args']['tasks'][0], 'index': 0}
+    bound = verified_bound_specialist(task['delegation_binding'], task)
+    assert bound['selected']['prompt_hash'] == digest(bound['instructions'])
+    single = invoke(hook, {'goal': 'analise planilha e dashboard'}, 'single-bound')
+    assert single['args']['tasks'][0]['delegation_binding']
+    path = home / 'plugin-data' / 'mission-control' / 'specialist-bindings.db'
+    with sqlite3.connect(path) as db:
+        binding_id, payload = db.execute('SELECT b.id, b.payload FROM bindings b '
+            'JOIN task_bindings t ON t.binding_id=b.id WHERE t.token=?',
+            (task['delegation_binding'],)).fetchone()
+        changed = json.loads(payload)
+        changed['specialists'][0]['selected']['prompt_hash'] = '0' * 64
+        encoded = canonical(changed)
+        db.execute('UPDATE bindings SET payload=?, payload_hash=? WHERE id=?',
+                   (encoded, digest(encoded), binding_id))
+    with pytest.raises(DelegationRouteError, match='failed verification'):
+        verified_bound_specialist(task['delegation_binding'], task)
+
+
+def test_operator_profile_requires_measured_backend(dispatch_profile):
+    home, _, hook = dispatch_profile
+    config_path = home / 'config.yaml'
+    config = json.loads(config_path.read_text(encoding='utf-8'))
+    config['plugins']['entries']['mission_control']['settings']['specialist_worker_profiles'] = {
+        'legiao:analista_dados': {'version': 1, 'toolsets': ['file'], 'max_iterations': 2}}
+    config_path.write_text(json.dumps(config), encoding='utf-8')
+    directive = invoke(hook, {'goal': 'analise planilha e dashboard'}, 'wrong-backend')
+    assert directive['action'] == 'error' and 'nara-measured' in directive['message']
