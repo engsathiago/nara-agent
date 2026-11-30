@@ -1901,6 +1901,19 @@ no Desktop. Análise e limites:
 `research/NARA_MANU_LITE_ASSESSMENT_2026-11-29.md`,
 `research/NARA_OFFICE_ACTIVITY_2026-11-29.md` e
 `research/NARA_OFFICE_LEASE_TRANSITIONS_2026-11-29.md`.
+Ao clicar numa mesa real, o Office consulta no mesmo perfil autenticado o
+lease persistido: missão/tarefa, presença, modelo, início, último heartbeat e
+prazo. Logs recentes de ferramenta, recibos e artefatos vinculados são projeções
+limitadas e sem argumentos, resultados, caminhos ou IDs de sessão. O consumo
+agrega apenas chamadas do modelo vinculadas à tarefa; se faltar custo de alguma
+chamada, o total aparece desconhecido. Esse histórico não atribui o trabalho a
+um worker específico após substituição. O contexto concedido é mostrado como
+indisponível até existir um grant persistido. Os únicos controles oferecidos
+nesse painel são ações **da missão** já suportadas pelo endpoint versionado;
+pausar, reatribuir e conversar requerem contratos próprios antes de entrar na UI.
+Artefatos de texto vinculados por receipt podem ser abertos em uma prévia
+autenticada de até 64 KiB, após conferência do conteúdo, hash e caminho do
+ArtifactStore. Outros tipos mostram apenas metadados, sem abrir caminhos locais.
 O pacote macOS bundled do commit `00aa567` também abriu o Office e mostrou
 uma missão criada pelo CLI no mesmo perfil descartável; o recibo e os limites
 estão em `research/NARA_BUNDLED_MACOS_BUILD_00AA567_2026-11-29.md`.
@@ -2210,8 +2223,11 @@ implementações e provas locais em várias fases, mas isso não encerra as Fase
 
 As fixtures preparadas demonstraram execução, interrupção, retomada, entrega
 de evidências e o fluxo de extração e avaliação de procedimentos. Os estudos
-ZIP com LLM real não demonstraram ganho positivo nos casos reservados; não
-houve promoção de skill nesses ensaios. Portanto aprendizado autônomo eficaz
+ZIP com LLM real tiveram ganho no painel específico (2/4 → 4/4), sem
+confirmação no canário disjunto (2/3 → 2/3, com regressão em um caso); não
+houve promoção de skill nem ganho geral demonstrado. Recibos:
+`research/NARA_ZIP_NATIVE_CANARY_V1_GATE_2026-11-29.md` e
+`research/NARA_ZIP_LOCAL_RECEIPT_AUDIT_2026-11-30.md`. Portanto aprendizado autônomo eficaz
 continua um requisito em aberto, junto com ganho mensurável de equipe,
 isolamento dos workers convencionais e autonomia geral no Desktop.
 

@@ -4,8 +4,9 @@ import { host, randomUuid, useQuery, useQueryClient, useValue } from '@nara/plug
 import { useState } from 'react'
 
 import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest } from './api'
-import { projectOfficeFloor } from './floor'
+import { type OfficeAssignment, type OfficeDesk, projectOfficeFloor } from './floor'
 import { useOfficeText } from './i18n'
+import { WorkerPanel } from './worker-panel'
 
 const RESUMABLE = new Set(['planned', 'waiting'])
 const CANCELLABLE = new Set(['draft', 'planned', 'running', 'waiting', 'needs_input'])
@@ -36,7 +37,7 @@ function errorText(error: unknown): string {
   return message
 }
 
-function OfficeFloorView({ missions }: { missions: MissionRow[] }) {
+function OfficeFloorView({ missions, onSelect }: { missions: MissionRow[]; onSelect: (desk: OfficeDesk) => void }) {
   const t = useOfficeText()
   const floor = projectOfficeFloor(missions)
 
@@ -53,7 +54,7 @@ function OfficeFloorView({ missions }: { missions: MissionRow[] }) {
       <div className="office-floor-zone office-floor-zone-work">
         <h3>{t('workZone')}</h3>
         <div className="office-floor-worker-grid">
-          {floor.desks.map(desk => <div className={`office-floor-desk office-floor-desk-${desk.status}`} key={desk.workerId}>
+          {floor.desks.map(desk => <button className={`office-floor-desk office-floor-desk-${desk.status}`} key={desk.workerId} onClick={() => onSelect(desk)} type="button">
             <span aria-hidden="true" className="office-floor-avatar">{desk.workerId.slice(0, 1).toUpperCase()}</span>
             <div>
               <strong>{desk.workerId}</strong>
@@ -61,7 +62,7 @@ function OfficeFloorView({ missions }: { missions: MissionRow[] }) {
               {(desk.model || desk.provider) && <small>{[desk.provider, desk.model].filter(Boolean).join(' · ')}</small>}
             </div>
             <span className={`office-floor-presence office-floor-presence-${desk.status}`}>{t(desk.status === 'offline' ? 'offline' : desk.status === 'active' ? 'working' : 'claimed')}</span>
-          </div>)}
+          </button>)}
           {floor.desks.length === 0 && <p className="office-floor-empty">{t('noActiveWorkers')}</p>}
         </div>
       </div>
@@ -90,6 +91,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
 
   const [busyId, setBusyId] = useState<null | string>(null)
   const [notice, setNotice] = useState('')
+  const [selected, setSelected] = useState<null | (OfficeAssignment & { workerId: string })>(null)
   const statusText = (status: string) => t(STATUS_KEYS[status] ?? status)
 
   const act = async (mission: MissionRow, action: 'cancel' | 'resume') => {
@@ -129,7 +131,24 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
           {([['missions', data.summary.missions], ['active', data.summary.active], ['workers', data.summary.workers], ['artifacts', data.summary.artifacts]] as const).map(([name, value]) =>
             <div key={name}><strong>{value}</strong><span>{t(name)}</span></div>)}
         </div>
-        <OfficeFloorView missions={data.missions} />
+        <OfficeFloorView missions={data.missions} onSelect={desk => {
+          const first = desk.assignments[0]
+
+          if (first) {setSelected({ ...first, workerId: desk.workerId })}
+        }} />
+        {selected && <WorkerPanel
+          assignment={selected}
+          assignments={projectOfficeFloor(data.missions).desks.find(desk => desk.workerId === selected.workerId)?.assignments ?? [selected]}
+          busy={busyId !== null}
+          connection={connection}
+          key={`${selected.missionId}\0${selected.leaseId}`}
+          mission={data.missions.find(row => row.mission_id === selected.missionId)}
+          onAction={act}
+          onClose={() => setSelected(null)}
+          onSelect={assignment => setSelected({ ...assignment, workerId: selected.workerId })}
+          profile={profile}
+          rest={rest}
+        />}
         <section aria-label={t('missions')} className="office-missions">
           {data.missions.length === 0 && <p className="office-empty">{t('noMissions')}</p>}
           {data.missions.map(mission => <article className="office-mission" key={mission.mission_id}>

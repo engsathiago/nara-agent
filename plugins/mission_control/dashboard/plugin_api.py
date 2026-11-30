@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import hashlib
+import re
+from pathlib import Path
 from sqlite3 import Error as SQLiteError
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from plugins.mission_control.competence import CompetenceRegistry
+from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.evolution import EvolutionLab
 from plugins.mission_control.fleet import FleetCoordinator
 from plugins.mission_control.ledger import ExperienceLedger
@@ -27,6 +32,10 @@ from plugins.mission_control.trading_lab import TradingLab
 router = APIRouter()
 _LIVE_MISSIONS = frozenset({"running", "waiting", "needs_input", "verifying"})
 _PRESENT_LEASES = frozenset({"claimed", "active"})
+_SAFE_LABEL = re.compile(r"[A-Za-z0-9_.:/+-]{1,80}\Z")
+_DETAIL_LIMIT = 20
+_PREVIEW_MAX_BYTES = 65_536
+_PREVIEW_MEDIA_TYPES = frozenset({"text/plain", "text/markdown", "application/json"})
 
 
 def _lease_presence(lease: dict[str, Any], observed_at: datetime) -> str:
@@ -162,6 +171,106 @@ def get_mission(mission_id: str) -> dict[str, Any]:
         "mission": mission.to_dict(),
         "events": [event.to_dict() for event in store.events(mission_id)],
     }
+
+
+def _evidence_id(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()[:16]
+
+
+def _safe_label(value: Any, fallback: str) -> str:
+    return value if isinstance(value, str) and _SAFE_LABEL.fullmatch(value) else fallback
+
+
+def _previewable_artifact(item: dict[str, Any], root: Path) -> bool:
+    digest = item.get("sha256")
+    return (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+            and item.get("artifact_id") == f"sha256:{digest}"
+            and item.get("media_type") in _PREVIEW_MEDIA_TYPES
+            and isinstance(item.get("size_bytes"), int)
+            and 0 <= item["size_bytes"] <= _PREVIEW_MAX_BYTES
+            and item.get("location") == str(root / digest[:2] / digest))
+
+
+@router.get("/missions/{mission_id}/workers/{lease_id}")
+def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
+    """Whitelist persisted lease and task evidence; raw mission payloads stay private."""
+    mission = MissionStore.open_default().get(mission_id)
+    if mission is None:
+        raise HTTPException(status_code=404, detail="mission not found")
+    lease = mission.leases.get(lease_id)
+    if not isinstance(lease, dict) or lease.get("lease_id") != lease_id:
+        raise HTTPException(status_code=404, detail="worker lease not found")
+    task_id = lease.get("task_id")
+    if not isinstance(task_id, str) or task_id not in mission.task_states:
+        raise HTTPException(status_code=404, detail="task not found")
+    receipts = [item for item in mission.receipts.values()
+                if isinstance(item, dict) and item.get("task_id") == task_id]
+    receipts.sort(key=lambda item: (str(item.get("attempted_at") or ""), str(item.get("receipt_id") or "")), reverse=True)
+    artifact_ids = {artifact_id for receipt in receipts for artifact_id in receipt.get("artifact_ids", [])
+                    if isinstance(artifact_id, str)}
+    artifacts = [mission.artifacts[artifact_id] for artifact_id in artifact_ids
+                 if isinstance(mission.artifacts.get(artifact_id), dict)]
+    artifacts.sort(key=lambda item: str(item.get("artifact_id") or ""))
+    artifact_root = ArtifactStore.open_default().root
+    try:
+        task_evidence = ExperienceLedger.open_default().office_task_evidence(mission_id, task_id)
+        ledger_available = True
+    except (OSError, RuntimeError, SQLiteError):
+        task_evidence = {"activity": [], "usage": None}
+        ledger_available = False
+    observed_at = datetime.now(UTC)
+    return {
+        "authority": "mission_control", "evidence_scope": "task",
+        "mission": {"mission_id": mission_id, "status": mission.status.value,
+                    "version": mission.version, "unresolved_effect_count":
+                    _counts(item.get("effect_status") for item in mission.receipts.values()).get("pending", 0)
+                    + _counts(item.get("effect_status") for item in mission.receipts.values()).get("unknown", 0)},
+        "task": {"task_id": task_id, "status": mission.task_states[task_id],
+                 "context_grant": None},
+        "lease": {"lease_id": lease_id, "worker_id": lease.get("worker_id"),
+                  "status": lease.get("status"), "presence": _lease_presence(lease, observed_at),
+                  "claimed_at": lease.get("claimed_at"), "heartbeat_at": lease.get("heartbeat_at"),
+                  "expires_at": lease.get("expires_at"), "model": lease.get("model"),
+                  "provider": lease.get("provider")},
+        "activity": task_evidence["activity"], "ledger_available": ledger_available,
+        "usage": task_evidence["usage"],
+        "receipt_count": len(receipts),
+        "receipts": [{"id": _evidence_id(str(item.get("receipt_id") or "")),
+                      "tool": _safe_label(item.get("tool"), "tool"),
+                      "effect_status": item.get("effect_status") if item.get("effect_status") in
+                      {"pending", "ok", "failed", "unknown", "cancelled"} else "unknown",
+                      "attempted_at": item.get("attempted_at"),
+                      "artifact_count": len(item.get("artifact_ids") or [])}
+                     for item in receipts[:_DETAIL_LIMIT]],
+        "artifact_count": len(artifacts),
+        "artifacts": [{"id": _evidence_id(str(item.get("artifact_id") or "")),
+                       "preview_id": item["artifact_id"] if _previewable_artifact(item, artifact_root) else None,
+                       "media_type": _safe_label(item.get("media_type"), "artifact"),
+                       "size_bytes": item.get("size_bytes") if isinstance(item.get("size_bytes"), int) else None}
+                      for item in artifacts[:_DETAIL_LIMIT]],
+    }
+
+
+@router.get("/missions/{mission_id}/workers/{lease_id}/artifacts/{artifact_id}")
+def preview_worker_artifact(mission_id: str, lease_id: str, artifact_id: str) -> JSONResponse:
+    """Preview only verified, task-linked text in the canonical content store."""
+    mission = MissionStore.open_default().get(mission_id)
+    lease = mission.leases.get(lease_id) if mission else None
+    if not isinstance(lease, dict) or lease.get("lease_id") != lease_id:
+        raise HTTPException(status_code=404, detail="worker lease not found")
+    task_id = lease.get("task_id")
+    linked = any(isinstance(receipt, dict) and receipt.get("task_id") == task_id
+                 and artifact_id in receipt.get("artifact_ids", []) for receipt in mission.receipts.values())
+    store = ArtifactStore.open_default()
+    item = mission.artifacts.get(artifact_id)
+    if not linked or not isinstance(item, dict) or not _previewable_artifact(item, store.root):
+        raise HTTPException(status_code=404, detail="artifact preview not available")
+    try:
+        content = store.read_bytes_bounded(mission_id, artifact_id, max_bytes=_PREVIEW_MAX_BYTES).decode("utf-8")
+    except (OSError, UnicodeError, ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail="artifact verification failed") from exc
+    return JSONResponse({"content": content, "media_type": item["media_type"]},
+                        headers={"Cache-Control": "no-store"})
 
 
 class MissionAction(BaseModel):

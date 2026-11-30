@@ -13,6 +13,8 @@
 .office-floor-zone h3{margin:0;color:var(--ui-text-secondary);font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .office-floor-worker-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem;min-width:0}
 .office-floor-desk{position:relative;display:flex;align-items:center;gap:.7rem;min-height:84px;padding:.75rem;border:2px solid var(--ui-border);border-left-width:4px;border-radius:.4rem;background:var(--ui-bg-tertiary);box-shadow:0 4px 0 var(--ui-border)}
+.office-floor-worker-grid button.office-floor-desk{width:100%;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.office-floor-worker-grid button.office-floor-desk:hover,.office-floor-worker-grid button.office-floor-desk:focus-visible{outline:2px solid var(--ui-text-primary);outline-offset:2px}
 .office-floor-desk::before{content:'';position:absolute;top:-6px;left:.8rem;width:2.5rem;height:4px;border:1px solid var(--ui-border);background:var(--ui-bg-tertiary)}
 .office-floor-leader{border-left-color:var(--ui-text-primary)}.office-floor-desk-active{border-left-color:var(--ui-text-success,#60bd91)}
 .office-floor-avatar{display:grid;flex:none;place-items:center;width:2.3rem;height:2.3rem;border:1px solid var(--ui-border);border-radius:.25rem;background:var(--ui-bg-tertiary);font-weight:700}
@@ -37,5 +39,18 @@
 .office-activity-content{display:grid;gap:.15rem;min-width:0}.office-activity-content strong,.office-activity-content small{overflow-wrap:anywhere}
 .office-activity-content span,.office-activity-content small,.office-activity time,.office-activity-empty{color:var(--ui-text-secondary);font-size:.75rem}
 .office-activity time{margin-left:auto;align-self:start;flex:none}.office-activity-empty{margin:0}
+.office-worker-panel{margin:0 0 1rem;border:1px solid var(--ui-border);border-radius:.75rem;background:var(--ui-bg-secondary);padding:1rem}
+.office-worker-panel-head{display:flex;justify-content:space-between;align-items:start;gap:1rem}.office-worker-panel-head h2{margin:0}.office-worker-panel-head small{display:block;margin-top:.2rem}
+.office-worker-panel button{border:1px solid var(--ui-border);border-radius:.4rem;padding:.35rem .65rem;background:var(--ui-bg-tertiary);color:inherit;cursor:pointer}
+.office-worker-panel button:disabled{opacity:.5}.office-worker-assignments,.office-worker-mission-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.8rem 0}
+.office-worker-assignments button[aria-pressed=true]{border-color:var(--ui-text-primary)}
+.office-worker-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.5rem;margin-top:1rem}
+.office-worker-facts>div{min-width:0;border:1px solid var(--ui-border);border-radius:.45rem;padding:.55rem;background:var(--ui-bg-tertiary)}
+.office-worker-facts span,.office-worker-facts strong{display:block;overflow-wrap:anywhere}.office-worker-facts span{font-size:.7rem;color:var(--ui-text-secondary)}.office-worker-facts strong{margin-top:.2rem;font-size:.8rem}
+.office-worker-scope{font-size:.75rem;color:var(--ui-text-secondary)}
+.office-worker-evidence{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.office-worker-evidence section{min-width:0;border-top:1px solid var(--ui-border);padding-top:.5rem}
+.office-worker-evidence h3{margin:0 0 .4rem;font-size:.85rem}.office-worker-evidence p,.office-worker-evidence li{font-size:.75rem;color:var(--ui-text-secondary);overflow-wrap:anywhere}
+.office-worker-evidence ol{margin:0;padding-left:1.2rem}.office-worker-evidence li{margin:.35rem 0}.office-worker-evidence time{display:block}
+.office-worker-evidence li button{margin-left:.5rem}.office-worker-preview{max-height:14rem;max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--ui-border);border-radius:.4rem;padding:.6rem;font-size:.75rem;background:var(--ui-bg-tertiary)}
 @media(max-width:1050px){.office-floor-room{grid-template-columns:1fr}}
-@media(max-width:650px){.office-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.nara-office-native{padding:1rem}.office-floor-worker-grid{grid-template-columns:1fr}}
+@media(max-width:650px){.office-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.nara-office-native{padding:1rem}.office-floor-worker-grid,.office-worker-evidence{grid-template-columns:1fr}}

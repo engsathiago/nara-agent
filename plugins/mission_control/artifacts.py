@@ -89,6 +89,22 @@ class ArtifactStore:
             raise MissionStoreError(f"artifact verification failed: {artifact_id}")
         return content
 
+    def read_bytes_bounded(self, mission_id: str, artifact_id: str, *, max_bytes: int) -> bytes:
+        """Read a verified content-addressed artifact without trusting declared size alone."""
+        artifact = self.get(mission_id, artifact_id)
+        if artifact is None:
+            raise MissionStoreError(f"unknown artifact: {artifact_id}")
+        expected = self.root.resolve() / artifact.sha256[:2] / artifact.sha256
+        source = Path(artifact.location)
+        if source.resolve() != expected:
+            raise MissionStoreError(f"artifact is outside content store: {artifact_id}")
+        with source.open("rb") as handle:
+            content = handle.read(max_bytes + 1)
+        if (len(content) > max_bytes or len(content) != artifact.size_bytes
+                or hashlib.sha256(content).hexdigest() != artifact.sha256):
+            raise MissionStoreError(f"artifact verification failed: {artifact_id}")
+        return content
+
     def verify(self, mission_id: str, artifact_id: str) -> bool:
         self.read_bytes(mission_id, artifact_id)
         return True

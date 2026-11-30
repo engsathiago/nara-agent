@@ -43,6 +43,25 @@ export interface OfficeActionResult {
   effect_warning: null | string
 }
 
+export interface WorkerDetail {
+  authority: 'mission_control'
+  evidence_scope: 'task'
+  mission: Pick<MissionRow, 'mission_id' | 'status' | 'version' | 'unresolved_effect_count'>
+  task: { task_id: string; status: string; context_grant: null }
+  lease: { lease_id: string; worker_id: string; status: string; presence: string; claimed_at: string
+    heartbeat_at: string; expires_at: string; model: null | string; provider: null | string }
+  ledger_available: boolean
+  activity: Array<Pick<OfficeActivity, 'event_id' | 'kind' | 'status' | 'tool' | 'duration_ms' | 'occurred_at'>>
+  usage: null | { llm_calls: number; input_tokens: null | number; output_tokens: null | number
+    cost_usd: null | number; cost_known_usd: null | number; unknown_cost_calls: number }
+  receipt_count: number
+  receipts: Array<{ id: string; tool: string; effect_status: string; attempted_at: string; artifact_count: number }>
+  artifact_count: number
+  artifacts: Array<{ id: string; preview_id: null | string; media_type: string; size_bytes: null | number }>
+}
+
+export interface ArtifactPreview { content: string; media_type: string }
+
 export type OfficeRest = <T>(path: string, opts?: PluginRestOptions) => Promise<T>
 
 export const officeKey = (connection: null | string, profile: string) =>
@@ -56,6 +75,20 @@ export async function fetchOffice(rest: OfficeRest): Promise<OfficeState> {
   }
 
   return state
+}
+
+export async function fetchWorkerDetail(rest: OfficeRest, missionId: string, leaseId: string): Promise<WorkerDetail> {
+  const detail = await rest<WorkerDetail>(`/missions/${encodeURIComponent(missionId)}/workers/${encodeURIComponent(leaseId)}`)
+
+  if (detail?.authority !== 'mission_control' || detail.lease?.lease_id !== leaseId || !Array.isArray(detail.activity)) {
+    throw new Error('The active gateway did not return a worker detail')
+  }
+
+  return detail
+}
+
+export function fetchArtifactPreview(rest: OfficeRest, missionId: string, leaseId: string, artifactId: string): Promise<ArtifactPreview> {
+  return rest<ArtifactPreview>(`/missions/${encodeURIComponent(missionId)}/workers/${encodeURIComponent(leaseId)}/artifacts/${encodeURIComponent(artifactId)}`)
 }
 
 export function applyOfficeAction(
