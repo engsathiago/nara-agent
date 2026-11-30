@@ -185,6 +185,8 @@ def _binding_records(stops):
         bound, task = bound_execution(execution["observation_context"]["binding_token"], execution["identity"])
         result.append({"identity": execution["identity"], "goal": task["goal"],
                        "selected": bound.get("selected"), "joint_decision": bound.get("joint_decision"),
+                       "operator_profile": bound.get("operator_profile"),
+                       "instructions": bound.get("instructions"),
                        "model_recommendation": bound.get("model_recommendation")})
     return result
 
@@ -200,7 +202,8 @@ def _proofs(missions):
             evidence = [json.loads(store.read_bytes(mission["mission_id"], identity))
                         for identity in result["evidence_artifact_ids"] if
                         store.read_bytes(mission["mission_id"], identity).startswith(b"{")]
-            proofs.append({"mission_id": mission["mission_id"], "result": result, "evidence": evidence})
+            proofs.append({"mission_id": mission["mission_id"], "result": result, "evidence": evidence,
+                           "result_artifact_id": event["payload"]["result_artifact_id"]})
     return proofs
 
 
@@ -286,6 +289,41 @@ def _artifact_checks(report):
     return checks
 
 
+def _decision_checks(report):
+    from plugins.mission_control.specialist_bindings import canonical, digest
+    records = [row for row in report["bindings"] if row["identity"]["parent_session_id"] == "joint-mission-2-session"]
+    if len(records) != 1 or not records[0].get("joint_decision"):
+        return {"available": False, "passed": False}
+    bound = records[0]
+    decision = bound["joint_decision"]
+    chosen = decision["chosen"]
+    proof = next(row for row in report["proofs"] if row["evidence"][0]["case_id"] == "implementation-2")
+    prior = next(row for row in report["proofs"] if row["evidence"][0]["case_id"] == "alternative-1")
+    reference = {"mission_id": prior["mission_id"], "result_artifact_id": prior["result_artifact_id"]}
+    exclusions = [row for row in decision["excluded"] if row.get("specialist_id") == SPECIALISTS[2]]
+    observed = next(row for row in report["observations"] if row["case_id"] == "implementation-2")
+    messages = [message.get("content") for request in report["http_requests"]
+                if request.get("model") == chosen["model"] and "implementation-2" in json.dumps(request)
+                for message in request.get("messages", [])]
+    checks = {
+        "joint_history_basis": decision["basis"] == "verified_joint_outcomes",
+        "selected_identity": (chosen["source"], chosen["specialist_id"], chosen["provider"], chosen["model"]) ==
+                             ("legiao", SPECIALISTS[1], "custom", MODELS[1]),
+        "instruction_hash_matches": chosen["prompt_hash"] == bound["selected"]["prompt_hash"],
+        "instructions_delivered_in_full": any(isinstance(message, str) and bound["instructions"] in message for message in messages),
+        "configuration_matches_grade": chosen["configuration_key"] == proof["result"]["configuration_key"],
+        "profile_hash_matches": chosen["profile_hash"] == digest(canonical(bound["operator_profile"])),
+        "tools_match_real_schema": chosen["effective_tools"] == observed["tools"],
+        "reason_persisted": bool(decision.get("reason")),
+        "prior_grade_reference": reference in (chosen.get("performance") or {}).get("evidence_results", []),
+        "incompatible_specialist_excluded": len(exclusions) == len(MODELS) and
+            all(row["reason"] == "required_tools_unavailable" for row in exclusions) and
+            not any(row.get("specialist_id") == SPECIALISTS[2] for row in decision["candidates"]),
+    }
+    return {"available": True, "passed": all(checks.values()), "checks": checks,
+            "chosen": chosen, "excluded_file_only": exclusions}
+
+
 def run(output):
     output.mkdir(parents=True, exist_ok=False)
     home = output / "profile"
@@ -304,9 +342,10 @@ def run(output):
         children = [row for row in calls if row.get("model") in MODELS]
         report["oracle_not_forwarded"] = bool(children) and PRIVATE_ORACLE not in json.dumps(children)
         report["artifact_checks"] = _artifact_checks(report)
+        report["decision_checks"] = _decision_checks(report)
         report["fixture_passed"] = bool(_passed(report) and len(report["artifact_checks"]) == 3
                                         and all(row["observed_write_call"] and row["matches_evaluated_artifact"]
-                                                for row in report["artifact_checks"]))
+                                                for row in report["artifact_checks"]) and report["decision_checks"]["passed"])
     except Exception as exc:
         logging.exception("Controlled joint allocation proof failed")
         report.update(error=f"{type(exc).__name__}: {exc}", observations=models.observations, fixture_passed=False)
