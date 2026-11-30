@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "source_commit": "8bd5ad706462d162a4d40074c17529d06a3eb8b2",
+  "plan_revision": 2,
+  "attempts": 1,
+  "status": "inconclusive",
+  "inference_requests": 3,
+  "files": [
+    {
+      "file": "plan.json.gz",
+      "original_bytes": 7162,
+      "original_sha256": "426e0c2b09b15f89e47628cfb7eb8b7206766925dbad564d53a223fa33b74187",
+      "gzip_sha256": "40a716421cda6c1d1ab00196882d7695a07892bc224ca332293a740895ea10aa"
+    },
+    {
+      "file": "started.json.gz",
+      "original_bytes": 65,
+      "original_sha256": "50f96da9467534e7edde37315ae03c8b6cd45272072e04765fdc3fb9d3e3c099",
+      "gzip_sha256": "e3990895c4af30472be5e04a4b60dd1af3cc0020275d5c3d54a5fa2022efcb68"
+    },
+    {
+      "file": "result.json.gz",
+      "original_bytes": 517250,
+      "original_sha256": "0e92e9158448c9a5bcdfc8c921908d45e3e13bcb4d76804879db7f813b3c0d40",
+      "gzip_sha256": "866b29cd3ba93f602eb1bc25cbeacdb71a3b35c9ecb40da975c58aedf5939e43"
+    },
+    {
+      "file": "supervisor.json.gz",
+      "original_bytes": 73,
+      "original_sha256": "c1a5286d9e3e24185a1e4d8c1ead7065876245b1385ee1e5472333ed102eaa1a",
+      "gzip_sha256": "3cdd696e1ca5de40d00c74e9cf7e00da51b9f0e3448b0072185e200cbf2372cb"
+    },
+    {
+      "file": "wire.jsonl.gz",
+      "original_bytes": 303269,
+      "original_sha256": "4d5e90f8b88c97c9c19375a340410c446759a0fc01e4450212ba5ed82b7be166",
+      "gzip_sha256": "005962deb57071bedd7aec2be1917e23b25bba97d26503b13c3527d9a5f446b7"
+    },
+    {
+      "file": "run.log.gz",
+      "original_bytes": 167,
+      "original_sha256": "a01f0c14e313c500660f174b5bf9bd30a5dd1335d7d87e739446e6f7fc9b4e1c",
+      "gzip_sha256": "ddc624aecb5f50c062debacb7b1fc2e6cda40580d8c348a918f6b8137abb5c7a"
+    },
+    {
+      "file": "stage2-docker-events.jsonl.gz",
+      "original_bytes": 10751,
+      "original_sha256": "a9492e5bc27e633f396130535ac13471ca1f1b88578747cc9a2866a7f02885c0",
+      "gzip_sha256": "5e21ac74bdea295952e14f54ce93f5ccceeacc3f105076c3928accd7a583017d"
+    },
+    {
+      "file": "constructor-diagnostic.py.gz",
+      "original_bytes": 1199,
+      "original_sha256": "c6e11946c33facfbcfd8c2cfee988e83d0e5c4becdca233538d31ec4a2afc7f3",
+      "gzip_sha256": "7cb198b5f8244bd899a70e909c95f80c326d4c2e944905f589aa9f51d74c6a11"
+    },
+    {
+      "file": "constructor-diagnostic.log.gz",
+      "original_bytes": 1484,
+      "original_sha256": "9aaec3cea55908b6c8f74835662fc27e4eb64be1ba714f255812e80a06b85af8",
+      "gzip_sha256": "8a94a6ba1e8d3cfaa5539dab2265b148502cf3c3ad1d336039edb2c5c468b7c1"
+    },
+    {
+      "file": "agent.log.gz",
+      "original_bytes": 3785,
+      "original_sha256": "94ce77e46338b742c8e1fef5f2efed6485ccd5f1f676a2cfe3a352da4df901b5",
+      "gzip_sha256": "04de7f05ebdba19b96d48fbe34e49cdeb1c81dc658702744af042e317ac3e9ea"
+    },
+    {
+      "file": "errors.log.gz",
+      "original_bytes": 325,
+      "original_sha256": "b40731d207585b021f84477f11d0f5695112fa5d12f1ff00024ffcb28704911e",
+      "gzip_sha256": "15270a91891afb0a24c3a7203f76fc583a380c634ff86587c54fe90946dbe515"
+    }
+  ],
+  "credential_scan": "Three credential-shape patterns only; not a proof of universal redaction",
+  "raw_result_preserved": true
+}
