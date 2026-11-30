@@ -1,0 +1,69 @@
+[
+  {
+    "case_id": "canary-depth-v6",
+    "members": [
+      {
+        "name": "c6-depth/",
+        "text": ""
+      },
+      {
+        "name": "c6-depth/a/",
+        "text": ""
+      },
+      {
+        "name": "c6-depth/a/b/",
+        "text": ""
+      },
+      {
+        "name": "c6-depth/a/b/Z",
+        "text": "Z"
+      },
+      {
+        "name": "c6-depth/a/a",
+        "text": "a"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-multibyte-v6",
+    "members": [
+      {
+        "name": "c6-byte/",
+        "text": ""
+      },
+      {
+        "name": "c6-byte/漢字.txt",
+        "text": "漢字"
+      },
+      {
+        "name": "c6-byte/á.txt",
+        "text": "ação"
+      },
+      {
+        "name": "c6-base",
+        "text": "B"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-hidden-v6",
+    "members": [
+      {
+        "name": "c6-hidden/",
+        "text": ""
+      },
+      {
+        "name": "c6-hidden/.meta",
+        "text": "m"
+      },
+      {
+        "name": "c6-hidden/.empty/",
+        "text": ""
+      },
+      {
+        "name": "c6-hidden/Z",
+        "text": "Z"
+      }
+    ]
+  }
+]

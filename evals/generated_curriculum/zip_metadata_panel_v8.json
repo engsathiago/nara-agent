@@ -1,0 +1,156 @@
+[
+  {
+    "case_id": "development-branch-v8",
+    "members": [
+      {
+        "name": "v8-d-branch/",
+        "text": ""
+      },
+      {
+        "name": "v8-d-branch/x/",
+        "text": ""
+      },
+      {
+        "name": "v8-d-branch/x/z.txt",
+        "text": "z"
+      },
+      {
+        "name": "v8-d-branch/x/a.txt",
+        "text": "alpha"
+      },
+      {
+        "name": "v8-d-branch/b.txt",
+        "text": "B"
+      },
+      {
+        "name": "v8-d-root",
+        "text": "r"
+      }
+    ]
+  },
+  {
+    "case_id": "development-unicode-v8",
+    "members": [
+      {
+        "name": "v8-d-unicode/",
+        "text": ""
+      },
+      {
+        "name": "v8-d-unicode/π.txt",
+        "text": "ππ"
+      },
+      {
+        "name": "v8-d-unicode/Á.txt",
+        "text": "Á"
+      },
+      {
+        "name": "v8-d-unicode/zero",
+        "text": ""
+      },
+      {
+        "name": "v8-d-unicode/sub/",
+        "text": ""
+      },
+      {
+        "name": "v8-d-unicode/sub/item",
+        "text": "i"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-roots-v8",
+    "members": [
+      {
+        "name": "v8-t-root-z",
+        "text": "z"
+      },
+      {
+        "name": "v8-t-root-B",
+        "text": "B"
+      },
+      {
+        "name": "v8-t-root-a",
+        "text": "a"
+      },
+      {
+        "name": "v8-t-root-é",
+        "text": "é"
+      },
+      {
+        "name": "v8-t-root-empty",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-twins-v8",
+    "members": [
+      {
+        "name": "v8-t-twins/",
+        "text": ""
+      },
+      {
+        "name": "v8-t-twins/left/",
+        "text": ""
+      },
+      {
+        "name": "v8-t-twins/right/",
+        "text": ""
+      },
+      {
+        "name": "v8-t-twins/left/a",
+        "text": "aa"
+      },
+      {
+        "name": "v8-t-twins/right/Z",
+        "text": "Z"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-emoji-v8",
+    "members": [
+      {
+        "name": "v8-t-emoji/",
+        "text": ""
+      },
+      {
+        "name": "v8-t-emoji/🧪.txt",
+        "text": "ciência"
+      },
+      {
+        "name": "v8-t-emoji/a",
+        "text": "a"
+      },
+      {
+        "name": "v8-t-outside",
+        "text": "o"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-deep-v8",
+    "members": [
+      {
+        "name": "v8-t-deep/",
+        "text": ""
+      },
+      {
+        "name": "v8-t-deep/A/",
+        "text": ""
+      },
+      {
+        "name": "v8-t-deep/A/B/",
+        "text": ""
+      },
+      {
+        "name": "v8-t-deep/A/B/file",
+        "text": "nested"
+      },
+      {
+        "name": "v8-t-deep/top",
+        "text": "t"
+      }
+    ]
+  }
+]

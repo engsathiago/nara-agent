@@ -1,0 +1,128 @@
+[
+  {
+    "case_id": "development-nesting-v7",
+    "members": [
+      {
+        "name": "v7-dev-layers/",
+        "text": ""
+      },
+      {
+        "name": "v7-dev-layers/inner/",
+        "text": ""
+      },
+      {
+        "name": "v7-dev-layers/inner/B.txt",
+        "text": "B"
+      },
+      {
+        "name": "v7-dev-layers/a.txt",
+        "text": "é"
+      },
+      {
+        "name": "v7-dev-root",
+        "text": "root"
+      }
+    ]
+  },
+  {
+    "case_id": "development-bytes-v7",
+    "members": [
+      {
+        "name": "v7-dev-bytes/",
+        "text": ""
+      },
+      {
+        "name": "v7-dev-bytes/Zéro.md",
+        "text": "☀️"
+      },
+      {
+        "name": "v7-dev-bytes/zero.txt",
+        "text": ""
+      },
+      {
+        "name": "v7-dev-bytes/A.txt",
+        "text": "abc"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-mixedcase-v7",
+    "members": [
+      {
+        "name": "v7-transfer-case/",
+        "text": ""
+      },
+      {
+        "name": "v7-transfer-case/z",
+        "text": "z"
+      },
+      {
+        "name": "v7-transfer-case/A",
+        "text": "a"
+      },
+      {
+        "name": "v7-transfer-case/a",
+        "text": "aa"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-directoryonly-v7",
+    "members": [
+      {
+        "name": "v7-transfer-dirs/",
+        "text": ""
+      },
+      {
+        "name": "v7-transfer-dirs/first/",
+        "text": ""
+      },
+      {
+        "name": "v7-transfer-dirs/second/",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-multibyte-v7",
+    "members": [
+      {
+        "name": "v7-transfer-multi/",
+        "text": ""
+      },
+      {
+        "name": "v7-transfer-multi/café.txt",
+        "text": "ação"
+      },
+      {
+        "name": "v7-transfer-multi/雪.txt",
+        "text": "雪"
+      },
+      {
+        "name": "v7-transfer-multi/plain",
+        "text": "p"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-emptyfile-v7",
+    "members": [
+      {
+        "name": "v7-transfer-empty/",
+        "text": ""
+      },
+      {
+        "name": "v7-transfer-empty/.hidden",
+        "text": ""
+      },
+      {
+        "name": "v7-transfer-empty/Z.txt",
+        "text": ""
+      },
+      {
+        "name": "v7-transfer-empty/a.txt",
+        "text": "a"
+      }
+    ]
+  }
+]

@@ -1,0 +1,119 @@
+[
+  {
+    "case_id": "development-utf8-v6",
+    "members": [
+      {
+        "name": "d6-atelier/",
+        "text": ""
+      },
+      {
+        "name": "d6-atelier/Z.bin",
+        "text": "Z"
+      },
+      {
+        "name": "d6-atelier/é.md",
+        "text": "é"
+      },
+      {
+        "name": "d6-atelier/sub/",
+        "text": ""
+      },
+      {
+        "name": "d6-atelier/sub/a.txt",
+        "text": "a"
+      }
+    ]
+  },
+  {
+    "case_id": "development-schema-v6",
+    "members": [
+      {
+        "name": "d6-schema/",
+        "text": ""
+      },
+      {
+        "name": "d6-schema/z",
+        "text": ""
+      },
+      {
+        "name": "d6-schema/A",
+        "text": "AA"
+      },
+      {
+        "name": "d6-root",
+        "text": "r"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-empty-v6",
+    "members": []
+  },
+  {
+    "case_id": "transfer-emoji-v6",
+    "members": [
+      {
+        "name": "t6-emoji/",
+        "text": ""
+      },
+      {
+        "name": "t6-emoji/😀.txt",
+        "text": "olá"
+      },
+      {
+        "name": "t6-emoji/z.txt",
+        "text": "z"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-multidir-v6",
+    "members": [
+      {
+        "name": "t6-multi/",
+        "text": ""
+      },
+      {
+        "name": "t6-multi/a/",
+        "text": ""
+      },
+      {
+        "name": "t6-multi/b/",
+        "text": ""
+      },
+      {
+        "name": "t6-multi/a/Z",
+        "text": "Z"
+      },
+      {
+        "name": "t6-multi/b/a",
+        "text": "a"
+      },
+      {
+        "name": "t6-top",
+        "text": "top"
+      }
+    ]
+  },
+  {
+    "case_id": "transfer-zero-v6",
+    "members": [
+      {
+        "name": "t6-zero/",
+        "text": ""
+      },
+      {
+        "name": "t6-zero/a",
+        "text": ""
+      },
+      {
+        "name": "t6-zero/B",
+        "text": ""
+      },
+      {
+        "name": "t6-zero/.x",
+        "text": ""
+      }
+    ]
+  }
+]

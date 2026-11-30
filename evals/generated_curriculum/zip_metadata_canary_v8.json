@@ -1,0 +1,77 @@
+[
+  {
+    "case_id": "canary-count-v8",
+    "members": [
+      {
+        "name": "v8-c-count/",
+        "text": ""
+      },
+      {
+        "name": "v8-c-count/A/",
+        "text": ""
+      },
+      {
+        "name": "v8-c-count/B/",
+        "text": ""
+      },
+      {
+        "name": "v8-c-count/C/",
+        "text": ""
+      },
+      {
+        "name": "v8-c-count/A/file",
+        "text": "1"
+      },
+      {
+        "name": "v8-c-count/B/file",
+        "text": "22"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-byte-v8",
+    "members": [
+      {
+        "name": "v8-c-byte/",
+        "text": ""
+      },
+      {
+        "name": "v8-c-byte/漢字",
+        "text": "漢字"
+      },
+      {
+        "name": "v8-c-byte/café",
+        "text": "☕"
+      },
+      {
+        "name": "v8-c-byte/zero",
+        "text": ""
+      }
+    ]
+  },
+  {
+    "case_id": "canary-case-v8",
+    "members": [
+      {
+        "name": "v8-c-case-Z",
+        "text": "Z"
+      },
+      {
+        "name": "v8-c-case-a",
+        "text": "aa"
+      },
+      {
+        "name": "v8-c-case/",
+        "text": ""
+      },
+      {
+        "name": "v8-c-case/sub/",
+        "text": ""
+      },
+      {
+        "name": "v8-c-case/sub/B",
+        "text": "B"
+      }
+    ]
+  }
+]

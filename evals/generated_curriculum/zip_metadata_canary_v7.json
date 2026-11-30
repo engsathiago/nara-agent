@@ -1,0 +1,65 @@
+[
+  {
+    "case_id": "canary-nested-v7",
+    "members": [
+      {
+        "name": "v7-canary-nested/",
+        "text": ""
+      },
+      {
+        "name": "v7-canary-nested/a/",
+        "text": ""
+      },
+      {
+        "name": "v7-canary-nested/a/b/",
+        "text": ""
+      },
+      {
+        "name": "v7-canary-nested/a/b/c.txt",
+        "text": "C"
+      },
+      {
+        "name": "v7-canary-nested/a/Z",
+        "text": "z"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-unicode-v7",
+    "members": [
+      {
+        "name": "v7-canary-unicode/",
+        "text": ""
+      },
+      {
+        "name": "v7-canary-unicode/中文.txt",
+        "text": "中文"
+      },
+      {
+        "name": "v7-canary-unicode/ñ.txt",
+        "text": "mañana"
+      },
+      {
+        "name": "v7-canary-root",
+        "text": "r"
+      }
+    ]
+  },
+  {
+    "case_id": "canary-root-v7",
+    "members": [
+      {
+        "name": "v7-canary-root-Z",
+        "text": "Z"
+      },
+      {
+        "name": "v7-canary-root-a",
+        "text": "a"
+      },
+      {
+        "name": "v7-canary-root-empty",
+        "text": ""
+      }
+    ]
+  }
+]
