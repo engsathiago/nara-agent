@@ -157,8 +157,11 @@ def run_gate(root: Path, *, planner: Callable[[dict[str, Any]], dict[str, Any]] 
         button = _element(capture, "AXButton", "Record")
         if observed.exists():
             raise ValueError("fixture effect exists before input")
+        fallback = field.get("coordinate_fallback")
+        if fallback != _field_coordinate(capture, field):
+            raise ValueError("Nara capture did not provide the exact owned field pixel fallback")
         if planner is None:
-            actions = [{"action": "click", "coordinate": _field_coordinate(capture, field)},
+            actions = [{"action": "click", "coordinate": fallback},
                        {"action": "type", "text": EXPECTED},
                        {"action": "click", "element": button["index"]}]
             planning = None

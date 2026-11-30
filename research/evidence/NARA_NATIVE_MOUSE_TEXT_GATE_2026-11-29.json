@@ -30,6 +30,25 @@
     "no autonomous LLM target choice",
     "no arbitrary app or cross-machine proof"
   ],
+  "main_integration_v3": {
+    "coordinate_from_capture": [
+      400,
+      294
+    ],
+    "event_count": 11,
+    "evidence_artifact_id": "sha256:9764c4a41794b7c090a658a8708ef18f2f498fb498671167b1187341ffe0e85f",
+    "marker_sha256": "a576a22bef89c707b00b1d7580888c48bad13f50cbee6d1f96e010449494ff50",
+    "mission_status": "completed",
+    "model_plan": null,
+    "model_planner_preserved": true,
+    "receipt_effects": {
+      "button-record": "confirmed",
+      "text-entry": "confirmed"
+    },
+    "source_commit": "e9b2f10a9b",
+    "status": "passed",
+    "verification": "pass"
+  },
   "marker_sha256": "d334ae2951bd37f065b26a601f6b347bc9f8f301ffdb7ece6280e39fbbb3e577",
   "mission_status": "completed",
   "receipt_effects": {
@@ -40,5 +59,23 @@
   "status": "passed",
   "text_effect": "confirmed",
   "tool": "computer_use via model_tools",
-  "verification": "pass"
+  "verification": "pass",
+  "window_local_fallback_v2": {
+    "coordinate_from_capture": [
+      400,
+      294
+    ],
+    "driver_autoretry": false,
+    "event_count": 11,
+    "evidence_artifact_id": "sha256:d7f6c60fdd0aaa7bf219ab8b38b7fd915a2383e04432f519856f99fb15b5d518",
+    "geometry_guard": "one exact AXWindow, matching title, consistent scale and contained element",
+    "marker_sha256": "7b02d3ae16fd3822ed96f3d683f3f679a71c8586d3cd8247d4d5302e40bc46ee",
+    "mission_status": "completed",
+    "receipt_effects": {
+      "button-record": "confirmed",
+      "text-entry": "confirmed"
+    },
+    "status": "passed",
+    "verification": "pass"
+  }
 }

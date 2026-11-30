@@ -32,3 +32,24 @@ e `overall=ok`; também mostrou CLI `0.21.0` e health report do aplicativo
 A prova cobre uma janela nativa controlada e ação escolhida pelo harness. Não
 prova escolha autônoma de alvo por LLM, apps arbitrários, sites externos nem
 permissões em outras máquinas.
+
+## Fallback de coordenadas corrigido
+
+A resposta de `capture(mode=ax)` agora inclui `coordinate_fallback` apenas para
+elementos de uma janela macOS exata cuja geometria AX e imagem concordam. A
+coordenada é calculada em pixels locais da janela; o resumo deixa de recomendar
+incorretamente pontos globais nessa situação. A ferramenta não repete cliques por
+conta própria. O gate v2 usou o ponto `[400, 294]` emitido pela Nara, conferiu a
+geometria independentemente e passou novamente: missão `completed`, 11 eventos,
+dois recibos `confirmed`, verificação `pass`, artefato SHA-256
+`d7f6c60fdd0aaa7bf219ab8b38b7fd915a2383e04432f519856f99fb15b5d518`.
+Prova local: `/private/tmp/nara-native-mouse-live-v2/`. O aviso genérico de
+escala para outras plataformas e capturas permanece inalterado.
+
+A integração foi repetida sobre a `main` `e9b2f10a9b`, preservando o
+planejador LLM delimitado adicionado ao mesmo harness. O ramo determinístico
+usou `coordinate_fallback=[400, 294]` e passou novamente: missão
+`completed`, 11 eventos, dois recibos `confirmed`, verificação `pass`,
+artefato SHA-256
+`9764c4a41794b7c090a658a8708ef18f2f498fb498671167b1187341ffe0e85f`.
+Prova local: `/private/tmp/nara-native-mouse-live-v3/`.
