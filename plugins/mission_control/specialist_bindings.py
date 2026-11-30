@@ -70,12 +70,12 @@ def freeze_call(args: dict, session_id: str, tool_call_id: str, build: Callable[
 
 
 _BOUND_TASK_FIELDS = ("goal", "context", "task_category", "benchmark_scope", "requires_vision", "min_context",
-                      "execution", "memory_ids", "role", "output_schema")
+                      "execution", "memory_ids", "role", "output_schema", "required_tools")
 
 
 def _verify_selected(bound):
     selected = bound["selected"]
-    if selected is None and (isinstance(bound.get("scoped_route"), dict) or bound.get("evaluation")):
+    if selected is None and (isinstance(bound.get("scoped_route"), dict) or bound.get("evaluation") or bound.get("ordinary_route")):
         if bound["instructions"] != "":
             raise ValueError("Unmatched scoped task has unexpected specialist instructions")
         return

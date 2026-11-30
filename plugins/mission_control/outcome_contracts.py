@@ -121,7 +121,7 @@ def validate_execution_environment(value):
     if value is None:
         return None
     if (not isinstance(value, dict) or set(value) != {'version', 'status', 'sha256', 'components'}
-            or type(value['version']) is not int or value['version'] != 1):
+            or type(value['version']) is not int or value['version'] not in (1, 2)):
         raise ValueError('Invalid host execution environment envelope')
     if value['status'] == 'unknown':
         if value['sha256'] is not None or value['components'] != {}:
@@ -129,6 +129,8 @@ def validate_execution_environment(value):
         return json.loads(canonical(value))
     names = {'toolsets_sha256', 'tools_sha256', 'prefill_sha256', 'instruction_prefix_sha256',
              'delegation_context_sha256'}
+    if value['version'] == 2:
+        names.add('capabilities_sha256')
     if (value['status'] != 'known' or not isinstance(value['components'], dict)
             or set(value['components']) != names
             or any(not re.fullmatch(r'[0-9a-f]{64}', str(item))

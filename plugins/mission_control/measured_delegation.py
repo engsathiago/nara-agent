@@ -79,6 +79,9 @@ class MeasuredDelegationProvider(DelegationProvider):
 
         # Measurement history never changes the cached tool schema within a session.
         return {
+            'required_tools': {'type': 'array', 'items': {'type': 'string', 'minLength': 1, 'maxLength': 128},
+                               'minItems': 1, 'maxItems': 64, 'uniqueItems': True,
+                               'description': 'Exact tool names required for this task; narrowed profiles must supply all. Requires a known host capability snapshot.'},
             'task_category': {'type': 'string', 'description': 'Exact task category for configured independent evaluation or benchmarks; omit when unknown.'},
             'benchmark_scope': {'type': 'string', 'description': 'Optional exact frozen benchmark cohort hash.'},
             'requires_vision': {'type': 'boolean', 'description': 'Whether this task requires a vision model.'},
@@ -99,6 +102,10 @@ class MeasuredDelegationProvider(DelegationProvider):
     def route_task(self, task, config):
         from plugins.mission_control.specialist_scoped_routes import frozen_scoped_route, scoped_request
 
+        from plugins.mission_control.joint_capabilities import required_tools
+        required_tools(task)
+        if task.get('required_tools') is not None and not task.get('delegation_binding'):
+            raise DelegationRouteError('required_tools requires a host-prepared delegation binding')
         if scoped_request(task):
             bound = verified_bound_specialist(task.get('delegation_binding'), task)
             return frozen_scoped_route(bound, config)
