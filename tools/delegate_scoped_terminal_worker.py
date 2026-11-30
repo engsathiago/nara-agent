@@ -35,7 +35,7 @@ def _owner_lifetime(fd):
 def _configure(request):
     home = Path(os.environ["NARA_HOME"])
     home.mkdir(parents=True, exist_ok=True)
-    terminal = dict(backend="docker", cwd="/opt/nara-worker", docker_image=request["image"],
+    terminal = dict(backend="docker", cwd="/opt/nara-worker/workspace" if 'workspace' in request else "/opt/nara-worker", docker_image=request["image"],
                     docker_profile_access=False, docker_network=False, container_persistent=False,
                     docker_persist_across_processes=False, docker_orphan_reaper=False, docker_env={},
                     docker_volumes=[], docker_extra_args=[], docker_forward_env=[], docker_mount_cwd_to_workspace=False,
@@ -49,14 +49,14 @@ def _configure(request):
             os.environ["TERMINAL_" + key.upper()] = val if isinstance(val, str) else json.dumps(val)
 
 
-def _trace(result):
+def _trace(result, allowed=frozenset({'terminal'})):
     calls, responses = [], 0
     for message in result.get("messages", []):
         if message.get("role") == "tool":
             responses += 1
         for call in message.get("tool_calls", []):
             calls.append(call.get("function", {}).get("name"))
-    if not calls or any(name != "terminal" for name in calls) or not responses:
+    if not calls or any(name not in allowed for name in calls) or not responses:
         raise ValueError("Scoped terminal produced no confined tool evidence")
     return {"tool_names": calls, "tool_call_count": len(calls), "tool_result_count": responses}
 
@@ -87,6 +87,9 @@ def run(request):
         subprocess.run([executable, "exec", "-i", cid, "python", "-c",
                         "import sys;open('/opt/nara-worker/context.json','wb').write(sys.stdin.buffer.read())"],
                        input=snapshot, capture_output=True, check=True, timeout=8)
+        if 'workspace' in request:
+            from tools.delegate_scoped_workspace_worker import run_workspace
+            return run_workspace(request, environment)
         agent = AIAgent(model=request["model"], provider="custom", base_url=f"http://127.0.0.1:{request['port']}/v1",
                         api_key="local-worker", enabled_toolsets=["terminal"], quiet_mode=True, platform="subagent",
                         side_agent=True, session_id=task, prefill_messages=None, load_soul_identity=False,
@@ -128,7 +131,7 @@ def run(request):
 
 
 if __name__ == "__main__":
-    request = json.loads(sys.stdin.buffer.read(1048577))
+    request = json.loads(sys.stdin.buffer.read(4 * 1048576 + 1))
     try:
         with _owner_lifetime(int(sys.argv[1])):
             try:

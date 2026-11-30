@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 _HEARTBEAT_SECONDS = 30
 
 
-def observe_execution(run, parent, *, worker_id, session_id, model, provider, kind, observation=None, evidence=None):
+def observe_execution(run, parent, *, worker_id, session_id, model, provider, kind, observation=None, evidence=None, event_sink=None):
     from nara_cli.lifecycle import has_hook, invoke_hook
     from tools.delegate_tool_routes import delegated_profile_scope
     from tools.delegate_execution_payload import payload
@@ -23,7 +23,7 @@ def observe_execution(run, parent, *, worker_id, session_id, model, provider, ki
     except Exception:
         logger.warning("Unable to inspect subagent execution observers", exc_info=True)
         enabled = False
-    if not enabled:
+    if not enabled and event_sink is None:
         return _unobserved(run)
     metadata = dict(parent_session_id=getattr(parent, "session_id", ""), child_session_id=session_id,
                     parent_worker_id=getattr(parent, "_subagent_id", None), worker_id=worker_id,
@@ -34,10 +34,17 @@ def observe_execution(run, parent, *, worker_id, session_id, model, provider, ki
         try:
             execution = payload(metadata, observation, evidence=proof, result=result, status=status,
                                 elapsed=time.monotonic() - started, stopped=phase == "stop")
-            with delegated_profile_scope(home):
-                invoke_hook("subagent_execution", phase=phase, status=status, execution=execution, **metadata)
+            if event_sink is not None:
+                execution = event_sink.prepare(phase, execution, metadata)
+            if enabled:
+                with delegated_profile_scope(home):
+                    invoke_hook("subagent_execution", phase=phase, status=status, execution=execution, **metadata)
+            if event_sink is not None:
+                event_sink.acknowledge(phase)
         except Exception:
             logger.warning("Subagent execution observer failed", exc_info=True)
+            if phase == 'stop' and event_sink is not None and result is not None:
+                result.update(status='indeterminate', delivery_status='pending_observation')
 
     from agent.periodic_scheduler import schedule
 
@@ -66,7 +73,9 @@ def observe_execution(run, parent, *, worker_id, session_id, model, provider, ki
             handle.cancel(wait=5)
         if proof is None and evidence is not None:
             proof = evidence.snapshot()
-        emit("stop", status, result, proof)
+        pending = event_sink is not None and result is not None and result.get('delivery_status') in {'pending', 'pending_observation'}
+        if not pending:
+            emit("stop", status, result, proof)
 
 
 def _unobserved(run):

@@ -35,7 +35,8 @@ def validate_pair(value):
 
 def _budget(plan):
     return {"worker_profile": plan["worker_profile"], "max_iterations": plan["steps"],
-            "terminal": plan["execution"]["terminal"]}
+            "terminal": plan["execution"]["terminal"],
+            **({key: plan['execution'][key] for key in ('workspace', 'budgets')} if plan['execution'].get('version') == 2 else {})}
 
 
 def validate_pairs(plans):
@@ -68,6 +69,8 @@ def _capture(broker, ids):
     """Read all selected rows in one SQLite snapshot; unavailable is not silently omitted."""
     if broker.interrupted():
         raise ValueError("Execution pair was interrupted before snapshot")
+    if not ids:
+        return {}
     with closing(sqlite3.connect(broker.database, uri=True)) as db:
         db.execute("BEGIN")
         records = {}
@@ -137,12 +140,12 @@ def _skip(journal, index, reason):
                                "reason": reason, "error": "Additional paired worker was not started"})
 
 
-def admit_pending(parent, plans, journal):
+def admit_pending(parent, plans, journal, skip_indices=()):
     import http.client
     from tools.delegate_memory_reader import _verify_model
     from tools.delegate_tool import _oneshot_spawn_budget
 
-    pending = [index for index in range(len(plans)) if journal.existing(index) is None]
+    pending = [index for index in range(len(plans)) if index not in skip_indices and journal.existing(index) is None]
     challengers = [index for index in pending if plans[index].get('execution_pair', {}).get('role') == 'challenger']
     originals = [index for index in pending if index not in challengers]
     checked = set()
