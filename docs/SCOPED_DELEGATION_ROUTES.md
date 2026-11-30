@@ -242,10 +242,19 @@ calling an absent direct tool name.
 
 This corrects a demonstrated mismatch between advertised tools and scoped prompts;
 it does not establish better model accuracy or attribute every pilot failure to
-that mismatch. Terminal result text remains a separate limitation: truncated-output
-hints in `terminal_tool_result.py` can recommend `read_file`/`search_files`, and
-background-job messages in `terminal_tool_background.py` can recommend
-`process_manage` without a visible management tool. A follow-up should pass the
-existing per-call enabled-tool surface to those result renderers, preserving full
-surface behavior and avoiding new global context. This change does not claim to
-remove every unavailable-tool reference from runtime results or general guidance.
+that mismatch.
+
+Terminal result guidance also receives the existing host-owned `enabled_tools`
+argument through registry dispatch. Foreground truncation, background launch,
+timeout promotion, yield, subagent handoff, and argument/PTY guidance name other
+tools only when supplied by that call. Model arguments cannot set this surface;
+unknown/empty surfaces never borrow the last process-global catalog. A deferred
+`tool_call` bridge alone does not establish any particular direct tool name.
+Execution, process ownership, notification delivery, and cleanup are unchanged.
+
+The stdout collector saves overflow on the Nara host. Local results can recommend
+the supplied file readers; remote-backend results identify the host reference
+without promising that its path exists inside Docker/SSH or a plugin backend.
+This does not mount, copy, or grant access to spill files. General command-specific
+diagnostics outside these terminal result renderers have not been exhaustively
+audited, and no improvement in model accuracy is claimed.

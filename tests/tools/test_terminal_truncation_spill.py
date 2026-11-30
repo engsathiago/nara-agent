@@ -25,7 +25,7 @@ class TestTruncationSpill:
     def test_truncated_output_has_metadata_and_spill(self, small_cap):
         r = json.loads(terminal_tool(
             "python3 -c \"print('marker_head'); [print(f'row_{i}', 'x'*80) for i in range(200)]; print('marker_tail')\"",
-            task_id="t-spill-1"))
+            task_id="t-spill-1", enabled_tools=['terminal', 'read_file']))
         assert r["exit_code"] == 0
         assert "OUTPUT TRUNCATED" in r["output"]
         assert r["output_total_chars"] > 2000
