@@ -452,6 +452,26 @@ method("wake.start", params=WakeStartParams, result=WakeStartResult,
        doc="Arm the wake-word listener for the calling surface; refusals explain why.")
 
 
+class WakeResolveParams(Params):
+    """Resolve a detected wake against the foreground conversation at handling time."""
+
+    session_id: str = ""
+    request_id: str = Field(min_length=1, max_length=128)
+    phrase: str = Field(default="Ei, Nara", max_length=256)
+    surface: str = Field(default="tui", max_length=32)
+    start_new_session: bool = True
+    profile: str | None = None
+
+
+class WakeResolveResult(Result):
+    reuse_session: bool
+    start_new_session: bool
+
+
+method("wake.resolve", params=WakeResolveParams, result=WakeResolveResult,
+       doc="Apply native lifecycle continuity to the current conversation before wake capture.")
+
+
 class WakeStopParams(Params):
     persist: bool | None = None
     profile: str | None = None

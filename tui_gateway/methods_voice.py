@@ -11,6 +11,7 @@ from .method_ctx import HandlerRegistry, bind_module
 
 _registry = HandlerRegistry()
 method = _registry.method
+_profile_scoped = _registry.profile_scoped
 
 
 # ── Voice state: NARA_VOICE / NARA_VOICE_TTS are runtime-only env flags (never config.yaml)
@@ -490,6 +491,7 @@ def _wake_probe(cfg: dict, params: dict, surface: str) -> tuple[str, dict]:
 def _wake_detect_handler(transport, sid: str, phrase: str, new_session: bool):
     """On-detect callback: pause, verify ownership, emit ``wake.detected`` on the owner's transport."""
     def _on_detect() -> None:
+        from uuid import uuid4
         from tools.wake_word import get_last_match, owns_listener, pause_listening
         if not pause_listening(owner=transport) or not owns_listener(transport):
             return
@@ -505,7 +507,7 @@ def _wake_detect_handler(transport, sid: str, phrase: str, new_session: bool):
             _emit("wake.detected", sid, {
                 "phrase": matched_phrase or phrase, "profile": matched_profile or None,
                 # detached-spawn: ok — not a spawn: a wake.detected event field
-                "start_new_session": new_session})
+                "start_new_session": new_session, "request_id": uuid4().hex})
         finally:
             reset_transport(token)
     return _on_detect
@@ -546,6 +548,27 @@ def _(rid, params: dict) -> dict:
     """Cheapest liveness probe, answered on the WS reader thread (works while every agent is mid-turn)
     so the desktop can tell a half-open socket after sleep/wake."""
     return _ok(rid, {"pong": True})
+
+
+@method("wake.resolve")
+@_profile_scoped
+def _(rid, params: dict) -> dict:
+    from nara_cli.lifecycle import invoke_hook
+
+    sid = str(params.get("session_id") or "")
+    session = _sessions.get(sid) or {}
+    stored_sid = str(getattr(session.get("agent"), "session_id", "") or sid)
+    decisions = invoke_hook(
+        "voice_wake_detected", session_id=stored_sid,
+        phrase=params.get("phrase", "Ei, Nara"), surface=params.get("surface", "tui"),
+        request_id=params["request_id"],
+    ) if stored_sid else []
+    reuse = any(isinstance(item, dict) and item.get("reuse_session") is True for item in decisions)
+    return _ok(rid, {
+        "reuse_session": reuse,
+        # detached-spawn: ok — session navigation decision, not process creation.
+        "start_new_session": bool(params.get("start_new_session", True)) and not reuse,
+    })
 
 
 @method("wake.start")

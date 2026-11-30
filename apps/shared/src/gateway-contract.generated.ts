@@ -3101,6 +3101,19 @@ export interface WakeStartResult {
   sample_rate?: number | null
   frame_length?: number | null
 }
+/** Resolve a detected wake against the foreground conversation at handling time. */
+export interface WakeResolveParams {
+  session_id?: string
+  request_id: string
+  phrase?: string
+  surface?: string
+  start_new_session?: boolean
+  profile?: string | null
+}
+export interface WakeResolveResult {
+  reuse_session: boolean
+  start_new_session: boolean
+}
 export interface WakeStopParams {
   persist?: boolean | null
   profile?: string | null
@@ -6238,6 +6251,7 @@ export interface WakeDetectedPayload {
   phrase: string
   profile?: string | null
   start_new_session: boolean
+  request_id?: string | null
 }
 /** ``change_watcher._pet_changed_payload`` — ``pet.info.meta``-shaped; ``{enabled: false}`` when off. */
 export interface PetChangedPayload {
@@ -6787,6 +6801,8 @@ export interface RpcMethods {
   'wake.feed': { params: WakeFeedParams; result: WakeFeedResult }
   /** Release the mic (e.g. while the desktop's browser captures audio). */
   'wake.pause': { params: WakeControlParams; result: WakePauseResult }
+  /** Apply native lifecycle continuity to the current conversation before wake capture. */
+  'wake.resolve': { params: WakeResolveParams; result: WakeResolveResult }
   /** Reclaim the mic after a pause; no-op if the listener isn't armed. */
   'wake.resume': { params: WakeControlParams; result: WakeResumeResult }
   /** Arm the wake-word listener for the calling surface; refusals explain why. */
@@ -7056,6 +7072,7 @@ export const RPC_METHODS = [
   'voice.tts',
   'wake.feed',
   'wake.pause',
+  'wake.resolve',
   'wake.resume',
   'wake.start',
   'wake.status',

@@ -9,7 +9,7 @@ from typing import Any
 
 from plugins.mission_control.contracts import MissionStatus, utc_now
 from plugins.mission_control.ledger import mission_for_session
-from plugins.mission_control.store import MissionStore
+from plugins.mission_control.store import IdempotencyConflictError, MissionStore
 
 
 class PresenceState(StrEnum):
@@ -45,6 +45,21 @@ def _event_id(kind: str, session_id: str, request_id: str) -> str:
     return hashlib.sha256(f"{kind}\0{session_id}\0{request_id}".encode()).hexdigest()[:24]
 
 
+def _record_wake_once(store: MissionStore, mission_id: str, payload: dict[str, Any]) -> None:
+    """The first observed time belongs to the event, not to each transport retry."""
+    event_id = payload["voice_event_id"]
+    existing = store.get(mission_id).voice_events.get(event_id)
+    if existing:
+        payload = {**payload, "observed_at": existing["observed_at"]}
+    try:
+        store.record_voice_event(mission_id, payload, idempotency_key=f"voice:{event_id}")
+    except IdempotencyConflictError:
+        # Another reader may have committed the same wake after our lookup.
+        existing = store.get(mission_id).voice_events.get(event_id)
+        if not existing or {**existing, "observed_at": payload["observed_at"]} != payload:
+            raise
+
+
 def on_voice_wake(
     session_id: str = "", phrase: str = "Ei, Nara", surface: str = "cli",
     request_id: str = "", **_: Any,
@@ -57,8 +72,8 @@ def on_voice_wake(
         return {"reuse_session": False, "presence": PresenceState.LISTENING.value}
     stable_request = request_id or uuid.uuid4().hex
     voice_event_id = _event_id("wake", session_id, stable_request)
-    store.record_voice_event(
-        mission.mission_id,
+    _record_wake_once(
+        store, mission.mission_id,
         {
             "voice_event_id": voice_event_id,
             "kind": "wake",
@@ -68,8 +83,8 @@ def on_voice_wake(
             "presence": PresenceState.LISTENING.value,
             "observed_at": utc_now(),
         },
-        idempotency_key=f"voice:{voice_event_id}",
     )
+    mission = store.get(mission.mission_id)
     return {
         "reuse_session": mission.status not in {
             MissionStatus.COMPLETED, MissionStatus.FAILED, MissionStatus.CANCELLED,
