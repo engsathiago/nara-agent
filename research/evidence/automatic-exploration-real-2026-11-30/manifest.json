@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "classification": "inconclusive_real_development_pilot",
+  "source_commit_at_execution": "51607c085faa42a5d0690319481c73cb0bb632cd",
+  "source_working_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "equivalent_production_base": "d94069d10d44cbb033d67097f03a9aa958209213",
+  "published_production_base": "86299fe687bad93fa02f344c77222923012a07f1",
+  "entries": [
+    {
+      "file": "plan.json.gz",
+      "raw_file": "plan.json",
+      "raw_sha256": "f9b5b30a67b35ff25a2bf91bfa8aa4a27400b0a89b2cf28c772795b7e36bca5d",
+      "gzip_sha256": "cd71daa965eccd222c58e2dbfb10886b2e2175b339612c727b08984fb21a16f1",
+      "raw_bytes": 64301
+    },
+    {
+      "file": "started.json.gz",
+      "raw_file": "started.json",
+      "raw_sha256": "8ba01a755387752c38665f5f9b2eb4fc752a8c6d0c4d0e70d756ef71c1a08b4d",
+      "gzip_sha256": "ab25cd895eeebc2913e93dc1f868adb8741bd7bcf97e18ec0df88733644391c6",
+      "raw_bytes": 882
+    },
+    {
+      "file": "result.json.gz",
+      "raw_file": "result.json",
+      "raw_sha256": "d30f448187c36ccfd4860cbb2857a360ef786c3d8402c88b1df8d77387f98f2f",
+      "gzip_sha256": "28b2bb3d1ab3a4d1c50d07428612243115a6ef8c47e2409c1208efd703c4e0d8",
+      "raw_bytes": 1303797
+    },
+    {
+      "file": "real-http.jsonl.gz",
+      "raw_file": "real-http.jsonl",
+      "raw_sha256": "1cf9fd0df3378ffcf6375dcbc058f88d08b8792a3a1c74e56656f8ed9e1916e1",
+      "gzip_sha256": "3d2f434b823a71a6a5d49f920335c56a76c31dbf050f4b95ec2471544c50860e",
+      "raw_bytes": 757653
+    },
+    {
+      "file": "lifecycle.json.gz",
+      "raw_file": "lifecycle.json",
+      "raw_sha256": "8f7887ccb8d2248cd41f89f2ed58754a9c7f240f27cafd36d33044c2dcfbf104",
+      "gzip_sha256": "5991e1d5c1fc2a2d90246ae3d5c7358f536af216a5986312541115e639bb11ef",
+      "raw_bytes": 46655
+    },
+    {
+      "file": "evaluator-calls.json.gz",
+      "raw_file": "evaluator-calls.json",
+      "raw_sha256": "1c00d9388dbc25d691a632c7075a5ac1f5ec77b8a0a35cab510e1ca1864c94ef",
+      "gzip_sha256": "31700ee82a6a907c46b3bfaf3a994e4dee774f2c0d5925de6a484c20796c75e2",
+      "raw_bytes": 15360
+    },
+    {
+      "file": "source-at-execution.json.gz",
+      "raw_sha256": "803e8545b7ef5fea5d49223c292effb0d1aafaa97db906e163083d4cf34565dd",
+      "gzip_sha256": "27a27c2c7c9e371d4c0223f6446b80e117ca9308dffeed8b46de97b656a4726d",
+      "raw_bytes": 27821
+    },
+    {
+      "file": "stderr.log.gz",
+      "raw_file": "stderr.log",
+      "raw_sha256": "c98e32cc70f6da5af046aad451e16f8b7bdddeb9aaa48ee176676ad6b07b86e4",
+      "gzip_sha256": "35a059a86040dd72ad17c4845392f15f1498def2b42141c845eab7848a777630",
+      "raw_bytes": 462
+    },
+    {
+      "file": "agent.log.gz",
+      "raw_file": "agent.log",
+      "raw_sha256": "1356acd86e5eb91cb00f92f608c1da938810fe80a776e4f6959b4fb84cd11ad0",
+      "gzip_sha256": "29a21397fc6787339d21586c79e3915430e40b5737847901577cd8cc7b4451bf",
+      "raw_bytes": 8796
+    },
+    {
+      "file": "errors.log.gz",
+      "raw_file": "errors.log",
+      "raw_sha256": "1480adc16e177793a3d117eb58255f7ba3579f06b1e0880b895b8bc6524d3183",
+      "gzip_sha256": "a0762638afe5bc78a3b3133725222ff2cf781e8100ffb537d69f93869308ddec",
+      "raw_bytes": 981
+    }
+  ],
+  "raw_result_preserved_byte_exact": true,
+  "rerun": false,
+  "original_integrity_flag": true,
+  "reviewed_integrity_flag": false,
+  "review_sha256": "35e3e9155a4072d1a4a3147f46e33a25761a09d27f30414e2f73bcd159091f13",
+  "review_classifier_sha256": "33e68c52e0c07145bdca00977a352a2ec413c88554ac90403623bd90cd0742ea",
+  "forwarded_chats": 12,
+  "experimental_chat_quota_refusals": 3,
+  "metadata_transparency_deviations": 6,
+  "elapsed_seconds": 120.98683541605715,
+  "independent_grades": 2,
+  "verified_comparisons": 0,
+  "remaining_owned_containers": 0,
+  "usage_observed": {
+    "requests_with_usage": 12,
+    "prompt_tokens": 34493,
+    "completion_tokens": 407,
+    "cost_status": "unknown"
+  },
+  "post_execution_changes": [
+    "Classifier now rejects non-quota locally synthesized responses and transport errors.",
+    "Offline regression added; no production, prompt, schema or proxy-path expansion.",
+    "Raw result and original source preserved; only separate review reports false."
+  ],
+  "credential_scan": "Known credential-prefix/private-key-pattern scan on archived raw bytes: no matches; not a claim of universal secret redaction.",
+  "validation": {
+    "tests_passed": 3,
+    "test_files": 2,
+    "repo_checks_passed": 16,
+    "health_blocking": 0,
+    "health_advisory": 0,
+    "base": "86299fe687bad93fa02f344c77222923012a07f1",
+    "no_new_inference_for_validation": true,
+    "logs": {
+      "harness-tests.txt": "a09f24d9f920b30ca085020cdff44fcab7e45ac5a44e78667cb992ec1b168d34",
+      "release-checks.txt": "1ded006003c05e85b6fecfc5b9f89a972485ab275f8c4e2d9f3be8366b36f4c4"
+    }
+  }
+}

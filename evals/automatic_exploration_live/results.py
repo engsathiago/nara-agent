@@ -91,6 +91,12 @@ def _route(report):
             'fallback_without_evidence': not measured and decision['basis'] in ('legacy_fallback', 'capability_filtered_fallback')}
 
 
+def transport_transparent(records):
+    """Only the predeclared chat quota may synthesize a local response in this pilot."""
+    return all(not row.get('transport_error') and row.get('experimental_refusal') in (None, 'experimental_chat_quota')
+               for row in records)
+
+
 def classify(report):
     records = report['real_http']
     forwarded = [row for row in records if row['path'] in CHAT_PATHS and row.get('upstream_forwarded')]
@@ -102,7 +108,8 @@ def classify(report):
         delta = comparisons[0]['score_delta']
         classification = 'challenger_win' if delta > 0 else ('tie' if delta == 0 else 'challenger_loss')
     route = _route(report)
-    checks = {'upstream_chat_bound': len(forwarded) <= 12 and report['proxy_admitted_chats'] <= 12,
+    checks = {'transport_transparency': transport_transparent(records),
+              'upstream_chat_bound': len(forwarded) <= 12 and report['proxy_admitted_chats'] <= 12,
               'per_worker_chat_bound': all(value <= 2 for value in report['proxy_worker_counts'].values()),
               'sequential_local_execution': report['proxy_fatal'] is None,
               'source_preserved': report['source'] == report['plan']['source'],
