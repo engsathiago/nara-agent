@@ -110,15 +110,14 @@ def _execute(index, plan, parent, home, journal, snapshot=None):
     from tools.delegate_memory_journal import deliver_receipt
     from tools.delegate_memory_reader import MemoryBroker
     spec = plan["execution"]
-    broker = MemoryBroker(home, lambda: parent.is_interrupted is True)
     prior = journal.existing(index, claim=True)
+    broker = MemoryBroker(home, lambda: parent.is_interrupted is True, snapshot=snapshot if prior is None else None)
     if prior is not None:
         try:
             result = deliver_receipt(broker, parent.session_id, plan["goal"], spec["memory_ids"], prior)
         except (OSError, ValueError, sqlite3.Error):
             result = {"status": "error", "error": "Stored worker evidence is unavailable", "new_api_calls": 0}
     else:
-        broker.snapshot = snapshot
         result = _run_plan(broker, parent, plan, index=index, call_id=journal.key[1])
         journal.finish(index, result)
     return {"task_index": index, **result,

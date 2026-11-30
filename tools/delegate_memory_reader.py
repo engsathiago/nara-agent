@@ -30,7 +30,7 @@ class MemoryBroker:
 
     def __init__(self, home: Path, interrupted=lambda: False, *, snapshot=None):
         self.interrupted = interrupted
-        self.snapshot = snapshot
+        self._snapshot = snapshot
         self.database = (home / "memories" / "nara-temporal.db").as_uri() + "?mode=ro"
         self.active: set[ReadGrant] = set()
 
@@ -52,13 +52,14 @@ class MemoryBroker:
         denied = {"error": "unavailable"}
         if memory_id not in grant.memory_ids:
             return denied
-        if self.snapshot is not None:
-            return ({"memory_id": memory_id, "content": self.snapshot[memory_id]}
-                    if memory_id in self.snapshot else denied)
         with closing(sqlite3.connect(self.database, uri=True)) as db:
             row = db.execute("SELECT content FROM memories WHERE memory_id=? "
                              "AND status='active' AND valid_to IS NULL", (memory_id,)).fetchone()
         self.require_active(grant)
+        if self._snapshot is not None:
+            frozen = self._snapshot.get(memory_id)
+            return ({"memory_id": memory_id, "content": frozen}
+                    if row is not None and frozen is not None and row[0][:16000] == frozen else denied)
         return {"memory_id": memory_id, "content": row[0][:16000]} if row else denied
 
 

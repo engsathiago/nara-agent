@@ -2,6 +2,8 @@
 
 import copy
 import hashlib
+import sqlite3
+from contextlib import closing
 import threading
 
 import pytest
@@ -56,7 +58,7 @@ def test_pair_same_snapshot_independent_grants_and_replay(dispatch, monkeypatch)
     assert len(calls) == len(probes) == 2
 
 
-@pytest.mark.parametrize("revoke", [False, True])
+@pytest.mark.parametrize("revoke", [False, True, "alter"])
 def test_pair_snapshot_does_not_drift_between_workers_and_uncertain_never_restarts(dispatch, monkeypatch, revoke):
     invoke, _parent, _routes, _config, probes, _tasks, store = paired(dispatch)
     barrier, changed = threading.Barrier(2), threading.Event()
@@ -64,19 +66,23 @@ def test_pair_snapshot_does_not_drift_between_workers_and_uncertain_never_restar
     def run(broker, grant, model, *args, **kwargs):
         calls.append(model)
         if model == 'fixture-0':
-            if revoke:
+            if revoke == 'alter':
+                with closing(sqlite3.connect(store.path)) as db, db:
+                    db.execute("UPDATE memories SET content='changed' WHERE memory_id='record-0'")
+            elif revoke:
                 store.reject('record-0')
             changed.set()
         assert changed.wait(timeout=10)
         barrier.wait(timeout=10)
-        assert broker.read(grant, 'record-0')['content'] == 'content-0'
+        expected = {'error': 'unavailable'} if revoke else {'memory_id': 'record-0', 'content': 'content-0'}
+        assert broker.read(grant, 'record-0') == expected
         raise RuntimeError('receipt lost after inference admission')
     monkeypatch.setattr('tools.delegate_scoped_terminal.run_terminal_worker', run)
     rows = invoke()['results']
     assert all(row['status'] == 'indeterminate' and row['execution_pair'] for row in rows)
     replay = invoke()
     if revoke:
-        assert 'unavailable' in replay['error']
+        assert ('changed' if revoke == 'alter' else 'unavailable') in replay['error']
     else:
         assert all(row['status'] == 'indeterminate' and row['new_api_calls'] == 0 for row in replay['results'])
     assert len(calls) == len(probes) == 2

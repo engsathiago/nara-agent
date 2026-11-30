@@ -187,7 +187,10 @@ The existing WorkerJournal stores one private, immutable snapshot per pair and
 call envelope. The initial read observes all assigned active records within one
 SQLite read transaction (up to 32 records, 16,000 characters each; serialized
 snapshot capped at 2 MiB). Both ordinary scoped supervisors receive independent
-grants over that same snapshot. Replay loads the stored snapshot and rechecks
+grants over that same snapshot. Every broker read still checks the current active
+record and its content; revocation or alteration denies the read without replacing
+the frozen content. Data already delivered to a running subprocess cannot be
+retracted by this check. Replay loads the stored snapshot and rechecks
 current memory authorization/content without replacing the frozen data. A changed
 or unavailable record refuses replay. Admission without a completion receipt
 remains indeterminate and never starts another inference. The snapshot follows
@@ -198,7 +201,10 @@ carry `execution_pair.role` and `source_task_index`. Paired lifecycle observatio
 and results add `snapshot_sha256` and `execution_budget_sha256` to the pair metadata.
 The latter hashes `{worker_profile, max_iterations, terminal}` using canonical JSON
 (sorted keys, compact separators, UTF-8). The terminal contains its pinned image
-digest and Docker endpoint. This is a frozen execution contract, not evidence that
+digest and Docker endpoint. It does not hash runtime constants such as the
+1,024-token response cap or 100-second agent budget; the consuming verifier must
+bind the runtime fingerprint for those comparisons. This is a frozen execution
+contract, not evidence that
 a container started or a worker succeeded: actual container inspection, cleanup
 and independent evaluation retain their existing evidence. Nonpaired envelopes
 and results remain unchanged. Task-specific specialist text is not required to be
