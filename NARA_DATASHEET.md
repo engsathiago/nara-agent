@@ -1933,6 +1933,12 @@ não criam personagens. Um feed autenticado projeta até 24 eventos reais
 tarefa; associa o worker somente quando o lease é inequívoco e não expõe
 argumentos, resultados ou IDs de sessão. Se o ledger ficar indisponível, as
 missões continuam visíveis e a atividade é marcada como indisponível.
+Na timeline e no registro da tarefa, ferramentas conhecidas recebem descrições
+legíveis em português/inglês, preservando o nome técnico e o resultado registrado.
+Uma chamada encerrada pode ter falhado ou ficar com resultado desconhecido;
+o rótulo não indica sucesso da missão. Ferramentas não mapeadas mantêm um rótulo
+genérico e seu nome original. Isso não atribui atividade atual às mesas: o feed
+não identifica o lease de cada evento nem comprova execução neste instante.
 Testes de store/API/UI, build e smoke Electron local cobrem perda de heartbeat,
 reclaim e substituição. O teste usa hooks de produção e resultado de ferramenta
 simulado localmente. Após diferentes workers assumirem a mesma tarefa, a

@@ -1,6 +1,8 @@
 .nara-office-native{height:100%;overflow:auto;padding:1.5rem;background:var(--ui-bg-primary);color:var(--ui-text-primary)}
 .nara-office-native header{display:flex;justify-content:space-between;align-items:start;gap:1rem;margin-bottom:1rem}
 .nara-office-native h1{font-size:1.5rem;font-weight:700}.nara-office-native h2{font-size:1rem;font-weight:600}
+.office-tool-description{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem}
+.office-tool-description code{font-size:.7rem;color:var(--ui-text-secondary);overflow-wrap:anywhere}
 .nara-office-native header p,.nara-office-native header span,.nara-office-native small,.office-meta{color:var(--ui-text-secondary)}
 .office-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin-bottom:1rem}
 .office-summary>div,.office-mission{border:1px solid var(--ui-border);border-radius:.75rem;background:var(--ui-bg-secondary);padding:1rem}

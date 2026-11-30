@@ -3,6 +3,7 @@ import './office.css'
 import { host, randomUuid, useQuery, useQueryClient, useValue } from '@nara/plugin-sdk'
 import { useState } from 'react'
 
+import { OfficeActivityStatus, OfficeToolDescription } from './activity'
 import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest } from './api'
 import { type OfficeAssignment, type OfficeDesk, projectOfficeFloor } from './floor'
 import { useOfficeText } from './i18n'
@@ -168,8 +169,8 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
             <ol>{data.activity.map(event => <li key={event.event_id}>
               <span aria-hidden="true" className={`office-activity-dot office-activity-dot--${event.status}`} />
               <div className="office-activity-content">
-                <strong>{event.tool}</strong>
-                <span>{t(event.kind === 'tool.started' ? 'toolStarted' : 'toolCompleted')} · {statusText(event.status)}</span>
+                <OfficeToolDescription tool={event.tool} />
+                <OfficeActivityStatus event={event} />
                 <small>{event.worker_id ?? t('unassignedWorker')} · {event.mission_id}{event.task_id ? ` / ${event.task_id}` : ''}</small>
               </div>
               <time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>
