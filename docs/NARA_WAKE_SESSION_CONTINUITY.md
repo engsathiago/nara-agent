@@ -36,7 +36,10 @@ Native Python tests drive the detection callback, typed gateway handler, lifecyc
 hook and real MissionStore. They cover a different arming/current session, replay,
 legacy identity, two isolated profile stores, cancellation and competing receipt
 writes. The hook delivery test supplies the existing plugin callback at the
-lifecycle seam; it is not a plugin discovery or microphone test. Desktop/TUI tests
+lifecycle seam. A separate vertical test in
+`tests/plugins/mission_control/test_voice_wake_discovery.py` discovers the bundled
+Mission Control plugin in a temporary profile, calls the real gateway method and
+confirms that the persisted wake event is idempotent. Desktop/TUI tests
 exercise their actual event actions, including failure, new-session decisions,
 stale navigation and profile routing. No audio recording, inference or detector
 training is performed by these tests.
