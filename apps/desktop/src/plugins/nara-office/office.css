@@ -13,7 +13,7 @@
 .office-floor-desk::before{content:'';position:absolute;top:-6px;left:.8rem;width:2.5rem;height:4px;border:1px solid var(--ui-border);background:var(--ui-bg-tertiary)}
 .office-floor-leader{border-color:var(--ui-text-secondary)}
 .office-floor-avatar{display:grid;flex:none;place-items:center;width:2.3rem;height:2.3rem;border:1px solid var(--ui-border);border-radius:.25rem;background:var(--ui-bg-tertiary);font-weight:700}
-.office-floor-desk>div{min-width:0}.office-floor-desk strong,.office-floor-desk small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.office-floor-desk strong{font-size:.85rem}.office-floor-desk small{color:var(--ui-text-secondary);font-size:.7rem}
+.office-floor-desk>div{min-width:0;flex:1}.office-floor-desk strong,.office-floor-desk small{display:block;overflow-wrap:anywhere}.office-floor-desk strong{font-size:.85rem}.office-floor-desk small{color:var(--ui-text-secondary);font-size:.7rem}
 .office-floor-presence{align-self:flex-start;margin-left:auto;font-size:.65rem;color:var(--ui-text-secondary)}
 .office-floor-presence-active{color:var(--ui-text-primary)}
 .office-floor-empty{align-self:center;margin:0;color:var(--ui-text-secondary);font-size:.8rem}
@@ -22,4 +22,12 @@
 .office-meta,.office-actions{display:flex;gap:.75rem}.office-meta{font-size:.75rem}.office-actions{margin-top:.75rem}
 .office-actions button,.office-error button{border:1px solid var(--ui-border);border-radius:.4rem;padding:.35rem .65rem;background:var(--ui-bg-tertiary)}
 .office-actions button:disabled{opacity:.5}.office-warning,.office-notice{color:var(--ui-text-warning, #e6b45c);font-size:.8rem}.office-error{padding:1rem;border:1px solid var(--ui-border);border-radius:.5rem}.office-empty{padding:2rem;text-align:center;color:var(--ui-text-secondary)}
+.office-activity{margin-top:1rem;border:1px solid var(--ui-border);border-radius:.75rem;background:var(--ui-bg-secondary);padding:1rem}
+.office-activity h2{margin:0 0 .75rem}.office-activity ol{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.office-activity li{display:flex;align-items:center;gap:.75rem;padding:.6rem;border-radius:.5rem;background:var(--ui-bg-tertiary);min-width:0}
+.office-activity-dot{width:.5rem;height:.5rem;border-radius:50%;flex:none;background:var(--ui-text-secondary)}
+.office-activity-dot--ok{background:var(--ui-text-success,#60bd91)}.office-activity-dot--failed,.office-activity-dot--unknown{background:var(--ui-text-warning,#e6b45c)}
+.office-activity-content{display:grid;gap:.15rem;min-width:0}.office-activity-content strong,.office-activity-content small{overflow-wrap:anywhere}
+.office-activity-content span,.office-activity-content small,.office-activity time,.office-activity-empty{color:var(--ui-text-secondary);font-size:.75rem}
+.office-activity time{margin-left:auto;align-self:start;flex:none}.office-activity-empty{margin:0}
 @media(max-width:650px){.office-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.nara-office-native{padding:1rem}}

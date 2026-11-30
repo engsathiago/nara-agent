@@ -17,7 +17,21 @@ export interface MissionRow {
 export interface OfficeState {
   authority: 'mission_control'
   missions: MissionRow[]
+  activity: OfficeActivity[]
+  activity_available: boolean
   summary: { missions: number; active: number; workers: number; artifacts: number }
+}
+
+export interface OfficeActivity {
+  event_id: string
+  mission_id: string
+  task_id: null | string
+  worker_id: null | string
+  kind: 'tool.completed' | 'tool.started'
+  status: 'cancelled' | 'failed' | 'ok' | 'pending' | 'unknown'
+  tool: string
+  duration_ms: null | number
+  occurred_at: string
 }
 
 export interface OfficeActionResult {
@@ -34,7 +48,7 @@ export const officeKey = (connection: null | string, profile: string) =>
 export async function fetchOffice(rest: OfficeRest): Promise<OfficeState> {
   const state = await rest<OfficeState>('/state')
 
-  if (state?.authority !== 'mission_control' || !Array.isArray(state.missions)) {
+  if (state?.authority !== 'mission_control' || !Array.isArray(state.missions) || !Array.isArray(state.activity)) {
     throw new Error('The active gateway did not return a Mission Control state')
   }
 

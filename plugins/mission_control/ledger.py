@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import uuid
 from pathlib import Path
@@ -16,6 +17,8 @@ from plugins.plugin_storage import plugin_data_dir
 
 
 DB_SCHEMA_VERSION = 1
+OFFICE_ACTIVITY_LIMIT = 24
+_SAFE_TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
 
 
 def default_ledger_path() -> Path:
@@ -129,6 +132,42 @@ class ExperienceLedger:
                 (mission_id,),
             ).fetchall()
         return [{**dict(row), "payload": json.loads(row["payload_json"])} for row in rows]
+
+    def recent_tool_activity(self, mission_ids: list[str], *, limit: int = OFFICE_ACTIVITY_LIMIT) -> list[dict[str, Any]]:
+        """Bounded Office projection from mission-linked tool events, without payloads or session IDs."""
+        if not mission_ids:
+            return []
+        count = max(1, min(int(limit), OFFICE_ACTIVITY_LIMIT))
+        unique_ids = list(dict.fromkeys(mission_ids))
+        candidates: list[tuple[str, str, dict[str, Any]]] = []
+        with transaction(self._connect()) as conn:
+            # Chunk IDs for SQLite's variable limit. Each chunk supplies at most `count` candidates.
+            for start in range(0, len(unique_ids), 400):
+                ids = unique_ids[start:start + 400]
+                placeholders = ",".join("?" for _ in ids)
+                rows = conn.execute(
+                    f"""SELECT event_id, mission_id, task_id, kind, status, tool, duration_ms, occurred_at
+                        FROM experience_events
+                        WHERE mission_id IN ({placeholders}) AND kind IN ('tool.started', 'tool.completed')
+                        ORDER BY occurred_at DESC, event_id DESC LIMIT ?""",
+                    (*ids, count),
+                ).fetchall()
+                for row in rows:
+                    event = dict(row)
+                    tool = event["tool"]
+                    projected = {
+                        "event_id": hashlib.sha256(event["event_id"].encode()).hexdigest()[:16],
+                        "mission_id": event["mission_id"],
+                        "task_id": event["task_id"],
+                        "kind": event["kind"],
+                        "status": event["status"] if event["status"] in {"pending", "ok", "failed", "unknown", "cancelled"} else "unknown",
+                        "tool": tool if isinstance(tool, str) and _SAFE_TOOL_NAME.fullmatch(tool) else "tool",
+                        "duration_ms": event["duration_ms"] if isinstance(event["duration_ms"], int) and event["duration_ms"] >= 0 else None,
+                        "occurred_at": event["occurred_at"],
+                    }
+                    candidates.append((event["occurred_at"], event["event_id"], projected))
+        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return [item[2] for item in candidates[:count]]
 
     def mission_tree(self, missions: MissionStore, mission_id: str) -> dict[str, Any]:
         mission = missions.get(mission_id)

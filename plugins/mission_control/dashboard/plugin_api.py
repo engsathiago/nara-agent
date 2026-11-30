@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from sqlite3 import Error as SQLiteError
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -10,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.evolution import EvolutionLab
 from plugins.mission_control.fleet import FleetCoordinator
+from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.policy import PolicyEngine
 from plugins.mission_control.privacy import PrivacyControl
 from plugins.mission_control.reverse_lab import ReverseEngineeringLab
@@ -80,10 +82,29 @@ def office_state() -> dict[str, Any]:
         privacy = PrivacyControl.open_default().status()
     except Exception as exc:
         privacy = {"degraded": str(exc)}
-    rows = [_mission_row(mission) for mission in missions.list()]
+    mission_records = missions.list()
+    rows = [_mission_row(mission) for mission in mission_records]
+    worker_by_task: dict[tuple[str, str], set[str]] = {}
+    for mission in mission_records:
+        for lease in mission.leases.values():
+            task_id, worker_id = lease.get("task_id"), lease.get("worker_id")
+            if isinstance(task_id, str) and isinstance(worker_id, str) and worker_id:
+                worker_by_task.setdefault((mission.mission_id, task_id), set()).add(worker_id)
+    try:
+        activity = ExperienceLedger.open_default().recent_tool_activity(
+            [mission.mission_id for mission in mission_records])
+        activity_available = True
+    except (OSError, RuntimeError, SQLiteError):
+        activity = []
+        activity_available = False
+    for event in activity:
+        workers = worker_by_task.get((event["mission_id"], event["task_id"]), set())
+        event["worker_id"] = next(iter(workers)) if len(workers) == 1 else None
     return {
         "schema_version": 1, "authority": "mission_control",
         "missions": rows,
+        "activity": activity,
+        "activity_available": activity_available,
         "summary": {
             "missions": len(rows),
             "active": sum(row["status"] in {"planned", "running", "verifying"} for row in rows),

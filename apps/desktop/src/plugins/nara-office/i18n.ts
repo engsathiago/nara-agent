@@ -9,6 +9,9 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
     workerTasks: (tasks: number, missions: number) => `${tasks} task(s) · ${missions} mission(s)`,
     noActiveWorkers: 'No worker has an active lease.', working: 'Working', claimed: 'Assigned',
     noMissions: 'No missions recorded yet.', unavailable: 'Mission Control is unavailable on this gateway.',
+    recentActivity: 'Recent tool activity', noActivity: 'No mission tool activity recorded yet.',
+    activityUnavailable: 'Tool activity is temporarily unavailable.',
+    toolStarted: 'Started', toolCompleted: 'Completed', unassignedWorker: 'Worker not linked',
     retry: 'Retry', resume: 'Resume', cancel: 'Cancel', pending: 'Working…',
     unresolved: (count: number) => `${count} external effect(s) still need reconciliation`,
     cancelConfirm: (id: string, count: number) =>
@@ -25,6 +28,9 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
     workerTasks: (tasks: number, missions: number) => `${tasks} tarefa(s) · ${missions} missão(ões)`,
     noActiveWorkers: 'Nenhum worker com lease ativo.', working: 'Trabalhando', claimed: 'Designado',
     noMissions: 'Nenhuma missão registrada.', unavailable: 'Mission Control indisponível neste gateway.',
+    recentActivity: 'Atividade recente das ferramentas', noActivity: 'Nenhuma atividade de ferramenta registrada em missões.',
+    activityUnavailable: 'A atividade das ferramentas está temporariamente indisponível.',
+    toolStarted: 'Iniciada', toolCompleted: 'Concluída', unassignedWorker: 'Worker sem vínculo',
     retry: 'Tentar novamente', resume: 'Retomar', cancel: 'Cancelar', pending: 'Executando…',
     unresolved: (count: number) => `${count} efeito(s) externo(s) ainda exigem reconciliação`,
     cancelConfirm: (id: string, count: number) =>
