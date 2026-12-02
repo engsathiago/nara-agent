@@ -89,7 +89,7 @@ def workspace_route(route, bound, task, config):
 
 
 def prepare_workspace_route(task, config, bound):
-    from plugins.mission_control.measured_delegation import _pool
+    from plugins.mission_control.measured_delegation import _pool, scoped_context_failure
     from plugins.mission_control.model_inventory import inventory_pool
     from plugins.mission_control.outcome_contracts import configuration_key
     from plugins.mission_control.specialist_scoped_routes import _config_hash
@@ -105,7 +105,8 @@ def prepare_workspace_route(task, config, bound):
     candidates = [candidate for candidate in candidates if (candidate.provider, candidate.model) in effective]
     selected = select_worker(candidates, effective, task, bound)
     if selected is None:
-        raise DelegationRouteError('No configured local workspace route satisfies the task profile')
+        raise DelegationRouteError(scoped_context_failure(candidates, task)
+                                   or 'No configured local workspace route satisfies the task profile')
     route = effective[(selected.provider, selected.model)]
     result = {'scoped_route': route, 'routing_config_hash': _config_hash(config), 'model_recommendation': selected.to_dict()}
     if bound.get('evaluation'):

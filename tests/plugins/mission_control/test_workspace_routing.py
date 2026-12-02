@@ -125,6 +125,20 @@ def test_unavailable_process_manage_is_rejected_before_a_worker_is_created(works
     assert 'required capabilities' in directive['message']
 
 
+def test_workspace_reports_runtime_context_floor_before_child(workspace_profile):
+    home, _, hook, config = workspace_profile
+    settings = config['delegation']['backends']['nara-measured']
+    settings['routes'] = settings['routes'][:1]
+    (home / 'config.yaml').write_text(json.dumps(config))
+    env, caps = snapshot()
+    directive = hook(tool_name='delegate_task', session_id='parent', tool_call_id='workspace-context-floor',
+        execution_environment=env, execution_capabilities=caps, args={'tasks': [{
+            'goal': GOAL_A, 'task_category': 'metrics', 'execution': 'scoped_workspace',
+            'required_tools': ['terminal']}]})
+    assert directive['action'] == 'error'
+    assert '64,000-token minimum' in directive['message']
+
+
 def test_workspace_fallback_excludes_an_observed_remote_model(workspace_profile):
     from plugins.mission_control.workspace_routing import freeze_workspace_spec, prepare_workspace_route
     _, _, _, configured = workspace_profile

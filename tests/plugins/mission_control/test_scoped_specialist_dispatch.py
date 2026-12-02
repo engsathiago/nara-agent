@@ -58,7 +58,7 @@ def test_scoped_route_refuses_only_subfloor_model_before_child(scoped_profile):
     (home / 'config.yaml').write_text(json.dumps(config))
     directive = invoke(scoped_profile[2], {'tasks': [task()]}, 'context-floor-only-small')
     assert directive['action'] == 'error'
-    assert 'No configured local scoped route' in directive['message']
+    assert '64,000-token minimum' in directive['message']
 
 
 def test_scoped_binding_replays_prompt_route_and_memory_without_reselecting(scoped_profile, monkeypatch):

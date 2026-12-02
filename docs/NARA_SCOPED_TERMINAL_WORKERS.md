@@ -111,6 +111,9 @@ piso do `AIAgent` criado dentro da execução. A seleção exclui uma rota menor
 antes de iniciar o contêiner; `min_context` por tarefa pode elevar esse piso.
 Isso não atesta que o servidor realmente entregue a janela declarada: configure
 o inventário Ollama para conferir metadados antes de uma missão real.
+Se todas as rotas consideradas declararem contexto abaixo do piso efetivo,
+o erro de preparação informa esse mínimo antes de criar o worker. Uma rota
+ausente por ferramenta, perfil ou modalidade continua com o diagnóstico geral.
 
 Com essa opção configurada, o `delegate_task` oferece por tarefa:
 

@@ -200,7 +200,9 @@ def choose_joint(task, resolver, decision, profiles, config, base, capabilities)
         pool, skipped = _combinations(task, config, base, [None], candidates, routes, profiles, capabilities)
         excluded.extend(skipped)
         if not pool:
-            raise DelegationRouteError('No specialist/model/profile combination supplies the required capabilities')
+            from plugins.mission_control.measured_delegation import scoped_context_failure
+            raise DelegationRouteError(scoped_context_failure(candidates, task)
+                                       or 'No specialist/model/profile combination supplies the required capabilities')
     measured = _historical(pool, task, base)
     if measured:
         winner, basis = min(measured, key=_rank), 'verified_joint_outcomes'

@@ -76,7 +76,7 @@ def _local_route(route):
 
 def prepare_scoped_route(task, config, bound):
     """Select once before dispatch; later statistics cannot silently reroute a replay."""
-    from plugins.mission_control.measured_delegation import _pool, scoped_worker_profile
+    from plugins.mission_control.measured_delegation import _pool, scoped_context_failure, scoped_worker_profile
 
     if task.get('execution') == 'scoped_workspace':
         from plugins.mission_control.workspace_routing import prepare_workspace_route
@@ -105,7 +105,8 @@ def prepare_scoped_route(task, config, bound):
             'memory_ids': copy.deepcopy(task['memory_ids']), 'terminal': terminal})
     selected = select_worker(candidates, effective, task, bound)
     if selected is None:
-        raise DelegationRouteError('No configured local scoped route satisfies this task')
+        raise DelegationRouteError(scoped_context_failure(candidates, task)
+                                   or 'No configured local scoped route satisfies this task')
     key = (selected.provider, selected.model)
     route = {name: value for name, value in routes[key].items()
              if name in {'provider', 'model', 'base_url', 'api_mode'}}
