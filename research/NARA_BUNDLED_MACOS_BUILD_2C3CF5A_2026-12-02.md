@@ -24,7 +24,15 @@ coincidem com o recibo
 `research/NARA_BUNDLED_MACOS_BUILD_CE791CD_2026-11-30.md`. A pasta extraída
 anterior foi removida após conferir ambos os arquivos compactados.
 
-Este build não foi aberto graficamente nem instalado a partir do DMG. Não
-prova áudio acústico, autonomia geral de desktop, ganho de equipe ou de
-aprendizado, assinatura/notarização, nem failover remoto. Esses gates seguem
-com os estados documentados no datasheet; a VPS pertence à etapa posterior.
+Depois do build, o executável macOS foi iniciado com `HOME` e `NARA_HOME`
+descartáveis. O Orca listou `Nara Agent 2c3cf5a` em execução e relatou janelas
+visíveis, mas `get-app-state` retornou `permission_denied`: não conseguiu ler
+uma janela de acessibilidade, inclusive após consultar as permissões, que
+apareciam como concedidas, e tentar restaurar a janela. O único log do app
+registrou o stamp esperado. O processo foi encerrado e o perfil removido.
+Assim, a abertura visual e os controles da interface **não foram verificados**.
+
+O DMG não foi instalado. Este recibo não prova áudio acústico, autonomia geral
+de desktop, ganho de equipe ou de aprendizado, assinatura/notarização, nem
+failover remoto. Esses gates seguem com os estados documentados no datasheet;
+a VPS pertence à etapa posterior.
