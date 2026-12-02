@@ -5,8 +5,9 @@ import { useState } from 'react'
 
 import { OfficeActivityStatus, OfficeToolDescription } from './activity'
 import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest } from './api'
-import { type OfficeAssignment, type OfficeDesk, projectOfficeFloor } from './floor'
+import { type OfficeAssignment, type OfficeDesk, type OfficeFloor, projectOfficeFloor } from './floor'
 import { useOfficeText } from './i18n'
+import { MissionTasks } from './mission-tasks'
 import { WorkerPanel } from './worker-panel'
 
 const RESUMABLE = new Set(['planned', 'waiting'])
@@ -16,7 +17,9 @@ const STATUS_KEYS: Record<string, string> = {
   draft: 'statusDraft', planned: 'statusPlanned', running: 'statusRunning', waiting: 'statusWaiting',
   needs_input: 'statusNeedsInput', verifying: 'statusVerifying', completed: 'statusCompleted',
   failed: 'statusFailed', cancelled: 'statusCancelled', pending: 'statusPending',
-  ok: 'statusOk', unknown: 'statusUnknown'
+  ok: 'statusOk', unknown: 'statusUnknown', todo: 'statusTodo', active: 'statusTaskActive',
+  done: 'statusTaskDone', blocked: 'statusTaskBlocked', timeout: 'statusTaskTimeout',
+  incomplete: 'statusTaskIncomplete'
 }
 
 function errorText(error: unknown): string {
@@ -38,9 +41,8 @@ function errorText(error: unknown): string {
   return message
 }
 
-function OfficeFloorView({ missions, onSelect }: { missions: MissionRow[]; onSelect: (desk: OfficeDesk) => void }) {
+function OfficeFloorView({ floor, onSelect }: { floor: OfficeFloor; onSelect: (desk: OfficeDesk) => void }) {
   const t = useOfficeText()
-  const floor = projectOfficeFloor(missions)
 
   return <section aria-label={t('liveOffice')} className="office-floor">
     <div className="office-floor-heading"><h2>{t('liveOffice')}</h2><span>{t('floorSource')}</span></div>
@@ -94,6 +96,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
   const [notice, setNotice] = useState('')
   const [selected, setSelected] = useState<null | (OfficeAssignment & { workerId: string })>(null)
   const statusText = (status: string) => t(STATUS_KEYS[status] ?? status)
+  const floor = projectOfficeFloor(data?.missions ?? [])
 
   const act = async (mission: MissionRow, action: 'cancel' | 'resume') => {
     if (busyId !== null) {
@@ -132,14 +135,14 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
           {([['missions', data.summary.missions], ['active', data.summary.active], ['workers', data.summary.workers], ['artifacts', data.summary.artifacts]] as const).map(([name, value]) =>
             <div key={name}><strong>{value}</strong><span>{t(name)}</span></div>)}
         </div>
-        <OfficeFloorView missions={data.missions} onSelect={desk => {
+        <OfficeFloorView floor={floor} onSelect={desk => {
           const first = desk.assignments[0]
 
           if (first) {setSelected({ ...first, workerId: desk.workerId })}
         }} />
         {selected && <WorkerPanel
           assignment={selected}
-          assignments={projectOfficeFloor(data.missions).desks.find(desk => desk.workerId === selected.workerId)?.assignments ?? [selected]}
+          assignments={floor.desks.find(desk => desk.workerId === selected.workerId)?.assignments ?? [selected]}
           busy={busyId !== null}
           connection={connection}
           key={`${selected.missionId}\0${selected.leaseId}`}
@@ -155,6 +158,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
           {data.missions.map(mission => <article className="office-mission" key={mission.mission_id}>
             <div className="office-mission-head"><div><small>{mission.mission_id}</small><h2>{mission.objective}</h2></div><span className="office-status">{statusText(mission.status)}</span></div>
             <div className="office-meta"><span>{t('tasks', mission.tasks.length)}</span><span>{mission.artifact_count} {t('artifacts')}</span></div>
+            <MissionTasks desks={floor.desks} mission={mission} onSelect={setSelected} statusText={statusText} />
             {mission.unresolved_effect_count > 0 && <p className="office-warning">{t('unresolved', mission.unresolved_effect_count)}</p>}
             <div className="office-actions">
               {RESUMABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'resume')} type="button">{t('resume')}</button>}

@@ -6,7 +6,7 @@ export interface MissionRow {
   status: string
   version: number
   updated_at: string
-  tasks: Array<{ task_id: string; status: string }>
+  tasks: Array<{ task_id: string; status: string; title?: null | string; parents?: string[] }>
   workers: Array<{
     lease_id: string; worker_id: string; task_id: string; status: string; presence: string
     claimed_at: string; model: null | string; provider: null | string

@@ -57,11 +57,29 @@ def _lease_presence(lease: dict[str, Any], observed_at: datetime) -> str:
 def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
     leases = list(mission.leases.values())
     receipt_counts = _counts(item.get("effect_status") for item in mission.receipts.values())
+    task_specs: dict[str, dict[str, Any]] = {}
+    for request in mission.task_requests.values():
+        if not isinstance(request, dict) or request.get("status") != "linked":
+            continue
+        task_id, spec = request.get("task_id"), request.get("spec")
+        if isinstance(task_id, str) and isinstance(spec, dict):
+            task_specs.setdefault(task_id, spec)
+
+    tasks = []
+    for task_id, status in mission.task_states.items():
+        spec = task_specs.get(task_id, {})
+        title, parents = spec.get("title"), spec.get("parents")
+        task: dict[str, Any] = {"task_id": task_id, "status": status}
+        if isinstance(title, str) and title.strip():
+            task["title"] = title
+        if isinstance(parents, list) and (parent_ids := [item for item in parents if isinstance(item, str)]):
+            task["parents"] = parent_ids
+        tasks.append(task)
     return {
         "mission_id": mission.mission_id, "objective": mission.objective,
         "status": mission.status.value, "version": mission.version,
         "updated_at": mission.updated_at,
-        "tasks": [{"task_id": task_id, "status": status} for task_id, status in mission.task_states.items()],
+        "tasks": tasks,
         "workers": [{
             "lease_id": item.get("lease_id"), "worker_id": item.get("worker_id"),
             "task_id": item.get("task_id"), "status": item.get("status"),

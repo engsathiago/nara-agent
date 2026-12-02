@@ -23,7 +23,7 @@ def test_office_state_projects_canonical_stores_without_fake_workers(tmp_path, m
     missions = MissionStore(tmp_path / "missions.db")
     missions.create(Mission(
         mission_id="mission-office", objective="Show real state", completion_criteria=["visible"]))
-    missions.request_task("mission-office", "request", {"title": "real task"})
+    missions.request_task("mission-office", "request", {"title": "real task", "parents": ["task-before"]})
     missions.link_task("mission-office", "request", "task-real", "todo")
     competence = CompetenceRegistry(tmp_path / "competence.db")
     competence.record_gap("office.ui", "Connect office", "no projection", impact=2)
@@ -48,7 +48,8 @@ def test_office_state_projects_canonical_stores_without_fake_workers(tmp_path, m
     assert state["authority"] == "mission_control"
     assert state["summary"]["missions"] == 1
     assert state["summary"]["workers"] == 0
-    assert state["missions"][0]["tasks"] == [{"task_id": "task-real", "status": "todo"}]
+    assert state["missions"][0]["tasks"] == [{
+        "task_id": "task-real", "status": "todo", "title": "real task", "parents": ["task-before"]}]
     assert state["gaps"][0]["title"] == "Connect office"
     assert state["trading_lab"]["labs"] == []
     assert state["reverse_engineering_lab"]["investigations"] == []
