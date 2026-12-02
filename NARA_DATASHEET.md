@@ -2072,6 +2072,13 @@ um worker específico após substituição. O contexto concedido é mostrado com
 indisponível até existir um grant persistido. Os únicos controles oferecidos
 nesse painel são ações **da missão** já suportadas pelo endpoint versionado;
 pausar, reatribuir e conversar requerem contratos próprios antes de entrar na UI.
+O cartão da missão também lista tarefas reais do Mission Store com estado,
+título e dependências quando estes foram persistidos no pedido canônico.
+Um lease atual liga a tarefa ao painel do agente correspondente; leases
+liberados ou históricos não oferecem esse atalho. A projeção não cria tarefas,
+não altera dependências e não atribui evidência antiga ao novo agente. O teste
+da API canônica e o teste da página Desktop cobrem esse percurso; o quadro
+não comprova autonomia geral do Desktop nem controle de reatribuição.
 Artefatos de texto vinculados por receipt podem ser abertos em uma prévia
 autenticada de até 64 KiB, após conferência do conteúdo, hash e caminho do
 ArtifactStore. Outros tipos mostram apenas metadados, sem abrir caminhos locais.

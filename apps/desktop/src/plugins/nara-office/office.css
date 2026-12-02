@@ -29,6 +29,15 @@
 .office-floor-handoffs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
 .office-floor-handoffs li{max-width:100%;overflow-wrap:anywhere;border:1px solid var(--ui-border);border-radius:.4rem;padding:.35rem .55rem;background:var(--ui-bg-tertiary);color:var(--ui-text-secondary);font-size:.78rem}
 .office-missions{display:grid;gap:.75rem}.office-mission-head{display:flex;justify-content:space-between;gap:1rem}.office-mission-head small{font-size:.7rem}.office-mission-head h2{margin:.25rem 0 .75rem}
+.office-task-board{margin-top:.8rem;border-top:1px solid var(--ui-border);padding-top:.7rem}
+.office-task-board h3{margin:0 0 .5rem;font-size:.8rem}.office-task-board p{margin:0;color:var(--ui-text-secondary);font-size:.75rem}
+.office-task-board ol{display:grid;gap:.35rem;list-style:none;margin:0;padding:0}
+.office-task-board li{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;min-width:0;padding:.45rem .55rem;border:1px solid var(--ui-border);border-radius:.4rem;background:var(--ui-bg-tertiary);font-size:.75rem}
+.office-task-board code,.office-task-board strong,.office-task-parents{overflow-wrap:anywhere}.office-task-board strong{font-size:.78rem}.office-task-parents{color:var(--ui-text-secondary)}
+.office-task-status{border:1px solid var(--ui-border);border-radius:999px;padding:.1rem .4rem;color:var(--ui-text-secondary)}
+.office-task-status[data-status="done"]{color:var(--ui-text-success,#60bd91)}.office-task-status[data-status="blocked"],.office-task-status[data-status="failed"]{color:var(--ui-text-warning,#e6b45c)}
+.office-task-board button{margin-left:auto;border:1px solid var(--ui-border);border-radius:.35rem;padding:.25rem .45rem;background:var(--ui-bg-secondary);color:inherit;cursor:pointer}
+.office-task-board button:hover,.office-task-board button:focus-visible{outline:2px solid var(--ui-text-primary);outline-offset:2px}
 .office-status{align-self:start;border:1px solid var(--ui-border);border-radius:999px;padding:.2rem .6rem;font-size:.7rem}
 .office-meta,.office-actions{display:flex;gap:.75rem}.office-meta{font-size:.75rem}.office-actions{margin-top:.75rem}
 .office-actions button,.office-error button{border:1px solid var(--ui-border);border-radius:.4rem;padding:.35rem .65rem;background:var(--ui-bg-tertiary)}

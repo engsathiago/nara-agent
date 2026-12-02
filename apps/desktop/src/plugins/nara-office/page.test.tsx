@@ -156,6 +156,49 @@ it('projects real worker leases into the floor without showing released or histo
   expect(within(floor).queryByText('worker-ghost')).toBeNull()
 })
 
+it('links persisted mission tasks to the current worker detail without reviving released leases', async () => {
+  const current = mission('running', 2)
+  current.tasks = [{ task_id: 'task-waiting', status: 'todo' },
+    { task_id: 'task-live', status: 'running', title: 'Write report', parents: ['task-waiting'] }]
+  current.workers = [
+    { lease_id: 'old-lease', worker_id: 'worker-old', task_id: 'task-waiting', status: 'released',
+      presence: 'released', claimed_at: '2026-11-29T00:00:00Z', model: null, provider: null },
+    { lease_id: 'live-lease', worker_id: 'worker-live', task_id: 'task-live', status: 'active',
+      presence: 'active', claimed_at: '2026-11-29T00:01:00Z', model: 'model-a', provider: 'ollama' }
+  ]
+  const paths: string[] = []
+
+  const detail: WorkerDetail = {
+    authority: 'mission_control', evidence_scope: 'task',
+    mission: { mission_id: current.mission_id, status: 'running', version: 2, unresolved_effect_count: 0 },
+    task: { task_id: 'task-live', status: 'running', context_grant: null },
+    lease: { lease_id: 'live-lease', worker_id: 'worker-live', status: 'active', presence: 'active',
+      claimed_at: '2026-11-29T00:01:00Z', heartbeat_at: '2026-11-29T00:02:00Z',
+      expires_at: '2026-11-29T00:07:00Z', model: 'model-a', provider: 'ollama' },
+    ledger_available: false, activity: [], usage: null, receipt_count: 0, receipts: [],
+    artifact_count: 0, artifacts: []
+  }
+
+  const rest: OfficeRest = async path => {
+    paths.push(path)
+
+    return (path === '/state' ? state(current) : detail) as never
+  }
+
+  mount(rest)
+  const tasks = await screen.findByRole('region', { name: 'Tasks for mission office-one' })
+  expect(within(tasks).getByText('task-waiting')).toBeTruthy()
+  expect(within(tasks).getByText('to do')).toBeTruthy()
+  expect(within(tasks).getByText('task-live')).toBeTruthy()
+  expect(within(tasks).getByText('Write report')).toBeTruthy()
+  expect(within(tasks).getByText('Depends on task-waiting')).toBeTruthy()
+  expect(within(tasks).queryByRole('button', { name: /worker-old/ })).toBeNull()
+  fireEvent.click(within(tasks).getByRole('button', { name: 'View worker-live on task-live' }))
+  const panel = await screen.findByRole('region', { name: 'Agent details' })
+  expect(await within(panel).findByText('task-live · running')).toBeTruthy()
+  expect(paths).toContain('/missions/office-one/workers/live-lease')
+})
+
 it('shows an offline desk and then a real replacement for the same task', async () => {
   const current = mission('running', 2)
 
