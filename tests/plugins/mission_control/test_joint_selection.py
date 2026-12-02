@@ -171,10 +171,13 @@ def test_scoped_joint_uses_same_pair_selection_and_filters_file_only_specialist(
     home, _, _, config = joint_profile
     config['delegation']['backends']['nara-measured']['scoped_terminal'] = {
         'image': 'python@sha256:' + 'a' * 64, 'docker_host': 'unix:///tmp/scoped.sock'}
+    routes = config['delegation']['backends']['nara-measured']['routes']
+    routes[0]['capabilities']['context_window'] = 64000
+    routes[1]['capabilities']['context_window'] = 128000
     (home / 'config.yaml').write_text(json.dumps(config))
     modes = {'execution': 'scoped_terminal', 'memory_ids': ['only-record']}
     run(joint_profile, 'scoped-a', answer='0', **modes)
-    run(joint_profile, 'scoped-b', GOAL_B, minimum=64000, **modes)
+    run(joint_profile, 'scoped-b', GOAL_B, minimum=128000, **modes)
     task, route, _, _ = prepare(joint_profile, 'scoped-next', **modes)
     assert route['scoped_execution']['memory_ids'] == ['only-record']
     assert bound(task)['selected']['specialist_id'] == 'engineer' and route['model'] == 'large'

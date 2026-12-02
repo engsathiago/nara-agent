@@ -97,7 +97,7 @@ delegation:
             supports_tools: true
             supports_vision: false
             supports_reasoning: true
-            context_window: 32000
+            context_window: 64000
 ```
 
 As capacidades e o limite de contexto devem representar a instalação escolhida;
@@ -106,6 +106,11 @@ disponível no daemon local. A rota aceita somente HTTP em `127.0.0.1`, porta
 explícita e caminho `/v1`; consulta os metadados Ollama reais antes de admitir
 um modelo ainda não executado. Chave, fallback e overrides incompatíveis
 causam recusa, sem mudar silenciosamente para outro executor.
+Workers isolados exigem pelo menos 64.000 tokens de contexto declarado, o mesmo
+piso do `AIAgent` criado dentro da execução. A seleção exclui uma rota menor
+antes de iniciar o contêiner; `min_context` por tarefa pode elevar esse piso.
+Isso não atesta que o servidor realmente entregue a janela declarada: configure
+o inventário Ollama para conferir metadados antes de uma missão real.
 
 Com essa opção configurada, o `delegate_task` oferece por tarefa:
 

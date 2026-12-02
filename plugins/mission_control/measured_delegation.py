@@ -4,6 +4,7 @@ import copy
 import re
 
 from agent.delegation_provider import DelegationProvider, DelegationRouteError, ROUTE_KEYS
+from agent.model_metadata import MINIMUM_CONTEXT_LENGTH
 from plugins.mission_control.specialists import ModelCandidate, ModelCapabilityRegistry
 from plugins.mission_control.specialist_bindings import verified_bound_specialist
 
@@ -59,6 +60,10 @@ def _requirements(task):
     context = task.get('min_context', 0)
     if type(vision) is not bool or type(context) is not int or not 0 <= context <= 8_000_000:
         raise DelegationRouteError('requires_vision must be boolean and min_context a nonnegative bounded integer')
+    # Scoped workers construct a full AIAgent after the container starts. Exclude
+    # declared windows the agent would reject before allocating that container.
+    if task.get('execution') in ('scoped_terminal', 'scoped_workspace'):
+        context = max(context, MINIMUM_CONTEXT_LENGTH)
     return {'requires_tools': True, 'requires_vision': vision, 'min_context': context,
             'category': category, 'benchmark_scope': scope}
 
