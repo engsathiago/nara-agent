@@ -40,6 +40,15 @@ bloqueou e impediu o clique; a instância foi encerrada e o perfil removido.
 Isso comprova a renderização inicial da janela, mas não a conexão concluída
 do backend nem a navegação ou operação do Office.
 
+Um smoke de processo empacotado, executado após esse bloqueio de tela, abriu o
+Electron com `HOME`/`NARA_HOME` temporários, encontrou o gateway que ele lançou
+e consultou o `/api/health` no listener desse processo. Resposta: HTTP 200,
+`ok=true`, commit exato `2c3cf5af7b95f01d90985742054252ae9f037590`.
+O script reproduzível é `scripts/smoke_bundled_desktop_macos.py`; ele aceita o
+commit esperado, rejeitou um SHA deliberadamente errado e removeu os processos
+e o perfil do próprio ensaio. Isso confirma Electron → gateway empacotado →
+HTTP local, sem inferir da tela o estado de conexão do renderer ou do Office.
+
 O DMG não foi instalado. Este recibo não prova áudio acústico, autonomia geral
 de desktop, ganho de equipe ou de aprendizado, assinatura/notarização, nem
 failover remoto. Esses gates seguem com os estados documentados no datasheet;
