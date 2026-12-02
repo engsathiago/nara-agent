@@ -30,7 +30,15 @@ visíveis, mas `get-app-state` retornou `permission_denied`: não conseguiu ler
 uma janela de acessibilidade, inclusive após consultar as permissões, que
 apareciam como concedidas, e tentar restaurar a janela. O único log do app
 registrou o stamp esperado. O processo foi encerrado e o perfil removido.
-Assim, a abertura visual e os controles da interface **não foram verificados**.
+Nessa primeira tentativa, a interface não pôde ser inspecionada.
+
+Em uma segunda instância descartável, a superfície CUA leu a janela `Nara` do
+mesmo pacote. A árvore de acessibilidade mostrou `NARA AGENT`, nova sessão,
+compositor, controles de voz e o botão `Nara Office`. O backend passou de
+`offline` para `checking` durante a observação. Antes de abrir o Office, o Mac
+bloqueou e impediu o clique; a instância foi encerrada e o perfil removido.
+Isso comprova a renderização inicial da janela, mas não a conexão concluída
+do backend nem a navegação ou operação do Office.
 
 O DMG não foi instalado. Este recibo não prova áudio acústico, autonomia geral
 de desktop, ganho de equipe ou de aprendizado, assinatura/notarização, nem

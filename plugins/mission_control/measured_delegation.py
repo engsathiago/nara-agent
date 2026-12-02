@@ -68,6 +68,17 @@ def _requirements(task):
             'category': category, 'benchmark_scope': scope}
 
 
+def scoped_context_failure(candidates, task):
+    """Explain a proved context mismatch without guessing about other exclusions."""
+    if task.get('execution') not in ('scoped_terminal', 'scoped_workspace') or not candidates:
+        return None
+    minimum = _requirements(task)['min_context']
+    if all(candidate.context_window < minimum for candidate in candidates):
+        return (f'All configured scoped models declare context below the {minimum:,}-token minimum '
+                'for this task; choose a local model with enough served context')
+    return None
+
+
 class MeasuredDelegationProvider(DelegationProvider):
     def prepare_workspace(self, request, config):
         from plugins.mission_control.worker_deliveries import prepare_workspace
