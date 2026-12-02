@@ -45,13 +45,29 @@ def prepare(profile, requested, call='scoped-one'):
     return {**directive['args']['tasks'][0], 'index': 0}
 
 
+def test_scoped_route_excludes_model_below_runtime_context_floor(scoped_profile):
+    prepared = prepare(scoped_profile, task(), 'context-floor')
+    route = MeasuredDelegationProvider().route_task(prepared, scoped_profile[3]['delegation'])
+    assert route['model'] == 'large-local'
+
+
+def test_scoped_route_refuses_only_subfloor_model_before_child(scoped_profile):
+    home, _, _, config = scoped_profile
+    routes = config['delegation']['backends']['nara-measured']['routes']
+    config['delegation']['backends']['nara-measured']['routes'] = routes[:1]
+    (home / 'config.yaml').write_text(json.dumps(config))
+    directive = invoke(scoped_profile[2], {'tasks': [task()]}, 'context-floor-only-small')
+    assert directive['action'] == 'error'
+    assert 'No configured local scoped route' in directive['message']
+
+
 def test_scoped_binding_replays_prompt_route_and_memory_without_reselecting(scoped_profile, monkeypatch):
     home, catalog, _, config = scoped_profile
     requested = task()
     prepared = prepare(scoped_profile, requested)
     backend = MeasuredDelegationProvider()
     first = backend.route_task(prepared, config['delegation'])
-    assert first['model'] == 'small-local'
+    assert first['model'] == 'large-local'
     assert first['worker_profile'] == {'version': 1, 'toolsets': ['terminal'], 'max_iterations': 3}
     assert first['scoped_execution']['memory_ids'] == ['memory-one']
     assert 'SECRET-DATA-PROMPT' in prepared['context'] and requested['context'] == 'ASSIGNED-INPUT'

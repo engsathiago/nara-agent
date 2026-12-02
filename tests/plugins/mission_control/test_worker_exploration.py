@@ -22,6 +22,8 @@ def exploration_profile(tmp_path, monkeypatch):
     catalog.agents_path.write_text(json.dumps(content))
     settings = config['delegation']['backends']['nara-measured']
     settings['scoped_terminal'] = {'image': 'python@sha256:' + 'a' * 64, 'docker_host': 'unix:///tmp/test.sock'}
+    settings['routes'][0]['capabilities']['context_window'] = 64000
+    settings['routes'][1]['capabilities']['context_window'] = 128000
     settings['exploration'] = {'metrics': {'version': 1, 'max_fraction': .25, 'max_challengers': 1}}
     (home / 'config.yaml').write_text(json.dumps(config))
     return home, catalog, hook, config

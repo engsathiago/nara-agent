@@ -1105,6 +1105,13 @@ autorização explícita ainda não implementada. Contratos:
 `docs/SCOPED_WORKSPACES.md` e `docs/NARA_WORKSPACE_DELIVERIES.md`; evidência:
 `research/NARA_WORKSPACE_HANDOFF_2026-11-30.md`.
 
+**Admissão de contexto para workers isolados (02/12/2026):** a escolha de
+`scoped_terminal` e `scoped_workspace` agora exige pelo menos 64.000 tokens de
+contexto declarado, além do mínimo pedido na tarefa. Isso bloqueia antes da
+criação do worker o alias de 16K que falhou na segunda etapa do piloto real.
+Os testes de seleção, replay e workspace passaram; não houve novo piloto com
+LLM real, portanto ganho de equipe e qualidade da entrega continuam abertos.
+
 ### 7.10 Roteamento em camadas
 
 | Trabalho | Camada preferida |
