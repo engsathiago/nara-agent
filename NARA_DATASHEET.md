@@ -163,6 +163,13 @@ rejeitado; os positivos exigiram objetivo e critério explícitos. Esta prova
 cobre criação, não decomposição automática, execução ou conclusão da missão.
 Contrato e recibos: `docs/NARA_CHAT_MISSION_START.md` e
 `research/NARA_CHAT_MISSION_START_2026-12-03.md`.
+O chat pode agora vincular uma tarefa executável à missão `running` da própria
+sessão: `nara_mission_task_add` grava a intenção antes de chamar `kanban_create`
+e registra o ID canônico. Um gate de dois turnos HTTP com modelo controlado
+confirmou missão, tarefa real no Kanban e sessão de origem; repetição não
+duplica eventos. A execução do worker, a escolha automática do melhor perfil,
+a síntese e a conclusão verificável continuam pendentes. Contrato:
+`docs/NARA_CHAT_MISSION_TASK.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
 local autenticada, usando a mesma projeção do Mission Store. Cada ação exige
 versão esperada e ID idempotente; versões antigas recebem 409. Cancelar preserva
