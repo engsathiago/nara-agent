@@ -1,0 +1,62 @@
+{
+  "actions": [
+    {
+      "action": "click",
+      "coordinate": [
+        440,
+        294
+      ]
+    },
+    {
+      "action": "type",
+      "text": "nara-mouse-fixture-OK"
+    },
+    {
+      "action": "click",
+      "element": 2
+    }
+  ],
+  "artifact_id": "sha256:116fa23698e81296f60a64146a308573ee74579ab1e1b1bb776308600c921df5",
+  "base_commit": "619c633c7633743b56abdcce04a64ee0b4f0af21",
+  "button_effect": "unverifiable",
+  "credential_scan": {
+    "credential_hits": 0,
+    "files_scanned": 2065,
+    "read_errors": 0
+  },
+  "date": "2026-12-03",
+  "decoy_field_unchanged": true,
+  "decoy_marker_absent": true,
+  "event_count": 11,
+  "evidence_sha256": "116fa23698e81296f60a64146a308573ee74579ab1e1b1bb776308600c921df5",
+  "fixture_processes_cleaned": true,
+  "gate": "two_window_cloud_action_v1",
+  "mission_status": "completed",
+  "model_plan": {
+    "api_calls": 1,
+    "completed": true,
+    "cost_status": "unknown",
+    "model_recorded": "glm-5.3-flash:cloud",
+    "model_requested": "glm-5.3-flash:cloud",
+    "provider": "ollama-cloud",
+    "response_sha256": "bfb8d19ed6d22b91444e188b1dce28613123a53b28a2f3e672827004bc0df320",
+    "server_model_attested": false,
+    "session_id": "nara-owned-two-window-cloud-actions-v1",
+    "source": "nara_AIAgent"
+  },
+  "model_response_sha256": "bfb8d19ed6d22b91444e188b1dce28613123a53b28a2f3e672827004bc0df320",
+  "receipt_statuses": {
+    "button-record": {
+      "effect": "confirmed",
+      "verification": "pass"
+    },
+    "text-entry": {
+      "effect": "confirmed",
+      "verification": "pass"
+    }
+  },
+  "result_sha256": "4a5b2156226598701673eede8d4a2233fbb9ea8e98b7a58aa8a362bb0e537afe",
+  "status": "passed",
+  "target_marker_sha256": "e4b3809fa291f5b345b97bd4a98341aad44367654b046575da812909a0cb11c8",
+  "text_effect": "confirmed"
+}

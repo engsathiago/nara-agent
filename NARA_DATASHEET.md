@@ -1334,6 +1334,13 @@ própria, AX confirmou o texto e o marcador independente confirmou o botão.
 Missão, recibos e verificação passaram. Continua sendo uma prova delimitada à
 fixture, não autonomia geral do Desktop. Recibo:
 `research/NARA_LLM_NATIVE_ACTION_CLOUD_2026-12-03.md`.
+Um gate posterior combinou seleção e ações na mesma chamada cloud entre duas
+janelas AppKit próprias. O plano escolheu Report, clicou no campo, digitou o
+texto exato e pressionou Record. AX e o marcador da janela confirmaram os
+efeitos; Draft não recebeu texto nem marcador. Missão e dois recibos passaram.
+A prova continua restrita às janelas controladas e a uma execução; não mede
+confiabilidade em outros aplicativos. Recibo:
+`research/NARA_LLM_TWO_WINDOW_CLOUD_ACTION_2026-12-03.md`.
 
 ### 7.16 Voz e palavra de ativação
 
