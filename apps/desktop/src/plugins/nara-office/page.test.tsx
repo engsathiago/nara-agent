@@ -170,7 +170,7 @@ it('links persisted mission tasks to the current worker detail without reviving 
 
   const detail: WorkerDetail = {
     authority: 'mission_control', evidence_scope: 'task',
-    mission: { mission_id: current.mission_id, status: 'running', version: 2, unresolved_effect_count: 0 },
+    mission: { mission_id: current.mission_id, status: 'running', version: 2, unresolved_effect_count: 0, office_action_count: 0 },
     task: { task_id: 'task-live', status: 'running', context_grant: null },
     lease: { lease_id: 'live-lease', worker_id: 'worker-live', status: 'active', presence: 'active',
       claimed_at: '2026-11-29T00:01:00Z', heartbeat_at: '2026-11-29T00:02:00Z',
@@ -237,7 +237,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
 
   const detail: WorkerDetail = {
     authority: 'mission_control', evidence_scope: 'task',
-    mission: { mission_id: 'office-one', status: 'running', version: 2, unresolved_effect_count: 0 },
+    mission: { mission_id: 'office-one', status: 'running', version: 2, unresolved_effect_count: 0, office_action_count: 2 },
     task: { task_id: 'task-a', status: 'active', context_grant: null },
     lease: { lease_id: 'lease-a', worker_id: 'worker-a', status: 'active', presence: 'active',
       claimed_at: '2026-11-29T00:00:00Z', heartbeat_at: '2026-11-29T00:01:00Z',
@@ -268,6 +268,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   fireEvent.click(within(floor).getByRole('button', { name: /worker-a/ }))
   const panel = await screen.findByRole('region', { name: 'Agent details' })
   expect(await within(panel).findByText('Grant record unavailable')).toBeTruthy()
+  expect(within(panel).getByText('2 explicit Office action(s) on this mission')).toBeTruthy()
   expect(within(panel).getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeTruthy()
   expect(within(panel).getByText('Terminal command')).toBeTruthy()
   expect(within(panel).getByText('Finished · ok')).toBeTruthy()

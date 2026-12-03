@@ -120,6 +120,7 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
         <div><span>{t('leaseExpires')}</span><strong>{time(data.lease.expires_at)}</strong></div>
         <div><span>{t('contextGrant')}</span><strong>{t('contextUnavailable')}</strong></div>
       </div>
+      <p className="office-worker-scope">{t('missionOfficeActions', data.mission.office_action_count)}</p>
       <p className="office-worker-scope">{t('taskEvidenceScope')}</p>
       <div className="office-worker-evidence">
         <section><h3>{t('taskUsage')}</h3>

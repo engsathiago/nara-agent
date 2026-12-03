@@ -102,3 +102,31 @@ def test_task_usage_treats_invalid_costs_as_unknown(tmp_path):
     assert usage["cost_usd"] is None
     assert usage["cost_known_usd"] == .25
     assert usage["unknown_cost_calls"] == 2
+
+
+def test_worker_detail_counts_only_persisted_office_actions_at_mission_scope(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    store = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    store.create(Mission(mission_id="office-actions", objective="Inspect interventions",
+                         completion_criteria=["done"]))
+    store.request_task("office-actions", "request", {"title": "task"})
+    store.link_task("office-actions", "request", "task-one", "active")
+    WorkerLeaseService(store).claim("office-actions", "task-one", "worker-one", lease_id="lease-one")
+    planned = store.transition("office-actions", MissionStatus.PLANNED, actor_id="user")
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+    detail_url = "/api/plugins/mission-control/missions/office-actions/workers/lease-one"
+    assert client.get(detail_url).json()["mission"]["office_action_count"] == 0
+
+    action = {"action": "resume", "expected_version": planned.version, "request_id": "resume-one"}
+    action_url = "/api/plugins/mission-control/missions/office-actions/actions"
+    assert client.post(action_url, json=action).status_code == 200
+    assert client.post(action_url, json=action).status_code == 200
+    detail = client.get(detail_url).json()
+    assert detail["mission"]["office_action_count"] == 1
+    assert detail["evidence_scope"] == "task"
+    assert detail["lease"]["worker_id"] == "worker-one"
+    assert [event.payload["reason"] for event in store.events("office-actions")
+            if event.actor_id == "nara-office-user"] == ["nara-office:resume"]

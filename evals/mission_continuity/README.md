@@ -15,3 +15,10 @@ Use `--output <path>` for an atomic JSON receipt and `--strict` in a gate that s
 required capability is absent. The fixture intentionally starts with a local file effect: it is
 deterministic, hash-reconcilable and safe to fault immediately after the write.
 
+The separate crash-window gate uses the real `write_file` tool and Mission Control's pre-tool
+hook in a temporary `NARA_HOME`. After the tool returns but before the post-tool hook settles its
+receipt, the parent sends `SIGKILL`. A fresh interpreter reads the destination, verifies its
+SHA-256, settles the pending receipt through `ReceiptStore`, archives the file and independently
+verifies the mission. It checks one write attempt and exactly one prepare/settle event. Run it with
+`scripts/run_tests.sh tests/evals/mission_continuity/test_effect_crash.py`.
+

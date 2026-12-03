@@ -212,7 +212,8 @@ def _previewable_artifact(item: dict[str, Any], root: Path) -> bool:
 @router.get("/missions/{mission_id}/workers/{lease_id}")
 def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
     """Whitelist persisted lease and task evidence; raw mission payloads stay private."""
-    mission = MissionStore.open_default().get(mission_id)
+    store = MissionStore.open_default()
+    mission = store.get(mission_id)
     if mission is None:
         raise HTTPException(status_code=404, detail="mission not found")
     lease = mission.leases.get(lease_id)
@@ -241,12 +242,16 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
         event["artifact_ids"] = [identity for identity in event["artifact_ids"]
                                  if identity in linked_artifact_ids]
     observed_at = datetime.now(UTC)
+    office_action_count = store.count_events(
+        mission_id, event_type="mission.status_changed", actor_id="nara-office-user",
+    )
     return {
         "authority": "mission_control", "evidence_scope": "task",
         "mission": {"mission_id": mission_id, "status": mission.status.value,
                     "version": mission.version, "unresolved_effect_count":
                     _counts(item.get("effect_status") for item in mission.receipts.values()).get("pending", 0)
-                    + _counts(item.get("effect_status") for item in mission.receipts.values()).get("unknown", 0)},
+                    + _counts(item.get("effect_status") for item in mission.receipts.values()).get("unknown", 0),
+                    "office_action_count": office_action_count},
         "task": {"task_id": task_id, "status": mission.task_states[task_id],
                  "context_grant": None},
         "lease": {"lease_id": lease_id, "worker_id": lease.get("worker_id"),

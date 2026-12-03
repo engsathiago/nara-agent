@@ -200,6 +200,7 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   const detail = page.getByRole('region', { name: 'Agent details' })
   await expect(detail.getByText('Grant record unavailable')).toBeVisible()
   await expect(detail.getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeVisible()
+  await expect(detail.getByText('1 explicit Office action(s) on this mission')).toBeVisible()
   await expect(detail.getByText(/Task cost: Unknown/)).toBeVisible()
   await expect(detail.getByRole('heading', { name: 'Receipts (1)' })).toBeVisible()
   await expect(detail.getByRole('heading', { name: 'Linked artifacts (1)' })).toBeVisible()
@@ -225,6 +226,8 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   const persisted = missionCli('show', 'native-office-proof', '--events')
 
   expect(persisted.status).toBe('running')
+  expect((persisted.events as Array<{ actor_id: string; payload: { reason?: string } }>).filter(event =>
+    event.actor_id === 'nara-office-user' && event.payload.reason === 'nara-office:resume')).toHaveLength(1)
   expect((persisted.events as Array<{ event_type: string }>).map(event => event.event_type)).toEqual([
     'mission.created', 'mission.status_changed', 'mission.task_requested', 'mission.task_linked',
     'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.artifact_registered',
