@@ -96,6 +96,7 @@ def pre_tool_call(
 
 def post_tool_call(
     tool_name: str = "",
+    args: dict[str, Any] | None = None,
     result: Any = None,
     task_id: str = "",
     session_id: str = "",
@@ -187,6 +188,12 @@ def post_tool_call(
             "artifact_ids": artifact_ids,
         },
     )
+    if tool_name == "skill_view" and effect_status is EffectStatus.CONFIRMED and isinstance(args, dict):
+        from plugins.mission_control.study_regression import record_skill_load
+
+        record_skill_load(missions=missions, mission_id=mission.mission_id, task_id=task_id,
+                          session_id=session_id, tool_call_id=tool_call_id, args=args,
+                          result=result, status=normalized)
     if effect_status is not EffectStatus.CONFIRMED:
         CompetenceRegistry(Path(missions.path).parent / "competence.db").record_gap(
             f"tool.{tool_name or 'unknown'}",
