@@ -299,6 +299,85 @@ def test_runtime_oracle_verifier_produces_real_regression_evidence(admission_job
     assert StudyJobs(missions, registry, None, None).monitor_regressions()["status"] == "rolled_back"
 
 
+def test_housekeeping_verifies_real_tool_results_and_rolls_back(admission_job, capsys):
+    _, parser, _, _, _, _, ctx, _, _ = admission_job
+    job = enqueue(admission_job, capsys)
+    assert command(ctx, parser, capsys, "study-work")[1]["status"] == "completed"
+    missions = MissionStore.open_default()
+    artifacts = ArtifactStore.open_default()
+    admission = missions.get(job["mission_id"]).diagnostics["skill_admission"]
+    oracle_id = "auto-verifier-oracle"
+    missions.create(Mission(mission_id=oracle_id, objective="Expected tool result",
+                            completion_criteria=["Expected bytes are intact"]))
+    missions.transition(oracle_id, "planned")
+    missions.transition(oracle_id, "running")
+    expected = artifacts.put_bytes(oracle_id, b"approved result\n", producer_id="oracle-author")
+    VerificationService(missions, artifacts).verify_artifact(
+        oracle_id, "Expected bytes are intact", expected.artifact_id,
+        verifier_id="oracle-verifier", executor_id="oracle-author")
+    missions.transition(oracle_id, "verifying")
+    missions.transition(oracle_id, "completed")
+
+    def run_case(mission_id, output, *, load_skill=True, oracle=True, executor_session=None):
+        args = ["create", "Check a tool result", "--criterion", "Exact tool result",
+                "--mission-id", mission_id]
+        if oracle:
+            args += ["--native-skill-oracle-mission", oracle_id,
+                     "--native-skill-oracle-artifact", expected.artifact_id,
+                     "--native-skill-result-tool", "result_tool"]
+        assert command(ctx, parser, capsys, *args)[0] == 0
+        missions.transition(mission_id, "planned")
+        missions.transition(mission_id, "running")
+        task_id = mission_id + ":task"
+        missions.request_task(mission_id, task_id, {"title": "Produce output"})
+        missions.link_task(mission_id, task_id, task_id, "active")
+        session = executor_session or mission_id + ":worker"
+        if load_skill:
+            skill_args = {"name": admission["skill_name"]}
+            call_id = mission_id + ":skill-view"
+            pre_tool_call(tool_name="skill_view", args=skill_args, task_id=task_id,
+                          session_id=session, turn_id="turn-1", tool_call_id=call_id)
+            post_tool_call(tool_name="skill_view", args=skill_args,
+                           result=skill_view(admission["skill_name"]), status="ok", task_id=task_id,
+                           session_id=session, turn_id="turn-1", tool_call_id=call_id)
+        call_id = mission_id + ":result"
+        pre_tool_call(tool_name="result_tool", args={}, task_id=task_id,
+                      session_id=session, turn_id="turn-1", tool_call_id=call_id)
+        post_tool_call(tool_name="result_tool", args={}, result=output, status="ok", task_id=task_id,
+                       session_id=session, turn_id="turn-1", tool_call_id=call_id)
+        return ctx.hooks["on_gateway_housekeeping"](), session
+
+    passed, passed_worker = run_case("auto-pass", "approved result\n")
+    assert passed["native_skill_verification"]["verified"][0]["status"] == "pass"
+    verification = next(iter(missions.get("auto-pass").verifications.values()))
+    assert verification["executor_id"] == passed_worker
+    assert verification["verifier_id"] == "native-skill-verifier-service"
+    events = len(missions.events("auto-pass"))
+    assert ctx.hooks["on_gateway_housekeeping"]()["native_skill_verification"]["verified"] == []
+    assert len(missions.events("auto-pass")) == events
+
+    missing_skill, _ = run_case("auto-no-skill", "wrong result", load_skill=False)
+    assert missing_skill["native_skill_verification"]["verified"] == []
+    assert not missions.get("auto-no-skill").verifications
+    no_oracle, _ = run_case("auto-no-oracle", "wrong result", oracle=False)
+    assert no_oracle["native_skill_verification"]["verified"] == []
+    assert not missions.get("auto-no-oracle").verifications
+    self_check, _ = run_case("auto-self-check", "wrong result",
+                             executor_session="native-skill-verifier-service")
+    assert self_check["native_skill_verification"]["verified"] == []
+    assert not missions.get("auto-self-check").verifications
+
+    first, _ = run_case("auto-fail-one", "wrong first result")
+    assert first["native_skill_verification"]["verified"][0]["status"] == "fail"
+    assert first["native_skill_regression"]["status"] == "no_regression"
+    second, _ = run_case("auto-fail-two", "wrong second result")
+    assert second["native_skill_verification"]["verified"][0]["status"] == "fail"
+    assert second["native_skill_regression"]["status"] == "rolled_back"
+    assert missions.get("auto-fail-one").status == "failed"
+    assert missions.get("auto-fail-two").status == "failed"
+    assert missions.get(job["mission_id"]).diagnostics["skill_admission"]["status"] == "rolled_back"
+
+
 def test_evaluation_only_canary_proves_transfer_without_publishing(admission_job, capsys):
     home, parser, _, _, spec, path, ctx, _, _ = admission_job
     spec["skill_admission"]["evaluation_only"] = True

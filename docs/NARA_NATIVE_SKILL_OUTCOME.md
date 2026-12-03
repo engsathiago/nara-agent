@@ -25,6 +25,16 @@ falha à skill apenas porque suas instruções foram abertas.
    Em FAIL, a missão passa para `failed`. Repetir o mesmo comando recupera a
    verificação existente sem duplicar eventos.
 
+Para o caminho **automático**, use também `--native-skill-result-tool NOME` ao
+criar a missão. Isso exige um único critério. Depois de `skill_view`, o mesmo
+worker executa a ferramenta nomeada: o hook de runtime arquiva os bytes reais
+do resultado e confirma o recibo. Na próxima manutenção do gateway, um
+verificador determinístico de serviço compara essa única saída com o oráculo;
+se falhar, a mesma rodada executa o monitor de regressão. Uma segunda missão
+distinta com falha confirmada retira a skill. Sem oráculo, sem resultado dessa
+ferramenta, com várias saídas candidatas ou com sessão do executor diferente
+da sessão que carregou a skill, o serviço não verifica automaticamente.
+
 O monitor em segundo plano só aceita falhas cuja prova possa ser refeita a
 partir desses arquivos e do vínculo com `skill_view`. Duas missões distintas
 com falhas válidas podem causar rollback da skill, memória e variante. Sem
@@ -34,6 +44,8 @@ criptográfica; não se deve tratar esse contrato como uma prova de causalidade
 para saídas abertas ou para ações que não cabem na comparação de bytes.
 
 A ferramenta permite a chamada por um subagente verificador com sessão própria.
-O agendador de missões ainda não despacha automaticamente esse subagente para
-cada entrega. Portanto, a execução da verificação depende de uma chamada
-explícita à ferramenta ou ao CLI, após o registro da saída observada.
+O fluxo automático usa um verificador determinístico do gateway, com identidade
+distinta da sessão do executor; ele não inicia um subagente LLM. O CLI continua
+disponível para resultados já anexados ou missões sem ferramenta de resultado
+congelada. Identidades de produtor fornecidas pelo CLI ainda são rótulos do
+operador, sem autenticação criptográfica.

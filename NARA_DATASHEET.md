@@ -535,10 +535,12 @@ verificado independentemente; após `skill_view`, o worker anexa o resultado,
 e outro verificador compara os bytes. A evidência com hash/variante é gerada
 pelo verificador e o monitor refaz a comparação, recusando metadados forjados.
 Um teste do handler publicado percorreu PASS, ausência de skill e duas falhas que acionaram
-rollback sem duplicar eventos no replay. Isso exige oráculo explícito e não
-resolve verificação semântica automática de tarefas abertas. O despachante de
-missões ainda não cria automaticamente um subagente verificador; a ferramenta
-ou o CLI precisam ser chamados após a entrega. Contrato:
+rollback sem duplicar eventos no replay. O gateway também verifica
+automaticamente o resultado real de uma ferramenta congelada no contrato da
+missão, após seu recibo confirmado, e faz rollback na segunda missão distinta
+com falha. Isso exige oráculo explícito e não resolve verificação semântica
+automática de tarefas abertas. O verificador automático é um serviço
+determinístico do gateway, não um subagente LLM. Contrato:
 `docs/NARA_NATIVE_SKILL_OUTCOME.md`.
 
 Em 28 de novembro, o estudo ZIP com `qwen3.5:4b` passou por pesquisa, currículo,

@@ -63,7 +63,9 @@ def register(ctx) -> None:
         resume_mission_tool, start_mission_tool,
     )
     from plugins.mission_control.mission_task_surface import MISSION_TASK_ADD_SCHEMA, add_mission_task_tool
-    from plugins.mission_control.native_skill_outcome import NATIVE_SKILL_VERIFY_SCHEMA, verify_native_skill_tool
+    from plugins.mission_control.native_skill_outcome import (
+        NATIVE_SKILL_VERIFY_SCHEMA, verify_native_skill_tool, verify_ready_outputs,
+    )
     from plugins.mission_control.learning_fabric_tool import register_learning_tools
     from plugins.mission_control.policy import (
         POLICY_CONFIRM_SCHEMA,
@@ -130,10 +132,24 @@ def register(ctx) -> None:
     gateway_started_at = datetime.now(UTC)
 
     def on_housekeeping(log=None):
-        flagged = MissionSupervisor(MissionStore.open_default()).flag_preexisting_effects(
+        missions = MissionStore.open_default()
+        flagged = MissionSupervisor(missions).flag_preexisting_effects(
             started_at=gateway_started_at)
+        native = verify_ready_outputs(missions)
+        regression = None
+        if any(row["status"] == "fail" for row in native["verified"]):
+            from plugins.mission_control.competence import CompetenceRegistry
+            from plugins.mission_control.study_checkpoint import StudyBusyError
+            from plugins.mission_control.study_jobs import StudyJobs
+
+            try:
+                regression = StudyJobs(missions, CompetenceRegistry.open_default(),
+                                       ctx.dispatch_tool, ctx.llm).monitor_regressions()
+            except StudyBusyError:
+                regression = {"status": "busy"}
         consolidation = maybe_run_gateway_consolidation(log)
         return {"effect_reconciliation_needed": flagged,
+                "native_skill_verification": native, "native_skill_regression": regression,
                 "consolidation": consolidation, "study": background_study.wake()}
 
     def handle_cli(args):
