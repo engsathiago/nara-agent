@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import UTC, datetime
 import hashlib
 import json
 import os
@@ -67,6 +68,7 @@ def _resume_child(output: Path) -> dict:
     from plugins.mission_control.contracts import EffectStatus, Verification
     from plugins.mission_control.receipts import ReceiptStore
     from plugins.mission_control.store import MissionStore
+    from plugins.mission_control.supervisor import MissionSupervisor
     from plugins.mission_control.verification import VerificationService
 
     target = output / "workspace" / "report.txt"
@@ -81,6 +83,11 @@ def _resume_child(output: Path) -> dict:
     receipt_id, = original.receipts
     pending = receipts.get(MISSION_ID, receipt_id)
     _require(pending.effect_status is EffectStatus.PENDING, "receipt settled before crash")
+    flagged = MissionSupervisor(store).flag_preexisting_effects(started_at=datetime.now(UTC))
+    flagged_mission = store.get(MISSION_ID)
+    _require(flagged == [MISSION_ID] and flagged_mission.status.value == "needs_input"
+             and len(flagged_mission.diagnostics) == 1,
+             "restarted supervisor did not stop the unresolved mission")
 
     # Read the destination in this new interpreter. Never call write_file again:
     # a pending receipt alone cannot establish whether its effect happened.
@@ -92,6 +99,7 @@ def _resume_child(output: Path) -> dict:
                     observed_result={"sha256": digest, "reconciled_after_restart": True},
                     verification_method="independent destination read and SHA-256",
                     idempotency_key="effect-crash:reconciled")
+    store.transition(MISSION_ID, "running", idempotency_key="effect-crash:resume-after-observation")
     artifacts = ArtifactStore(store, Path(store.path).parent / "artifacts")
     artifact = artifacts.put_file(MISSION_ID, target, producer_id="effect-worker", media_type="text/plain")
     verifier = VerificationService(store, artifacts)
@@ -113,6 +121,7 @@ def _resume_child(output: Path) -> dict:
     _require((output / "effect-attempts.txt").read_text(encoding="utf-8").splitlines()
              == ["write_file"], "effect was attempted more than once")
     return {"status": "passed", "mission_status": "completed", "effect_attempt_count": 1,
+            "recovery_status": "needs_input", "diagnostic_count": 1,
             "prepared_receipt_events": 1, "settled_receipt_events": 1,
             "receipt_status": receipts.get(MISSION_ID, receipt_id).effect_status.value,
             "observed_sha256": digest, "artifact_id": artifact.artifact_id,

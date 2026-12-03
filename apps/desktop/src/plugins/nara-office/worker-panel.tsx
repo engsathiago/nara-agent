@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { OfficeActivityStatus, OfficeToolDescription } from './activity'
 import { fetchArtifactPreview, fetchWorkerDetail, type MissionRow, type OfficeRest, type WorkerDetail } from './api'
-import type { OfficeAssignment } from './floor'
+import { countTaskLeaseRecoveries, type OfficeAssignment } from './floor'
 import { useOfficeText } from './i18n'
 
 const RESUMABLE = new Set(['planned', 'waiting'])
@@ -121,6 +121,9 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
         <div><span>{t('contextGrant')}</span><strong>{t('contextUnavailable')}</strong></div>
       </div>
       <p className="office-worker-scope">{t('missionOfficeActions', data.mission.office_action_count)}</p>
+      {mission?.mission_id === assignment.missionId && <p className="office-worker-scope">
+        {t('taskLeaseRecoveries', countTaskLeaseRecoveries(mission.workers, data.task.task_id))}
+      </p>}
       <p className="office-worker-scope">{t('taskEvidenceScope')}</p>
       <div className="office-worker-evidence">
         <section><h3>{t('taskUsage')}</h3>

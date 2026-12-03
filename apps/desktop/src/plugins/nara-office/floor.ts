@@ -6,6 +6,20 @@ const PRESENT_LEASES = new Set(['claimed', 'active', 'offline'])
 type Lease = MissionRow['workers'][number]
 type DeskEntry = { desk: OfficeDesk; missions: Set<string>; tasks: Set<string> }
 
+/** Count new task claims after an expired lease; these are not tool or model retries. */
+export function countTaskLeaseRecoveries(leases: Lease[], taskId: string): number {
+  const attempts = leases.filter(lease => lease.task_id === taskId)
+    .sort((a, b) => a.claimed_at.localeCompare(b.claimed_at) || a.lease_id.localeCompare(b.lease_id))
+
+  let recoveries = 0
+
+  for (let index = 1; index < attempts.length; index += 1) {
+    if (attempts[index - 1].status === 'expired') {recoveries += 1}
+  }
+
+  return recoveries
+}
+
 export interface OfficeAssignment { missionId: string; taskId: string; leaseId: string }
 
 export interface OfficeDesk {

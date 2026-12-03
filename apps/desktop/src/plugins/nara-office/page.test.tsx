@@ -269,6 +269,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   const panel = await screen.findByRole('region', { name: 'Agent details' })
   expect(await within(panel).findByText('Grant record unavailable')).toBeTruthy()
   expect(within(panel).getByText('2 explicit Office action(s) on this mission')).toBeTruthy()
+  expect(within(panel).getByText('Task claims after an expired lease: 0 (not tool or model retries)')).toBeTruthy()
   expect(within(panel).getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeTruthy()
   expect(within(panel).getByText('Terminal command')).toBeTruthy()
   expect(within(panel).getByText('Finished · ok')).toBeTruthy()

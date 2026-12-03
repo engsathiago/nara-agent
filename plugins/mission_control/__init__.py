@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime
 from functools import wraps
 from typing import Any
 
@@ -120,12 +121,18 @@ def register(ctx) -> None:
     )
 
     from plugins.mission_control.study_background import StudyBackground
+    from plugins.mission_control.supervisor import MissionSupervisor
+    from plugins.mission_control.store import MissionStore
 
     background_study = StudyBackground(ctx)
+    gateway_started_at = datetime.now(UTC)
 
     def on_housekeeping(log=None):
+        flagged = MissionSupervisor(MissionStore.open_default()).flag_preexisting_effects(
+            started_at=gateway_started_at)
         consolidation = maybe_run_gateway_consolidation(log)
-        return {"consolidation": consolidation, "study": background_study.wake()}
+        return {"effect_reconciliation_needed": flagged,
+                "consolidation": consolidation, "study": background_study.wake()}
 
     def handle_cli(args):
         if args.mission_action and args.mission_action.startswith("model-"):

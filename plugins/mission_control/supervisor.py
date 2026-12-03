@@ -9,13 +9,51 @@ from typing import Any
 
 from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.contracts import EffectStatus, MissionStatus, load_contract, utc_now
-from plugins.mission_control.store import MissionNotFoundError, MissionStore
+from plugins.mission_control.store import MissionNotFoundError, MissionStore, MissionVersionConflictError
 
 
 class MissionSupervisor:
     def __init__(self, missions: MissionStore, competence: CompetenceRegistry | None = None):
         self.missions = missions
         self.competence = competence
+
+    def flag_preexisting_effects(self, *, started_at: datetime) -> list[str]:
+        """Stop missions whose unresolved effects predate this gateway process.
+
+        An old pending receipt does not prove whether its destination changed.
+        Reconciliation needs an observation; this sweep never replays a tool.
+        """
+        flagged = []
+        for mission in self.missions.list():
+            if mission.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
+                continue
+            unresolved = []
+            for payload in mission.receipts.values():
+                receipt = load_contract(payload)
+                if receipt.effect_status is EffectStatus.UNKNOWN:
+                    unresolved.append(receipt.receipt_id)
+                elif receipt.effect_status is EffectStatus.PENDING:
+                    attempted_at = datetime.fromisoformat(receipt.attempted_at)
+                    if attempted_at.tzinfo is None:
+                        attempted_at = attempted_at.replace(tzinfo=UTC)
+                    if attempted_at < started_at:
+                        unresolved.append(receipt.receipt_id)
+            if not unresolved:
+                continue
+            try:
+                self.missions.transition(
+                    mission.mission_id, MissionStatus.NEEDS_INPUT,
+                    actor_id="mission-supervisor",
+                    reason="Unresolved external effects from a prior runtime: " + ", ".join(unresolved),
+                    idempotency_key=f"recovery:unresolved:{mission.mission_id}:{mission.version}",
+                    expected_version=mission.version,
+                )
+            except MissionVersionConflictError:
+                # A worker may have settled the receipt after the snapshot.
+                continue
+            self.diagnose(mission.mission_id, stale_after_seconds=900)
+            flagged.append(mission.mission_id)
+        return flagged
 
     def diagnose(
         self,

@@ -22,3 +22,9 @@ SHA-256, settles the pending receipt through `ReceiptStore`, archives the file a
 verifies the mission. It checks one write attempt and exactly one prepare/settle event. Run it with
 `scripts/run_tests.sh tests/evals/mission_continuity/test_effect_crash.py`.
 
+On gateway housekeeping after restart, Mission Control now marks a mission `needs_input` when a
+pending receipt predates the new process, or an unknown receipt remains. It records a diagnostic
+and waits for destination evidence. The crash-window gate proves that an explicit observation can
+confirm the receipt and complete the mission; the gateway does not automatically replay or
+confirm arbitrary external effects.
+
