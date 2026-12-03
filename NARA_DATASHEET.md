@@ -290,6 +290,15 @@ Os hooks de transcrição e presença agora preservam o horário original ao
 receber novamente o mesmo `request_id` após reabrir a missão; payload alterado
 continua em conflito. Isso cobre replay de transporte com ID estável, não a
 captura de áudio da CLI sem esse ID nem o fluxo completo STT–LLM–TTS.
+Uma bancada opt-in macOS fez áudio sintético pt-BR passar por STT local,
+`NaraCLI`/`AIAgent` com Ollama e TTS em WAV na mesma sessão e missão, com wake
+injetado. O primeiro e o terceiro ensaios terminaram; um ensaio intermediário
+teve falha transitória de conexão com o modelo. A reprodução de TTS agora
+emite presença `speaking` e `followup` por hook nas rotas batch e streaming;
+os callbacks passaram em testes direcionados, mas essa presença corrigida
+ainda não foi confirmada em novo ensaio completo. Faltam wake acústico,
+microfone, alto-falante, interrupção e repetibilidade. Recibo:
+`research/NARA_VOICE_LOCAL_GATE_2026-12-03.md`.
 Um baseline offline de ASR com duas vozes sintéticas pt-BR e faster-whisper
 Small reconheceu 1/4 frases positivas e 0/8 controles negativos; as duas
 frases isoladas falharam. É diagnóstico de transcrição em arquivos, não
@@ -1207,6 +1216,13 @@ modelo instalado e excluiu um nome inexistente; a integração passou em 203
 testes. Isso não encerra o inventário amplo, a classificação automática ou
 o ganho com LLMs reais. Contrato: `docs/NARA_MODEL_INVENTORY_ROUTING.md`;
 evidência: `research/NARA_MODEL_INVENTORY_2026-11-30.md`.
+Em duas execuções locais posteriores, o mesmo perfil mediu Qwen 4B e Llama
+3B em manifesto ZIP e soma de pedidos aprovados: 2/3 versus 1/3 em cada
+categoria. Quatro filhos reais do `nara-measured` usaram e repetiram a rota
+Qwen com o cohort explicitado. O custo permaneceu desconhecido, a latência
+variou sob carga e o mesmo modelo venceu as duas categorias; portanto isso
+não demonstra escolha de modelos diferentes nem superioridade geral.
+Recibo: `research/NARA_GATE3_TWO_CATEGORY_MODEL_SELECTION_2026-12-03.md`.
 
 **Entregas de arquivos entre especialistas (30/11/2026):** o executor isolado
 agora recebe arquivos autorizados de entregas completas da mesma missão e
@@ -1520,6 +1536,11 @@ Após ativar o TextEdit e conferir o título em cada captura, duas execuções
 determinísticas terminaram com arquivo, recibos e verificação confirmados.
 A causa de capturas AX vazias com janela visível ainda não foi isolada, e
 esse resultado não valida planejamento por LLM no aplicativo real.
+No gate de três superfícies da mesma missão, terminal e navegador ficaram
+confirmados e o servidor recebeu exatamente um POST; a captura AX da janela
+AppKit própria retornou `capture_unavailable` mesmo após ativação limitada.
+Nenhum clique foi enviado e o Gate 5 conjunto permanece bloqueado nesse
+ambiente. Recibo: `research/NARA_GATE5_MULTISURFACE_BLOCKER_2026-12-03.md`.
 
 ### 7.16 Voz e palavra de ativação
 

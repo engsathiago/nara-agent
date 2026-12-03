@@ -1,0 +1,171 @@
+{
+  "models": [
+    {
+      "model": "qwen3.5:4b",
+      "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    },
+    {
+      "model": "llama3.2:3b",
+      "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
+    }
+  ],
+  "git_head": "010698bf5b0323f97721dcdde697daef6d70a704",
+  "categories": [
+    {
+      "category": "archive.zip-manifest.prediction",
+      "mission_id": "model-benchmark-1b29e5b9bd4142f5bbe50a345ba399bf",
+      "protocol_sha256": "c9debef0eaf8bc0e8c9e2864ab47290e2b8115e7e2eeb1eb82198adf54be1f99",
+      "exit_code": 0,
+      "performance": [
+        {
+          "benchmark_scope": "9b8c65520a995a45d21ef602c7fd23be444b9c03625c37e96e49c0614d676f8d",
+          "call_failure_count": 0,
+          "category": "archive.zip-manifest.prediction",
+          "evidence_missions": [
+            "model-benchmark-1b29e5b9bd4142f5bbe50a345ba399bf"
+          ],
+          "graded_count": 3,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 4047.0,
+          "mean_score": 0.3333333333333333,
+          "model": "llama3.2:3b",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 3,
+          "success_rate": 0.3333333333333333
+        },
+        {
+          "benchmark_scope": "9b8c65520a995a45d21ef602c7fd23be444b9c03625c37e96e49c0614d676f8d",
+          "call_failure_count": 0,
+          "category": "archive.zip-manifest.prediction",
+          "evidence_missions": [
+            "model-benchmark-1b29e5b9bd4142f5bbe50a345ba399bf"
+          ],
+          "graded_count": 3,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 1886.0,
+          "mean_score": 0.6666666666666666,
+          "model": "qwen3.5:4b",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 3,
+          "success_rate": 0.6666666666666666
+        }
+      ],
+      "run_stdout_sha256": "f8ba4524cf1c32d612b12e69e35058f9abe12850eda63a3d8880373e7da81d02"
+    },
+    {
+      "category": "structured.approved-order-total",
+      "mission_id": "model-benchmark-4ef587cba04b4bd89f000e843727a370",
+      "protocol_sha256": "1c63dfaedae4ceda143a305e113665bcc09e586ced7a902ffcd97ed4764f12e7",
+      "exit_code": 0,
+      "performance": [
+        {
+          "benchmark_scope": "6c12f999a11f9d30e8b38818958fe9c7687459a8347c3965ed09717268ab93c5",
+          "call_failure_count": 0,
+          "category": "structured.approved-order-total",
+          "evidence_missions": [
+            "model-benchmark-4ef587cba04b4bd89f000e843727a370"
+          ],
+          "graded_count": 3,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 17912.666666666668,
+          "mean_score": 0.3333333333333333,
+          "model": "llama3.2:3b",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 3,
+          "success_rate": 0.3333333333333333
+        },
+        {
+          "benchmark_scope": "6c12f999a11f9d30e8b38818958fe9c7687459a8347c3965ed09717268ab93c5",
+          "call_failure_count": 0,
+          "category": "structured.approved-order-total",
+          "evidence_missions": [
+            "model-benchmark-4ef587cba04b4bd89f000e843727a370"
+          ],
+          "graded_count": 3,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 2236.6666666666665,
+          "mean_score": 0.6666666666666666,
+          "model": "qwen3.5:4b",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 3,
+          "success_rate": 0.6666666666666666
+        }
+      ],
+      "run_stdout_sha256": "9a8c9bb5d502cc38c266918a9cf668acb4bb00584626ff4882f67ff731b42919"
+    }
+  ],
+  "worker_exit_code": 0,
+  "worker_stdout_sha256": "5a09aaa434b87906e137687328908f89838c07ce39269267eb4fcbf84798b2f6",
+  "worker": {
+    "results": [
+      {
+        "category": "archive.zip-manifest.prediction",
+        "repeat": 0,
+        "status": "completed",
+        "api_calls": 1,
+        "route": {
+          "backend": "nara-measured",
+          "label": "qwen3.5:4b: 66.7% verified in archive.zip-manifest.prediction (3 samples; cohort 9b8c65520a995a45d21ef602c7fd23be444b9c03625c37e96e49c0614d676f8d)",
+          "provider": "custom",
+          "model": "qwen3.5:4b",
+          "reasoning_effort": null,
+          "service_tier": "normal"
+        },
+        "summary": "ACK"
+      },
+      {
+        "category": "archive.zip-manifest.prediction",
+        "repeat": 1,
+        "status": "completed",
+        "api_calls": 1,
+        "route": {
+          "backend": "nara-measured",
+          "label": "qwen3.5:4b: 66.7% verified in archive.zip-manifest.prediction (3 samples; cohort 9b8c65520a995a45d21ef602c7fd23be444b9c03625c37e96e49c0614d676f8d)",
+          "provider": "custom",
+          "model": "qwen3.5:4b",
+          "reasoning_effort": null,
+          "service_tier": "normal"
+        },
+        "summary": "ACK"
+      },
+      {
+        "category": "structured.approved-order-total",
+        "repeat": 0,
+        "status": "completed",
+        "api_calls": 1,
+        "route": {
+          "backend": "nara-measured",
+          "label": "qwen3.5:4b: 66.7% verified in structured.approved-order-total (3 samples; cohort 6c12f999a11f9d30e8b38818958fe9c7687459a8347c3965ed09717268ab93c5)",
+          "provider": "custom",
+          "model": "qwen3.5:4b",
+          "reasoning_effort": null,
+          "service_tier": "normal"
+        },
+        "summary": "ACK"
+      },
+      {
+        "category": "structured.approved-order-total",
+        "repeat": 1,
+        "status": "completed",
+        "api_calls": 1,
+        "route": {
+          "backend": "nara-measured",
+          "label": "qwen3.5:4b: 66.7% verified in structured.approved-order-total (3 samples; cohort 6c12f999a11f9d30e8b38818958fe9c7687459a8347c3965ed09717268ab93c5)",
+          "provider": "custom",
+          "model": "qwen3.5:4b",
+          "reasoning_effort": null,
+          "service_tier": "normal"
+        },
+        "summary": "ACK"
+      }
+    ]
+  }
+}

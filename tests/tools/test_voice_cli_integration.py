@@ -284,6 +284,28 @@ class TestVoiceSpeakResponseReal:
             cli._voice_speak_response("Hello")
             mock_tts.assert_not_called()
 
+    def test_presence_follows_generated_audio_playback(self, tmp_path, monkeypatch):
+        from nara_cli import cli_voice_mixin
+        from tools import tts_tool, voice_mode
+
+        audio = tmp_path / "spoken.wav"
+        audio.write_bytes(b"RIFFgenerated-audio")
+        timeline = []
+        monkeypatch.setattr(cli_voice_mixin, "_emit_voice_hook",
+                            lambda name, **payload: timeline.append((name, payload.get("presence"))))
+        monkeypatch.setattr(tts_tool, "text_to_speech_tool", lambda **_kwargs: json.dumps({
+            "success": True, "file_paths": [str(audio)], "provider": "macos-say",
+        }))
+        monkeypatch.setattr(voice_mode, "play_audio_file", lambda _path: timeline.append(("play", None)))
+        cli = _make_voice_cli(_voice_tts=True, session_id="voice-session")
+
+        cli._voice_speak_response("Olá em português")
+
+        assert timeline == [
+            ("voice_presence", "speaking"), ("play", None),
+            ("voice_presence", "followup"),
+        ]
+
 
     @patch("cli._cprint")
     @patch("cli.os.unlink")

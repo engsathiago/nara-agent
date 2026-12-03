@@ -117,6 +117,7 @@ def register(ctx) -> None:
         VOICE_PRESENCE_SCHEMA,
         on_voice_transcript,
         on_voice_wake,
+        record_presence,
         voice_presence_tool,
     )
 
@@ -187,6 +188,7 @@ def register(ctx) -> None:
     ctx.register_hook("pre_api_request", record_api_retry)
     ctx.register_hook("voice_wake_detected", on_voice_wake)
     ctx.register_hook("voice_transcript", on_voice_transcript)
+    ctx.register_hook("voice_presence", record_presence)
     ctx.register_hook("pre_llm_call", pre_llm_specialist_context)
     ctx.register_hook("pre_llm_call", pre_llm_mission_context)
     def handle_mission_start(args=None, **context):

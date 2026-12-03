@@ -310,6 +310,9 @@ class CLIVoiceMixin:
         if not self._voice_tts:
             return
         self._voice_tts_done.clear()
+        speaking = False
+        tts_provider = ""
+        speech_request_id = f"tts:{time.time_ns()}"
         try:
             from tools.tts_tool import text_to_speech_tool
             from tools.voice_mode import play_audio_file
@@ -345,10 +348,18 @@ class CLIVoiceMixin:
                 tts_result = json.loads(raw_result) if isinstance(raw_result, str) else {}
             except Exception:
                 tts_result = {}
+            tts_provider = str(tts_result.get("provider") or "")
             # The tool result is authoritative — chunked long-form output returns several files.
             play_paths = tts_result.get("file_paths") or [tts_result.get("file_path") or mp3_path]
             for play_path in play_paths if tts_result.get("success") else []:
                 if os.path.isfile(play_path) and os.path.getsize(play_path) > 0:
+                    if not speaking:
+                        _emit_voice_hook(
+                            "voice_presence", session_id=getattr(self, "session_id", "") or "",
+                            presence="speaking", surface="cli", request_id=speech_request_id,
+                            provider=tts_provider,
+                        )
+                        speaking = True
                     play_audio_file(play_path)
             # Clean up all generated files (play_paths + mp3_path + ogg variant)
             for path in set(play_paths + [mp3_path, mp3_path.rsplit(".", 1)[0] + ".ogg"]):
@@ -357,6 +368,12 @@ class CLIVoiceMixin:
             logger.warning("Voice TTS playback failed: %s", e)
             _cprint(f"{_DIM}{t('cli.voice.tts_failed', error=e)}{_RST}")
         finally:
+            if speaking:
+                _emit_voice_hook(
+                    "voice_presence", session_id=getattr(self, "session_id", "") or "",
+                    presence="followup", surface="cli", request_id=speech_request_id,
+                    provider=tts_provider,
+                )
             self._voice_tts_done.set()
 
     def _voice_full_duplex_listener(self) -> None:

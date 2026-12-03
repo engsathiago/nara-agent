@@ -42,7 +42,10 @@ def _align_int16_chunks(chunks: Iterable[bytes], stop_evt: threading.Event, *, p
         yield b"\x00"
 
 
-def _play_via_tempfile(audio_iter: Iterable[bytes], stop_evt: threading.Event, sample_rate: int = 24000) -> None:
+def _play_via_tempfile(
+    audio_iter: Iterable[bytes], stop_evt: threading.Event, sample_rate: int = 24000,
+    on_playback_start: Optional[Callable[[], None]] = None,
+) -> None:
     """Write PCM chunks to a temp WAV file and play it with the system player."""
     tmp = tmp_path = None
     try:
@@ -58,6 +61,8 @@ def _play_via_tempfile(audio_iter: Iterable[bytes], stop_evt: threading.Event, s
         # wave.open() on a file object does NOT close it; on Windows the open write
         # handle blocks the player and the unlink below (WinError 32).
         tmp.close()
+        if os.path.getsize(tmp_path) > 44 and on_playback_start is not None:
+            on_playback_start()
         from tools.voice_mode import play_audio_file
         play_audio_file(tmp_path)
     except Exception as exc:
@@ -105,8 +110,10 @@ class _SyncSentencePipeline:
     the bound keeps lookahead/temp files small and gives the caller backpressure.
     ``text_to_speech_tool`` / ``play_audio_file`` are resolved late so test patches apply."""
 
-    def __init__(self, stop_event: threading.Event, *, lookahead: int = 2):
+    def __init__(self, stop_event: threading.Event, *, lookahead: int = 2,
+                 on_playback_start: Optional[Callable[[], None]] = None):
         self._stop = stop_event
+        self._on_playback_start = on_playback_start
         self._queue: queue.Queue[Optional[tuple[str, Future]]] = queue.Queue(maxsize=max(1, lookahead))
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="tts-sync-synth")
         self._player = threading.Thread(target=self._drain, name="tts-sync-play", daemon=True)
@@ -146,6 +153,8 @@ class _SyncSentencePipeline:
             try:
                 tmp_path = future.result()
                 if tmp_path and not self._stop.is_set() and os.path.isfile(tmp_path) and os.path.getsize(tmp_path) > 0:
+                    if self._on_playback_start is not None:
+                        self._on_playback_start()
                     from tools.voice_mode import play_audio_file
                     play_audio_file(tmp_path)
             except Exception as exc:
@@ -165,8 +174,10 @@ class _StreamerPlayback:
     _MAX_REINIT = 3
     _CHUNK_QUEUE_MAX = 64
 
-    def __init__(self, streamer, stop_event: threading.Event):
+    def __init__(self, streamer, stop_event: threading.Event,
+                 on_playback_start: Optional[Callable[[], None]] = None):
         self.streamer, self.stop_event = streamer, stop_event
+        self._on_playback_start = on_playback_start
         # The device is opened lazily, once the first sentence's first chunk has arrived: an
         # OpenAI-compatible endpoint reports its real PCM rate in the response headers, so
         # ``streamer.sample_rate`` is only trustworthy after the request answered (#76466).
@@ -251,7 +262,8 @@ class _StreamerPlayback:
 
     def _play_sentence_via_tempfile(self, chunk_queue) -> None:
         chunks = _drain_chunks(chunk_queue)  # drained first: the rate is final once chunks exist
-        _play_via_tempfile(chunks, self.stop_event, self.streamer.sample_rate)
+        _play_via_tempfile(chunks, self.stop_event, self.streamer.sample_rate,
+                           self._on_playback_start)
 
     def _for_each_sentence(self, play: Callable[[queue.Queue], None]) -> None:
         """Feed queued sentences to *play* in order until the end sentinel; stopped sentences are skipped."""
@@ -290,10 +302,13 @@ class _StreamerPlayback:
             return
         chunks = itertools.chain([first], chunks)
         if not self._ensure_output_stream():
-            _play_via_tempfile(list(chunks), self.stop_event, self.streamer.sample_rate)
+            _play_via_tempfile(list(chunks), self.stop_event, self.streamer.sample_rate,
+                               self._on_playback_start)
             return
         for aligned in _align_int16_chunks(chunks, self.stop_event, pad_tail=False):
             try:
+                if self._on_playback_start is not None:
+                    self._on_playback_start()
                 self._write_pcm(aligned)
             except Exception as write_exc:
                 logger.warning("PortAudio write failed, attempting stream reinit: %s", write_exc)
@@ -330,7 +345,9 @@ class _StreamerPlayback:
 
 def stream_tts_to_speaker(
     text_queue: queue.Queue, stop_event: threading.Event, tts_done_event: threading.Event,
-    display_callback: Optional[Callable[[str], None]] = None, provider: Optional[str] = None):
+    display_callback: Optional[Callable[[str], None]] = None, provider: Optional[str] = None,
+    on_playback_start: Optional[Callable[[], None]] = None,
+    on_playback_end: Optional[Callable[[], None]] = None):
     """Consume text deltas from *text_queue*, cut into sentences, speak each the moment it's ready.
 
     A registered streaming provider plays chunked PCM; every other provider is spoken
@@ -341,6 +358,14 @@ def stream_tts_to_speaker(
     origin = _origin()
     sync_pipeline: Optional[_SyncSentencePipeline] = None
     playback: Optional[_StreamerPlayback] = None
+    started = threading.Event()
+
+    def notify_start() -> None:
+        if not started.is_set():
+            started.set()
+            if on_playback_start is not None:
+                on_playback_start()
+
     try:
         tts_config = origin._load_tts_config()
         # Prefer a chunked streamer for low time-to-first-audio; otherwise per-sentence sync
@@ -349,12 +374,12 @@ def stream_tts_to_speaker(
         streamer = resolve_streaming_provider(tts_config, preferred=provider)
         stream_max_len = 0
         if streamer is None:
-            sync_pipeline = _SyncSentencePipeline(stop_event)
+            sync_pipeline = _SyncSentencePipeline(stop_event, on_playback_start=notify_start)
         else:
             with contextlib.suppress(Exception):
                 stream_max_len = origin._resolve_max_text_length(
                     provider or origin._get_provider(tts_config), tts_config)
-            playback = _StreamerPlayback(streamer, stop_event)
+            playback = _StreamerPlayback(streamer, stop_event, on_playback_start=notify_start)
         chunker = SentenceChunker.from_config(tts_config)
         spoken_sentences: list[str] = []  # skip duplicate/near-duplicate sentences (LLM repetition)
 
@@ -403,4 +428,6 @@ def stream_tts_to_speaker(
                 sync_pipeline.close()
         if playback is not None:
             playback.finish()
+        if started.is_set() and on_playback_end is not None:
+            on_playback_end()
         tts_done_event.set()
