@@ -316,6 +316,14 @@ Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
 do gateway para recuperar o fato corrigido, o original e sua fonte em outro
 processo. Isso comprova continuidade dessa rota, sem medir qualidade geral de
 recuperação por LLM ou compactação reversível entre sessões.
+Em uma bancada separada com `qwen3.5:4b` no Ollama local, três fatos sintéticos
+passaram por processos novos: 3/3 respostas exatas com memória, 0/3 sem memória,
+e 3/3 com recibo e origem. A correção temporal foi respeitada. A pergunta sem
+resposta recuperou duas memórias irrelevantes, embora a resposta tenha sido
+`DESCONHECIDO`; a precisão da recuperação falhou nesse caso. A bancada usa o
+provedor real de memória, mas não o loop completo do agente ou gateway e não
+estabelece ganho geral. Recibo:
+`research/NARA_GATE4_LOCAL_LLM_TRANSFER_2026-12-03.md`.
 
 A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
 correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,
