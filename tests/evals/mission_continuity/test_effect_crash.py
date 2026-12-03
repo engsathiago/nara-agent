@@ -16,5 +16,7 @@ def test_effect_is_reconciled_without_repeating_the_write(tmp_path):
     assert result["effect_attempt_count"] == 1
     assert result["prepared_receipt_events"] == result["settled_receipt_events"] == 1
     assert result["receipt_status"] == "confirmed"
+    assert result["recovery_status"] == "needs_input"
+    assert result["diagnostic_count"] == 1
     assert result["mission_status"] == "completed"
     assert result["verification_status"] == "pass"

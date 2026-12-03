@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 from plugins import mission_control
 from plugins.mission_control import cli
+from plugins.mission_control.contracts import Mission, Receipt
+from plugins.mission_control.receipts import ReceiptStore
 from plugins.mission_control.store import MissionStore
 
 
@@ -64,6 +66,35 @@ def test_plugin_registers_real_mission_cli():
         "nara_policy_stage", "nara_policy_promote", "nara_policy_rollback",
         "nara_privacy_status", "nara_privacy_configure", "nara_privacy_export",
     }
+
+
+def test_gateway_housekeeping_flags_only_preexisting_pending_effects(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    store = MissionStore.open_default()
+    receipts = ReceiptStore(store)
+
+    def pending_mission(mission_id):
+        store.create(Mission(mission_id=mission_id, objective="write report",
+                             completion_criteria=["report verified"]))
+        store.transition(mission_id, "planned")
+        store.transition(mission_id, "running")
+        receipts.prepare(Receipt(receipt_id=f"receipt-{mission_id}", mission_id=mission_id,
+                                 task_id=f"task-{mission_id}", intention="write report",
+                                 agent_id="worker", tool="write_file", target="report.txt",
+                                 idempotency_key=f"write-{mission_id}"))
+
+    pending_mission("before-start")
+    context = _Context()
+    mission_control.register(context)
+    pending_mission("current-process")
+
+    first = context.hooks["on_gateway_housekeeping"]()
+    assert first["effect_reconciliation_needed"] == ["before-start"]
+    assert store.get("before-start").status.value == "needs_input"
+    assert len(store.get("before-start").diagnostics) == 1
+    assert store.get("current-process").status.value == "running"
+    assert context.hooks["on_gateway_housekeeping"]()["effect_reconciliation_needed"] == []
+    assert len(store.get("before-start").diagnostics) == 1
 
 
 def test_registered_tool_handler_accepts_json_object_and_returns_json(tmp_path, monkeypatch):
