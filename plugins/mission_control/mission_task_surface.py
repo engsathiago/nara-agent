@@ -16,6 +16,7 @@ MISSION_TASK_ADD_SCHEMA = {
         "Add an executable Kanban task to the running mission in this conversation. "
         "Adicionar tarefa executável à missão ativa desta conversa. "
         "The task is durably requested before Kanban creation and assigned to a named profile. "
+        "The assignee must be an existing profile; an unknown name is refused before any task is stored. "
         "Adding a task does not mean its work is complete."
     ),
     "parameters": {
@@ -49,6 +50,12 @@ def add_mission_task_tool(
                                  or any(not isinstance(item, str) or not 0 < len(item) <= 128
                                         for item in parents))):
         return {"status": "refused", "reason": "parents must be task IDs"}
+    from nara_cli.profiles import list_profile_names, profile_exists
+
+    assignee = assignee.strip()
+    if not profile_exists(assignee):
+        return {"status": "refused", "reason": "assignee profile does not exist",
+                "available_profiles": list_profile_names()[:16]}
     store = MissionStore.open_default()
     missions = [mission for mission in store.list(status=MissionStatus.RUNNING)
                 if mission.goal_ref.get("session_id") == session_id]
@@ -62,7 +69,7 @@ def add_mission_task_tool(
     try:
         task = create_mission_task(
             store, dispatch_tool, mission_id=mission.mission_id, request_key=request_key,
-            title=title.strip(), assignee=assignee.strip(), body=body.strip(), parents=parents,
+            title=title.strip(), assignee=assignee, body=body.strip(), parents=parents,
         )
     except MissionStoreError as exc:
         current = store.get(mission.mission_id)
