@@ -2425,6 +2425,10 @@ houve promoção de skill nem ganho geral demonstrado. Recibos:
 `research/NARA_ZIP_LOCAL_RECEIPT_AUDIT_2026-11-30.md`. Portanto aprendizado autônomo eficaz
 continua um requisito em aberto, junto com ganho mensurável de equipe,
 isolamento dos workers convencionais e autonomia geral no Desktop.
+Um novo painel estruturado local em 03/12 completou dois casos com a equipe
+real, mas empatou a qualidade direta (1,0/1,0 e 0,0/0,0) usando mais tempo e
+tokens; o segundo par devolveu JSON em Markdown, inválido no contrato estrito.
+Recibo e limites: `research/NARA_DYNAMIC_TEAM_STRUCTURED_V3_2026-12-03.md`.
 
 O detector acústico “Ei, Nara” ainda exige dados humanos PT-BR e medição no
 hardware real. Essas provas locais e as lacunas de execução descritas nas
