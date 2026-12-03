@@ -251,6 +251,15 @@ class CLIChatTurnMixin:
         if turn.use_streaming_tts:
             turn.text_queue = queue.Queue()
             turn.stop_event = threading.Event()
+            speech_session_id = str(getattr(self, "session_id", "") or "")
+            speech_request_id = f"tts:{time.time_ns()}"
+
+            def voice_presence(state: str) -> None:
+                from nara_cli.cli_voice_mixin import _emit_voice_hook
+                _emit_voice_hook(
+                    "voice_presence", session_id=speech_session_id, presence=state,
+                    surface="cli", request_id=speech_request_id,
+                )
 
             # display_callback only when token streaming is off: with streaming on,
             # _stream_delta already renders the text and this would print it twice.
@@ -271,7 +280,9 @@ class CLIChatTurnMixin:
 
             turn.tts_thread = threading.Thread(
                 target=stream_tts_to_speaker, args=(turn.text_queue, turn.stop_event, self._voice_tts_done),
-                kwargs={"display_callback": None if self.streaming_enabled else display_callback},
+                kwargs={"display_callback": None if self.streaming_enabled else display_callback,
+                        "on_playback_start": lambda: voice_presence("speaking"),
+                        "on_playback_end": lambda: voice_presence("followup")},
                 daemon=True,
             )
             turn.tts_thread.start()

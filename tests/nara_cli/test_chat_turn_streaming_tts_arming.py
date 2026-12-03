@@ -103,6 +103,36 @@ def test_streaming_tts_arms_without_importing_sounddevice(monkeypatch):
     assert spoke is True, "the TTS speaker thread must have been started"
 
 
+def test_streaming_tts_publishes_presence_for_own_session(monkeypatch):
+    """The CLI wires speaker lifecycle to the generic plugin hook."""
+    from tools import tts_tool
+    import tools.tts_tool_speaker as speaker_mod
+    import nara_cli.cli_voice_mixin as voice_mod
+
+    monkeypatch.setattr(tts_tool, "check_tts_requirements", lambda: True)
+    events = []
+    monkeypatch.setattr(voice_mod, "_emit_voice_hook", lambda hook, **kw: events.append((hook, kw)))
+
+    def fake_speaker(_queue, _stop, done, **kwargs):
+        kwargs["on_playback_start"]()
+        kwargs["on_playback_end"]()
+        done.set()
+
+    monkeypatch.setattr(speaker_mod, "stream_tts_to_speaker", fake_speaker)
+    cli = _StreamingTTSArming().make_cli()
+    cli.session_id = "voice-session-1"
+    turn = _StreamingTTSArming().make_turn()
+    cli._chat_setup_turn_audio(turn, "hello", True)
+    turn.tts_thread.join(timeout=2)
+
+    assert [(hook, data["presence"], data["session_id"])
+            for hook, data in events] == [
+        ("voice_presence", "speaking", "voice-session-1"),
+        ("voice_presence", "followup", "voice-session-1"),
+    ]
+    assert events[0][1]["request_id"] == events[1][1]["request_id"]
+
+
 def test_streaming_tts_arms_with_a_plain_working_import_too(monkeypatch):
     """The gate is import-agnostic in the other direction: where sounddevice
     imports fine it still wires solely from check_tts_requirements()."""
