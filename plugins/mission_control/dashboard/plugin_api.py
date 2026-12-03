@@ -305,7 +305,7 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
         "receipts": [{"id": _evidence_id(str(item.get("receipt_id") or "")),
                       "tool": _safe_label(item.get("tool"), "tool"),
                       "effect_status": item.get("effect_status") if item.get("effect_status") in
-                      {"pending", "ok", "failed", "unknown", "cancelled"} else "unknown",
+                      {"pending", "confirmed", "failed", "unknown", "cancelled"} else "unknown",
                       "attempted_at": item.get("attempted_at"),
                       "artifact_count": len(item.get("artifact_ids") or [])}
                      for item in receipts[:_DETAIL_LIMIT]],

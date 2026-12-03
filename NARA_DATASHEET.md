@@ -271,6 +271,12 @@ de tentativa do runtime é positivo. O Office mostra a contagem da tarefa e,
 quando a sessão do worker foi admitida de forma inequívoca, a contagem desse
 worker. O evento prova entrada em outra tentativa da API, não sucesso do
 envio ao provider nem todas as formas de recuperação.
+Um gate integrado reabriu o perfil e comparou hooks, recibos, artefato,
+intervenção, árvore CLI, API autenticada do Office e diagnóstico de retenção.
+Ele corrigiu a projeção de recibo `confirmed` e passou a distinguir custo
+parcial de custo total, contando também ferramentas com status `failed`.
+Esse teste usa callbacks reais, sem chamar novamente um provider ou abrir a
+janela Electron; os gates dessas superfícies permanecem separados.
 
 A ponte inicial da Fase 1B também está `verified` por testes: o wake da CLI consulta a missão ativa
 antes de abrir sessão nova; wake, transcrição e barge-in entram como eventos da mesma missão sem
@@ -306,6 +312,10 @@ testada em bancada sintética PT-BR reservada. O resultado não demonstra qualid
 tarefas reais variadas. O Learning Lab extrai procedimentos apenas de missões concluídas com prova
 independente, separa desenvolvimento de holdout, materializa skills nativas somente depois de ganho
 sem regressão e faz rollback sem apagar a evidência.
+Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
+do gateway para recuperar o fato corrigido, o original e sua fonte em outro
+processo. Isso comprova continuidade dessa rota, sem medir qualidade geral de
+recuperação por LLM ou compactação reversível entre sessões.
 
 A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
 correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,
@@ -619,6 +629,10 @@ produziu artefatos separados, sintetizou e concluiu a missão somente após quat
 mostrou ganho de paralelismo e cobertura sobre o baseline determinístico. A promoção completa da
 fase ainda exige repetir o comparativo com chamadas reais de LLM e custo/qualidade em tarefas
 representativas, em vez de considerar quantidade de workers como sucesso.
+No Kanban Swarm, o requisito `metadata.gate=pass` do verificador agora fica
+persistido e impede a liberação do sintetizador mesmo com `force=True` quando
+a aprovação não existe. O teste de regressão reabre o banco antes de concluir;
+a prova de três processos reais em paralelo continua pendente.
 A rota confiável de delegação agora também aceita `worker_profile` v1 por
 worker, reduzindo toolsets aos disponíveis no pai e limitando iterações pelo
 teto global. Um child real recebeu somente as ferramentas permitidas; tentativas

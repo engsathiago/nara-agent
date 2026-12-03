@@ -29,6 +29,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from nara_cli.kanban_completion_gates import (
+    CompletionRequirementError, EmptyCompletionError, HallucinatedCardsError,
+    LiveClaimError, check_completion_requirement,
+)
 from nara_cli.kanban_workflow import DEFAULT_STATUSES as VALID_STATUSES
 from toolsets import get_toolset_names
 from utils import unlink_files_older_than
@@ -881,6 +885,14 @@ CREATE TABLE IF NOT EXISTS task_links (
     parent_id  TEXT NOT NULL,
     child_id   TEXT NOT NULL,
     PRIMARY KEY (parent_id, child_id)
+);
+
+-- Durable completion contract. Swarm verifiers use this to keep a failed or
+-- absent verification handoff from releasing the synthesizer dependency.
+CREATE TABLE IF NOT EXISTS task_completion_requirements (
+    task_id        TEXT PRIMARY KEY,
+    metadata_key   TEXT NOT NULL,
+    expected_value TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS task_comments (
@@ -2578,50 +2590,8 @@ def _scan_prose_for_phantom_ids(conn: sqlite3.Connection, text: str) -> list[str
     return _missing_task_ids(conn, dict.fromkeys(_TASK_ID_PROSE_RE.findall(text)))
 
 
-class HallucinatedCardsError(ValueError):
-    """``complete_task`` refused: ``created_cards`` has ids that don't exist or
-    weren't created by this worker (``.phantom``). A ``ValueError`` so tool
-    error handlers treat it as recoverable."""
-
-    def __init__(self, phantom: list[str], completing_task_id: str):
-        self.phantom = list(phantom)
-        self.completing_task_id = completing_task_id
-        super().__init__(
-            f"completion blocked: claimed created_cards that do not exist "
-            f"or were not created by this worker: {', '.join(phantom)}"
-        )
-
-
-class EmptyCompletionError(ValueError):
-    """``complete_task`` refused: no substantive ``result``, ``summary``, or
-    stored result. A ``ValueError`` so tool error handlers treat it as
-    recoverable. Review approvals are exempt (the human is the record)."""
-
-    def __init__(self, task_id: str):
-        self.task_id = task_id
-        super().__init__(
-            f"completion blocked: {task_id} has no result or summary evidence"
-        )
-
-
 class ArtifactPreservationError(RuntimeError):
     """Raised when a declared scratch deliverable cannot be preserved."""
-
-
-class LiveClaimError(ValueError):
-    """``complete_task`` refused: the task is ``running`` under a live claim and
-    the caller neither owns its run (``expected_run_id``) nor passed ``force``.
-    Completing anyway would close the worker's run row underneath a process
-    that is still executing. A ``ValueError`` so tool error handlers treat it
-    as recoverable."""
-
-    def __init__(self, task_id: str):
-        super().__init__(
-            f"{task_id} is running under a live worker claim; pass expected_run_id "
-            "(worker ownership) or force=True (explicit operator override) instead "
-            "of closing the live run"
-        )
-
 
 def _claim_is_live(trow) -> bool:
     """True when a ``running`` task's claim still protects a run: the worker process
@@ -2679,6 +2649,7 @@ def complete_task(
         # reopened while this task waited.
         if not _parents_satisfied(conn, task_id):
             return False
+        check_completion_requirement(conn, task_id, metadata)
         if acceptance is not None and not record_acceptance(conn, task_id, acceptance):
             return False
         trow = conn.execute(
