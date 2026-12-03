@@ -70,7 +70,8 @@ def _single_skill_load(missions: MissionStore, mission_id: str) -> tuple[int, di
     loads = [(event.sequence, event.payload) for event in missions.events(mission_id)
              if event.event_type == "mission.diagnostic_recorded"
              and str(event.payload.get("diagnostic_id", "")).startswith("skill-use:")]
-    variants = {(row.get("study_mission_id"), row.get("variant_id"), row.get("skill_sha256"))
+    variants = {(row.get("study_mission_id"), row.get("variant_id"), row.get("skill_sha256"),
+                 row.get("session_id"))
                 for _, row in loads}
     if len(variants) != 1 or not loads:
         raise MissionStoreError("mission needs one unambiguous admitted skill load")
@@ -103,6 +104,75 @@ def _evidence_payload(mission_id: str, criterion: str, oracle_ref: dict, observe
             "study_mission_id": binding["study_mission_id"],
             "variant_id": binding["variant_id"], "skill_sha256": binding["skill_sha256"],
             "matches": matches}
+
+
+def capture_runtime_output(missions: MissionStore, mission, *, tool_name: str,
+                           session_id: str, tool_call_id: str, content: bytes):
+    """Archive one configured real tool result under the runtime executor identity."""
+    if (not mission.constraints.get("native_skill_oracle")
+            or mission.constraints.get("native_skill_result_tool") != tool_name
+            or not session_id or not tool_call_id or len(content) > _MAX_BYTES):
+        return None
+    try:
+        _, binding = _single_skill_load(missions, mission.mission_id)
+    except MissionStoreError:
+        return None
+    if binding.get("session_id") != session_id:
+        return None
+    artifacts = ArtifactStore(missions, missions.path.parent / "artifacts")
+    return artifacts.put_bytes(
+        mission.mission_id, content, producer_id=session_id,
+        metadata={"kind": "native-skill-output", "tool": tool_name,
+                  "tool_call_id": tool_call_id,
+                  "criterion": mission.completion_criteria[0]})
+
+
+def verify_ready_outputs(missions: MissionStore, *, max_missions: int = 100) -> dict[str, Any]:
+    """On housekeeping, verify only unambiguous settled runtime outputs."""
+    artifacts = ArtifactStore(missions, missions.path.parent / "artifacts")
+    verified = []
+    for mission in missions.list()[:max_missions]:
+        if (mission.status not in {MissionStatus.RUNNING, MissionStatus.WAITING, MissionStatus.VERIFYING}
+                or not mission.constraints.get("native_skill_oracle")
+                or not mission.constraints.get("native_skill_result_tool")
+                or len(mission.completion_criteria) != 1):
+            continue
+        try:
+            first_load, binding = _single_skill_load(missions, mission.mission_id)
+            executor_id = binding.get("session_id")
+            if not executor_id or executor_id == "native-skill-verifier-service":
+                continue
+            candidates = []
+            for event in missions.events(mission.mission_id):
+                if event.sequence <= first_load or event.event_type != "mission.artifact_registered":
+                    continue
+                row = event.payload.get("artifact", {})
+                metadata = row.get("metadata", {})
+                if (row.get("producer_id") == executor_id
+                        and metadata.get("kind") == "native-skill-output"
+                        and metadata.get("tool") == mission.constraints["native_skill_result_tool"]
+                        and metadata.get("criterion") == mission.completion_criteria[0]):
+                    candidates.append((row["artifact_id"], metadata.get("tool_call_id")))
+            if len(candidates) != 1:
+                continue
+            artifact_id, _ = candidates[0]
+            settled = [receipt for receipt in mission.receipts.values()
+                       if receipt.get("agent_id") == executor_id
+                       and receipt.get("tool") == mission.constraints["native_skill_result_tool"]
+                       and artifact_id in receipt.get("artifact_ids", [])
+                       and receipt.get("effect_status") == "confirmed"]
+            if len(settled) != 1:
+                continue
+            result = verify_native_skill_outcome(
+                missions, artifacts, mission.mission_id, mission.completion_criteria[0], artifact_id,
+                verifier_id="native-skill-verifier-service", executor_id=executor_id)
+            if result.verification_id in mission.verifications:
+                continue
+            verified.append({"mission_id": mission.mission_id, "status": result.status.value,
+                             "verification_id": result.verification_id})
+        except (MissionStoreError, OSError, ValueError):
+            continue
+    return {"verified": verified}
 
 
 def verify_native_skill_outcome(missions: MissionStore, artifacts: ArtifactStore,

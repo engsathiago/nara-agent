@@ -45,6 +45,7 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
     create.add_argument("--idempotency-key")
     create.add_argument("--native-skill-oracle-mission")
     create.add_argument("--native-skill-oracle-artifact")
+    create.add_argument("--native-skill-result-tool")
 
     listing = actions.add_parser("list", help="List durable missions")
     listing.add_argument("--status", choices=[status.value for status in MissionStatus])
@@ -226,13 +227,19 @@ def _json_object(value: str) -> dict[str, Any]:
 def _create_mission(store: MissionStore, args: argparse.Namespace) -> Mission:
     oracle_mission = getattr(args, "native_skill_oracle_mission", None)
     oracle_artifact = getattr(args, "native_skill_oracle_artifact", None)
+    result_tool = getattr(args, "native_skill_result_tool", None)
     if bool(oracle_mission) != bool(oracle_artifact):
         raise MissionStoreError("both native skill oracle fields are required")
+    if result_tool and (not oracle_mission or len(args.criteria) != 1
+                        or result_tool in {"skill_view", "nara_native_skill_verify"}):
+        raise MissionStoreError("automatic native skill verification needs an oracle and one criterion")
     constraints = {}
     if oracle_mission:
         artifacts = ArtifactStore(store, store.path.parent / "artifacts")
         constraints["native_skill_oracle"] = freeze_oracle(
             store, artifacts, oracle_mission, oracle_artifact)
+        if result_tool:
+            constraints["native_skill_result_tool"] = result_tool
     mission = Mission(
         mission_id=args.mission_id or uuid.uuid4().hex,
         objective=args.objective,

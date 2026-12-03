@@ -127,13 +127,23 @@ def post_tool_call(
         receipt_id = legacy_id
     content = _result_bytes(result)
     artifact_ids: list[str] = []
+    captured = None
+    if (status.lower() == "ok" and tool_name != "skill_view"
+            and mission.constraints.get("native_skill_result_tool") == tool_name):
+        from plugins.mission_control.native_skill_outcome import capture_runtime_output
+
+        captured = capture_runtime_output(
+            missions, mission, tool_name=tool_name, session_id=session_id,
+            tool_call_id=tool_call_id, content=content)
+        if captured is not None:
+            artifact_ids.append(captured.artifact_id)
     observed_result: dict[str, Any] = {
         "status": status or "unknown",
         "duration_ms": duration_ms,
         "result_sha256": hashlib.sha256(content).hexdigest(),
         "result_size_bytes": len(content),
     }
-    if len(content) >= LARGE_RESULT_BYTES:
+    if len(content) >= LARGE_RESULT_BYTES and captured is None:
         artifact = ArtifactStore(
             missions, Path(missions.path).parent / "artifacts",
         ).put_bytes(
