@@ -1207,6 +1207,13 @@ modelo instalado e excluiu um nome inexistente; a integração passou em 203
 testes. Isso não encerra o inventário amplo, a classificação automática ou
 o ganho com LLMs reais. Contrato: `docs/NARA_MODEL_INVENTORY_ROUTING.md`;
 evidência: `research/NARA_MODEL_INVENTORY_2026-11-30.md`.
+Em duas execuções locais posteriores, o mesmo perfil mediu Qwen 4B e Llama
+3B em manifesto ZIP e soma de pedidos aprovados: 2/3 versus 1/3 em cada
+categoria. Quatro filhos reais do `nara-measured` usaram e repetiram a rota
+Qwen com o cohort explicitado. O custo permaneceu desconhecido, a latência
+variou sob carga e o mesmo modelo venceu as duas categorias; portanto isso
+não demonstra escolha de modelos diferentes nem superioridade geral.
+Recibo: `research/NARA_GATE3_TWO_CATEGORY_MODEL_SELECTION_2026-12-03.md`.
 
 **Entregas de arquivos entre especialistas (30/11/2026):** o executor isolado
 agora recebe arquivos autorizados de entregas completas da mesma missão e
