@@ -101,18 +101,31 @@ class CapabilityRouter:
         *,
         idempotency_key: str,
     ) -> RouteDecision:
-        decision = self.select(required_modalities)
+        required = tuple(dict.fromkeys(str(item).strip() for item in required_modalities if str(item).strip()))
         receipts = ReceiptStore(store)
-        receipt = receipts.prepare(Receipt(
+        intent = Receipt(
             receipt_id=f"route:{idempotency_key}",
             mission_id=mission_id,
             task_id=task_id,
             intention="select least-fragile execution capability",
             agent_id="capability-router",
             tool="capability.select",
-            target=",".join(decision.required_modalities),
+            target=",".join(required),
             idempotency_key=idempotency_key,
-        ))
+        )
+        existing = receipts.get(mission_id, intent.receipt_id)
+        if existing is not None:
+            receipts.prepare(intent)
+            if existing.effect_status is EffectStatus.CONFIRMED:
+                recorded = existing.observed_result
+                return RouteDecision(
+                    capability_id=recorded["capability_id"],
+                    required_modalities=tuple(recorded["required_modalities"]),
+                    reason=recorded["reason"],
+                    alternatives=tuple(recorded["alternatives"]),
+                )
+        decision = self.select(required)
+        receipt = receipts.prepare(intent)
         receipts.settle(
             mission_id,
             receipt.receipt_id,

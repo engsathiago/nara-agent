@@ -48,3 +48,33 @@ def test_route_decision_is_a_confirmed_mission_receipt(tmp_path):
     assert decision.capability_id == "dom"
     assert receipt["effect_status"] == "confirmed"
     assert receipt["observed_result"]["capability_id"] == "dom"
+
+
+def test_confirmed_route_replays_after_restart_when_availability_changes(tmp_path):
+    path = tmp_path / "missions.db"
+    store = MissionStore(path)
+    store.create(Mission(
+        mission_id="mission-replay", objective="inspect page",
+        completion_criteria=["page inspected"],
+    ))
+    first = CapabilityRouter(
+        CAPABILITIES, find_spec=lambda module: object() if module == "adapter.dom" else None,
+    )
+    chosen = first.select_for_mission(
+        store, "mission-replay", "task-1", ["browser"], idempotency_key="route-replay",
+    )
+    reopened = MissionStore(path)
+    changed = CapabilityRouter(
+        CAPABILITIES, find_spec=lambda module: object() if module == "adapter.vision" else None,
+    )
+
+    replay = changed.select_for_mission(
+        reopened, "mission-replay", "task-1", ["browser"], idempotency_key="route-replay",
+    )
+
+    assert replay == chosen
+    assert len(reopened.get("mission-replay").receipts) == 1
+    with pytest.raises(MissionStoreError, match="already bound to another intent"):
+        changed.select_for_mission(
+            reopened, "mission-replay", "task-2", ["browser"], idempotency_key="route-replay",
+        )
