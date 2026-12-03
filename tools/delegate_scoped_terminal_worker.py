@@ -13,6 +13,16 @@ class OwnerDisconnected(BaseException):
     """The original supervisor's pipe closed; unwind even an in-flight HTTP request."""
 
 
+def _record_failure(task, exc):
+    category = {'APITimeoutError': 'timeout', 'TimeoutError': 'timeout',
+                'APIConnectionError': 'connection', 'ConnectError': 'connection',
+                'RateLimitError': 'rate_limit', 'AuthenticationError': 'authentication',
+                'APIStatusError': 'provider_rejected', 'BadRequestError': 'provider_rejected',
+                'InternalServerError': 'provider_rejected',
+                'CalledProcessError': 'container_command'}.get(type(exc).__name__, 'worker_failed')
+    Path('failure.json').write_text(json.dumps({'task_id': task, 'kind': category}), encoding='utf-8')
+
+
 @contextmanager
 def _owner_lifetime(fd):
     from agent.memory_provider import spawn_context_thread
@@ -136,6 +146,9 @@ if __name__ == "__main__":
         with _owner_lifetime(int(sys.argv[1])):
             try:
                 result = run(request)
+            except Exception as exc:
+                _record_failure(request['task_id'], exc)
+                raise
             finally:
                 from tools.delegate_scoped_terminal import _cleanup
                 from tools.environments.docker import find_docker

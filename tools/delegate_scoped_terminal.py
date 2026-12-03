@@ -16,6 +16,30 @@ class CleanupUnconfirmed(RuntimeError):
     """The supervisor cannot prove that its container was removed."""
 
 
+class ScopedWorkerFailed(RuntimeError):
+    """A child exited after recording a bounded, non-sensitive failure kind."""
+
+    def __init__(self, kind):
+        self.kind = kind
+        super().__init__('Scoped terminal worker failed')
+
+
+FAILURE_KINDS = frozenset({'timeout', 'connection', 'rate_limit', 'authentication',
+                           'provider_rejected', 'container_command', 'worker_failed'})
+
+
+def _failure_kind(path, task):
+    try:
+        if path.stat().st_size > 256:
+            return 'worker_failed'
+        record = json.loads(path.read_text(encoding='utf-8-sig'))
+        if record.get('task_id') == task and record.get('kind') in FAILURE_KINDS:
+            return record['kind']
+    except (OSError, UnicodeError, ValueError, TypeError, AttributeError):
+        pass
+    return 'worker_failed'
+
+
 def validate_terminal(settings):
     from nara_platform.host.facts import os_family
 
@@ -114,7 +138,7 @@ def _supervise(home, request, settings, broker, grant, seal=None):
                         sealed = True
             broker.require_active(grant)
             if proc.returncode:
-                raise RuntimeError("Scoped terminal worker failed")
+                raise ScopedWorkerFailed(_failure_kind(home / 'failure.json', task))
             if seal is not None and not sealed:
                 raise RuntimeError('Scoped workspace exited without a host-sealed outbox')
             return _worker_result(home / 'result.json', task)
@@ -168,6 +192,9 @@ def run_terminal_worker(broker, grant, model, steps, settings, port, *, instruct
     except CleanupUnconfirmed:
         return {**result, "status": "indeterminate", "cleanup_status": "unknown",
                 "error": "Scoped terminal cleanup unconfirmed"}
+    except ScopedWorkerFailed as exc:
+        return {**result, "status": "error", "error": "Scoped terminal worker did not complete",
+                "failure_kind": exc.kind}
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError):
         # No prompt, memory, process output or host path in a failed result.
         return {**result, "status": "error", "error": "Scoped terminal worker did not complete"}

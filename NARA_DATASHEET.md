@@ -1149,6 +1149,12 @@ na segunda etapa. O replay da entrega parcial não fez nova inferência. O gate
 de equipe real continua aberto, sem resultado completo nem ganho medido.
 Evidência: `research/NARA_CLOUD_THREE_STAGE_2026-12-03.md`.
 
+Falhas de processos de workspace antes da selagem agora retornam um tipo
+limitado de erro, validado pelo supervisor, sem copiar stderr ou mensagens da
+exceção para o recibo. Uso de API continua desconhecido nessas falhas e
+limpeza incerta continua `indeterminate`. Testes locais exercem o processo
+filho e o supervisor; as falhas cloud anteriores não foram reclassificadas.
+
 ### 7.10 Roteamento em camadas
 
 | Trabalho | Camada preferida |
