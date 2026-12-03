@@ -124,6 +124,11 @@ def _failed_mission_after_loading_skill(missions, artifacts, mission_id, admissi
     assert json.loads(result)["success"] is True
     post_tool_call(tool_name="skill_view", args=args, result=result, status="ok", task_id=task_id,
                    session_id=mission_id, turn_id="turn-1", tool_call_id=call_id)
+    repeated_call = call_id + ":again"
+    pre_tool_call(tool_name="skill_view", args=args, task_id=task_id, session_id=mission_id,
+                  turn_id="turn-2", tool_call_id=repeated_call)
+    post_tool_call(tool_name="skill_view", args=args, result=skill_view(admission["skill_name"]), status="ok",
+                   task_id=task_id, session_id=mission_id, turn_id="turn-2", tool_call_id=repeated_call)
     evidence = artifacts.put_bytes(
         mission_id, b"independent failed result: " + mission_id.encode(), producer_id="oracle",
         metadata={"variant_id": admission["variant_id"], "skill_sha256": admission["skill_sha256"]}

@@ -47,13 +47,17 @@ def record_skill_load(*, missions: MissionStore, mission_id: str, task_id: str,
     if not installed.is_file() or hashlib.sha256(installed.read_bytes()).hexdigest() != admission.get("skill_sha256"):
         return
     diagnostic_id = "skill-use:" + hashlib.sha256(f"{job.mission_id}\0{variant_id}".encode()).hexdigest()[:24]
+    runtime_mission = missions.get(mission_id)
+    if runtime_mission is None or diagnostic_id in runtime_mission.diagnostics:
+        return
     missions.record_diagnostic(mission_id, {
         "diagnostic_id": diagnostic_id, "study_mission_id": job.mission_id,
         "experiment_id": experiment_id, "variant_id": variant_id,
         "skill_sha256": admission["skill_sha256"], "skill_name": name,
         "task_id": task_id, "session_id": session_id, "tool_call_id": tool_call_id,
         "status": "observed",
-    }, idempotency_key=diagnostic_id)
+    }, idempotency_key=diagnostic_id + ":" + hashlib.sha256(
+        f"{session_id}\0{tool_call_id}".encode()).hexdigest()[:16])
 
 
 def verified_failures(missions: MissionStore, *, study_mission_id: str, variant_id: str,
