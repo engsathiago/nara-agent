@@ -114,3 +114,4 @@ with a name allows that one name only.
 | `agent.redact` | `redact_sensitive_text` | plugin-llm-access.md § From the plugin's frontend: a plugin RPC method (`force=True` where secrets must never leave) |
 | `nara_cli.plugin_session` | `session_client` | user-guide/features/plugins.md § Plugin code inside the gateway: which client created the session |
 | `nara_cli.kanban_provenance` | whole module | Kanban provenance for in-process plugins |
+| `nara_cli.kanban_operator` | whole module | Kanban queued-task operator control for in-process plugins |

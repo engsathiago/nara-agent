@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import type { MissionRow } from './api'
 import type { OfficeAssignment, OfficeDesk } from './floor'
 import { useOfficeText } from './i18n'
@@ -6,12 +8,16 @@ interface MissionTasksProps {
   mission: MissionRow
   desks: OfficeDesk[]
   onSelect: (assignment: OfficeAssignment & { workerId: string }) => void
+  onReassign: (taskId: string, profile: string, expectedAssignee: null | string) => void
+  profiles: string[]
+  busy: boolean
   statusText: (status: string) => string
 }
 
 /** Task rows and worker links come from the same canonical Office projection. */
-export function MissionTasks({ mission, desks, onSelect, statusText }: MissionTasksProps) {
+export function MissionTasks({ mission, desks, onSelect, onReassign, profiles, busy, statusText }: MissionTasksProps) {
   const t = useOfficeText()
+  const [choices, setChoices] = useState<Record<string, string>>({})
   const assigned = new Map<string, OfficeAssignment & { workerId: string }>()
 
   for (const desk of desks) {
@@ -36,6 +42,21 @@ export function MissionTasks({ mission, desks, onSelect, statusText }: MissionTa
           {worker && <button onClick={() => onSelect(worker)} type="button">
             {t('openTaskWorker', worker.workerId, task.task_id)}
           </button>}
+          {task.assignment?.reassignable && profiles.length > 0 && <div className="office-task-reassign">
+            <span>{t('assignedProfile', task.assignment.assignee ?? t('unassignedWorker'))}</span>
+            <select aria-label={t('newProfile', task.task_id)} disabled={busy}
+              onChange={event => setChoices(current => ({ ...current, [task.task_id]: event.target.value }))}
+              value={choices[task.task_id] ?? ''}>
+              <option value="">{t('chooseProfile')}</option>
+              {profiles.filter(profile => profile !== task.assignment?.assignee).map(profile =>
+                <option key={profile} value={profile}>{profile}</option>)}
+            </select>
+            <button disabled={busy || !choices[task.task_id]}
+              onClick={() => {
+                onReassign(task.task_id, choices[task.task_id], task.assignment?.assignee ?? null)
+                setChoices(current => ({ ...current, [task.task_id]: '' }))
+              }} type="button">{t('reassignTask')}</button>
+          </div>}
         </li>
       })}
     </ol>}

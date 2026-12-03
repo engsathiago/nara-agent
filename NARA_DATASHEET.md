@@ -247,6 +247,11 @@ ao worker verificado; registros legados ambíguos continuam sem atribuição.
 Um gate real com gateway e dispatcher confirmou esse vínculo. O Office também
 conta somente conclusões de ferramenta com status `failed` no Experience
 Ledger e mostra detalhes recentes limitados; isso não mede retries de modelo.
+O Office também pode reatribuir uma tarefa de missão ainda não reivindicada
+para um perfil já existente. A API confere o vínculo e o board congelado da
+missão; o Kanban faz compare-and-swap do responsável, recusa tarefa ativa ou
+terminal e persiste o evento `assigned`. A tela relê o responsável canônico.
+Pausa e reatribuição de um worker já em execução continuam pendentes.
 Recibo:
 `research/NARA_OFFICE_RECONCILIATION_E2E_2026-12-03.md`.
 No pacote macOS bundled de 02/12, um smoke com perfil descartável confirmou
@@ -523,6 +528,18 @@ rejeição da memória e restauração da variante anterior. Carregar instruçõ
 não prova sozinho que elas causaram uma falha: o verificador precisa atribuir
 explicitamente o resultado à variante, missões com várias skills observadas
 são excluídas, e ainda falta medir regressões reais em uso amplo.
+O comando `nara mission verify-native-skill` e a ferramenta publicada
+`nara_native_skill_verify` produzem essa prova para
+saídas determinísticas: a missão congela um artefato de oráculo já concluído e
+verificado independentemente; após `skill_view`, o worker anexa o resultado,
+e outro verificador compara os bytes. A evidência com hash/variante é gerada
+pelo verificador e o monitor refaz a comparação, recusando metadados forjados.
+Um teste do handler publicado percorreu PASS, ausência de skill e duas falhas que acionaram
+rollback sem duplicar eventos no replay. Isso exige oráculo explícito e não
+resolve verificação semântica automática de tarefas abertas. O despachante de
+missões ainda não cria automaticamente um subagente verificador; a ferramenta
+ou o CLI precisam ser chamados após a entrega. Contrato:
+`docs/NARA_NATIVE_SKILL_OUTCOME.md`.
 
 Em 28 de novembro, o estudo ZIP com `qwen3.5:4b` passou por pesquisa, currículo,
 prática e comparação nativa reservada em perfis temporários. Dois ensaios completos

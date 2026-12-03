@@ -38,6 +38,9 @@
 .office-task-status[data-status="done"]{color:var(--ui-text-success,#60bd91)}.office-task-status[data-status="blocked"],.office-task-status[data-status="failed"]{color:var(--ui-text-warning,#e6b45c)}
 .office-task-board button{margin-left:auto;border:1px solid var(--ui-border);border-radius:.35rem;padding:.25rem .45rem;background:var(--ui-bg-secondary);color:inherit;cursor:pointer}
 .office-task-board button:hover,.office-task-board button:focus-visible{outline:2px solid var(--ui-text-primary);outline-offset:2px}
+.office-task-reassign{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin-left:auto;color:var(--ui-text-secondary)}
+.office-task-reassign select{max-width:9rem;border:1px solid var(--ui-border);border-radius:.35rem;padding:.25rem;background:var(--ui-bg-secondary);color:var(--ui-text-primary)}
+.office-task-reassign button{margin-left:0}.office-task-reassign button:disabled{cursor:default;opacity:.5}
 .office-status{align-self:start;border:1px solid var(--ui-border);border-radius:999px;padding:.2rem .6rem;font-size:.7rem}
 .office-meta,.office-actions{display:flex;gap:.75rem}.office-meta{font-size:.75rem}.office-actions{margin-top:.75rem}
 .office-actions button,.office-error button{border:1px solid var(--ui-border);border-radius:.4rem;padding:.35rem .65rem;background:var(--ui-bg-tertiary)}

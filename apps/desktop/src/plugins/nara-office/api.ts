@@ -6,7 +6,8 @@ export interface MissionRow {
   status: string
   version: number
   updated_at: string
-  tasks: Array<{ task_id: string; status: string; title?: null | string; parents?: string[] }>
+  tasks: Array<{ task_id: string; status: string; title?: null | string; parents?: string[];
+    assignment?: { status: string; assignee: null | string; reassignable: boolean } }>
   workers: Array<{
     lease_id: string; worker_id: string; task_id: string; status: string; presence: string
     claimed_at: string; model: null | string; provider: null | string
@@ -25,6 +26,7 @@ export interface OfficeState {
   tool_failures: { count: number; recent: Array<Pick<OfficeActivity, 'event_id' | 'mission_id' | 'task_id' | 'tool' | 'occurred_at'>> }
   tool_failures_available: boolean
   summary: { missions: number; active: number; workers: number; artifacts: number }
+  operator_profiles?: string[]
 }
 
 export interface OfficeActivity {
@@ -109,5 +111,13 @@ export function applyOfficeAction(
   return rest<OfficeActionResult>(`/missions/${encodeURIComponent(mission.mission_id)}/actions`, {
     body: { action, expected_version: mission.version, request_id: requestId },
     method: 'POST'
+  })
+}
+
+export function reassignOfficeTask(
+  rest: OfficeRest, missionId: string, taskId: string, profile: string, expectedAssignee: null | string
+): Promise<{ task_id: string; assignment: { status: string; assignee: null | string; reassignable: boolean } }> {
+  return rest(`/missions/${encodeURIComponent(missionId)}/tasks/${encodeURIComponent(taskId)}/reassign`, {
+    body: { profile, expected_assignee: expectedAssignee }, method: 'POST'
   })
 }

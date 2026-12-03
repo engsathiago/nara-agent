@@ -22,6 +22,7 @@ from plugins.mission_control.contracts import (
 from plugins.mission_control.kanban_bridge import create_mission_task
 from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.model_benchmark_cli import register_model_cli
+from plugins.mission_control.native_skill_outcome import freeze_oracle, verify_native_skill_outcome
 from plugins.mission_control.learning_cli import dispatch_learning, register_learning_cli
 from plugins.mission_control.learning_fabric_cli import register_media_cli
 from plugins.mission_control.goal_bridge import bind_mission_goal
@@ -42,6 +43,8 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
     create.add_argument("--mission-id")
     create.add_argument("--session-id")
     create.add_argument("--idempotency-key")
+    create.add_argument("--native-skill-oracle-mission")
+    create.add_argument("--native-skill-oracle-artifact")
 
     listing = actions.add_parser("list", help="List durable missions")
     listing.add_argument("--status", choices=[status.value for status in MissionStatus])
@@ -124,6 +127,14 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
     verify_artifact.add_argument("--executor", required=True)
     verify_artifact.add_argument("--method", default="sha256")
     verify_artifact.add_argument("--verification-id")
+
+    verify_native_skill = actions.add_parser(
+        "verify-native-skill", help="Compare an observed output with the frozen independent oracle")
+    verify_native_skill.add_argument("mission_id")
+    verify_native_skill.add_argument("criterion")
+    verify_native_skill.add_argument("observed_artifact_id")
+    verify_native_skill.add_argument("--verifier", required=True)
+    verify_native_skill.add_argument("--executor", required=True)
 
     start = actions.add_parser(
         "start", help="Bind the existing session goal and start a planned mission")
@@ -212,6 +223,38 @@ def _json_object(value: str) -> dict[str, Any]:
     return payload
 
 
+def _create_mission(store: MissionStore, args: argparse.Namespace) -> Mission:
+    oracle_mission = getattr(args, "native_skill_oracle_mission", None)
+    oracle_artifact = getattr(args, "native_skill_oracle_artifact", None)
+    if bool(oracle_mission) != bool(oracle_artifact):
+        raise MissionStoreError("both native skill oracle fields are required")
+    constraints = {}
+    if oracle_mission:
+        artifacts = ArtifactStore(store, store.path.parent / "artifacts")
+        constraints["native_skill_oracle"] = freeze_oracle(
+            store, artifacts, oracle_mission, oracle_artifact)
+    mission = Mission(
+        mission_id=args.mission_id or uuid.uuid4().hex,
+        objective=args.objective,
+        completion_criteria=args.criteria,
+        session_id=args.session_id,
+        constraints=constraints,
+    )
+    return store.create(mission, idempotency_key=args.idempotency_key)
+
+
+def _verify_mission_artifact(store: MissionStore, args: argparse.Namespace):
+    artifacts = ArtifactStore(store, store.path.parent / "artifacts")
+    if args.mission_action == "verify-native-skill":
+        return verify_native_skill_outcome(
+            store, artifacts, args.mission_id, args.criterion, args.observed_artifact_id,
+            verifier_id=args.verifier, executor_id=args.executor)
+    return VerificationService(store, artifacts).verify_artifact(
+        args.mission_id, args.criterion, args.artifact_id,
+        verifier_id=args.verifier, executor_id=args.executor, method=args.method,
+        verification_id=args.verification_id)
+
+
 def mission_command(
     args: argparse.Namespace,
     *,
@@ -225,13 +268,7 @@ def mission_command(
     store = MissionStore.open_default()
     try:
         if action == "create":
-            mission = Mission(
-                mission_id=args.mission_id or uuid.uuid4().hex,
-                objective=args.objective,
-                completion_criteria=args.criteria,
-                session_id=args.session_id,
-            )
-            _print(store.create(mission, idempotency_key=args.idempotency_key).to_dict())
+            _print(_create_mission(store, args).to_dict())
         elif action == "list":
             _print([mission.to_dict() for mission in store.list(status=args.status)])
         elif action == "show":
@@ -302,18 +339,8 @@ def mission_command(
             if args.verify:
                 payload["content_verified"] = artifacts.verify(args.mission_id, args.artifact_id)
             _print(payload)
-        elif action == "verify-artifact":
-            artifacts = ArtifactStore(store, store.path.parent / "artifacts")
-            verification = VerificationService(store, artifacts).verify_artifact(
-                args.mission_id,
-                args.criterion,
-                args.artifact_id,
-                verifier_id=args.verifier,
-                executor_id=args.executor,
-                method=args.method,
-                verification_id=args.verification_id,
-            )
-            _print(verification.to_dict())
+        elif action in {"verify-artifact", "verify-native-skill"}:
+            _print(_verify_mission_artifact(store, args).to_dict())
         elif action == "start":
             goal = bind_mission_goal(store, args.mission_id, args.session_id)
             mission = store.get(args.mission_id)

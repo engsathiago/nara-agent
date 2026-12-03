@@ -63,6 +63,7 @@ def register(ctx) -> None:
         resume_mission_tool, start_mission_tool,
     )
     from plugins.mission_control.mission_task_surface import MISSION_TASK_ADD_SCHEMA, add_mission_task_tool
+    from plugins.mission_control.native_skill_outcome import NATIVE_SKILL_VERIFY_SCHEMA, verify_native_skill_tool
     from plugins.mission_control.learning_fabric_tool import register_learning_tools
     from plugins.mission_control.policy import (
         POLICY_CONFIRM_SCHEMA,
@@ -223,6 +224,9 @@ def register(ctx) -> None:
     ctx.register_tool(
         name="nara_mission_resume", toolset="mission_control",
         schema=MISSION_RESUME_SCHEMA, handler=handle_mission_resume, emoji="▶️")
+    ctx.register_tool(
+        name="nara_native_skill_verify", toolset="mission_control",
+        schema=NATIVE_SKILL_VERIFY_SCHEMA, handler=_tool_handler(verify_native_skill_tool), emoji="🔎")
     ctx.register_tool(
         name="nara_competence_status", toolset="mission_control",
         schema=COMPETENCE_STATUS_SCHEMA, handler=_tool_handler(competence_status_tool), emoji="📈")

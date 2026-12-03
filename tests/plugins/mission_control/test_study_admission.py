@@ -10,6 +10,7 @@ from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.contracts import Mission, Verification, VerificationStatus
 from plugins.mission_control.effect_hooks import post_tool_call, pre_tool_call
 from plugins.mission_control.learning_cli import open_learning_lab
+from plugins.mission_control.native_skill_outcome import freeze_oracle, verify_native_skill_outcome
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.study_jobs import CRITERION, StudyJobs
 from plugins.mission_control.verification import VerificationService
@@ -109,8 +110,21 @@ def test_background_study_withdraws_admitted_skill_when_terminal_proof_conflicts
 
 
 def _failed_mission_after_loading_skill(missions, artifacts, mission_id, admission, *, bind_variant=True):
+    oracle_id = mission_id + ":oracle"
+    missions.create(Mission(mission_id=oracle_id, objective="Expected output",
+                            completion_criteria=["Expected bytes are intact"]))
+    missions.transition(oracle_id, "planned", actor_id="operator")
+    missions.transition(oracle_id, "running", actor_id="operator")
+    expected = artifacts.put_bytes(oracle_id, b"approved result", producer_id="oracle-author")
+    VerificationService(missions, artifacts).verify_artifact(
+        oracle_id, "Expected bytes are intact", expected.artifact_id,
+        verifier_id="oracle-verifier", executor_id="oracle-author")
+    missions.transition(oracle_id, "verifying", actor_id="oracle-verifier")
+    missions.transition(oracle_id, "completed", actor_id="oracle-verifier")
     mission = missions.create(Mission(mission_id=mission_id, objective="Use the admitted skill",
-                                     completion_criteria=["Check the delivered result"]))
+                                     completion_criteria=["Check the delivered result"],
+                                     constraints={"native_skill_oracle": freeze_oracle(
+                                         missions, artifacts, oracle_id, expected.artifact_id)}))
     missions.transition(mission.mission_id, "planned", actor_id="operator")
     missions.transition(mission.mission_id, "running", actor_id="worker")
     task_id = mission_id + ":task"
@@ -129,16 +143,21 @@ def _failed_mission_after_loading_skill(missions, artifacts, mission_id, admissi
                   turn_id="turn-2", tool_call_id=repeated_call)
     post_tool_call(tool_name="skill_view", args=args, result=skill_view(admission["skill_name"]), status="ok",
                    task_id=task_id, session_id=mission_id, turn_id="turn-2", tool_call_id=repeated_call)
+    observed = artifacts.put_bytes(
+        mission_id, b"independent failed result: " + mission_id.encode(), producer_id="worker")
+    if bind_variant:
+        proof = verify_native_skill_outcome(
+            missions, artifacts, mission_id, "Check the delivered result", observed.artifact_id,
+            verifier_id="oracle", executor_id="worker")
+        return artifacts.get(mission_id, proof.evidence_artifact_ids[0])
     evidence = artifacts.put_bytes(
-        mission_id, b"independent failed result: " + mission_id.encode(), producer_id="oracle",
-        metadata={"variant_id": admission["variant_id"], "skill_sha256": admission["skill_sha256"]}
-        if bind_variant else {})
+        mission_id, b"forged failure", producer_id="oracle", metadata={})
     VerificationService(missions, artifacts).record(Verification(
-        verification_id=mission_id + ":failure", mission_id=mission_id,
+        verification_id=mission_id + ":forged", mission_id=mission_id,
         criterion="Check the delivered result", verifier_id="oracle", executor_id="worker",
         status=VerificationStatus.FAIL, evidence_artifact_ids=[evidence.artifact_id],
-        method="native-skill-outcome", explanation="The result failed the declared criterion"))
-    missions.transition(mission_id, "failed", actor_id="oracle", reason="verified failure")
+        method="native-skill-outcome", explanation="unbound claim"))
+    missions.transition(mission_id, "failed", actor_id="oracle", reason="untrusted failure")
     return evidence
 
 
@@ -194,6 +213,90 @@ def test_regression_monitor_rejects_untrusted_failure_evidence(admission_job, ca
 
     assert StudyJobs(missions, registry, None, None).monitor_regressions()["status"] == "no_regression"
     assert missions.get(job["mission_id"]).diagnostics["skill_admission"]["status"] == "active"
+
+
+def test_runtime_oracle_verifier_produces_real_regression_evidence(admission_job, capsys):
+    """A registered verifier tool compares frozen bytes before the monitor may withdraw a skill."""
+    _, parser, registry, _, _, _, ctx, _, _ = admission_job
+    job = enqueue(admission_job, capsys)
+    assert command(ctx, parser, capsys, "study-work")[1]["status"] == "completed"
+    missions = MissionStore.open_default()
+    artifacts = ArtifactStore.open_default()
+    admission = missions.get(job["mission_id"]).diagnostics["skill_admission"]
+
+    oracle_id = "native-skill-oracle"
+    missions.create(Mission(mission_id=oracle_id, objective="Frozen expected output",
+                            completion_criteria=["Expected bytes are intact"]))
+    missions.transition(oracle_id, "planned", actor_id="operator")
+    missions.transition(oracle_id, "running", actor_id="operator")
+    expected = artifacts.put_bytes(oracle_id, b"approved result\n", producer_id="oracle-author")
+    VerificationService(missions, artifacts).verify_artifact(
+        oracle_id, "Expected bytes are intact", expected.artifact_id,
+        verifier_id="oracle-verifier", executor_id="oracle-author")
+    missions.transition(oracle_id, "verifying", actor_id="oracle-verifier")
+    missions.transition(oracle_id, "completed", actor_id="oracle-verifier")
+
+    def run_case(mission_id, observed_bytes, *, load_skill=True):
+        code, created = command(
+            ctx, parser, capsys, "create", "Use the admitted skill",
+            "--criterion", "Check the delivered result", "--mission-id", mission_id,
+            "--native-skill-oracle-mission", oracle_id,
+            "--native-skill-oracle-artifact", expected.artifact_id)
+        assert code == 0, created
+        missions.transition(mission_id, "planned", actor_id="operator")
+        missions.transition(mission_id, "running", actor_id="worker")
+        task_id = mission_id + ":task"
+        missions.request_task(mission_id, task_id, {"title": "Produce the result"})
+        missions.link_task(mission_id, task_id, task_id, "active")
+        if load_skill:
+            args = {"name": admission["skill_name"]}
+            call_id = mission_id + ":skill-view"
+            pre_tool_call(tool_name="skill_view", args=args, task_id=task_id,
+                          session_id=mission_id, turn_id="turn-1", tool_call_id=call_id)
+            post_tool_call(tool_name="skill_view", args=args,
+                           result=skill_view(admission["skill_name"]), status="ok", task_id=task_id,
+                           session_id=mission_id, turn_id="turn-1", tool_call_id=call_id)
+        output = artifacts.put_bytes(mission_id, observed_bytes, producer_id="worker")
+        result = json.loads(ctx.tools["nara_native_skill_verify"]["handler"](
+            {"mission_id": mission_id, "criterion": "Check the delivered result",
+             "observed_artifact_id": output.artifact_id}, session_id="independent-verifier"))
+        code = 1 if result["status"] == "refused" else 0
+        return code, result, output.artifact_id
+
+    code, passed, passed_artifact = run_case("native-skill-pass", b"approved result\n")
+    assert code == 0 and passed["status"] == "pass"
+    assert missions.get("native-skill-pass").status == "running"
+    recorded = missions.get("native-skill-pass").verifications[passed["verification_id"]]
+    assert (recorded["verifier_id"], recorded["executor_id"]) == ("independent-verifier", "worker")
+    unbound = json.loads(ctx.tools["nara_native_skill_verify"]["handler"](
+        {"mission_id": "native-skill-pass", "criterion": "Check the delivered result",
+         "observed_artifact_id": passed_artifact}))
+    assert unbound["status"] == "refused"
+    self_check = json.loads(ctx.tools["nara_native_skill_verify"]["handler"](
+        {"mission_id": "native-skill-pass", "criterion": "Check the delivered result",
+         "observed_artifact_id": passed_artifact}, session_id="worker"))
+    assert self_check["status"] == "refused"
+    code, refused, _ = run_case("native-skill-no-load", b"wrong result\n", load_skill=False)
+    assert code == 1 and "skill" in refused["reason"].lower()
+    assert not missions.get("native-skill-no-load").verifications
+
+    for mission_id in ("native-skill-fail-one", "native-skill-fail-two"):
+        code, failed, observed_id = run_case(mission_id, b"wrong result\n" + mission_id.encode())
+        assert code == 0 and failed["status"] == "fail"
+        current = missions.get(mission_id)
+        assert current.status == "failed"
+        evidence = artifacts.get(mission_id, failed["evidence_artifact_ids"][0])
+        assert evidence.metadata["variant_id"] == admission["variant_id"]
+        assert evidence.metadata["skill_sha256"] == admission["skill_sha256"]
+        assert missions.verify_projection(mission_id)
+        before_replay = len(missions.events(mission_id))
+        replayed = json.loads(ctx.tools["nara_native_skill_verify"]["handler"](
+            {"mission_id": mission_id, "criterion": "Check the delivered result",
+             "observed_artifact_id": observed_id}, session_id="independent-verifier"))
+        code = 0 if replayed["status"] == "fail" else 1
+        assert code == 0 and replayed["verification_id"] == failed["verification_id"]
+        assert len(missions.events(mission_id)) == before_replay
+    assert StudyJobs(missions, registry, None, None).monitor_regressions()["status"] == "rolled_back"
 
 
 def test_evaluation_only_canary_proves_transfer_without_publishing(admission_job, capsys):

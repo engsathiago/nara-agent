@@ -4,7 +4,7 @@ import { host, randomUuid, useQuery, useQueryClient, useValue } from '@nara/plug
 import { useState } from 'react'
 
 import { OfficeActivityStatus, OfficeToolDescription } from './activity'
-import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest } from './api'
+import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest, reassignOfficeTask } from './api'
 import { type OfficeAssignment, type OfficeDesk, type OfficeFloor, projectOfficeFloor } from './floor'
 import { useOfficeText } from './i18n'
 import { MissionTasks } from './mission-tasks'
@@ -121,6 +121,22 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
     }
   }
 
+  const reassign = async (mission: MissionRow, taskId: string, targetProfile: string, expectedAssignee: null | string) => {
+    if (busyId !== null) {return}
+    setBusyId(taskId)
+    setNotice('')
+
+    try {
+      await reassignOfficeTask(rest, mission.mission_id, taskId, targetProfile, expectedAssignee)
+      setNotice(t('reassignedTask', taskId, targetProfile))
+    } catch (failure) {
+      setNotice(t('actionFailed', errorText(failure)))
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: key })
+      setBusyId(null)
+    }
+  }
+
   return (
     <div className="nara-office-native">
       <header>
@@ -159,7 +175,9 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
           {data.missions.map(mission => <article className="office-mission" key={mission.mission_id}>
             <div className="office-mission-head"><div><small>{mission.mission_id}</small><h2>{mission.objective}</h2></div><span className="office-status">{statusText(mission.status)}</span></div>
             <div className="office-meta"><span>{t('tasks', mission.tasks.length)}</span><span>{mission.artifact_count} {t('artifacts')}</span></div>
-            <MissionTasks desks={floor.desks} mission={mission} onSelect={setSelected} statusText={statusText} />
+            <MissionTasks busy={busyId !== null} desks={floor.desks} mission={mission}
+              onReassign={(taskId, targetProfile, expectedAssignee) => void reassign(mission, taskId, targetProfile, expectedAssignee)}
+              onSelect={setSelected} profiles={data.operator_profiles ?? []} statusText={statusText} />
             {mission.unresolved_effect_count > 0 && <p className="office-warning">{t('unresolved', mission.unresolved_effect_count)}</p>}
             <div className="office-actions">
               {RESUMABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'resume')} type="button">{t('resume')}</button>}
