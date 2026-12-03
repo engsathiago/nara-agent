@@ -1,0 +1,78 @@
+{
+  "actions": [
+    {
+      "action": "click",
+      "coordinate": [
+        400,
+        294
+      ]
+    },
+    {
+      "action": "type",
+      "text": "nara-mouse-fixture-OK"
+    },
+    {
+      "action": "click",
+      "element": 2
+    }
+  ],
+  "artifact_id": "sha256:c84fa4c3141e30be226887146d2de3fcbe2b6992b9dc3bf57caaf2c213e36ddd",
+  "button_effect": "unverifiable",
+  "cost_status": "unknown",
+  "credential_scan": {
+    "files_scanned": 2064,
+    "files_with_credential": 0,
+    "read_errors": 0
+  },
+  "event_count": 11,
+  "kind": "nara_native_cloud_action_gate",
+  "marker": {
+    "run_id": "nara-native-cloud-action-20261203-a",
+    "text": "nara-mouse-fixture-OK"
+  },
+  "mission_status": "completed",
+  "model_plan": {
+    "api_calls": 1,
+    "completed": true,
+    "cost_status": "unknown",
+    "model_recorded": "glm-5.3-flash:cloud",
+    "model_requested": "glm-5.3-flash:cloud",
+    "provider": "ollama-cloud",
+    "response_sha256": "12f24f9a8e5e3e224f6331bf19b0391810aae7012355be3e0ea207992812677b",
+    "server_model_attested": false,
+    "session_id": "nara-owned-native-action-cloud-v1",
+    "source": "nara_AIAgent"
+  },
+  "model_plan_sha256": "c22ac07730f77bf9042b3cd33ebc6ec194d0866d059aaaad37e09216a4627893",
+  "observed_marker_sha256": "67cddcf252467c7a519455ed444d4c60620c5eb459eef50cd6ec73ec405a0c99",
+  "receipts": {
+    "button-record": {
+      "effect_status": "confirmed",
+      "verification_status": "pass"
+    },
+    "text-entry": {
+      "effect_status": "confirmed",
+      "verification_status": "pass"
+    }
+  },
+  "result_sha256": "c26d8ae314aff709910d19d008a24d9b8ef376fdffdbd8368f5dd6fede6370e7",
+  "run_id": "nara-native-cloud-action-20261203-a",
+  "schema_version": 1,
+  "scope": "one Nara-owned AppKit fixture; not arbitrary desktop control",
+  "server_model_attested": false,
+  "source_commit": "bb7f3a1ce46fa7f572e1397dc00938006eb6a60a",
+  "source_sha256": {
+    "evals/native_mouse/fixture.m": "ef5dea852eb5dc270b9011f7b7fe676e9c7c848de807c697209b7a6d5bcbc8d2",
+    "evals/native_mouse/llm_cloud_action_gate.py": "9d56c216f642f013970485f69ec8d17024f712b25a0fd075ee3dc69a2accaa93",
+    "evals/native_mouse/llm_gate.py": "2022b1587925c014a4ae21cfa705fef35ecabb196eea82d5dc130048ad0cad24",
+    "evals/native_mouse/run_gate.py": "2d158ef5a42308adbf3e2dd381504a6a1512acf65a3be82c76db290693fc91c0",
+    "evals/native_mouse/semantic_window_cloud_v6.py": "11a16d3849813af90419b1d64ce3d001229b389341c05a937281b5b3125ba4f5",
+    "tests/evals/native_mouse/test_llm_cloud_action_gate.py": "37f765ad6a21333881507bda72337abb987d09623343dce7d706edd6296f407c"
+  },
+  "status": "passed",
+  "text_effect": "confirmed",
+  "verifications": {
+    "native-mouse-verify": "pass"
+  },
+  "window_id": 21137
+}

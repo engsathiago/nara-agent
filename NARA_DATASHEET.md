@@ -1326,6 +1326,14 @@ duas janelas próprias** pela rota Nara cloud, sem estabelecer controle de
 aplicativos arbitrários, custo total ou modelo servido atestado. Recibos:
 `research/NARA_LLM_NATIVE_DESKTOP_V5_RESULT_2026-11-29.md` e
 `research/NARA_LLM_NATIVE_DESKTOP_V6_RESULT_2026-11-29.md`.
+Em 03/12, duas novas tentativas do planejador local v2 devolveram ações
+fora de ordem e foram bloqueadas antes de input, mostrando que o sucesso local
+anterior não comprova repetibilidade. Uma rota cloud com o mesmo validador
+escolheu três ações válidas em uma chamada; `computer_use` executou na janela
+própria, AX confirmou o texto e o marcador independente confirmou o botão.
+Missão, recibos e verificação passaram. Continua sendo uma prova delimitada à
+fixture, não autonomia geral do Desktop. Recibo:
+`research/NARA_LLM_NATIVE_ACTION_CLOUD_2026-12-03.md`.
 
 ### 7.16 Voz e palavra de ativação
 
