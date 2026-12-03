@@ -247,6 +247,11 @@ ao worker verificado; registros legados ambíguos continuam sem atribuição.
 Um gate real com gateway e dispatcher confirmou esse vínculo. O Office também
 conta somente conclusões de ferramenta com status `failed` no Experience
 Ledger e mostra detalhes recentes limitados; isso não mede retries de modelo.
+O Office também pode reatribuir uma tarefa de missão ainda não reivindicada
+para um perfil já existente. A API confere o vínculo e o board congelado da
+missão; o Kanban faz compare-and-swap do responsável, recusa tarefa ativa ou
+terminal e persiste o evento `assigned`. A tela relê o responsável canônico.
+Pausa e reatribuição de um worker já em execução continuam pendentes.
 Recibo:
 `research/NARA_OFFICE_RECONCILIATION_E2E_2026-12-03.md`.
 No pacote macOS bundled de 02/12, um smoke com perfil descartável confirmou
