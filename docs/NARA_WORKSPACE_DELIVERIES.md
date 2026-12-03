@@ -102,6 +102,29 @@ input revocations again under the mission transaction, covering a revocation
 between export and commit. Input bytes and selectors vary by task; the routing
 cohort retains the tool profile, output contract, image and execution budgets.
 
+## Explicit transfer to another mission
+
+An operator can grant a completed delivery to a different mission with:
+
+```sh
+nara mission delivery-import SOURCE_MISSION DELIVERY_ID TARGET_MISSION --actor operator
+```
+
+The command returns a new delivery receipt. Use its `delivery_id` in the target
+mission's ordinary `input_artifacts` selector. The importer verifies the source
+manifest and bounded file bytes, registers the same content-addressed bytes in
+the target, and records `mission.worker_delivery_imported` there. Under one
+SQLite write transaction it checks that the source receipt is still complete
+and unrevoked. A revocation before that commit denies the import; an interrupted
+copy without the import event grants no input access. Repeating the command
+returns the original receipt.
+
+The grant is a snapshot. Revoking the source *after* import does not revoke the
+target's copy; revoke the new target delivery separately to stop future target
+consumption. The target event records the source mission, delivery and sealed
+manifest hashes for audit. This command does not reassign a mission or its
+session owner, and does not grant other source artifacts or memory.
+
 ## Boundaries of this increment
 
 The transfer limit is 20 files and 1 MiB total, with per-contract lower limits.
@@ -109,10 +132,10 @@ Workspace runs retain the current local scoped adapter and bounded budgets
 (128–8192 output tokens, 5–100 seconds). An iteration budget includes the native
 finalization behavior; it is not an HTTP request quota.
 
-Durable handoff/replay uses the same mission and session identity. The existing
-mission API does not transfer ownership to a new session; cross-mission file
-sharing requires an explicit future grant/transfer mechanism. This does not
-remove independently evaluated routing history between sessions.
+Automatic handoff/replay uses the same mission and session identity. Cross-mission
+file sharing requires the explicit operator command above. The mission API still
+does not transfer ownership to a new session. Independently evaluated routing
+history remains available between sessions.
 
 This increment does not establish real-model task quality, autonomous online
 research, cloud/MCP workspace execution, a full Agent Profile, or the complete

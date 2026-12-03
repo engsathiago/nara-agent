@@ -1,6 +1,7 @@
 """Sealed files survive handoff and retries without confusing blob identity with authorship."""
 
 import base64
+import argparse
 import copy
 import hashlib
 import json
@@ -16,7 +17,7 @@ from plugins.mission_control.specialist_bindings import canonical, digest, freez
 from plugins.mission_control.store import IdempotencyConflictError, MissionStore, MissionStoreError, reconstruct_events
 from plugins.mission_control.store_deliveries import revoke_delivery
 from plugins.mission_control.worker_deliveries import (
-    commit_workspace_delivery, evaluation_artifacts, freeze_workspace, prepare_workspace,
+    commit_workspace_delivery, evaluation_artifacts, freeze_workspace, import_workspace_delivery, prepare_workspace,
 )
 
 
@@ -115,6 +116,62 @@ def test_other_mission_cannot_import_an_existing_delivery(mission):
     mission.create(Mission(mission_id='other', objective='Separate task', completion_criteria=['done'], goal_ref={'session_id': 'other'}))
     with pytest.raises(ValueError, match='unavailable'):
         request('other', parent='other', mission_id='other', inputs=[selector(receipt)])
+
+
+def test_operator_cli_import_grants_a_snapshot_to_another_mission(mission, capsys):
+    from plugins.mission_control.cli import register_cli
+    source = commit_workspace_delivery(bundle(request('source')), {})
+    mission.create(Mission(mission_id='target', objective='Use the reviewed source',
+                           completion_criteria=['independent test passes'], goal_ref={'session_id': 'target'}))
+    parser = argparse.ArgumentParser()
+    register_cli(parser)
+    args = parser.parse_args(['delivery-import', 'work', source['delivery_id'], 'target', '--actor', 'operator'])
+    assert args.func(args) == 0
+    imported = json.loads(capsys.readouterr().out)
+    assert imported['source_delivery']['mission_id'] == 'work'
+    assert imported['source_delivery']['delivery_id'] == source['delivery_id']
+    assert imported['delivery_id'] != source['delivery_id']
+    assert args.func(args) == 0
+    assert json.loads(capsys.readouterr().out) == imported
+    assert len([event for event in mission.events('target') if event.event_type == 'mission.worker_delivery_imported']) == 1
+    consumer = request('consumer', mission_id='target', parent='target', inputs=[selector(imported)])
+    assert base64.b64decode(prepare_workspace(consumer, {})['files'][0]['content_base64']) == b'print(42)\n'
+    assert mission.verify_projection('target')
+    revoke_delivery(mission, 'work', source['delivery_id'])
+    assert args.func(args) == 0
+    assert json.loads(capsys.readouterr().out) == imported
+    assert prepare_workspace(consumer, {})['files']  # The explicit import is an independent snapshot.
+    revoke_delivery(mission, 'target', imported['delivery_id'])
+    with pytest.raises(ValueError, match='unavailable'):
+        prepare_workspace(consumer, {})
+
+
+def test_cross_mission_import_rechecks_revocation_after_blob_copy(mission, monkeypatch):
+    import plugins.mission_control.worker_deliveries as deliveries
+    source = commit_workspace_delivery(bundle(request('source')), {})
+    mission.create(Mission(mission_id='target', objective='Separate task',
+                           completion_criteria=['done'], goal_ref={'session_id': 'target'}))
+    original = deliveries._put_blob
+
+    def revoke_before_commit(artifacts, mission_id, content):
+        result = original(artifacts, mission_id, content)
+        revoke_delivery(mission, 'work', source['delivery_id'])
+        return result
+
+    monkeypatch.setattr(deliveries, '_put_blob', revoke_before_commit)
+    with pytest.raises(MissionStoreError, match='no longer authorized'):
+        import_workspace_delivery(ArtifactStore.open_default(), 'work', source['delivery_id'], 'target')
+    assert not mission.get('target').worker_deliveries
+    assert not any(event.event_type == 'mission.worker_delivery_imported' for event in mission.events('target'))
+
+
+def test_cross_mission_import_refuses_a_terminal_target(mission):
+    source = commit_workspace_delivery(bundle(request('source')), {})
+    mission.create(Mission(mission_id='target', objective='Closed work', completion_criteria=['done']))
+    mission.transition('target', 'cancelled')
+    with pytest.raises(MissionStoreError, match='valid target'):
+        import_workspace_delivery(ArtifactStore.open_default(), 'work', source['delivery_id'], 'target')
+    assert not mission.get('target').worker_deliveries
 
 
 def test_input_file_directory_collision_is_rejected_before_transfer(mission):

@@ -108,6 +108,13 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
     artifact_show.add_argument("artifact_id")
     artifact_show.add_argument("--verify", action="store_true")
 
+    delivery_import = actions.add_parser(
+        "delivery-import", help="Explicitly copy a completed worker delivery to another mission")
+    delivery_import.add_argument("source_mission_id")
+    delivery_import.add_argument("delivery_id")
+    delivery_import.add_argument("target_mission_id")
+    delivery_import.add_argument("--actor", default="user")
+
     verify_artifact = actions.add_parser(
         "verify-artifact", help="Independently verify an artifact against a mission criterion")
     verify_artifact.add_argument("mission_id")
@@ -347,8 +354,8 @@ def mission_command(
             ))
         elif action == "ledger":
             _print(ExperienceLedger.open_default().mission_tree(store, args.mission_id))
-        elif action in {"worker-performance", "competence", "gap-list", "gap-record", "study-plan", "study-evaluate", "study-show", "study-run", "study-resume", "study-research", "study-enqueue", "study-work", "study-jobs", "study-rollback", "study-oracles", "study-oracle-prepare"}:
-            _print(_competence_dispatch(store, args, llm=llm, dispatch_tool=dispatch_tool))
+        elif action in {"worker-performance", "competence", "gap-list", "gap-record", "study-plan", "study-evaluate", "study-show", "study-run", "study-resume", "study-research", "study-enqueue", "study-work", "study-jobs", "study-rollback", "study-oracles", "study-oracle-prepare", "delivery-import"}:
+            _print(_additional_dispatch(store, args, llm=llm, dispatch_tool=dispatch_tool))
         elif action.startswith("learn-"):
             _print(dispatch_learning(store, args, llm=llm))
         elif action == "rebuild":
@@ -361,8 +368,12 @@ def mission_command(
 
 
 
-def _competence_dispatch(store, args, **kwargs):
+def _additional_dispatch(store, args, **kwargs):
     if args.mission_action == 'worker-performance':
         from plugins.mission_control.worker_performance import WorkerPerformance
         return WorkerPerformance.open_default().inspect(args.category)
+    if args.mission_action == 'delivery-import':
+        from plugins.mission_control.worker_deliveries import import_workspace_delivery
+        return import_workspace_delivery(ArtifactStore(store, store.path.parent / 'artifacts'),
+            args.source_mission_id, args.delivery_id, args.target_mission_id, actor_id=args.actor)
     return competence_command(store, args, **kwargs)

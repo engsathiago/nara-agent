@@ -187,7 +187,7 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
         receipts[receipt.receipt_id] = receipt.to_dict()
         return replace(current, receipts=receipts, updated_at=event.occurred_at,
                        version=current.version + 1)
-    if event.event_type in {"mission.artifact_registered", "mission.worker_delivery_committed", "mission.worker_delivery_revoked"}:
+    if event.event_type in {"mission.artifact_registered", "mission.worker_delivery_committed", "mission.worker_delivery_imported", "mission.worker_delivery_revoked"}:
         return _reduce_artifact_event(current, event)
     if event.event_type == "mission.verification_recorded":
         verification = load_contract(event.payload["verification"])
