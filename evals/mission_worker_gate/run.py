@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import threading
@@ -131,6 +132,7 @@ def _dispatch(conn, task_id, owner_pid):
     submitter_pid = spawned[0].payload['pid']
     deadline = time.monotonic() + 60
     failure = None
+    submitter_exited_at = None
     poll = threading.Event()
     while time.monotonic() < deadline:
         events = kb.list_events(conn, task_id)
@@ -138,8 +140,10 @@ def _dispatch(conn, task_id, owner_pid):
         if result and not kb._pid_alive(submitter_pid):
             break
         if not kb._pid_alive(submitter_pid):
-            failure = 'dispatcher submitter exited before a worker result'
-            break
+            submitter_exited_at = submitter_exited_at or time.monotonic()
+            if time.monotonic() - submitter_exited_at >= 10:
+                failure = 'dispatcher submitter exited without a worker result'
+                break
         poll.wait(0.1)
     else:
         failure = 'worker did not finish before its deadline'
@@ -221,7 +225,7 @@ def _worker_admission(home, owner, chat_session):
     return rows[0][1]
 
 
-def _exercise(output):
+def _exercise(output, *, crash_after_worker=False):
     from nara_cli.config_defaults import DEFAULT_CONFIG
     from nara_cli.kanban_db_connect import connect_closing
     from nara_cli.plugins import discover_plugins
@@ -252,6 +256,22 @@ def _exercise(output):
             receipt = _worker_admission(home, owner, chat_session)
             current = store.get(mission.mission_id)
             _require(current.task_states[task_id] == 'done', 'mission did not observe canonical task completion')
+            if crash_after_worker:
+                checkpoint = {
+                    'gate_pid': os.getpid(),
+                    'gateway_instance_id': endpoint.instance_id,
+                    'mission_id': mission.mission_id, 'task_id': task_id,
+                    'chat_session_id': chat_session, 'worker_session_id': owner['session_id'],
+                    'owner_pid': owner_pid, 'submitter_pid': submitter_pid,
+                    'worker_pid': worker['pid'], 'run_id': run.id,
+                    'worker_admission_id': receipt,
+                    'kanban_attachment_id': attachment.id,
+                    'mission_event_count': len(store.events(mission.mission_id)),
+                }
+                pending = output / 'checkpoint.pending'
+                pending.write_text(json.dumps(checkpoint), encoding='utf-8')
+                pending.replace(output / 'checkpoint.json')
+                threading.Event().wait()
             artifact_id, verification, read_receipt_id = _verify(
                 store, mission.mission_id, task_id, attachment, owner['session_id'])
     return {'status': 'passed', 'model': MODEL, 'model_requests': len(requests), 'profile': PROFILE,
@@ -265,8 +285,69 @@ def _exercise(output):
             'verification_status': verification.status.value, 'verification_id': verification.verification_id}
 
 
-def run(output: Path) -> dict:
-    """Run from a clean process with a fresh simulated account and profile."""
+def _resume(output, restarted_owner_pid, restarted_instance_id):
+    """Verify only durable effects left by the killed gateway and gate process."""
+    from nara_cli.kanban_db_connect import connect_closing
+    from nara_cli import kanban_db as kb
+    from plugins.mission_control.store import MissionStore
+
+    checkpoint = json.loads((output / 'checkpoint.json').read_text(encoding='utf-8'))
+    _require(restarted_owner_pid != checkpoint['owner_pid'],
+             'gateway did not restart in a new process')
+    _require(restarted_instance_id != checkpoint['gateway_instance_id'],
+             'gateway did not publish a new runtime instance')
+    store = MissionStore.open_default()
+    mission_id, task_id = checkpoint['mission_id'], checkpoint['task_id']
+    mission_events = store.events(mission_id)
+    _require(len(mission_events) == checkpoint['mission_event_count'],
+             'mission event log changed before recovery verification')
+    _require(all(sum(event.event_type == kind for event in mission_events) == 3
+                 for kind in ('mission.receipt_prepared', 'mission.receipt_settled')),
+             'worker effect event log has missing or duplicate entries')
+    mission = store.get(mission_id)
+    _require(mission.status.value == 'running' and mission.task_states[task_id] == 'done',
+             'restarted process did not recover the completed task from mission state')
+    with connect_closing() as conn:
+        task = kb.get_task(conn, task_id)
+        run = kb.get_run(conn, checkpoint['run_id'])
+        events = kb.list_events(conn, task_id)
+        attachments = kb.list_attachments(conn, task_id)
+    _require(task.status == 'done' and run.outcome == 'completed' and len(attachments) == 1
+             and attachments[0].id == checkpoint['kanban_attachment_id'],
+             'restarted process did not recover one completed Kanban attempt and attachment')
+    _require(sum(event.kind == 'spawned' for event in events) == 1
+             and sum(event.kind == 'completed' for event in events) == 1,
+             'worker was dispatched or completed more than once')
+    receipts = [item for item in mission.receipts.values() if item['task_id'] == task_id]
+    _require(len(receipts) == 3 and {item['tool'] for item in receipts}
+             == {'write_file', 'read_file', 'kanban_complete'}
+             and all(item['effect_status'] == 'confirmed' for item in receipts),
+             'confirmed worker effects are missing or duplicated')
+    artifact_id, verification, read_receipt_id = _verify(
+        store, mission_id, task_id, attachments[0], checkpoint['worker_session_id'])
+    _require(len([item for item in store.get(mission_id).receipts.values()
+                  if item['task_id'] == task_id]) == 3,
+             'verification duplicated a confirmed effect')
+    _require(all(sum(event.event_type == kind for event in store.events(mission_id)) == 3
+                 for kind in ('mission.receipt_prepared', 'mission.receipt_settled')),
+             'verification replayed a confirmed worker effect')
+    return {'status': 'passed', 'crash_point': 'after_worker_effects_before_verification',
+            'crashed_pid': checkpoint['gate_pid'], 'mission_id': mission_id,
+            'original_owner_pid': checkpoint['owner_pid'],
+            'restarted_owner_pid': restarted_owner_pid,
+            'original_gateway_instance_id': checkpoint['gateway_instance_id'],
+            'restarted_gateway_instance_id': restarted_instance_id,
+            'mission_status': store.get(mission_id).status.value,
+            'task_id': task_id, 'run_id': run.id, 'run_outcome': run.outcome,
+            'worker_admission_id': checkpoint['worker_admission_id'],
+            'worker_exit_code': 0, 'confirmed_effect_count': len(receipts),
+            'worker_attempt_count': 1, 'artifact_id': artifact_id,
+            'read_effect_receipt_id': read_receipt_id,
+            'verification_status': verification.status.value,
+            'verification_id': verification.verification_id}
+
+
+def _isolated_profile(output: Path) -> dict[str, str]:
     output = output.resolve()
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     user = output / 'user'
@@ -278,6 +359,13 @@ def run(output: Path) -> dict:
                                            'PATHEXT', 'LOCALAPPDATA', 'APPDATA', 'PROGRAMDATA') if key in os.environ}
     env.update({'HOME': str(user), 'USERPROFILE': str(user), 'NARA_HOME': str(profile),
                 'NARA_PROFILE': PROFILE, 'PYTHONPATH': str(REPO), 'NARA_DISABLE_LAZY_INSTALLS': '1'})
+    return env
+
+
+def run(output: Path) -> dict:
+    """Run from a clean process with a fresh simulated account and profile."""
+    output = output.resolve()
+    env = _isolated_profile(output)
     log_path = output / 'gate.log'
     with log_path.open('w', encoding='utf-8') as log:
         process = subprocess.run([sys.executable, '-m', 'evals.mission_worker_gate.run', '--child-output', str(output)],
@@ -290,19 +378,61 @@ def run(output: Path) -> dict:
     return json.loads(result_path.read_text(encoding='utf-8'))
 
 
+def run_crash_recovery(output: Path) -> dict:
+    """Kill the owner and gate after settled effects; recover in a new interpreter."""
+    output = output.resolve()
+    env = _isolated_profile(output)
+    log_path = output / 'crashed-gate.log'
+    with log_path.open('w', encoding='utf-8') as log:
+        process = subprocess.Popen(
+            [sys.executable, '-m', 'evals.mission_worker_gate.run', '--crash-child-output', str(output)],
+            cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=log,
+            stderr=subprocess.STDOUT, start_new_session=True,
+        )
+        try:
+            deadline = time.monotonic() + 150
+            while not (output / 'checkpoint.json').exists() and time.monotonic() < deadline:
+                _require(process.poll() is None,
+                         f'gate exited before crash checkpoint: {log_path.read_text(encoding="utf-8")[-2500:]}')
+                threading.Event().wait(0.1)
+            _require((output / 'checkpoint.json').exists(), 'gate did not reach the crash checkpoint')
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait(timeout=10)
+    _require(process.returncode == -signal.SIGKILL, 'gate was not killed at its checkpoint')
+    with (output / 'restarted-gate.log').open('w', encoding='utf-8') as log:
+        restarted = subprocess.run(
+            [sys.executable, '-m', 'evals.mission_worker_gate.run', '--resume-output', str(output)],
+            cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=log,
+            stderr=subprocess.STDOUT, check=False, timeout=60,
+        )
+    _require(restarted.returncode == 0,
+             f'restarted gate failed: {(output / "restarted-gate.log").read_text(encoding="utf-8")[-2500:]}')
+    return json.loads((output / 'result.json').read_text(encoding='utf-8'))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument('--output', type=Path)
+    modes.add_argument('--crash-recovery-output', type=Path)
     modes.add_argument('--child-output', type=Path, help=argparse.SUPPRESS)
+    modes.add_argument('--crash-child-output', type=Path, help=argparse.SUPPRESS)
+    modes.add_argument('--resume-output', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.child_output:
-        expected_home = args.child_output / 'state' / 'profiles' / PROFILE
+    child_output = args.child_output or args.crash_child_output or args.resume_output
+    if child_output:
+        expected_home = child_output / 'state' / 'profiles' / PROFILE
         _require(Path(os.environ['NARA_HOME']) == expected_home and expected_home.is_dir(), 'invalid isolated profile')
-        result = _exercise(args.child_output)
-        (args.child_output / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+        if args.resume_output:
+            with _owner(expected_home, child_output) as (owner_pid, endpoint):
+                result = _resume(child_output, owner_pid, endpoint.instance_id)
+        else:
+            result = _exercise(child_output, crash_after_worker=bool(args.crash_child_output))
+        (child_output / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     else:
-        result = run(args.output)
+        result = run_crash_recovery(args.crash_recovery_output) if args.crash_recovery_output else run(args.output)
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     return 0 if result['status'] == 'passed' else 1
 
