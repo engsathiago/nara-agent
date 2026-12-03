@@ -241,7 +241,13 @@ missões em `needs_input` exibem recibos pendentes/desconhecidos e exigem
 observação, método e referência antes de habilitar Retomar. O ensaio visual da
 conciliação usou o bundle real em HTML mínimo com API da mesma origem; não
 cobriu o shell Electron completo. Evidência de tarefa ainda não é atribuição
-comprovada a um worker. Recibo:
+comprovada a um worker por si só. Para runs com board congelado, admissão
+única e sessão coincidente, o Office agora restringe tool calls e artefatos
+ao worker verificado; registros legados ambíguos continuam sem atribuição.
+Um gate real com gateway e dispatcher confirmou esse vínculo. O Office também
+conta somente conclusões de ferramenta com status `failed` no Experience
+Ledger e mostra detalhes recentes limitados; isso não mede retries de modelo.
+Recibo:
 `research/NARA_OFFICE_RECONCILIATION_E2E_2026-12-03.md`.
 No pacote macOS bundled de 02/12, um smoke com perfil descartável confirmou
 o gateway iniciado pelo Electron, a recusa HTTP 401 sem token e a projeção
