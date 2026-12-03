@@ -147,6 +147,12 @@
       "entries": [
         "nara_cli.kanban_provenance"
       ]
+    },
+    {
+      "source": "Kanban queued-task operator control for in-process plugins",
+      "entries": [
+        "nara_cli.kanban_operator"
+      ]
     }
   ]
 }

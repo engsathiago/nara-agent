@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 
 from nara_cli import web_server
+from nara_cli import kanban_db, kanban_db_connect
 from plugins.mission_control.contracts import EffectStatus, Mission, MissionStatus, Receipt
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.receipts import ReceiptStore
@@ -17,6 +18,57 @@ from plugins.mission_control.effect_hooks import pre_tool_call, post_tool_call
 
 
 BASE = "/api/plugins/mission-control/missions/office-owned/actions"
+
+
+def test_office_reassigns_only_a_linked_unclaimed_task_on_its_frozen_board(tmp_path, monkeypatch):
+    root = tmp_path / ".nara"
+    root.mkdir()
+    (root / "config.yaml").write_text("{}\n")
+    for name in ("writer", "reviewer"):
+        profile_dir = root / "profiles" / name
+        profile_dir.mkdir(parents=True)
+        (profile_dir / "config.yaml").write_text("{}\n")
+    monkeypatch.setenv("NARA_HOME", str(root))
+    monkeypatch.setenv("NARA_KANBAN_BOARD", "default")
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    kanban_db.create_board("mission-board")
+    with kanban_db_connect.connect_closing(board="mission-board") as conn:
+        task_id = kanban_db.create_task(conn, title="Write report", assignee="writer",
+                                         board="mission-board")
+        claimed_id = kanban_db.create_task(conn, title="Already running", assignee="writer",
+                                           board="mission-board")
+    store = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    store.create(Mission(mission_id="office-owned", objective="Report",
+                         completion_criteria=["reviewed"]))
+    store.request_task("office-owned", "report", {"title": "Write report", "board": "mission-board"})
+    store.link_task("office-owned", "report", task_id, "todo")
+    store.request_task("office-owned", "running", {"title": "Already running", "board": "mission-board"})
+    store.link_task("office-owned", "running", claimed_id, "active")
+    store.transition("office-owned", MissionStatus.PLANNED)
+    with kanban_db_connect.connect_closing(board="mission-board") as conn:
+        assert kanban_db.claim_task(conn, claimed_id) is not None
+    url = f"/api/plugins/mission-control/missions/office-owned/tasks/{task_id}/reassign"
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    payload = {"profile": "reviewer", "expected_assignee": "writer"}
+    assert client.post(url, json=payload).status_code == 401
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+    state = client.get("/api/plugins/mission-control/state").json()
+    assignment = next(task["assignment"] for task in state["missions"][0]["tasks"]
+                      if task["task_id"] == task_id)
+    assert assignment == {"status": "ready", "assignee": "writer", "reassignable": True}
+    assert "reviewer" in state["operator_profiles"]
+    assert client.post(url.replace(task_id, "other-task"), json=payload).status_code == 404
+    assert client.post(url.replace(task_id, claimed_id), json=payload).status_code == 409
+    assert client.post(url, json={**payload, "profile": "missing"}).status_code == 400
+    result = client.post(url, json=payload)
+    assert result.status_code == 200, result.text
+    assert result.json()["assignment"]["assignee"] == "reviewer"
+    with kanban_db_connect.connect_closing(board="mission-board") as conn:
+        assert kanban_db.get_task(conn, task_id).assignee == "reviewer"
+    assert client.post(url, json=payload).status_code == 409
+    tasks = client.get("/api/plugins/mission-control/state").json()["missions"][0]["tasks"]
+    assert next(task["assignment"]["assignee"] for task in tasks if task["task_id"] == task_id) == "reviewer"
 
 
 def test_office_activity_is_authenticated_bounded_and_excludes_tool_secrets(tmp_path, monkeypatch):

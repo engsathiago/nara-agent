@@ -125,6 +125,30 @@ it('reads the canonical mission and resumes through the versioned plugin REST do
   expect(calls.filter(call => call.path === '/state').length).toBeGreaterThanOrEqual(2)
 })
 
+it('reassigns a queued mission task through Office REST and refreshes the canonical owner', async () => {
+  let current: MissionRow = { ...mission('running', 3), tasks: [{ task_id: 'task-one', status: 'todo',
+    assignment: { status: 'ready', assignee: 'writer', reassignable: true } }] }
+
+  const writes: Array<{ path: string; body: unknown }> = []
+
+  const rest: OfficeRest = async (path, options) => {
+    if (!options) {return { ...state(current), operator_profiles: ['writer', 'reviewer'] } as never}
+    writes.push({ path, body: options.body })
+    current = { ...current, tasks: [{ ...current.tasks[0],
+      assignment: { status: 'ready', assignee: 'reviewer', reassignable: true } }] }
+
+    return { task_id: 'task-one', assignment: current.tasks[0].assignment } as never
+  }
+
+  mount(rest)
+  expect(await screen.findByText('Assigned profile: writer')).toBeTruthy()
+  fireEvent.change(screen.getByRole('combobox', { name: 'New profile for task-one' }), { target: { value: 'reviewer' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Reassign task' }))
+  expect(await screen.findByText('Assigned profile: reviewer')).toBeTruthy()
+  expect(writes).toEqual([{ path: '/missions/office-one/tasks/task-one/reassign',
+    body: { profile: 'reviewer', expected_assignee: 'writer' } }])
+})
+
 it('refetches after a version conflict and keeps profiles in separate caches', async () => {
   let current = mission('planned', 2)
   const reads: string[] = []

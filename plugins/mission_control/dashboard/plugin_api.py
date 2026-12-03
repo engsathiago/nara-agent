@@ -29,6 +29,7 @@ from plugins.mission_control.store import (
 )
 from plugins.mission_control.trading_lab import TradingLab
 from plugins.mission_control.worker_attribution import admitted_session
+from nara_cli.kanban_operator import available_profiles, reassign_queued_task, task_assignment
 
 
 router = APIRouter()
@@ -83,6 +84,11 @@ def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
             task["title"] = title
         if isinstance(parents, list) and (parent_ids := [item for item in parents if isinstance(item, str)]):
             task["parents"] = parent_ids
+        board = spec.get("board")
+        if isinstance(board, str) and board:
+            assignment = task_assignment(board, task_id)
+            if assignment is not None:
+                task["assignment"] = assignment
         tasks.append(task)
     return {
         "mission_id": mission.mission_id, "objective": mission.objective,
@@ -187,6 +193,7 @@ def office_state(*, observed_at: datetime | None = None) -> dict[str, Any]:
         "trading_lab": trading, "reverse_engineering_lab": reverse_lab,
         "policy": policy,
         "privacy": privacy,
+        "operator_profiles": available_profiles(),
     }
 
 
@@ -348,6 +355,13 @@ class MissionAction(BaseModel):
     request_id: str = Field(min_length=8, max_length=128)
 
 
+class TaskReassignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    profile: str = Field(min_length=1, max_length=80)
+    expected_assignee: str | None = None
+
+
 class ReceiptReconciliation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -448,3 +462,32 @@ def act_on_mission(mission_id: str, body: MissionAction) -> dict[str, Any]:
     return {"mission": row, "event_count": len(store.events(mission_id)),
             "effect_warning": ("Pending or unknown external effects still require reconciliation"
                                if row["unresolved_effect_count"] else None)}
+
+
+@router.post("/missions/{mission_id}/tasks/{task_id}/reassign")
+def reassign_mission_task(mission_id: str, task_id: str, body: TaskReassignment) -> dict[str, Any]:
+    """Reassign a linked, queued Kanban task on its frozen mission board."""
+    mission = MissionStore.open_default().get(mission_id)
+    if mission is None:
+        raise HTTPException(status_code=404, detail="mission not found")
+    if mission.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING,
+                              MissionStatus.WAITING, MissionStatus.NEEDS_INPUT}:
+        raise HTTPException(status_code=409, detail="mission is not active")
+    boards = {
+        spec.get("board") for request in mission.task_requests.values()
+        if isinstance(request, dict) and request.get("status") == "linked"
+        and request.get("task_id") == task_id
+        and isinstance((spec := request.get("spec")), dict)
+        and isinstance(spec.get("board"), str) and spec.get("board")
+    }
+    if len(boards) != 1:
+        raise HTTPException(status_code=404, detail="linked task with frozen board not found")
+    board = boards.pop()
+    try:
+        applied = reassign_queued_task(board, task_id, body.profile,
+                                       expected_assignee=body.expected_assignee)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not applied:
+        raise HTTPException(status_code=409, detail="task is missing, claimed, terminal, or assignment changed")
+    return {"task_id": task_id, "assignment": task_assignment(board, task_id)}
