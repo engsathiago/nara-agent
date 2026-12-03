@@ -101,6 +101,15 @@ pending defers stop, so a transient commit failure does not finalize the task be
 retry. A previously admitted indeterminate stop is never replaced by another grade.
 Delivery pending and unknown cleanup never become completed receipts.
 
+If the child process exits before sealing, it writes only its task ID and a
+bounded failure kind (`timeout`, `connection`, `rate_limit`, `authentication`,
+`provider_rejected`, `container_command`, or `worker_failed`). The supervisor
+validates that marker and returns `failure_kind` with unknown API usage. It
+never copies exception text or child stderr into a mission receipt. Missing or
+invalid markers become `worker_failed`; uncertain Docker cleanup still takes
+priority and remains `indeterminate`. This diagnostic applies to future runs;
+it does not classify earlier generic failures retrospectively.
+
 For workspace stop only, a canonical consumer returns
 `{"workspace_observation_ack":{"version":1,"execution_sha256":"<digest of execution payload>"}}`
 after confirming its durable Office/outcome effects. An absent or mismatched ACK
