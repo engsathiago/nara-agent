@@ -1378,6 +1378,15 @@ input foi enviado. O `computer_use` agora trata essa resposta como
 observação vazia. O problema da captura real permanece aberto. Recibo:
 `research/NARA_REAL_APP_EMPTY_CAPTURE_2026-12-03.md`.
 
+Um gate seguinte operou o TextEdit instalado no Mac sobre um arquivo próprio:
+AX capturou a janela, o driver recusou o clique semântico, a Nara usou a
+coordenada alternativa após captura fresca, digitou e salvou. AX confirmou o
+texto, e a leitura independente do arquivo confirmou os bytes. A missão
+concluiu com dois recibos verificados; o aplicativo foi encerrado. As ações
+foram determinadas pela bancada, não por LLM, e a prova vale para um
+aplicativo real, sem promover autonomia geral do Desktop. Recibo:
+`research/NARA_REAL_TEXTEDIT_GATE_2026-12-03.md`.
+
 ### 7.16 Voz e palavra de ativação
 
 **Objetivo:** permitir conversa natural semelhante a um assistente sempre disponível.

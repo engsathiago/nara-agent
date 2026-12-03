@@ -37,3 +37,12 @@ Nara, pede ao modelo um único JSON com o ID da janela Report e as três ações
 valida o plano antes de input e verifica que Draft ficou intacta. A execução
 usa `computer_use`, Mission Store, Receipt Store e verificação independente.
 O ensaio não concede controle de aplicações arbitrárias ao modelo.
+
+Para conferir o caminho de `computer_use` em um aplicativo instalado no macOS,
+rode `scripts/nara-python -m evals.native_mouse.real_textedit_gate --root
+/private/tmp/diretorio-novo`. O gate só inicia se o TextEdit não estiver
+rodando. Ele cria um arquivo próprio no diretório temporário, abre sua janela,
+usa AX e a coordenada alternativa fornecida pelo driver quando necessária,
+digita, salva e confere os bytes em disco fora do driver. Mission Control
+registra dois recibos e verificação independente. O gate fecha o aplicativo
+que abriu. Não usa LLM para planejar ações e não valida outros aplicativos.
