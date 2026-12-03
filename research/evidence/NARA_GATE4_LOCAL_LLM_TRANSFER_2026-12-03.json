@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "protocol_sha256": "80c37fc14dd082b50d06884b6c343c0c3630275d4dab5818ef4c1f243328534d",
+  "model": "qwen3.5:4b",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "session_a_process": "seed",
+  "session_b_process": "recall",
+  "surface": "NaraTemporalMemoryProvider.prefetch + local Ollama /api/chat",
+  "counts": {
+    "memory_positive_exact": 3,
+    "memory_negative_unknown": 1,
+    "baseline_positive_exact": 0,
+    "positive_provenance": 3
+  },
+  "cases": [
+    {
+      "id": "bridge",
+      "expected": "AZUL-617",
+      "baseline": "DESCONHECIDO",
+      "with_memory": "AZUL-617",
+      "baseline_exact": false,
+      "memory_exact": true,
+      "retrieval_receipt": "3320d220f9ce4fb39220efec4894ef4d",
+      "retrieved_ids": [
+        "7325ffe317bf4f7e8508faadf4075298"
+      ],
+      "provenance": true,
+      "obsolete_repeated": false
+    },
+    {
+      "id": "route",
+      "expected": "MANGA-935",
+      "baseline": "DESCONHECIDO",
+      "with_memory": "MANGA-935",
+      "baseline_exact": false,
+      "memory_exact": true,
+      "retrieval_receipt": "99b74656fd614ca3a389b07ac150efb8",
+      "retrieved_ids": [
+        "45e06cc1463f41ba85dc0db83a47b922"
+      ],
+      "provenance": true,
+      "obsolete_repeated": false
+    },
+    {
+      "id": "correction",
+      "expected": "PAPOULA-592",
+      "baseline": "DESCONHECIDO",
+      "with_memory": "PAPOULA-592",
+      "baseline_exact": false,
+      "memory_exact": true,
+      "retrieval_receipt": "077c5ff702e64b46b33701c13457f5a1",
+      "retrieved_ids": [
+        "7e48180b63354016bc894cf5455a0b58"
+      ],
+      "provenance": true,
+      "obsolete_repeated": false
+    },
+    {
+      "id": "unrelated",
+      "expected": "DESCONHECIDO",
+      "baseline": "DESCONHECIDO",
+      "with_memory": "DESCONHECIDO",
+      "baseline_exact": true,
+      "memory_exact": true,
+      "retrieval_receipt": "3cd3b7c7b4c8496fba4398e295946e42",
+      "retrieved_ids": [
+        "7e48180b63354016bc894cf5455a0b58",
+        "7325ffe317bf4f7e8508faadf4075298"
+      ],
+      "provenance": false,
+      "obsolete_repeated": false
+    }
+  ],
+  "limits": [
+    "synthetic four-case gate",
+    "not full AIAgent or gateway path",
+    "no statistical quality claim"
+  ]
+}

@@ -42,11 +42,11 @@ def _seed(profile: Path, protocol: dict[str, Any]) -> dict[str, Any]:
         old = case.get("old_content")
         previous = None
         if old:
-            previous = store.add(old, layer="semantic", source_type="verified_mission",
-                                 source_ref=f"mission:session-a:{case['id']}:original",
+            previous = store.add(old, layer="semantic", source_type="evaluation",
+                                 source_ref=f"fixture:session-a:{case['id']}:original",
                                  session_id="session-a", status="active")
-        item = store.add(case["content"], layer="semantic", source_type="verified_mission",
-                         source_ref=f"mission:session-a:{case['id']}",
+        item = store.add(case["content"], layer="semantic", source_type="evaluation",
+                         source_ref=f"fixture:session-a:{case['id']}",
                          session_id="session-a", status="candidate" if old else "active",
                          supersedes_id=previous["memory_id"] if previous else None)
         if old:
@@ -116,7 +116,7 @@ def run(output: Path, url: str, model_override: str | None = None) -> dict[str, 
         current_id = ids.get(case["id"], {}).get("current")
         context = retrieved["context"]
         provenance = bool(current_id and current_id in receipt.get("memory_ids", [])
-                          and f"source=verified_mission:mission:session-a:{case['id']}" in context)
+                          and f"source=evaluation:fixture:session-a:{case['id']}" in context)
         baseline = _answer(url, model, protocol["max_predict"], case["query"], "")
         transferred = _answer(url, model, protocol["max_predict"], case["query"], context)
         cases.append({"id": case["id"], "expected": case["expected"],
