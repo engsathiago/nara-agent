@@ -9,7 +9,8 @@ from typing import Any
 
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.evolution import EvolutionLab
-from plugins.mission_control.store import MissionStore, MissionStoreError
+from plugins.mission_control.native_skill_outcome import attested_failure
+from plugins.mission_control.store import MissionStore
 
 
 def record_skill_load(*, missions: MissionStore, mission_id: str, task_id: str,
@@ -89,16 +90,13 @@ def verified_failures(missions: MissionStore, *, study_mission_id: str, variant_
             evidence = verification["evidence_artifact_ids"]
             if not isinstance(evidence, list) or len(evidence) > 5:
                 continue
-            try:
-                tagged = False
-                for artifact_id in evidence:
-                    artifacts.read_bytes_bounded(mission.mission_id, artifact_id, max_bytes=1_000_000)
-                    artifact = artifacts.get(mission.mission_id, artifact_id)
-                    tagged |= (artifact.metadata.get("variant_id") == variant_id
-                               and artifact.metadata.get("skill_sha256") == skill_sha256)
-            except (OSError, MissionStoreError):
+            if not any(attested_failure(missions, artifacts, mission, verification, artifact_id)
+                       for artifact_id in evidence):
                 continue
-            if not tagged:
+            if not any((artifact := artifacts.get(mission.mission_id, artifact_id)) is not None
+                       and artifact.metadata.get("variant_id") == variant_id
+                       and artifact.metadata.get("skill_sha256") == skill_sha256
+                       for artifact_id in evidence):
                 continue
             observed.append({"mission_id": mission.mission_id,
                              "verification_id": verification["verification_id"],
