@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "protocol_sha256": "80c37fc14dd082b50d06884b6c343c0c3630275d4dab5818ef4c1f243328534d",
+  "model": "qwen3.5:4b",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "session_a_process": "seed",
+  "session_b_process": "recall",
+  "surface": "NaraTemporalMemoryProvider.prefetch + local Ollama /api/chat",
+  "counts": {
+    "memory_positive_exact": 3,
+    "memory_negative_unknown": 1,
+    "baseline_positive_exact": 0,
+    "positive_provenance": 3
+  },
+  "cases": [
+    {
+      "id": "bridge",
+      "expected": "AZUL-617",
+      "baseline": "DESCONHECIDO",
+      "with_memory": "AZUL-617",
+      "baseline_exact": false,
+      "memory_exact": true,
+      "retrieval_receipt": "52d6834f02554ef78382082c82fda31f",
+      "retrieved_ids": [
+        "15d9e4c422b04139a77a460f6542ca73"
+      ],
+      "provenance": true,
+      "obsolete_repeated": false
+    },
+    {
+      "id": "route",
+      "expected": "MANGA-935",
+      "baseline": "DESCONHECIDO",
+      "with_memory": "MANGA-935",
+      "baseline_exact": false,
+      "memory_exact": true,
+      "retrieval_receipt": "57a95a191a344dfe9f920377d28bd5ec",
+      "retrieved_ids": [
+        "85f3dfe9c03e47a4bc3618d6bffccdb7"
+      ],
+      "provenance": true,
+      "obsolete_repeated": false
+    },
+    {
+      "id": "correction",
+      "expected": "PAPOULA-592",
+      "baseline": "DESCONHECIDO",
+      "with_memory": "PAPOULA-592",
+      "baseline_exact": false,
+      "memory_exact": true,
+      "retrieval_receipt": "25bc680546e746ef89eb87d3a6cadebf",
+      "retrieved_ids": [
+        "8a9ef7eebf0846e38cdb7f396dce3cb3"
+      ],
+      "provenance": true,
+      "obsolete_repeated": false
+    },
+    {
+      "id": "unrelated",
+      "expected": "DESCONHECIDO",
+      "baseline": "DESCONHECIDO",
+      "with_memory": "DESCONHECIDO",
+      "baseline_exact": true,
+      "memory_exact": true,
+      "retrieval_receipt": null,
+      "retrieved_ids": [],
+      "provenance": false,
+      "obsolete_repeated": false
+    }
+  ],
+  "limits": [
+    "synthetic four-case gate",
+    "not full AIAgent or gateway path",
+    "no statistical quality claim"
+  ]
+}

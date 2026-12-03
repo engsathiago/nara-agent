@@ -283,6 +283,13 @@ class TemporalMemoryStore:
         suppressed_stale = 0
         if not include_history:
             rows, supporting, suppressed_stale = current_rows(rows, stale_keys)
+        # A question naming a concrete record must not recall a different record
+        # merely because both mention generic words such as "código" or "arquivo".
+        references = {token for token in query_tokens if "-" in token
+                      and any(char.isalpha() for char in token)
+                      and any(char.isdigit() for char in token)}
+        if references:
+            rows = [row for row in rows if references & _tokens(row["content"])]
         lexical_scores = {}
         for row in rows:
             overlap = len(query_tokens & _tokens(row["content"]))

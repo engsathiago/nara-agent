@@ -101,6 +101,29 @@ def test_search_explains_retrieval_and_preserves_provenance(tmp_path):
     assert result["reasons"][memory["memory_id"]]["source_ref"] == "mission-1:artifact-2"
 
 
+def test_specific_identifier_does_not_retrieve_another_record_by_generic_words(tmp_path):
+    class UninformativeEmbedder:
+        model = "unit-test"
+
+        def embed_query(self, _query):
+            return [1.0, 0.0]
+
+        def embed_documents(self, documents):
+            return [[1.0, 0.0] for _ in documents]
+
+    store = TemporalMemoryStore(tmp_path / "memory.db")
+    bridge = store.add("No projeto Ponte Lira-82, o código de revisão é AZUL-617.",
+                       layer="semantic", source_type="evaluation", source_ref="fixture:bridge",
+                       status="active")
+    store.add("No arquivo Sol-26, a etiqueta atual é PAPOULA-592.",
+              layer="semantic", source_type="evaluation", source_ref="fixture:file",
+              status="active")
+
+    assert [item["memory_id"] for item in store.search("código do projeto Lira-82")["items"]] == [bridge["memory_id"]]
+    assert store.search("Qual é o código do arquivo Órbita-99?")["items"] == []
+    assert store.search("Qual é o código do arquivo Órbita-99?", embedder=UninformativeEmbedder())["items"] == []
+
+
 def test_provider_exposes_retrieval_receipt_to_nara_tool(tmp_path):
     import json
 
