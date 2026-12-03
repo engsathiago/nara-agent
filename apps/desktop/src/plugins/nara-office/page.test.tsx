@@ -193,7 +193,7 @@ it('links persisted mission tasks to the current worker detail without reviving 
     lease: { lease_id: 'live-lease', worker_id: 'worker-live', status: 'active', presence: 'active',
       claimed_at: '2026-11-29T00:01:00Z', heartbeat_at: '2026-11-29T00:02:00Z',
       expires_at: '2026-11-29T00:07:00Z', model: 'model-a', provider: 'ollama' },
-    ledger_available: false, activity: [], usage: null, receipt_count: 0, receipts: [],
+    ledger_available: false, activity: [], usage: null, api_retry_attempts: null, receipt_count: 0, receipts: [],
     artifact_count: 0, artifacts: []
   }
 
@@ -261,6 +261,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
       claimed_at: '2026-11-29T00:00:00Z', heartbeat_at: '2026-11-29T00:01:00Z',
       expires_at: '2026-11-29T00:06:00Z', model: 'model-a', provider: 'ollama' },
     ledger_available: true,
+    api_retry_attempts: 2,
     activity: [{ event_id: 'safe-event', kind: 'tool.completed', status: 'ok', tool: 'terminal',
       turn_id: 'safe-turn', artifact_ids: ['safe-artifact'],
       duration_ms: 12, occurred_at: '2026-11-29T00:02:00Z' }],
@@ -292,6 +293,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   expect(within(panel).getByText('Terminal command')).toBeTruthy()
   expect(within(panel).getByText('Finished · ok')).toBeTruthy()
   expect(within(panel).getByText(/Task cost: Unknown/)).toBeTruthy()
+  expect(within(panel).getByText('API retry attempts started: 2')).toBeTruthy()
   expect(within(panel).getByText(/1 call\(s\) without cost/)).toBeTruthy()
   expect(within(panel).getByText('safe-artifact', { exact: false })).toBeTruthy()
   fireEvent.click(within(panel).getAllByRole('button', { name: 'View text' }).at(-1)!)
@@ -315,13 +317,13 @@ it('shows admitted worker tool and artifact evidence separately from task histor
     lease: { lease_id: 'kanban:task-a:7', worker_id: 'worker-a', status: 'active', presence: 'active',
       claimed_at: '2026-11-29T00:00:00Z', heartbeat_at: '2026-11-29T00:01:00Z',
       expires_at: '2026-11-29T00:06:00Z', model: null, provider: null },
-    ledger_available: true, activity: [], usage: null, receipt_count: 0, receipts: [], artifact_count: 0, artifacts: [],
+    ledger_available: true, activity: [], usage: null, api_retry_attempts: 1, receipt_count: 0, receipts: [], artifact_count: 0, artifacts: [],
     worker_evidence: {
       activity: [{ event_id: 'worker-event', kind: 'tool.completed', status: 'ok', tool: 'read_file',
         turn_id: 'worker-turn', artifact_ids: ['worker-artifact'], duration_ms: 9, occurred_at: '2026-11-29T00:02:00Z' }],
       usage: { llm_calls: 1, input_tokens: 12, output_tokens: 4, cost_usd: null,
         cost_known_usd: null, unknown_cost_calls: 1 },
-      artifact_count: 1, artifacts: [{ id: 'worker-artifact', preview_id: null, media_type: 'text/plain', size_bytes: 24 }]
+      api_retry_attempts: 1, artifact_count: 1, artifacts: [{ id: 'worker-artifact', preview_id: null, media_type: 'text/plain', size_bytes: 24 }]
     }
   }
 
@@ -335,5 +337,6 @@ it('shows admitted worker tool and artifact evidence separately from task histor
   expect(within(panel).getByText('File reading')).toBeTruthy()
   expect(within(panel).getByText('Artifacts in the verified worker log (1)')).toBeTruthy()
   expect(within(panel).getByText(/Worker cost: Unknown/)).toBeTruthy()
+  expect(within(panel).getByText('API retry attempts started: 1')).toBeTruthy()
   expect(within(panel).getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeTruthy()
 })

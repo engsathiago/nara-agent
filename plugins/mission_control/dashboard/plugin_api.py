@@ -254,7 +254,7 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
         worker_evidence = ledger.office_task_evidence(mission_id, task_id, session_id=session_id) if session_id else None
         ledger_available = True
     except (OSError, RuntimeError, SQLiteError):
-        task_evidence = {"activity": [], "usage": None}
+        task_evidence = {"activity": [], "usage": None, "api_retry_attempts": None}
         worker_evidence = None
         ledger_available = False
     linked_artifact_ids = {_evidence_id(artifact_id) for artifact_id in artifact_ids}
@@ -290,9 +290,10 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
                   "expires_at": lease.get("expires_at"), "model": lease.get("model"),
                   "provider": lease.get("provider")},
         "activity": task_evidence["activity"], "ledger_available": ledger_available,
-        "usage": task_evidence["usage"],
+        "usage": task_evidence["usage"], "api_retry_attempts": task_evidence["api_retry_attempts"],
         "worker_evidence": None if worker_evidence is None else {
             "activity": worker_evidence["activity"], "usage": worker_evidence["usage"],
+            "api_retry_attempts": worker_evidence["api_retry_attempts"],
             "artifact_count": len(worker_artifacts),
             "artifacts": [{"id": _evidence_id(str(item.get("artifact_id") or "")),
                            "preview_id": item["artifact_id"] if _previewable_artifact(item, artifact_root) else None,

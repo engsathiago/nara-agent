@@ -53,11 +53,12 @@ export interface WorkerDetail {
   lease: { lease_id: string; worker_id: string; status: string; presence: string; claimed_at: string
     heartbeat_at: string; expires_at: string; model: null | string; provider: null | string }
   ledger_available: boolean
+  api_retry_attempts: null | number
   activity: Array<Pick<OfficeActivity, 'event_id' | 'kind' | 'status' | 'tool' | 'duration_ms' | 'occurred_at'> & {
     turn_id: null | string; artifact_ids: string[]
   }>
   worker_evidence?: null | {
-    activity: WorkerDetail['activity']; usage: WorkerDetail['usage']; artifact_count: number
+    activity: WorkerDetail['activity']; usage: WorkerDetail['usage']; api_retry_attempts: number; artifact_count: number
     artifacts: WorkerDetail['artifacts']
   }
   usage: null | { llm_calls: number; input_tokens: null | number; output_tokens: null | number

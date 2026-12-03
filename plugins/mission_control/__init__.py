@@ -57,7 +57,7 @@ def register(ctx) -> None:
     from plugins.mission_control.evolution import EVOLUTION_STATUS_SCHEMA, evolution_status_tool
     from plugins.mission_control.fleet import FLEET_STATUS_SCHEMA, fleet_status_tool
     from plugins.mission_control.kanban_bridge import sync_task_status
-    from plugins.mission_control.ledger import record_llm_call
+    from plugins.mission_control.ledger import record_api_retry, record_llm_call
     from plugins.mission_control.mission_surface import (
         MISSION_RESUME_SCHEMA, MISSION_START_SCHEMA, pre_llm_mission_context,
         resume_mission_tool, start_mission_tool,
@@ -184,6 +184,7 @@ def register(ctx) -> None:
     ctx.register_hook("on_kanban_worker_exited", release_from_kanban)
     ctx.register_hook("on_kanban_worker_stale_claim", expire_from_kanban)
     ctx.register_hook("post_llm_call", record_llm_call)
+    ctx.register_hook("pre_api_request", record_api_retry)
     ctx.register_hook("voice_wake_detected", on_voice_wake)
     ctx.register_hook("voice_transcript", on_voice_transcript)
     ctx.register_hook("pre_llm_call", pre_llm_specialist_context)
