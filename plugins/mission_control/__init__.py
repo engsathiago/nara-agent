@@ -61,6 +61,7 @@ def register(ctx) -> None:
         MISSION_RESUME_SCHEMA, MISSION_START_SCHEMA, pre_llm_mission_context,
         resume_mission_tool, start_mission_tool,
     )
+    from plugins.mission_control.mission_task_surface import MISSION_TASK_ADD_SCHEMA, add_mission_task_tool
     from plugins.mission_control.learning_fabric_tool import register_learning_tools
     from plugins.mission_control.policy import (
         POLICY_CONFIRM_SCHEMA,
@@ -191,6 +192,17 @@ def register(ctx) -> None:
     ctx.register_tool(
         name="nara_mission_start", toolset="mission_control",
         schema=MISSION_START_SCHEMA, handler=handle_mission_start, emoji="🚀")
+    def handle_mission_task_add(args=None, **context):
+        payload = args if isinstance(args, dict) else {}
+        result = add_mission_task_tool(
+            payload.get("title", ""), payload.get("assignee", ""), payload.get("body", ""),
+            parents=payload.get("parents"), session_id=context.get("session_id") or "",
+            tool_call_id=context.get("tool_call_id") or "", dispatch_tool=ctx.dispatch_tool)
+        return json.dumps(result, ensure_ascii=False, sort_keys=True)
+
+    ctx.register_tool(
+        name="nara_mission_task_add", toolset="mission_control",
+        schema=MISSION_TASK_ADD_SCHEMA, handler=handle_mission_task_add, emoji="📌")
     def handle_mission_resume(args=None, **context):
         payload = args if isinstance(args, dict) else {}
         result = resume_mission_tool(
