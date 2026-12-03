@@ -61,7 +61,7 @@ def verified_failures(missions: MissionStore, *, study_mission_id: str, variant_
                       required: int = 2) -> list[dict[str, Any]]:
     """Return independent, artifact-backed failures after an unambiguous skill load."""
     artifacts = ArtifactStore(missions, missions.path.parent / "artifacts")
-    failed = sorted(missions.list(status="failed"), key=lambda item: item.created_at, reverse=True)
+    failed = sorted(missions.list(status="failed"), key=lambda item: item.updated_at, reverse=True)
     observed = []
     for mission in failed[:max_missions]:
         if mission.constraints.get("study_job"):
