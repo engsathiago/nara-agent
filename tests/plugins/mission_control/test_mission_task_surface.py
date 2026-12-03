@@ -92,8 +92,16 @@ def test_chat_task_does_not_create_without_runtime_call_identity(tmp_path, monke
     assert MissionStore.open_default().list() == []
 
 
-def test_chat_task_refuses_nonexistent_profile_before_persisting_intent(tmp_path, monkeypatch):
+@pytest.mark.parametrize("assignee, expected", [
+    ("missing-worker-20261203", "does not exist"),
+    ("../report-writer", "does not exist"),
+    ("report-writer", "not eligible"),
+])
+def test_chat_task_refuses_invalid_or_ineligible_profiles_before_intent(tmp_path, monkeypatch, assignee, expected):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    _write_report_profile(tmp_path, "report-writer")
+    (tmp_path / "config.yaml").write_text(
+        "kanban:\n  dispatch_profiles: [default]\n", encoding="utf-8")
     from model_tools import handle_function_call
     from nara_cli.plugins import discover_plugins
 
@@ -103,11 +111,11 @@ def test_chat_task_refuses_nonexistent_profile_before_persisting_intent(tmp_path
                                "completion_criteria": ["report exists"]},
         task_id="turn-1", session_id="session-a", tool_call_id="start-1"))
     result = json.loads(handle_function_call(
-        "nara_mission_task_add", {"title": "Write report", "assignee": "missing-worker-20261203",
+        "nara_mission_task_add", {"title": "Write report", "assignee": assignee,
                                   "body": "Create report.md"},
         task_id="turn-2", session_id="session-a", tool_call_id="task-1"))
     assert result["status"] == "refused"
-    assert "assignee" in result["reason"]
+    assert expected in result["reason"]
     assert MissionStore.open_default().get(started["mission_id"]).task_requests == {}
 
 

@@ -68,7 +68,10 @@ def add_mission_task_tool(
 
 
 def _route_and_create(store, dispatch_tool, mission, request_key, title, body, assignee, parents):
-    assignee = normalize_profile_name(assignee) if assignee is not None else None
+    try:
+        assignee = normalize_profile_name(assignee) if assignee is not None else None
+    except ValueError:
+        return {"status": "refused", "reason": "assignee must be a valid profile name"}
     previous = mission.task_requests.get(request_key)
     if assignee is not None and previous is None and not profile_exists(assignee):
         return {"status": "refused", "reason": "assignee profile does not exist",

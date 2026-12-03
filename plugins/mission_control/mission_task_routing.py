@@ -29,16 +29,17 @@ def _match_profile(profiles, task: str) -> RoleMatch | None:
 
 def select_task_profile(title: str, body: str, requested: str | None) -> dict:
     roster = {profile.name: profile for profile in list_profiles(lazy_skill_count=True)}
-    if requested is not None:
-        return _receipt(roster.get(requested), requested, requested, "explicit_profile",
-                        "The tool call named this existing Kanban profile.")
-
     from nara_cli.kanban_db_dispatch import _profile_exists_fn
 
     # Shared boards can exclude an installed profile from this home's claims.
     can_dispatch = _profile_exists_fn()
     if can_dispatch is None:
         raise MissionStoreError("Kanban worker eligibility could not be verified")
+    if requested is not None:
+        if not can_dispatch(requested):
+            raise MissionStoreError("assignee is not eligible for this Kanban dispatcher")
+        return _receipt(roster.get(requested), requested, requested, "explicit_profile",
+                        "The tool call named this eligible Kanban profile.")
     eligible = {name: profile for name, profile in roster.items() if can_dispatch(name)}
     match = _match_profile(eligible.values(), f"{title}\n{body}")
     if match:

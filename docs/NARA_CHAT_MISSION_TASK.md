@@ -6,9 +6,10 @@ verificável. `nara_mission_task_add` usa a missão `running` vinculada
 da chamada para que uma repetição mantenha a mesma intenção e o mesmo ID de
 tarefa. Dependências só podem apontar para tarefas já vinculadas à missão.
 
-Quando o pedido indica um perfil executor, a ferramenta usa o perfil informado.
-Um nome inexistente é recusado antes de registrar a intenção, e a resposta lista
-os perfis disponíveis. Quando o pedido deixa a escolha com a Nara, a ferramenta
+Quando o pedido indica um perfil executor, a ferramenta usa o perfil informado
+se estiver elegível para o dispatcher local. Um nome inexistente é recusado
+antes de registrar a intenção, e a resposta lista os perfis disponíveis.
+Quando o pedido deixa a escolha com a Nara, a ferramenta
 compara o título e a instrução com as descrições de função dos perfis existentes
 e elegíveis para o dispatcher local. Se a correspondência for fraca ou ambígua,
 usa `kanban.default_assignee` quando elegível, depois o perfil ativo quando
