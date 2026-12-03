@@ -135,6 +135,36 @@ class ExperienceLedger:
             ).fetchall()
         return [{**dict(row), "payload": json.loads(row["payload_json"])} for row in rows]
 
+    def retention_status(self) -> dict[str, Any]:
+        """Report durable originals and storage pressure without expiring evidence."""
+        result: dict[str, Any] = {
+            "state": "not_created",
+            "policy": "preserve_originals",
+            "automatic_expiry_days": None,
+            "office_activity_limit": OFFICE_ACTIVITY_LIMIT,
+            "schema_version": DB_SCHEMA_VERSION,
+            "event_count": 0,
+            "oldest_event_at": None,
+            "newest_event_at": None,
+            "database_bytes": 0,
+        }
+        if not self.path.exists():
+            return result
+        with transaction(self._connect()) as conn:
+            result["state"] = "available"
+            row = conn.execute(
+                "SELECT COUNT(*) AS count, MIN(occurred_at) AS oldest, "
+                "MAX(occurred_at) AS newest FROM experience_events"
+            ).fetchone()
+            result["event_count"] = row["count"]
+            result["oldest_event_at"] = row["oldest"]
+            result["newest_event_at"] = row["newest"]
+            result["database_bytes"] = (
+                conn.execute("PRAGMA page_count").fetchone()[0]
+                * conn.execute("PRAGMA page_size").fetchone()[0]
+            )
+        return result
+
     def recent_tool_activity(self, mission_ids: list[str], *, limit: int = OFFICE_ACTIVITY_LIMIT,
                              include_session: bool = False) -> list[dict[str, Any]]:
         """Bounded Office projection; session identity is opt-in for the server-side join."""
