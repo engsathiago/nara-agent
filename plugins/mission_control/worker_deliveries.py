@@ -24,6 +24,8 @@ def _read_manifest(artifacts, mission_id, delivery_id, *, complete=True):
                 'manifest_sha256': row['manifest_sha256'], 'identity': manifest['identity'],
                 'status': manifest['status'], 'files': manifest['files'],
                 'input_delivery_ids': sorted({item['delivery_id'] for item in manifest['input_manifest']['files']})}
+    if 'source_delivery' in manifest:
+        expected['source_delivery'] = manifest['source_delivery']
     if {key: value for key, value in row.items() if key != 'revoked'} != expected:
         raise ValueError('Worker delivery receipt does not match its sealed manifest')
     return manifest, expected
@@ -105,6 +107,50 @@ def _put_blob(artifacts, mission_id, content):
     # Blob metadata describes storage, never authorship; producer authority is the unique manifest.
     return artifacts.put_bytes(mission_id, content, producer_id='workspace-content-store',
         metadata={'kind': 'workspace-blob'}).artifact_id
+
+
+def import_workspace_delivery(artifacts, source_mission_id, delivery_id, target_mission_id, *, actor_id='user'):
+    """Copy one completed delivery through an explicit, durable operator grant."""
+    if source_mission_id == target_mission_id:
+        raise ValueError('Workspace import requires a different target mission')
+    if not isinstance(actor_id, str) or not actor_id.strip() or len(actor_id) > 128:
+        raise ValueError('Workspace import requires an operator actor')
+    target = artifacts.missions.get(target_mission_id)
+    if target is None:
+        raise MissionStoreError('Workspace import target mission is unavailable')
+    # A completed import is an independent snapshot. Return its original receipt
+    # on replay even when the source was revoked after the target grant committed.
+    for previous in target.worker_deliveries.values():
+        source = previous.get('source_delivery') or {}
+        if source.get('mission_id') == source_mission_id and source.get('delivery_id') == delivery_id:
+            _, verified = _read_manifest(artifacts, target_mission_id, previous['delivery_id'])
+            return verified
+    manifest, source = _read_manifest(artifacts, source_mission_id, sha(delivery_id))
+    source_reference = {'mission_id': source_mission_id, 'delivery_id': delivery_id,
+                        'manifest_artifact_id': source['manifest_artifact_id'],
+                        'manifest_sha256': source['manifest_sha256']}
+    imported_id = digest(canonical({'version': 1, 'source_delivery': source_reference,
+                                    'target_mission_id': target_mission_id}))
+    total, files = 0, []
+    for item in manifest['files']:
+        content = artifacts.read_bytes_bounded(source_mission_id, item['artifact_id'], max_bytes=MAX_BYTES)
+        total += len(content)
+        if total > MAX_BYTES or len(content) != item['size_bytes'] or hashlib.sha256(content).hexdigest() != item['sha256']:
+            raise ValueError('Workspace import source content failed verification')
+        files.append({**item, 'artifact_id': _put_blob(artifacts, target_mission_id, content)})
+    sealed = {**manifest, 'delivery_id': imported_id, 'files': files, 'source_delivery': source_reference}
+    stored = artifacts.put_bytes(target_mission_id, canonical(sealed).encode(), producer_id='workspace-import-sealer',
+        media_type='application/json', metadata={'kind': 'workspace-import-manifest'})
+    receipt = {'version': 1, 'delivery_id': imported_id, 'manifest_artifact_id': stored.artifact_id,
+               'manifest_sha256': stored.sha256, 'identity': manifest['identity'], 'status': 'completed',
+               'files': files, 'input_delivery_ids': sorted({row['delivery_id'] for row in manifest['input_manifest']['files']}),
+               'source_delivery': source_reference}
+    from plugins.mission_control.store_deliveries import import_delivery
+    import_delivery(artifacts.missions, target_mission_id, receipt, actor_id=actor_id)
+    _, verified = _read_manifest(artifacts, target_mission_id, imported_id)
+    if verified != receipt:
+        raise ValueError('Conflicting workspace import replay')
+    return verified
 
 
 def commit_workspace_delivery(request, config):

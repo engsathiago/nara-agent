@@ -1111,8 +1111,11 @@ distintas, Docker, handoff de `spec.json` para `converter.py` e `report.json`,
 três avaliações independentes e replay sem novas requisições. Os três modelos
 eram identidades HTTP controladas; o ensaio demonstra integração, não a
 qualidade de três LLMs reais nem ganho de equipe. O compartilhamento durável
-vale para a mesma missão e sessão; transferência para outra sessão requer
-autorização explícita ainda não implementada. Contratos:
+vale automaticamente para a mesma missão e sessão. Uma importação explícita via
+`nara mission delivery-import` agora copia uma entrega completa para outra missão,
+com manifesto e bytes verificados, rechecagem transacional de revogação e recibo
+próprio no destino. A concessão é uma cópia: revogar a origem depois não revoga o
+destino; a missão e a sessão não mudam de dono. Contratos:
 `docs/SCOPED_WORKSPACES.md` e `docs/NARA_WORKSPACE_DELIVERIES.md`; evidência:
 `research/NARA_WORKSPACE_HANDOFF_2026-11-30.md`.
 
