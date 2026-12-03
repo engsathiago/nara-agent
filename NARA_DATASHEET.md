@@ -251,7 +251,15 @@ O Office também pode reatribuir uma tarefa de missão ainda não reivindicada
 para um perfil já existente. A API confere o vínculo e o board congelado da
 missão; o Kanban faz compare-and-swap do responsável, recusa tarefa ativa ou
 terminal e persiste o evento `assigned`. A tela relê o responsável canônico.
-Pausa e reatribuição de um worker já em execução continuam pendentes.
+O Office também oferece **Parar esta execução do agente** para uma tarefa ativa
+com lease de missão, run identificado e processo local com fingerprint
+verificado. A API autenticada confere missão, lease, tarefa e board congelado;
+o Kanban bloqueia a tarefa, fecha somente aquele run e sinaliza o PID após
+persistir o fence. Um teste com subprocesso real confirmou a parada e que
+run ou fingerprint divergente não sinaliza o processo. Se o processo sobreviver,
+o reaper de runs terminados retenta a finalização; o lease da missão só é
+cancelado na resposta imediata quando a terminação foi confirmada. A retomada
+e a reatribuição de um worker em execução permanecem pendentes.
 Recibo:
 `research/NARA_OFFICE_RECONCILIATION_E2E_2026-12-03.md`.
 No pacote macOS bundled de 02/12, um smoke com perfil descartável confirmou
