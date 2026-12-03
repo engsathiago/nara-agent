@@ -39,6 +39,11 @@ def resolve_scoped_route(route, parent, backend, profile):
         _, disabled = _resolve_child_toolsets(parent, ["terminal"], "leaf", strict_profile=True)
         if "terminal" in disabled or "terminal" not in getattr(parent, "valid_tool_names", set()):
             raise ValueError("Scoped execution requires the parent's terminal capability")
+    if workspace and spec['backend'] == 'ollama-cloud-workspace':
+        _cloud_workspace_route(route)
+        creds = {'model': route['model'], 'provider': 'ollama-cloud'}
+        return TaskRoute(creds, route, backend=backend, worker_profile=profile,
+                         scoped_execution=dict(spec))
     port = _local_route(route)
     creds = _credential_bundle(route["model"], "custom", route["base_url"], "no-key-required", "chat_completions", {})
     return TaskRoute(creds, route, backend=backend, worker_profile=profile,
@@ -71,6 +76,23 @@ def _local_route(route):
             "profile", "fallback_providers", "request_overrides", "reasoning_effort", "service_tier")):
         raise ValueError("Scoped execution cannot inherit profile, fallback, request or reasoning overrides")
     return int(match[1])
+
+
+def _cloud_workspace_route(route):
+    from agent.secret_scope import get_secret_str
+
+    model = route.get('model')
+    allowed = {'provider', 'model', 'base_url', 'api_mode', 'worker_profile', 'scoped_execution',
+               'observation_context', 'execution_pair', 'label'}
+    if (set(route) - allowed or route.get('provider') != 'ollama-cloud'
+            or route.get('base_url') != 'https://ollama.com/v1'
+            or 'api_key' in route or route.get('api_mode') not in (None, 'chat_completions')
+            or not isinstance(model, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+:cloud', model)
+            or any(route.get(key) for key in ('profile', 'fallback_providers', 'request_overrides',
+                                             'reasoning_effort', 'service_tier'))):
+        raise ValueError('Scoped cloud workspace requires a keyless Ollama Cloud route and exact endpoint')
+    if not get_secret_str('OLLAMA_API_KEY', '').strip():
+        raise ValueError('Scoped cloud workspace requires OLLAMA_API_KEY in the owning profile')
 
 
 def _plans(parent, tasks, routes, cfg, context, images, output_schema, role, background):
@@ -164,6 +186,14 @@ def _run_plan(broker, parent, plan, *, index, call_id, journal=None, provider=No
     def run():
         if spec['version'] == 2:
             from tools.delegate_workspace_delivery import run_workspace_plan
+            if spec['backend'] == 'ollama-cloud-workspace':
+                from agent.secret_scope import get_secret_str
+                key = get_secret_str('OLLAMA_API_KEY', '').strip()
+                if not key:
+                    raise ValueError('Scoped cloud workspace credential disappeared before execution')
+                connection = {'provider': 'ollama-cloud', 'base_url': 'https://ollama.com/v1', 'api_key': key}
+                return run_workspace_plan(broker, parent, plan, grant, journal, index, provider, config,
+                                          model_connection=connection)
             return run_workspace_plan(broker, parent, plan, grant, journal, index, provider, config)
         return run_terminal_worker(broker, grant, plan['model'], plan['steps'], spec['terminal'],
                                    spec['port'], instructions=plan['instructions'])
@@ -171,7 +201,8 @@ def _run_plan(broker, parent, plan, *, index, call_id, journal=None, provider=No
         result = observe_execution(
             run,
             parent, worker_id=grant.worker_id, session_id=None, model=plan["model"],
-            provider="ollama-local-terminal", kind="scoped_memory", event_sink=event_sink,
+            provider='ollama-cloud' if spec['backend'] == 'ollama-cloud-workspace' else 'ollama-local-terminal',
+            kind="scoped_memory", event_sink=event_sink,
             observation=descriptor(plan["goal"], plan["instructions"], call_id=call_id, index=index,
                 opaque=plan["observation_context"], profile=plan["worker_profile"], max_iterations=plan["steps"],
                 environment=environment, capabilities=capabilities, execution_pair=plan.get("execution_pair"),

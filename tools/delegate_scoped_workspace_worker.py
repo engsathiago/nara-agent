@@ -75,8 +75,10 @@ def run_workspace(request, environment):
 
     executable, cid = environment._docker_exe, environment._container_id
     populate_workspace(executable, cid, request['workspace'])
-    agent = AIAgent(model=request['model'], provider='custom', base_url=f"http://127.0.0.1:{request['port']}/v1",
-                    api_key='local-worker', enabled_toolsets=request['toolsets'], quiet_mode=True, platform='subagent',
+    connection = request.get('model_connection') or {
+        'provider': 'custom', 'base_url': f"http://127.0.0.1:{request['port']}/v1", 'api_key': 'local-worker'}
+    agent = AIAgent(model=request['model'], **connection,
+                    enabled_toolsets=request['toolsets'], quiet_mode=True, platform='subagent',
                     side_agent=True, session_id=request['task_id'], prefill_messages=None, load_soul_identity=False,
                     skip_context_files=True, skip_memory=True, skip_background_review=True,
                     max_iterations=request['steps'], max_tokens=request['budgets']['max_output_tokens'],

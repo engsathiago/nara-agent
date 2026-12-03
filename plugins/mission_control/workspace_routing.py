@@ -1,6 +1,7 @@
 """Operator-configured workspace contracts select the existing scoped execution adapter."""
 
 import copy
+import re
 
 from agent.delegation_provider import DelegationRouteError
 from plugins.mission_control.delivery_contracts import selectors
@@ -69,7 +70,8 @@ def freeze_workspace_spec(task, config, session_id):
 def workspace_route(route, bound, task, config):
     from plugins.mission_control.specialist_scoped_routes import _local_route
     from plugins.mission_control.worker_routing import effective_profile
-    if not _local_route(route):
+    cloud = _cloud_route(route)
+    if not cloud and not _local_route(route):
         return None, 'workspace_backend_incompatible'
     left, right = bound.get('operator_profile'), route.get('worker_profile')
     if left and right and not set(left['toolsets']) & set(right['toolsets']):
@@ -85,7 +87,18 @@ def workspace_route(route, bound, task, config):
     result['worker_profile'] = {**profile, 'toolsets': sorted(profile['toolsets']),
                                 'max_iterations': min(profile['max_iterations'], config.get('max_iterations', 8), 8)}
     result['scoped_execution'] = copy.deepcopy(bound['workspace_spec'])
+    if cloud:
+        result['scoped_execution']['backend'] = 'ollama-cloud-workspace'
     return result, None
+
+
+def _cloud_route(route):
+    allowed = {'provider', 'model', 'base_url', 'api_mode', 'worker_profile'}
+    return (not set(route) - allowed and route.get('provider') == 'ollama-cloud'
+            and route.get('base_url') == 'https://ollama.com/v1'
+            and route.get('api_mode') in (None, 'chat_completions')
+            and isinstance(route.get('model'), str)
+            and re.fullmatch(r'[A-Za-z0-9_.-]+:cloud', route['model']) is not None)
 
 
 def prepare_workspace_route(task, config, bound):
@@ -95,7 +108,7 @@ def prepare_workspace_route(task, config, bound):
     from plugins.mission_control.specialist_scoped_routes import _config_hash
     from plugins.mission_control.worker_routing import select_worker
     candidates, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
-    candidates, routes = inventory_pool(candidates, routes, bound.get('model_inventory'), local_only=True)
+    candidates, routes = inventory_pool(candidates, routes, bound.get('model_inventory'))
     effective = {}
     for candidate in candidates:
         key = (candidate.provider, candidate.model)
@@ -106,8 +119,9 @@ def prepare_workspace_route(task, config, bound):
     selected = select_worker(candidates, effective, task, bound)
     if selected is None:
         raise DelegationRouteError(scoped_context_failure(candidates, task)
-                                   or 'No configured local workspace route satisfies the task profile')
+                                   or 'No configured workspace route satisfies the task profile')
     route = effective[(selected.provider, selected.model)]
+    bound['workspace_spec'] = copy.deepcopy(route['scoped_execution'])
     result = {'scoped_route': route, 'routing_config_hash': _config_hash(config), 'model_recommendation': selected.to_dict()}
     if bound.get('evaluation'):
         result['configuration_key'] = configuration_key(bound, route)

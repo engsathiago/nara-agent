@@ -58,6 +58,25 @@ def test_native_hook_freezes_distinct_supported_workspace_profiles(workspace_pro
     assert route['observation_context']['binding_token'] == task['delegation_binding']
 
 
+def test_native_hook_selects_cloud_workspace_without_freezing_a_credential(workspace_profile):
+    home, _, _, config = workspace_profile
+    settings = config['delegation']['backends']['nara-measured']
+    settings['routes'] = [{
+        'provider': 'ollama-cloud', 'model': 'fixture:cloud',
+        'base_url': 'https://ollama.com/v1',
+        'worker_profile': {'version': 1, 'toolsets': ['file'], 'max_iterations': 4},
+        'capabilities': {'supports_tools': True, 'supports_vision': False,
+                         'supports_reasoning': False, 'context_window': 131072},
+    }]
+    (home / 'config.yaml').write_text(json.dumps(config))
+    task, route, _, _ = prepare(workspace_profile, 'cloud-files', GOAL_C,
+                                required=('read_file',), execution='scoped_workspace', snapshot=snapshot())
+    assert route['provider'] == 'ollama-cloud'
+    assert route['scoped_execution']['backend'] == 'ollama-cloud-workspace'
+    assert verified_bound_specialist(task['delegation_binding'], task)['workspace_spec'] == route['scoped_execution']
+    assert 'api_key' not in route and 'api_key' not in json.dumps(task)
+
+
 @pytest.mark.parametrize(('content', 'duration'), [(b'print(42)\n', 100), (b'x' * (1024 * 1024), 100), (b'print(42)\n', None)])
 def test_native_stop_grades_only_authenticated_file_delivery_and_replay_does_not_regrade(workspace_profile, content, duration):
     from plugins.mission_control.ledger import ExperienceLedger

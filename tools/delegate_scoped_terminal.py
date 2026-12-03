@@ -136,8 +136,9 @@ def _supervise(home, request, settings, broker, grant, seal=None):
 
 
 def run_terminal_worker(broker, grant, model, steps, settings, port, *, instructions="",
-                        workspace=None, budgets=None, toolsets=None, seal=None):
-    result = {"worker_id": grant.worker_id, "route": {"backend": "ollama-local-terminal"}, "model": model,
+                        workspace=None, budgets=None, toolsets=None, seal=None, model_connection=None):
+    backend = 'ollama-cloud-workspace' if model_connection is not None else 'ollama-local-terminal'
+    result = {"worker_id": grant.worker_id, "route": {"backend": backend}, "model": model,
               "api_calls": 0, "cost_status": "unknown", "answer_verified": False, "read_evidence": {},
               "context_delivery": "container_snapshot", "provided_memory_ids": []}
     try:
@@ -157,6 +158,8 @@ def run_terminal_worker(broker, grant, model, steps, settings, port, *, instruct
             if seal is None:
                 raise ValueError('Workspace execution requires durable host sealing')
             request.update(workspace=workspace, budgets=budgets, toolsets=toolsets)
+            if model_connection is not None:
+                request['model_connection'] = model_connection
         result.update(api_calls=None, inference_status="unknown")
         with tempfile.TemporaryDirectory(prefix="nara-scoped-terminal-") as directory:
             extra = {'seal': lambda manifest, candidate: seal(manifest, {**result, **candidate})} if seal is not None else {}

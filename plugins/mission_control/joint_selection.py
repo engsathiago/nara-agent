@@ -77,7 +77,8 @@ def _combinations(task, config, base, specialists, candidates, routes, profiles,
             tools = effective_tools(route, capabilities) if route else set()
             inventory_row = next((item for item in (base.get('model_inventory') or {}).get('routes', [])
                                   if (item['provider'], item['model']) == (model.provider, model.model)), {})
-            if scoped and inventory_row.get('metadata', {}).get('remote'):
+            if (scoped and inventory_row.get('metadata', {}).get('remote')
+                    and (not route or route.get('scoped_execution', {}).get('backend') != 'ollama-cloud-workspace')):
                 reason = 'inventory_model_is_remote'
             reason = reason or _incompatibility(model, tools, needed, requirements)
             if reason:
@@ -166,6 +167,8 @@ def _freeze(winner, decision, basis, pool, excluded, config):
         fields['configuration_key'] = winner['record']['configuration_key']
     if 'scoped_execution' in route:
         fields['scoped_route'] = route
+        if route['scoped_execution'].get('version') == 2:
+            fields['workspace_spec'] = copy.deepcopy(route['scoped_execution'])
     else:
         fields.update(ordinary_route={'provider': model.provider, 'model': model.model},
                       ordinary_route_hash=digest(canonical(route)))

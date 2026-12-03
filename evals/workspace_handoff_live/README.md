@@ -4,6 +4,15 @@ This is one DEVELOPMENT observation of three local weight sets through native Na
 workspace delegation. The leader's HTTP replies are scripted; every child response
 comes from the actual loopback Ollama daemon. No reference converter is supplied.
 
+For a separate one-stage Ollama Cloud integration gate, run
+`scripts/nara-python -m evals.workspace_handoff_live.cloud_one_stage --output
+<fresh-directory> --image <digest-pinned-image> --docker-host <local-unix-socket>
+--credential-file <private-env-file>`. The file must contain `OLLAMA_API_KEY`.
+The harness keeps the key in a temporary profile secret scope, does not write it
+into the route, report or config, and reuses the native mission/evaluator path.
+It checks a real `spec.json` delivery, independent grade and no-call replay.
+It is one worker, not a replacement for the three-model local pilot below.
+
 Commit the checkout, then declare with `python -m evals.workspace_handoff_live.plan
 --output <fresh-directory> --image <digest-pinned-image> --docker-host <explicit-socket>`.
 The declaration checks installed manifests, distinct weight layer identities, native
