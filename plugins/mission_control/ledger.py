@@ -303,6 +303,17 @@ class ExperienceLedger:
         if mission is None:
             return {"mission_id": mission_id, "error": "mission not found"}
         experiences = self.events(mission_id)
+        known_cost = sum(
+            item["cost_usd"] for item in experiences
+            if isinstance(item["cost_usd"], (int, float))
+            and math.isfinite(item["cost_usd"]) and item["cost_usd"] >= 0
+        )
+        unknown_cost_calls = sum(
+            item["kind"] == "llm.completed"
+            and not (isinstance(item["cost_usd"], (int, float))
+                     and math.isfinite(item["cost_usd"]) and item["cost_usd"] >= 0)
+            for item in experiences
+        )
         tasks = []
         for task_id, status in mission.task_states.items():
             task_events = [item for item in experiences if item["task_id"] == task_id]
@@ -324,8 +335,10 @@ class ExperienceLedger:
                 "duration_ms": sum(item["duration_ms"] or 0 for item in experiences),
                 "input_tokens": sum(item["input_tokens"] or 0 for item in experiences),
                 "output_tokens": sum(item["output_tokens"] or 0 for item in experiences),
-                "cost_usd": sum(item["cost_usd"] or 0.0 for item in experiences),
-                "errors": sum(item["status"] == "error" for item in experiences),
+                "cost_usd": known_cost if unknown_cost_calls == 0 else None,
+                "cost_known_usd": known_cost,
+                "unknown_cost_calls": unknown_cost_calls,
+                "errors": sum(item["status"] in {"error", "failed"} for item in experiences),
             },
         }
 
