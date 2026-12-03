@@ -51,7 +51,9 @@ export interface WorkerDetail {
   lease: { lease_id: string; worker_id: string; status: string; presence: string; claimed_at: string
     heartbeat_at: string; expires_at: string; model: null | string; provider: null | string }
   ledger_available: boolean
-  activity: Array<Pick<OfficeActivity, 'event_id' | 'kind' | 'status' | 'tool' | 'duration_ms' | 'occurred_at'>>
+  activity: Array<Pick<OfficeActivity, 'event_id' | 'kind' | 'status' | 'tool' | 'duration_ms' | 'occurred_at'> & {
+    turn_id: null | string; artifact_ids: string[]
+  }>
   usage: null | { llm_calls: number; input_tokens: null | number; output_tokens: null | number
     cost_usd: null | number; cost_known_usd: null | number; unknown_cost_calls: number }
   receipt_count: number

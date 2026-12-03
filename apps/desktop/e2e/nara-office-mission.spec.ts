@@ -97,19 +97,29 @@ function missionCli(...args: string[]): Record<string, unknown> {
 function recordRealToolActivity(): void {
   execFileSync(CLI_PYTHON, ['-c', `from plugins.mission_control.store import MissionStore
 from plugins.mission_control.workers import WorkerLeaseService
-from plugins.mission_control.effect_hooks import pre_tool_call, post_tool_call
-from plugins.mission_control.artifacts import ArtifactStore
-from plugins.mission_control.contracts import Receipt
+from plugins.mission_control import effect_hooks
 store = MissionStore.open_default()
 store.request_task('native-office-proof', 'office-activity', {'title': 'Inspect a local file'})
 store.link_task('native-office-proof', 'office-activity', 'office-activity-task', 'active')
 WorkerLeaseService(store).claim('native-office-proof', 'office-activity-task', 'worker-office-proof')
-pre_tool_call(tool_name='terminal', args={'command': 'printf local'}, task_id='office-activity-task', session_id='office-session', tool_call_id='office-tool-call')
-post_tool_call(tool_name='terminal', result='local', task_id='office-activity-task', session_id='office-session', tool_call_id='office-tool-call', status='ok', duration_ms=12)
-artifact = ArtifactStore.open_default().put_bytes('native-office-proof', b'office verified artifact', producer_id='worker-office-proof', media_type='text/plain')
-store.prepare_receipt(Receipt(receipt_id='office-artifact-receipt', mission_id='native-office-proof', task_id='office-activity-task', intention='archive test text', agent_id='worker-office-proof', tool='file', target='content store', idempotency_key='office-artifact-receipt', artifact_ids=[artifact.artifact_id]))`], {
+effect_hooks.pre_tool_call(tool_name='terminal', args={'command': 'printf local'}, task_id='office-activity-task', session_id='office-session', tool_call_id='office-tool-call', turn_id='office-turn')
+effect_hooks.post_tool_call(tool_name='terminal', result='office verified artifact' + ('x' * 17000), task_id='office-activity-task', session_id='office-session', tool_call_id='office-tool-call', turn_id='office-turn', status='ok', duration_ms=12)`], {
     cwd: REPO_ROOT, encoding: 'utf8', env: buildAppEnv(fixture!.sandbox)
   })
+}
+
+function persistedToolTrace(): { turn_id: string; artifact_id: string; receipt_artifact_id: string } {
+  const output = execFileSync(CLI_PYTHON, ['-c', `import json
+from plugins.mission_control.ledger import ExperienceLedger
+from plugins.mission_control.store import MissionStore
+mission = MissionStore.open_default().get('native-office-proof')
+event = next(item for item in ExperienceLedger.open_default().events('native-office-proof') if item['kind'] == 'tool.completed')
+receipt = next(iter(mission.receipts.values()))
+print(json.dumps({'turn_id': event['turn_id'], 'artifact_id': event['payload']['artifact_ids'][0], 'receipt_artifact_id': receipt['artifact_ids'][0]}))`], {
+    cwd: REPO_ROOT, encoding: 'utf8', env: buildAppEnv(fixture!.sandbox)
+  })
+
+  return JSON.parse(output) as { turn_id: string; artifact_id: string; receipt_artifact_id: string }
 }
 
 function changeWorkerLease(action: 'expire' | 'reclaim' | 'replace'): void {
@@ -167,6 +177,9 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   missionCli('create', 'Native mission proof', '--criterion', 'verified', '--mission-id', 'native-office-proof')
   missionCli('transition', 'native-office-proof', 'planned')
   recordRealToolActivity()
+  const trace = persistedToolTrace()
+  expect(trace.turn_id).toBe('office-turn')
+  expect(trace.artifact_id).toBe(trace.receipt_artifact_id)
 
   await page.getByRole('button', { name: 'Nara Office' }).click()
   await expect(page).toHaveURL(/#\/nara-office$/)
@@ -188,9 +201,11 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   await expect(detail.getByText('Grant record unavailable')).toBeVisible()
   await expect(detail.getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeVisible()
   await expect(detail.getByText(/Task cost: Unknown/)).toBeVisible()
-  await expect(detail.getByRole('heading', { name: 'Receipts (2)' })).toBeVisible()
+  await expect(detail.getByRole('heading', { name: 'Receipts (1)' })).toBeVisible()
   await expect(detail.getByRole('heading', { name: 'Linked artifacts (1)' })).toBeVisible()
-  await detail.getByRole('button', { name: 'View text' }).click()
+  await detail.getByText(/^Turn [a-f0-9]{16}/).click()
+  await detail.locator('.office-worker-turn details').filter({ hasText: 'Finished · ok' }).getByText('Terminal command').click()
+  await detail.getByRole('button', { name: 'View text' }).first().click()
   await expect(detail.getByText('office verified artifact')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('office-worker-detail.png') })
   await detail.getByRole('button', { name: 'Close details' }).click()
@@ -212,8 +227,8 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   expect(persisted.status).toBe('running')
   expect((persisted.events as Array<{ event_type: string }>).map(event => event.event_type)).toEqual([
     'mission.created', 'mission.status_changed', 'mission.task_requested', 'mission.task_linked',
-    'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.receipt_settled',
-    'mission.artifact_registered', 'mission.receipt_prepared', 'mission.status_changed',
+    'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.artifact_registered',
+    'mission.receipt_settled', 'mission.status_changed',
     'mission.worker_lease_recorded', 'mission.worker_lease_recorded',
     'mission.worker_lease_recorded', 'mission.worker_lease_recorded'
   ])
@@ -242,8 +257,8 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   expect(persistedGoal(sessionId)?.goal).toBe('Native mission proof')
   expect((bound.events as Array<{ event_type: string }>).map(event => event.event_type)).toEqual([
     'mission.created', 'mission.status_changed', 'mission.task_requested', 'mission.task_linked',
-    'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.receipt_settled',
-    'mission.artifact_registered', 'mission.receipt_prepared',
+    'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.artifact_registered',
+    'mission.receipt_settled',
     'mission.status_changed', 'mission.worker_lease_recorded', 'mission.worker_lease_recorded',
     'mission.worker_lease_recorded', 'mission.worker_lease_recorded', 'mission.goal_bound'
   ])
@@ -260,7 +275,7 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   expect(follow.session_id).toBe(sessionId)
   const recovered = missionCli('show', 'native-office-proof', '--events')
   expect((recovered.goal_ref as { session_id: string }).session_id).toBe(sessionId)
-  expect((recovered.events as Array<unknown>).length).toBe(15)
+  expect((recovered.events as Array<unknown>).length).toBe(14)
   expect(persistedGoal(sessionId)?.goal).toBe('Native mission proof')
   const allMissions = missionCli('list') as unknown as Array<{ mission_id: string }>
   expect(allMissions.map(mission => mission.mission_id)).toEqual(['native-office-proof'])

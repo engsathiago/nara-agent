@@ -236,6 +236,10 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
     except (OSError, RuntimeError, SQLiteError):
         task_evidence = {"activity": [], "usage": None}
         ledger_available = False
+    linked_artifact_ids = {_evidence_id(artifact_id) for artifact_id in artifact_ids}
+    for event in task_evidence["activity"]:
+        event["artifact_ids"] = [identity for identity in event["artifact_ids"]
+                                 if identity in linked_artifact_ids]
     observed_at = datetime.now(UTC)
     return {
         "authority": "mission_control", "evidence_scope": "task",

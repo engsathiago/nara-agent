@@ -61,12 +61,20 @@ function ArtifactText({ rest, connection, profile, assignment, artifactId }: {
 export function WorkerPanel({ assignment, assignments, busy, connection, mission, onAction, onClose, onSelect, profile, rest }: WorkerPanelProps) {
   const t = useOfficeText()
   const [selectedPreview, setSelectedPreview] = useState<null | string>(null)
+  const [selectedToolPreview, setSelectedToolPreview] = useState<null | string>(null)
 
   const { data, error, isPending } = useQuery({
     queryFn: () => fetchWorkerDetail(rest, assignment.missionId, assignment.leaseId),
     queryKey: ['nara-office-worker', connection ?? 'local', profile, assignment.missionId, assignment.leaseId],
     refetchInterval: 3_000
   })
+
+  const turns = new Map<string, NonNullable<typeof data>['activity']>()
+
+  for (const event of data?.activity ?? []) {
+    const key = event.turn_id ?? ''
+    turns.set(key, [...(turns.get(key) ?? []), event])
+  }
 
   return <section aria-label={t('workerDetails')} className="office-worker-panel">
     <div className="office-worker-panel-head">
@@ -101,7 +109,21 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
         </section>
         <section><h3>{t('taskLogs')}</h3>
           {!data.ledger_available ? <p>{t('activityUnavailable')}</p> : data.activity.length === 0 ? <p>{t('noActivity')}</p> :
-            <ol>{data.activity.map(item => <li key={item.event_id}><OfficeToolDescription tool={item.tool} /><OfficeActivityStatus event={item} /><time dateTime={item.occurred_at}>{time(item.occurred_at)}</time></li>)}</ol>}
+            [...turns].map(([turnId, events]) => <details className="office-worker-turn" key={turnId}>
+              <summary>{turnId ? t('turnLabel', turnId) : t('turnUnknown')} · {t('toolCount', events.length)}</summary>
+              <ol>{events.map(item => <li key={item.event_id}><details>
+                <summary><OfficeToolDescription tool={item.tool} /> · <OfficeActivityStatus event={item} /></summary>
+                <time dateTime={item.occurred_at}>{time(item.occurred_at)}</time>
+                {(item.artifact_ids ?? []).map(id => {
+                  const artifact = data.artifacts.find(candidate => candidate.id === id)
+
+                  return artifact?.preview_id && <div key={id}>
+                    <button onClick={() => setSelectedToolPreview(artifact.preview_id)} type="button">{t('viewArtifact')}</button>
+                    {selectedToolPreview === artifact.preview_id && <ArtifactText artifactId={artifact.preview_id} assignment={assignment} connection={connection} profile={profile} rest={rest} />}
+                  </div>
+                })}
+              </details></li>)}</ol>
+            </details>)}
         </section>
         <section><h3>{t('taskReceipts', data.receipt_count)}</h3>
           {data.receipts.length === 0 ? <p>{t('noReceipts')}</p> : <ol>{data.receipts.map(item => <li key={item.id}><strong>{item.tool}</strong> · {item.effect_status} · {time(item.attempted_at)} · {t('artifactCount', item.artifact_count)}</li>)}</ol>}

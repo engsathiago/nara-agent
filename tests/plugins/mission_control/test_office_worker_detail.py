@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import hashlib
 
 from fastapi.testclient import TestClient
 
@@ -45,8 +46,8 @@ def test_worker_detail_is_authenticated_scoped_to_lease_and_redacts_payloads(tmp
                                      producer_id="old-worker", mission_id="detail-proof",
                                      location="/private/artifact", metadata={"secret": "private-unlinked"}))
     ledger.record(kind="tool.completed", event_id="unsafe-tool", mission_id="detail-proof",
-                  task_id="task-one", tool="terminal?secret=private-tool", status="ok",
-                  payload={"secret": "private-ledger"})
+                  task_id="task-one", turn_id="private-turn", tool="terminal?secret=private-tool", status="ok",
+                  payload={"secret": "private-ledger", "artifact_ids": [artifact.artifact_id, "unlinked"]})
     ledger.record(kind="llm.completed", mission_id="detail-proof", task_id="task-one",
                   input_tokens=10, output_tokens=5, cost_usd=.01, payload={"secret": "private-usage"})
     ledger.record(kind="llm.completed", mission_id="detail-proof", task_id="task-one",
@@ -65,6 +66,8 @@ def test_worker_detail_is_authenticated_scoped_to_lease_and_redacts_payloads(tmp
     assert detail["usage"] == {"llm_calls": 2, "input_tokens": 17, "output_tokens": 8,
                                "cost_usd": None, "cost_known_usd": .01, "unknown_cost_calls": 1}
     assert detail["activity"][0]["tool"] == "tool"
+    assert detail["activity"][0]["turn_id"] == hashlib.sha256(b"private-turn").hexdigest()[:16]
+    assert detail["activity"][0]["artifact_ids"] == [detail["artifacts"][0]["id"]]
     assert detail["receipt_count"] == 1 and detail["artifact_count"] == 1
     assert detail["receipts"][0]["id"] != "receipt-one"
     assert detail["artifacts"][0]["id"] != artifact.artifact_id
