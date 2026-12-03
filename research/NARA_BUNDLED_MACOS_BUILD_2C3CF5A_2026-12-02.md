@@ -49,6 +49,15 @@ commit esperado, rejeitou um SHA deliberadamente errado e removeu os processos
 e o perfil do próprio ensaio. Isso confirma Electron → gateway empacotado →
 HTTP local, sem inferir da tela o estado de conexão do renderer ou do Office.
 
+O smoke foi estendido no mesmo pacote com um token aleatório restrito ao perfil
+temporário. A rota `/api/plugins/mission-control/state` recusou a consulta sem
+token (HTTP 401). O CLI `nara` empacotado criou uma missão `draft`; a API
+autenticada do Office mostrou exatamente essa missão. O CLI a mudou para
+`planned` e a mesma API leu o novo estado. Os processos de teste e o perfil
+foram removidos. Isso comprova CLI empacotado → armazenamento canônico →
+gateway iniciado pelo Electron → projeção autenticada do Office. O ensaio não
+clicou na rota visual nem verificou a reconexão da janela após queda.
+
 O DMG não foi instalado. Este recibo não prova áudio acústico, autonomia geral
 de desktop, ganho de equipe ou de aprendizado, assinatura/notarização, nem
 failover remoto. Esses gates seguem com os estados documentados no datasheet;

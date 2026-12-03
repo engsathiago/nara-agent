@@ -10,14 +10,15 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import time
-from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 def _processes():
@@ -72,6 +73,48 @@ def _health(port, expected_commit):
     return {"port": port, "commit": commit, "display_version": data.get("displayVersion")}
 
 
+def _office_mission(port, token, mission_id, status):
+    request = Request(f"http://127.0.0.1:{port}/api/plugins/mission-control/state",
+                      headers={"X-Nara-Session-Token": token})
+    try:
+        with urlopen(request, timeout=4) as response:
+            if response.status != 200:
+                raise RuntimeError("Bundled Office projection is unavailable")
+            data = json.loads(response.read(1048577))
+    except (OSError, ValueError, URLError) as exc:
+        raise RuntimeError("Bundled Office projection is unavailable") from exc
+    if not isinstance(data, dict) or data.get("authority") != "mission_control":
+        raise RuntimeError("Bundled Office did not return the canonical mission projection")
+    rows = data.get("missions")
+    matching = [row for row in rows if isinstance(row, dict) and row.get("mission_id") == mission_id] if isinstance(rows, list) else []
+    if len(matching) != 1 or matching[0].get("status") != status:
+        raise RuntimeError("Bundled Office did not observe the CLI mission state")
+
+
+def _office_requires_token(port):
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/api/plugins/mission-control/state", timeout=4):
+            pass
+    except HTTPError as exc:
+        if exc.code == 401:
+            return
+    raise RuntimeError("Bundled Office accepted an unauthenticated projection request")
+
+
+def _mission_cli(bundle, env, *args):
+    launcher = bundle / "Contents" / "Resources" / "agent-payload" / "bin" / "nara"
+    if not launcher.is_file():
+        raise RuntimeError("Bundled Nara CLI is missing")
+    result = subprocess.run([str(launcher), "mission", *args], env=env, capture_output=True,
+                            text=True, timeout=20, check=False)
+    if result.returncode:
+        raise RuntimeError("Bundled Nara CLI mission operation failed")
+    try:
+        return json.loads(result.stdout)
+    except ValueError as exc:
+        raise RuntimeError("Bundled Nara CLI returned an invalid mission record") from exc
+
+
 def _owned_gateway_groups(rows, profile, bundle, seen_groups):
     wrappers = set(_owned_wrappers(rows, profile, bundle))
     return {group for pid, _parent, group, command in rows
@@ -117,7 +160,9 @@ def smoke(app, expected_commit, timeout):
     (profile / "home").mkdir()
     (profile / "nara").mkdir()
     env = os.environ.copy()
-    env.update(HOME=str(profile / "home"), NARA_HOME=str(profile / "nara"))
+    token = secrets.token_urlsafe(32)
+    env.update(HOME=str(profile / "home"), NARA_HOME=str(profile / "nara"),
+               NARA_DASHBOARD_SESSION_TOKEN=token)
     app_process = None
     seen_groups = set()
     try:
@@ -134,7 +179,19 @@ def smoke(app, expected_commit, timeout):
                 wrappers = set(_owned_wrappers(rows, profile, bundle))
                 seen_groups.update(group for pid, _parent, group, _command in rows if pid in wrappers)
                 if healthy := _healthy_gateway(rows, profile, bundle, expected_commit):
-                    return healthy
+                    _office_requires_token(healthy["port"])
+                    mission_id = "bundle-smoke-" + secrets.token_hex(8)
+                    created = _mission_cli(bundle, env, "create", "Bundled Desktop Office smoke",
+                                           "--criterion", "Office projection visible", "--mission-id", mission_id)
+                    if created.get("mission_id") != mission_id or created.get("status") != "draft":
+                        raise RuntimeError("Bundled Nara CLI did not create the draft mission")
+                    _office_mission(healthy["port"], token, mission_id, "draft")
+                    planned = _mission_cli(bundle, env, "transition", mission_id, "planned", "--actor", "smoke")
+                    if planned.get("status") != "planned":
+                        raise RuntimeError("Bundled Nara CLI did not transition the mission")
+                    _office_mission(healthy["port"], token, mission_id, "planned")
+                    return {**healthy, "office_auth_required": True, "office_mission_visible": True,
+                            "office_transition_visible": True}
                 time.sleep(0.5)
             raise TimeoutError("Bundled Desktop gateway did not pass its health probe")
     finally:
