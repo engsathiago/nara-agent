@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Any
 
 from nara_cli.goals import load_goal
-from plugins.mission_control.contracts import MissionStatus, TERMINAL_MISSION_STATUSES
+from plugins.mission_control.contracts import Mission, MissionStatus, TERMINAL_MISSION_STATUSES
 from plugins.mission_control.goal_bridge import bind_mission_goal
 from plugins.mission_control.store import MissionStore, MissionStoreError
 
@@ -26,32 +27,117 @@ MISSION_RESUME_SCHEMA = {
     },
 }
 
+MISSION_START_SCHEMA = {
+    "name": "nara_mission_start",
+    "description": (
+        "Start a durable Nara Mission Control mission for a user-requested multi-step outcome. "
+        "Iniciar uma missão persistente a partir da conversa atual, com objetivo e critérios verificáveis. "
+        "The runtime supplies session and tool-call identities. Starting is not completing."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "objective": {"type": "string", "minLength": 1, "maxLength": 2000},
+            "completion_criteria": {"type": "array", "minItems": 1, "maxItems": 8,
+                                    "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+        },
+        "required": ["objective", "completion_criteria"],
+        "additionalProperties": False,
+    },
+}
+
 
 _CONTINUATION_INTENT = re.compile(
     r"\b(?:continue|continuar|continua|retome|retomar|retoma|prossiga|prosseguir|"
     r"resume|resuming)\b", re.IGNORECASE)
 _MISSION_WORD = re.compile(r"\b(?:miss[aã]o|mission)\b", re.IGNORECASE)
+_START_INTENT = re.compile(
+    r"\b(?:crie|criar|inicie|iniciar|comece|começar|start|create)\b.{0,32}"
+    r"\b(?:miss[aã]o|mission)\b", re.IGNORECASE)
 _ID_TOKEN = re.compile(r"(?<![\w.-])[\w][\w.:-]{2,127}(?![\w.-])")
 
 
-def pre_llm_mission_context(user_message: Any = "", session_id: str = "", **_: Any) -> dict[str, str] | None:
-    """Point a continuation request to the durable mission store only for an exact known ID."""
-    text = user_message if isinstance(user_message, str) else ""
-    if not session_id or not _CONTINUATION_INTENT.search(text) or not _MISSION_WORD.search(text):
-        return None
+def start_mission_tool(objective: str, completion_criteria: list[str], *,
+                       session_id: str = "", tool_call_id: str = "", **_: Any) -> dict[str, Any]:
+    """Create and bind a mission from one trusted tool call; replay never creates a second mission."""
+    session_id = str(session_id or "").strip()
+    tool_call_id = str(tool_call_id or "").strip()
+    if not session_id or not tool_call_id or len(session_id) > 256 or len(tool_call_id) > 256:
+        return {"status": "refused", "reason": "runtime session_id and tool_call_id are required"}
+    if not isinstance(objective, str) or not 0 < len(objective.strip()) <= 2000:
+        return {"status": "refused", "reason": "objective is required and must be at most 2000 characters"}
+    if (not isinstance(completion_criteria, list) or not 1 <= len(completion_criteria) <= 8
+            or any(not isinstance(item, str) or not 0 < len(item.strip()) <= 500
+                   for item in completion_criteria)):
+        return {"status": "refused", "reason": "one to eight nonempty completion criteria are required"}
+    objective = objective.strip()
+    criteria = [item.strip() for item in completion_criteria]
+    identity = hashlib.sha256(f"{session_id}\0{tool_call_id}".encode()).hexdigest()[:24]
+    mission_id = f"chat-{identity}"
     store = MissionStore.open_default()
-    for candidate in _ID_TOKEN.findall(text):
-        mission = store.get(candidate)
-        if mission is None or mission.status in TERMINAL_MISSION_STATUSES:
-            continue
-        bound = str(mission.goal_ref.get("session_id") or "")
-        if bound and bound != session_id:
-            continue
+    existing = store.get(mission_id)
+    if existing is not None:
+        if (existing.session_id != session_id or existing.objective != objective
+                or existing.completion_criteria != criteria):
+            return {"status": "refused", "reason": "tool call already started a different mission",
+                    "mission_id": mission_id}
+        if existing.status in TERMINAL_MISSION_STATUSES:
+            return {"status": existing.status.value, "mission_id": mission_id,
+                    "session_id": session_id, "replayed": True}
+    else:
+        active = next((mission for mission in store.list()
+                       if mission.status not in TERMINAL_MISSION_STATUSES
+                       and mission.goal_ref.get("session_id") == session_id), None)
+        if active is not None:
+            return {"status": "refused", "reason": "session already has an active mission",
+                    "mission_id": active.mission_id}
+        try:
+            store.create(Mission(mission_id=mission_id, objective=objective,
+                                 completion_criteria=criteria, session_id=session_id),
+                         actor_id="mission-leader", idempotency_key=f"chat-start:{tool_call_id}")
+        except MissionStoreError:
+            # Two invocations of the same call may race. Only the exact stored
+            # request may continue; a conflict never creates a second mission.
+            existing = store.get(mission_id)
+            if (existing is None or existing.session_id != session_id or existing.objective != objective
+                    or existing.completion_criteria != criteria):
+                raise
+    result = resume_mission_tool(mission_id, session_id=session_id)
+    if result.get("status") == "refused":
+        current = store.get(mission_id)
+        if current is not None and current.status is MissionStatus.DRAFT and not current.goal_ref:
+            store.transition(mission_id, MissionStatus.CANCELLED, actor_id="mission-leader",
+                             reason=result.get("reason"), idempotency_key="chat-start:bind-refused")
+    return {**result, "created_from_chat": True}
+
+
+def pre_llm_mission_context(user_message: Any = "", session_id: str = "", **_: Any) -> dict[str, str] | None:
+    """Hint explicit starts and point continuations to an exact known mission ID."""
+    text = user_message if isinstance(user_message, str) else ""
+    if not session_id or not _MISSION_WORD.search(text):
+        return None
+    start_requested = bool(_START_INTENT.search(text))
+    if _CONTINUATION_INTENT.search(text) or start_requested:
+        store = MissionStore.open_default()
+        for candidate in _ID_TOKEN.findall(text):
+            mission = store.get(candidate)
+            if mission is None or mission.status in TERMINAL_MISSION_STATUSES:
+                continue
+            bound = str(mission.goal_ref.get("session_id") or "")
+            if bound and bound != session_id:
+                continue
+            return {"context": (
+                f"[Nara Mission Control: existing mission_id={candidate}]\n"
+                "This mission is stored in Mission Control, independently of the memory provider. "
+                "To continue it in this session, call nara_mission_resume through tool_call "
+                f"with mission_id={candidate}. Read the tool result before describing its status."
+            )}
+    if start_requested:
         return {"context": (
-            f"[Nara Mission Control: existing mission_id={candidate}]\n"
-            "This mission is stored in Mission Control, independently of the memory provider. "
-            "To continue it in this session, call nara_mission_resume through tool_call "
-            f"with mission_id={candidate}. Read the tool result before describing its status."
+            "[Nara Mission Control: new mission requested]\n"
+            "To start a durable mission in this session, call nara_mission_start with the "
+            "user's objective and measurable completion_criteria. Read its result before "
+            "claiming the mission started. Starting a mission is not completing it."
         )}
     return None
 

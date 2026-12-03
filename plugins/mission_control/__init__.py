@@ -58,7 +58,8 @@ def register(ctx) -> None:
     from plugins.mission_control.kanban_bridge import sync_task_status
     from plugins.mission_control.ledger import record_llm_call
     from plugins.mission_control.mission_surface import (
-        MISSION_RESUME_SCHEMA, pre_llm_mission_context, resume_mission_tool,
+        MISSION_RESUME_SCHEMA, MISSION_START_SCHEMA, pre_llm_mission_context,
+        resume_mission_tool, start_mission_tool,
     )
     from plugins.mission_control.learning_fabric_tool import register_learning_tools
     from plugins.mission_control.policy import (
@@ -179,6 +180,17 @@ def register(ctx) -> None:
     ctx.register_hook("voice_transcript", on_voice_transcript)
     ctx.register_hook("pre_llm_call", pre_llm_specialist_context)
     ctx.register_hook("pre_llm_call", pre_llm_mission_context)
+    def handle_mission_start(args=None, **context):
+        payload = args if isinstance(args, dict) else {}
+        result = start_mission_tool(
+            payload.get("objective", ""), payload.get("completion_criteria", []),
+            session_id=context.get("session_id") or "",
+            tool_call_id=context.get("tool_call_id") or "")
+        return json.dumps(result, ensure_ascii=False, sort_keys=True)
+
+    ctx.register_tool(
+        name="nara_mission_start", toolset="mission_control",
+        schema=MISSION_START_SCHEMA, handler=handle_mission_start, emoji="🚀")
     def handle_mission_resume(args=None, **context):
         payload = args if isinstance(args, dict) else {}
         result = resume_mission_tool(
