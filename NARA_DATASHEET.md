@@ -202,6 +202,12 @@ o gateway iniciado pelo Electron, a recusa HTTP 401 sem token e a projeção
 autenticada da mesma missão criada e depois alterada pelo CLI empacotado.
 Esse gate não observou a navegação visual do pacote. Recibo:
 `research/NARA_BUNDLED_MACOS_BUILD_2C3CF5A_2026-12-02.md`.
+Em 03/12, uma instância descartável do mesmo pacote abriu `Nara Office` na
+janela Electron. Uma missão criada pelo CLI apareceu no painel sem reiniciar a
+janela; `Cancel` foi confirmado na interface e o CLI reabriu `cancelled` com
+dois eventos. O perfil novo exigiu dispensar a apresentação inicial de provider;
+nenhum modelo foi chamado. Recibo:
+`research/NARA_BUNDLED_OFFICE_UI_2026-12-03.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
 
