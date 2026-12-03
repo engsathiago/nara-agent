@@ -1371,6 +1371,13 @@ A prova continua restrita às janelas controladas e a uma execução; não mede
 confiabilidade em outros aplicativos. Recibo:
 `research/NARA_LLM_TWO_WINDOW_CLOUD_ACTION_2026-12-03.md`.
 
+Uma tentativa posterior com a Calculadora real do macOS listou o aplicativo e
+a janela, mas a captura AX/visual voltou `0x0` sem elementos ou imagem; nenhum
+input foi enviado. O `computer_use` agora trata essa resposta como
+`capture_unavailable` e descarta o alvo ativo para impedir ação sobre uma
+observação vazia. O problema da captura real permanece aberto. Recibo:
+`research/NARA_REAL_APP_EMPTY_CAPTURE_2026-12-03.md`.
+
 ### 7.16 Voz e palavra de ativação
 
 **Objetivo:** permitir conversa natural semelhante a um assistente sempre disponível.

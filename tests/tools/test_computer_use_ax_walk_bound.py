@@ -49,7 +49,9 @@ class TestAxWalkBound:
         stub = _StubCapture()
         assert stub._gws_args()["max_elements"] == 350
         # ... and capture() forwards the bound it actually sent onto the CaptureResult
-        monkeypatch.setattr(stub, "_capture_window_state", lambda: (None, None, [], ""))
+        from tools.computer_use.backend import UIElement
+        monkeypatch.setattr(stub, "_capture_window_state", lambda: (None, None,
+            [UIElement(index=1, role="AXButton", label="fixture")], ""))
         assert stub.capture("ax").ax_max_elements == 350
 
     def test_zero_disables_the_bound(self, tmp_path, monkeypatch):

@@ -759,6 +759,9 @@ def _capture_digest(cap: CaptureResult) -> str:
 
 def _capture_response(cap: CaptureResult, max_elements: int = _DEFAULT_MAX_ELEMENTS,
                       session_id: Optional[str] = None) -> Any:
+    if cap.width == cap.height == 0 and not cap.png_b64 and not cap.elements:
+        return json.dumps({"error": cap.window_title or "Window capture unavailable; call list_windows and try a current window.",
+                           "code": "capture_unavailable", "action": "capture"})
     v = _capture_view(cap, max_elements)
     lines = _capture_summary_lines(v)
     summary, extra = "\n".join(lines), None  # multimodal/aux paths use this; text paths append notes and rebuild
