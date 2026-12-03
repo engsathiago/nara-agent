@@ -7,7 +7,7 @@ export interface MissionRow {
   version: number
   updated_at: string
   tasks: Array<{ task_id: string; status: string; title?: null | string; parents?: string[];
-    assignment?: { status: string; assignee: null | string; reassignable: boolean } }>
+    assignment?: { status: string; assignee: null | string; current_run_id?: null | number; reassignable: boolean } }>
   workers: Array<{
     lease_id: string; worker_id: string; task_id: string; status: string; presence: string
     claimed_at: string; model: null | string; provider: null | string
@@ -119,5 +119,13 @@ export function reassignOfficeTask(
 ): Promise<{ task_id: string; assignment: { status: string; assignee: null | string; reassignable: boolean } }> {
   return rest(`/missions/${encodeURIComponent(missionId)}/tasks/${encodeURIComponent(taskId)}/reassign`, {
     body: { profile, expected_assignee: expectedAssignee }, method: 'POST'
+  })
+}
+
+export function stopOfficeWorker(
+  rest: OfficeRest, missionId: string, leaseId: string, expectedRunId: number
+): Promise<{ task_id: string; run_id: number; terminated: boolean; termination_attempted: boolean }> {
+  return rest(`/missions/${encodeURIComponent(missionId)}/workers/${encodeURIComponent(leaseId)}/stop`, {
+    body: { expected_run_id: expectedRunId }, method: 'POST'
   })
 }

@@ -4,7 +4,7 @@ import { host, randomUuid, useQuery, useQueryClient, useValue } from '@nara/plug
 import { useState } from 'react'
 
 import { OfficeActivityStatus, OfficeToolDescription } from './activity'
-import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest, reassignOfficeTask } from './api'
+import { applyOfficeAction, fetchOffice, type MissionRow, officeKey, type OfficeRest, reassignOfficeTask, stopOfficeWorker } from './api'
 import { type OfficeAssignment, type OfficeDesk, type OfficeFloor, projectOfficeFloor } from './floor'
 import { useOfficeText } from './i18n'
 import { MissionTasks } from './mission-tasks'
@@ -137,6 +137,22 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
     }
   }
 
+  const stopWorker = async (missionId: string, leaseId: string, runId: number) => {
+    if (busyId !== null || !window.confirm(t('stopWorkerConfirm', leaseId))) {return}
+    setBusyId(leaseId)
+    setNotice('')
+
+    try {
+      const result = await stopOfficeWorker(rest, missionId, leaseId, runId)
+      setNotice(t(result.terminated ? 'workerStopped' : 'workerStopPending', result.task_id))
+    } catch (failure) {
+      setNotice(t('actionFailed', errorText(failure)))
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: key })
+      setBusyId(null)
+    }
+  }
+
   return (
     <div className="nara-office-native">
       <header>
@@ -167,6 +183,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
           onAction={act}
           onClose={() => setSelected(null)}
           onSelect={assignment => setSelected({ ...assignment, workerId: selected.workerId })}
+          onStop={stopWorker}
           profile={profile}
           rest={rest}
         />}

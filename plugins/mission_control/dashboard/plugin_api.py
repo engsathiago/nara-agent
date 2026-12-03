@@ -21,7 +21,7 @@ from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.policy import PolicyEngine
 from plugins.mission_control.privacy import PrivacyControl
 from plugins.mission_control.reverse_lab import ReverseEngineeringLab
-from plugins.mission_control.contracts import EffectStatus, MissionStatus
+from plugins.mission_control.contracts import EffectStatus, LeaseStatus, MissionStatus
 from plugins.mission_control.receipts import ReceiptStore
 from plugins.mission_control.store import (
     IdempotencyConflictError, MissionNotFoundError, MissionStore, MissionStoreError,
@@ -29,7 +29,8 @@ from plugins.mission_control.store import (
 )
 from plugins.mission_control.trading_lab import TradingLab
 from plugins.mission_control.worker_attribution import admitted_session
-from nara_cli.kanban_operator import available_profiles, reassign_queued_task, task_assignment
+from plugins.mission_control.workers import WorkerLeaseService
+from nara_cli.kanban_operator import available_profiles, reassign_queued_task, stop_active_task, task_assignment
 
 
 router = APIRouter()
@@ -362,6 +363,12 @@ class TaskReassignment(BaseModel):
     expected_assignee: str | None = None
 
 
+class WorkerStop(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_run_id: int = Field(gt=0)
+
+
 class ReceiptReconciliation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -491,3 +498,37 @@ def reassign_mission_task(mission_id: str, task_id: str, body: TaskReassignment)
     if not applied:
         raise HTTPException(status_code=409, detail="task is missing, claimed, terminal, or assignment changed")
     return {"task_id": task_id, "assignment": task_assignment(board, task_id)}
+
+
+@router.post("/missions/{mission_id}/workers/{lease_id}/stop")
+def stop_mission_worker(mission_id: str, lease_id: str, body: WorkerStop) -> dict[str, Any]:
+    """Stop only the Kanban run bound to this mission's current worker lease."""
+    store = MissionStore.open_default()
+    mission = store.get(mission_id)
+    if mission is None:
+        raise HTTPException(status_code=404, detail="mission not found")
+    if mission.status not in {MissionStatus.RUNNING, MissionStatus.WAITING, MissionStatus.NEEDS_INPUT}:
+        raise HTTPException(status_code=409, detail="mission is not active")
+    lease = mission.leases.get(lease_id)
+    task_id = lease.get("task_id") if isinstance(lease, dict) else None
+    if (not isinstance(task_id, str) or task_id not in mission.task_states
+            or lease_id != f"kanban:{task_id}:{body.expected_run_id}"
+            or _lease_presence(lease, datetime.now(UTC)) not in _PRESENT_LEASES):
+        raise HTTPException(status_code=404, detail="active Kanban worker lease not found")
+    boards = {
+        spec.get("board") for request in mission.task_requests.values()
+        if isinstance(request, dict) and request.get("status") == "linked"
+        and request.get("task_id") == task_id
+        and isinstance((spec := request.get("spec")), dict)
+        and isinstance(spec.get("board"), str) and spec.get("board")
+    }
+    if len(boards) != 1:
+        raise HTTPException(status_code=404, detail="linked task with frozen board not found")
+    result = stop_active_task(boards.pop(), task_id, expected_run_id=body.expected_run_id)
+    if result is None:
+        raise HTTPException(status_code=409, detail="run changed or worker identity cannot be verified")
+    store.record_task_status(task_id, "blocked", idempotency_key=f"office:stop:{task_id}:{body.expected_run_id}",
+                             actor_id="nara-office-user")
+    if result["terminated"]:
+        WorkerLeaseService(store).release(mission_id, lease_id, status=LeaseStatus.CANCELLED)
+    return {"task_id": task_id, **result}
