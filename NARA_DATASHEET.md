@@ -1155,6 +1155,13 @@ exceção para o recibo. Uso de API continua desconhecido nessas falhas e
 limpeza incerta continua `indeterminate`. Testes locais exercem o processo
 filho e o supervisor; as falhas cloud anteriores não foram reclassificadas.
 
+Na delegação convencional, a opção `worktree_isolation: true` agora recusa o
+worker antes da primeira ação se a worktree não puder ser criada. O teste
+direcionado exercitou a rota real de `_run_single_child` e 38 testes passaram.
+Isso evita a queda silenciosa para o diretório compartilhado quando a opção
+foi exigida; não constitui confinamento de filesystem nem encerra o requisito
+de Agent Profiles completos. Recibo: `research/NARA_WORKTREE_REQUIRED_2026-12-03.md`.
+
 ### 7.10 Roteamento em camadas
 
 | Trabalho | Camada preferida |

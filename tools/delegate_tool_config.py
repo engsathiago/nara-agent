@@ -181,7 +181,8 @@ def agent_joins_delegation(agent: Any) -> bool:
 def _get_worktree_isolation() -> bool:
     """delegation.worktree_isolation (bool, default False): each child gets its own
     git worktree off the parent's HEAD so parallel children never contend for one
-    working copy. Git-only and local-backend-only; otherwise silently ignored."""
+    working copy. Git-only and local-backend-only; unavailable isolation rejects
+    the child before it can act in the parent's working copy."""
     return bool(_cfg().get("worktree_isolation", False))
 
 def _get_max_async_children() -> int:

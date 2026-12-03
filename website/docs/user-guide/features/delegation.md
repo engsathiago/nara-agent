@@ -725,8 +725,9 @@ With isolation on:
 - Each child starts its terminal in `<repo>/.worktrees/subagent-<id>` on its
   own branch `nara-subagent/subagent-<id>`, and its goal message tells it to
   work and commit there.
-- The parent's checkout stays untouched; children can't clobber each other's
-  edits.
+- Children start in separate working trees, so ordinary edits in their own
+  cwd do not collide. A worktree is not a filesystem sandbox; terminal tools
+  can still address other paths if given or discovered.
 - When a child finishes, its result entry gains a `worktree` field reporting
   `path`, `branch`, `commits` (ahead of the base), and `dirty`. The parent
   reviews or merges each branch (`git log <branch>`, `git merge <branch>`).
@@ -740,8 +741,9 @@ With isolation on:
 
 Scope: opt-in, git-only, and local-terminal-backend-only. In a non-git
 directory, on docker/ssh/modal backends, or if worktree creation fails, the
-setting degrades silently to today's shared-workspace behavior — never an
-error.
+child returns an explicit error before its model or tools run. Disable the
+setting or select a supported git/local workspace to continue. No automatic
+fallback to the parent's working copy occurs.
 
 ## Delegation vs execute_code
 
