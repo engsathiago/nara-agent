@@ -140,13 +140,13 @@ def pre_tool_call(tool_name: str = "", args: dict[str, Any] | None = None,
     if tool_name == "delegate_task" and isinstance(args, dict) and _tasks(args):
         try:
             execution_environment = _outcome_environment(args, execution_environment)
-            modes = {task.get("execution") == "scoped_terminal" for task in _tasks(args)}
+            modes = {task.get("execution") in ("scoped_terminal", "scoped_workspace") for task in _tasks(args)}
             if len(modes) > 1:
                 raise ValueError("Mixed conventional and scoped tasks require separate delegate_task calls")
             from plugins.mission_control.model_inventory import inventory_settings
             inventory_enabled = inventory_settings((load_config_readonly() or {}).get('delegation') or {}) is not None
             enabled = _enabled()
-            if enabled or inventory_enabled or any(task.get("execution") == "scoped_terminal" or task.get("required_tools") is not None for task in _tasks(args)) or (
+            if enabled or inventory_enabled or any(task.get("execution") in ("scoped_terminal", "scoped_workspace") or task.get("required_tools") is not None for task in _tasks(args)) or (
                     (((load_config_readonly() or {}).get('delegation') or {}).get('backends') or {}).get(
                         'nara-measured', {}).get('outcome_evaluators')):
                 inventory_state = {}

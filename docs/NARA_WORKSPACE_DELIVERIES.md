@@ -37,6 +37,10 @@ category configuration; a task cannot replace it.
 
 The first worker can have no input files. A later task selects existing outputs:
 
+Keep conventional and scoped workers in separate `delegate_task` calls. The
+preparation hook rejects a mixed batch before it creates bindings or starts a
+worker, including when specialist selection is disabled.
+
 ```json
 {
   "goal": "Run independent tests against the delivered importer",
