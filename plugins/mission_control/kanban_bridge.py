@@ -53,7 +53,7 @@ def create_mission_task(
     spec = {**task_args, "routing": routing} if routing is not None else task_args
     mission = store.request_task(mission_id, request_key, spec)
     linked_task = mission.task_requests[request_key].get("task_id")
-    if routing is not None and linked_task:
+    if linked_task:
         return {"ok": True, "task_id": linked_task, "status": mission.task_states[linked_task]}
 
     raw = dispatch_tool("kanban_create", task_args)

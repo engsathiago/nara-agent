@@ -1,0 +1,70 @@
+"""A real SIGKILL around Kanban creation must replay one durable mission task."""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+
+import pytest
+
+from plugins.mission_control.contracts import Mission
+from plugins.mission_control.store import MissionStore
+
+
+@pytest.mark.platforms("posix")
+@pytest.mark.parametrize("stage", ["after_request", "after_create", "after_link"])
+def test_killed_task_creation_replays_one_canonical_task(tmp_path, monkeypatch, stage):
+    home = tmp_path / "profile"
+    monkeypatch.setenv("NARA_HOME", str(home))
+    store = MissionStore.open_default()
+    store.create(Mission(
+        mission_id="mission-1", objective="Build report", completion_criteria=["report exists"],
+    ))
+    env = {key: value for key, value in os.environ.items()
+           if key in {"PATH", "SYSTEMROOT", "WINDIR", "TZ", "LANG", "NARA_HOME"}}
+    command = [sys.executable, "-m", "tests.plugins.mission_control.mission_task_crash_worker"]
+    killed = subprocess.run([*command, stage], env=env, capture_output=True, text=True,
+                            timeout=30, check=False)
+    assert killed.returncode == -signal.SIGKILL, killed.stderr
+
+    key = "mission:mission-1:task:research"
+
+    def canonical_rows():
+        from nara_cli.kanban_db_connect import connect_closing
+
+        with connect_closing() as conn:
+            return conn.execute(
+                "SELECT id, status FROM tasks WHERE idempotency_key = ?", (key,),
+            ).fetchall()
+
+    before = store.get("mission-1")
+    assert before.task_requests["research"]["status"] == (
+        "linked" if stage == "after_link" else "requested"
+    )
+    rows = canonical_rows()
+    assert len(rows) == (0 if stage == "after_request" else 1)
+    if stage == "after_link":
+        # Kanban only reuses a non-archived key. A completed link must not
+        # call create again after its task is archived between crash and replay.
+        from nara_cli.kanban_db import archive_task
+        from nara_cli.kanban_db_connect import connect_closing
+
+        with connect_closing() as conn:
+            assert archive_task(conn, rows[0]["id"])
+
+    resumed = subprocess.run([*command, "replay"], env=env, capture_output=True, text=True,
+                             timeout=30, check=False)
+    assert resumed.returncode == 0, resumed.stderr
+    task = json.loads(resumed.stdout)
+    assert task["ok"] is True
+    assert task["task_id"] == canonical_rows()[0]["id"]
+    assert len(canonical_rows()) == 1
+    mission = MissionStore.open_default().get("mission-1")
+    assert mission.task_requests["research"]["task_id"] == task["task_id"]
+    events = MissionStore.open_default().events("mission-1")
+    assert [event.event_type for event in events].count("mission.task_requested") == 1
+    assert [event.event_type for event in events].count("mission.task_linked") == 1
+    assert MissionStore.open_default().verify_projection("mission-1")
