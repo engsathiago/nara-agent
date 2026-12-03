@@ -1139,6 +1139,16 @@ com handoff cloud, isolamento de Agent Profiles convencionais e ganho
 representativo permanecem abertos. Contrato: `docs/SCOPED_WORKSPACES.md`; prova:
 `research/NARA_SCOPED_CLOUD_WORKSPACE_2026-12-03.md`.
 
+**Piloto de três especialistas cloud (03/12/2026):** a líder nativa delegou
+uma cadeia de especificação, implementação e revisão a três modelos cloud
+distintos, com entregas por hash e avaliação privada. Em três execuções, a
+primeira etapa passou sempre; a segunda passou uma vez e falhou duas vezes
+antes da selagem; a terceira chegou apenas a uma entrega parcial porque faltou
+`report.json` ao esgotar cinco iterações. A repetição com oito iterações parou
+na segunda etapa. O replay da entrega parcial não fez nova inferência. O gate
+de equipe real continua aberto, sem resultado completo nem ganho medido.
+Evidência: `research/NARA_CLOUD_THREE_STAGE_2026-12-03.md`.
+
 ### 7.10 Roteamento em camadas
 
 | Trabalho | Camada preferida |

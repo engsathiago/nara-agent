@@ -1,0 +1,90 @@
+{
+  "attempts": [
+    {
+      "api_calls": [
+        3,
+        null
+      ],
+      "credential_hits": [],
+      "delivery_statuses": [
+        "completed",
+        null
+      ],
+      "models": [
+        "glm-5.3-flash:cloud",
+        "kimi-k2.7-code:cloud"
+      ],
+      "replay_verified": false,
+      "report_sha256": "fc39aac9ae8f7d743f80fec66d1989bc8b55946b8ecd8d1c640452d5d41bd49f",
+      "run": "a",
+      "scanned_file_count": 43,
+      "scores": [
+        1.0
+      ],
+      "stage_statuses": [
+        "completed",
+        "error"
+      ]
+    },
+    {
+      "api_calls": [
+        3,
+        5,
+        5
+      ],
+      "credential_hits": [],
+      "delivery_statuses": [
+        "completed",
+        "completed",
+        "partial"
+      ],
+      "models": [
+        "glm-5.3-flash:cloud",
+        "kimi-k2.7-code:cloud",
+        "minimax-m3.1-flash:cloud"
+      ],
+      "replay_verified": true,
+      "report_sha256": "a4dd2d48ea9d47576b117e511eaf7288774542e7e13720c895327d52b3f9d1f5",
+      "run": "b",
+      "scanned_file_count": 54,
+      "scores": [
+        1.0,
+        1.0
+      ],
+      "stage_statuses": [
+        "completed",
+        "completed",
+        "partial"
+      ]
+    },
+    {
+      "api_calls": [
+        3,
+        null
+      ],
+      "credential_hits": [],
+      "delivery_statuses": [
+        "completed",
+        null
+      ],
+      "models": [
+        "glm-5.3-flash:cloud",
+        "kimi-k2.7-code:cloud"
+      ],
+      "replay_verified": false,
+      "report_sha256": "46dbee7c5be9a98fbebf741c062c809144513354f51b47918515201682bb35f2",
+      "run": "c",
+      "scanned_file_count": 43,
+      "scores": [
+        1.0
+      ],
+      "stage_statuses": [
+        "completed",
+        "error"
+      ]
+    }
+  ],
+  "cost_status": "unknown",
+  "models_attested": false,
+  "status": "not_promoted"
+}
