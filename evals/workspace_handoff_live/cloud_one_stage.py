@@ -20,10 +20,26 @@ from evals.workspace_handoff_live.setup import Leader, prepared_task
 MODEL = 'glm-5.3-flash:cloud'
 
 
+def configure_cloud(home: Path, url: str, image: str, docker_host: str,
+                    routes: list[tuple[str, list[str]]], max_iterations: int = 5) -> None:
+    import nara_yaml
+
+    configure(home, url, image, docker_host)
+    config = nara_yaml.safe_load((home / 'config.yaml').read_text())
+    settings = config['delegation']['backends']['nara-measured']
+    settings['routes'] = [{'provider': 'ollama-cloud', 'model': model,
+        'base_url': 'https://ollama.com/v1',
+        'worker_profile': {'version': 1, 'toolsets': profile, 'max_iterations': max_iterations},
+        'capabilities': {'supports_tools': True, 'supports_reasoning': False,
+                         'supports_vision': False, 'context_window': 131072}}
+        for model, profile in routes]
+    settings['scoped_workspace']['budgets'] = {'max_output_tokens': 2048, 'run_seconds': 100}
+    (home / 'config.yaml').write_text(nara_yaml.safe_dump(config))
+
+
 def run(output: Path, image: str, docker_host: str, credential_file: Path) -> dict:
     from extensions.nara_temporal_memory.nara_temporal import TemporalMemoryStore
     from nara_state import SessionDB
-    import nara_yaml
 
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -38,16 +54,7 @@ def run(output: Path, image: str, docker_host: str, credential_file: Path) -> di
     db = agent = None
     try:
         with model_server(leader.reply, ['workspace-leader']) as (url, http):
-            configure(home, url, image, docker_host)
-            config = nara_yaml.safe_load((home / 'config.yaml').read_text())
-            settings = config['delegation']['backends']['nara-measured']
-            settings['routes'] = [{'provider': 'ollama-cloud', 'model': MODEL,
-                'base_url': 'https://ollama.com/v1',
-                'worker_profile': {'version': 1, 'toolsets': ['file'], 'max_iterations': 5},
-                'capabilities': {'supports_tools': True, 'supports_reasoning': False,
-                                 'supports_vision': False, 'context_window': 131072}}]
-            settings['scoped_workspace']['budgets'] = {'max_output_tokens': 2048, 'run_seconds': 100}
-            (home / 'config.yaml').write_text(nara_yaml.safe_dump(config))
+            configure_cloud(home, url, image, docker_host, [(MODEL, ['file'])])
             TemporalMemoryStore(home / 'memories/nara-temporal.db').add(
                 json.dumps(SPEC), memory_id='csv-public-request', layer='semantic',
                 source_type='fixture', source_ref='cloud-workspace-public-spec', status='active')
