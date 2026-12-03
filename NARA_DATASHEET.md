@@ -1520,6 +1520,11 @@ Após ativar o TextEdit e conferir o título em cada captura, duas execuções
 determinísticas terminaram com arquivo, recibos e verificação confirmados.
 A causa de capturas AX vazias com janela visível ainda não foi isolada, e
 esse resultado não valida planejamento por LLM no aplicativo real.
+No gate de três superfícies da mesma missão, terminal e navegador ficaram
+confirmados e o servidor recebeu exatamente um POST; a captura AX da janela
+AppKit própria retornou `capture_unavailable` mesmo após ativação limitada.
+Nenhum clique foi enviado e o Gate 5 conjunto permanece bloqueado nesse
+ambiente. Recibo: `research/NARA_GATE5_MULTISURFACE_BLOCKER_2026-12-03.md`.
 
 ### 7.16 Voz e palavra de ativação
 
