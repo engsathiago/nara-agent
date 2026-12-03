@@ -290,6 +290,15 @@ Os hooks de transcrição e presença agora preservam o horário original ao
 receber novamente o mesmo `request_id` após reabrir a missão; payload alterado
 continua em conflito. Isso cobre replay de transporte com ID estável, não a
 captura de áudio da CLI sem esse ID nem o fluxo completo STT–LLM–TTS.
+Uma bancada opt-in macOS fez áudio sintético pt-BR passar por STT local,
+`NaraCLI`/`AIAgent` com Ollama e TTS em WAV na mesma sessão e missão, com wake
+injetado. O primeiro e o terceiro ensaios terminaram; um ensaio intermediário
+teve falha transitória de conexão com o modelo. A reprodução de TTS agora
+emite presença `speaking` e `followup` por hook nas rotas batch e streaming;
+os callbacks passaram em testes direcionados, mas essa presença corrigida
+ainda não foi confirmada em novo ensaio completo. Faltam wake acústico,
+microfone, alto-falante, interrupção e repetibilidade. Recibo:
+`research/NARA_VOICE_LOCAL_GATE_2026-12-03.md`.
 Um baseline offline de ASR com duas vozes sintéticas pt-BR e faster-whisper
 Small reconheceu 1/4 frases positivas e 0/8 controles negativos; as duas
 frases isoladas falharam. É diagnóstico de transcrição em arquivos, não
