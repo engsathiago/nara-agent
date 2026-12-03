@@ -195,9 +195,10 @@ def register(ctx) -> None:
     def handle_mission_task_add(args=None, **context):
         payload = args if isinstance(args, dict) else {}
         result = add_mission_task_tool(
-            payload.get("title", ""), payload.get("assignee", ""), payload.get("body", ""),
+            payload.get("title", ""), payload.get("assignee"), payload.get("body", ""),
             parents=payload.get("parents"), session_id=context.get("session_id") or "",
-            tool_call_id=context.get("tool_call_id") or "", dispatch_tool=ctx.dispatch_tool)
+            tool_call_id=context.get("tool_call_id") or "", dispatch_tool=ctx.dispatch_tool,
+            list_worker_profiles=ctx.list_kanban_worker_profiles)
         return json.dumps(result, ensure_ascii=False, sort_keys=True)
 
     ctx.register_tool(

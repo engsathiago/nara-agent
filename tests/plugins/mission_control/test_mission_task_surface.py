@@ -10,6 +10,20 @@ import pytest
 from plugins.mission_control.store import MissionStore
 
 
+def _write_report_profile(home, name, model="fixture-writer"):
+    profile = home / "profiles" / name
+    profile.mkdir(parents=True, exist_ok=True)
+    (profile / "profile.yaml").write_text("description: Write report\n", encoding="utf-8")
+    (profile / "config.yaml").write_text(
+        f"model: {{provider: ollama, default: {model}}}\n", encoding="utf-8")
+
+
+def _list_worker_profiles():
+    from nara_cli.plugins import PluginContext, PluginManager, PluginManifest
+
+    return PluginContext(PluginManifest(name="mission_control"), PluginManager()).list_kanban_worker_profiles()
+
+
 def test_chat_task_uses_bound_mission_and_canonical_kanban(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
     from model_tools import handle_function_call
@@ -84,8 +98,16 @@ def test_chat_task_does_not_create_without_runtime_call_identity(tmp_path, monke
     assert MissionStore.open_default().list() == []
 
 
-def test_chat_task_refuses_nonexistent_profile_before_persisting_intent(tmp_path, monkeypatch):
+@pytest.mark.parametrize("assignee, expected", [
+    ("missing-worker-20261203", "does not exist"),
+    ("../report-writer", "does not exist"),
+    ("report-writer", "not eligible"),
+])
+def test_chat_task_refuses_invalid_or_ineligible_profiles_before_intent(tmp_path, monkeypatch, assignee, expected):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    _write_report_profile(tmp_path, "report-writer")
+    (tmp_path / "config.yaml").write_text(
+        "kanban:\n  dispatch_profiles: [default]\n", encoding="utf-8")
     from model_tools import handle_function_call
     from nara_cli.plugins import discover_plugins
 
@@ -95,16 +117,96 @@ def test_chat_task_refuses_nonexistent_profile_before_persisting_intent(tmp_path
                                "completion_criteria": ["report exists"]},
         task_id="turn-1", session_id="session-a", tool_call_id="start-1"))
     result = json.loads(handle_function_call(
-        "nara_mission_task_add", {"title": "Write report", "assignee": "missing-worker-20261203",
+        "nara_mission_task_add", {"title": "Write report", "assignee": assignee,
                                   "body": "Create report.md"},
         task_id="turn-2", session_id="session-a", tool_call_id="task-1"))
     assert result["status"] == "refused"
-    assert "assignee" in result["reason"]
+    assert expected in result["reason"]
     assert MissionStore.open_default().get(started["mission_id"]).task_requests == {}
+
+
+def test_active_mission_task_request_guides_tool_search_without_mutation(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from model_tools import handle_function_call
+    from nara_cli.plugins import discover_plugins
+    from plugins.mission_control.mission_surface import pre_llm_mission_context
+
+    discover_plugins(force=True)
+    started = json.loads(handle_function_call(
+        "nara_mission_start", {"objective": "Build report",
+                               "completion_criteria": ["report exists"]},
+        task_id="turn-1", session_id="session-a", tool_call_id="start-1"))
+    store = MissionStore.open_default()
+    before = [event.event_id for event in store.events(started["mission_id"])]
+    hint = pre_llm_mission_context(
+        "Crie uma tarefa para a missão ativa e escolha o perfil automaticamente.",
+        session_id="session-a")
+    assert hint is not None and "nara_mission_task_add" in hint["context"]
+    assert "nara_mission_start" not in hint["context"]
+    assert [event.event_id for event in store.events(started["mission_id"])] == before
+
+
+def test_auto_route_freezes_selection_before_dispatch_and_preserves_it_on_retry(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from plugins.mission_control.mission_surface import start_mission_tool
+    from plugins.mission_control.mission_task_surface import add_mission_task_tool
+
+    _write_report_profile(tmp_path, "report-writer")
+    mission_id = start_mission_tool("Build report", ["report exists"], session_id="chat",
+                                    tool_call_id="start")["mission_id"]
+    calls = []
+
+    def dispatch(name, args):
+        calls.append((name, args))
+        assert "routing" not in args
+        return "failed transport" if len(calls) == 1 else '{"ok":true,"task_id":"real-id","status":"ready"}'
+
+    def add(assignee=None):
+        return add_mission_task_tool("Write report", assignee, "Create report.md", session_id="chat",
+                                     tool_call_id="task", dispatch_tool=dispatch,
+                                     list_worker_profiles=_list_worker_profiles)
+
+    pending = add()
+    assert pending["status"] == "reconcile_required"
+    request = MissionStore.open_default().get(mission_id).task_requests[pending["request_key"]]
+    assert request["spec"]["routing"]["assignee"] == "report-writer"
+    _write_report_profile(tmp_path, "report-writer", model="changed")
+    _write_report_profile(tmp_path, "equally-good-writer")
+
+    linked = add()
+    assert linked["status"] == "linked"
+    assert linked["routing"] == request["spec"]["routing"]
+    assert add() == linked
+    assert add("report-writer")["status"] == "reconcile_required"
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+
+@pytest.mark.parametrize("allowlist, default, expected_basis", [
+    ("[default, report-writer, second-writer]", "default", "configured_default"),
+    ("[default]", "''", "active_profile"),
+    ("[]", "default", None),
+])
+def test_auto_route_fallback_respects_dispatch_allowlist(tmp_path, monkeypatch, allowlist, default, expected_basis):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    _write_report_profile(tmp_path, "report-writer")
+    _write_report_profile(tmp_path, "second-writer")
+    (tmp_path / "config.yaml").write_text(
+        f"kanban:\n  default_assignee: {default}\n  dispatch_profiles: {allowlist}\n", encoding="utf-8")
+    from plugins.mission_control.mission_task_routing import select_task_profile
+    from plugins.mission_control.store import MissionStoreError
+
+    roster = {profile["name"]: profile for profile in _list_worker_profiles()}
+    if expected_basis is None:
+        with pytest.raises(MissionStoreError, match="eligible default profile"):
+            select_task_profile("Write report", "Create report.md", None, roster)
+    else:
+        result = select_task_profile("Write report", "Create report.md", None, roster)
+        assert (result["assignee"], result["basis"]) == ("default", expected_basis)
 
 
 def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    _write_report_profile(tmp_path, "report-writer")
     pytest.importorskip("aiohttp")
     from aiohttp import web
     from aiohttp.test_utils import TestClient, TestServer
@@ -125,7 +227,7 @@ def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch)
     def reply(body):
         messages = body.get("messages") or []
         last_user = max((i for i, row in enumerate(messages) if row.get("role") == "user"), default=-1)
-        if "Adicione" not in str(messages[last_user].get("content")):
+        if last_user < 0 or "Adicione" not in str(messages[last_user].get("content")):
             return start_reply(body)
         if any(row.get("role") == "tool" for row in messages[last_user + 1:]):
             return {"role": "assistant", "content": "A tarefa foi registrada na missão."}
@@ -133,7 +235,7 @@ def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch)
             "id": "task-once", "type": "function", "function": {
                 "name": "tool_call", "arguments": json.dumps({"calls": [{
                     "name": "nara_mission_task_add", "arguments": {
-                        "title": "Write report", "assignee": "default", "body": "Create report.md",
+                        "title": "Write report", "body": "Create report.md",
                     },
                 }]})},
         }]}
@@ -149,7 +251,7 @@ def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch)
                 return response.status, await response.json()
 
             first = await send("Crie uma missão para escrever um relatório verificável.")
-            second = await send("Adicione a tarefa de escrever o relatório para o perfil default.")
+            second = await send("Adicione a tarefa de escrever o relatório.")
             return first, second
 
     try:
@@ -172,6 +274,11 @@ def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch)
         with connect_closing() as conn:
             task = get_task(conn, next(iter(mission.task_states)))
         assert task is not None and task.session_id == session_id
+        assert task.assignee == "report-writer"
+        routing = next(iter(mission.task_requests.values()))["spec"]["routing"]
+        assert routing["basis"] == "profile_role_match"
+        assert routing["model"] == {"provider": "ollama", "model": "fixture-writer"}
+        assert routing["reason"]
         assert len(calls) >= 4
     finally:
         adapter._response_store.close()

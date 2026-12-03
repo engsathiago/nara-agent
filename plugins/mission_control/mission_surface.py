@@ -51,6 +51,10 @@ _CONTINUATION_INTENT = re.compile(
     r"\b(?:continue|continuar|continua|retome|retomar|retoma|prossiga|prosseguir|"
     r"resume|resuming)\b", re.IGNORECASE)
 _MISSION_WORD = re.compile(r"\b(?:miss[aã]o|mission)\b", re.IGNORECASE)
+_TASK_WORD = re.compile(r"\b(?:tarefa|task)\b", re.IGNORECASE)
+_TASK_ACTION = re.compile(
+    r"\b(?:adicione|adicionar|inclua|incluir|crie|criar|registre|registrar|add)\b",
+    re.IGNORECASE)
 _START_INTENT = re.compile(
     r"\b(?:crie|criar|inicie|iniciar|comece|começar|start|create)\b.{0,32}"
     r"\b(?:miss[aã]o|mission)\b", re.IGNORECASE)
@@ -116,6 +120,23 @@ def pre_llm_mission_context(user_message: Any = "", session_id: str = "", **_: A
     text = user_message if isinstance(user_message, str) else ""
     if not session_id or not _MISSION_WORD.search(text):
         return None
+    if _TASK_WORD.search(text) and _TASK_ACTION.search(text):
+        store = MissionStore.open_default()
+        missions = store.list()
+        active = [mission for mission in missions
+                  if mission.status is MissionStatus.RUNNING
+                  and mission.goal_ref.get("session_id") == session_id]
+        known_ids = {mission.mission_id for mission in missions}
+        if len(active) == 1 and not any(
+                candidate != active[0].mission_id and candidate in known_ids
+                for candidate in _ID_TOKEN.findall(text)):
+            return {"context": (
+                f"[Nara Mission Control: active mission_id={active[0].mission_id}]\n"
+                "To add the requested task to this mission, call nara_mission_task_add through "
+                "tool_call with a specific title and body. Omit assignee unless the user named "
+                "a profile. Read the tool result before reporting the selected profile or task "
+                "status. A linked task has not yet been executed."
+            )}
     start_requested = bool(_START_INTENT.search(text))
     if _CONTINUATION_INTENT.search(text) or start_requested:
         store = MissionStore.open_default()

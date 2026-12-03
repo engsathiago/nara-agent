@@ -31,6 +31,9 @@ def register(ctx):
     ctx.register_tool(name="hostprobe_nested", toolset="hostprobe", schema={"name": "hostprobe_nested",
         "description": "d", "parameters": {"type": "object", "properties": {}}},
         handler=lambda args, **kw: ctx.dispatch_tool("hostprobe_pid", {"x": "nested"}))
+    ctx.register_tool(name="hostprobe_worker_roster", toolset="hostprobe", schema={"name": "hostprobe_worker_roster",
+        "description": "d", "parameters": {"type": "object", "properties": {}}},
+        handler=lambda args, **kw: json.dumps(ctx.list_kanban_worker_profiles()))
     ctx.register_tool(name="hostprobe_crash", toolset="hostprobe", schema={"name": "hostprobe_crash",
         "description": "d", "parameters": {"type": "object", "properties": {}}},
         handler=lambda args, **kw: os._exit(3))
@@ -68,7 +71,14 @@ def test_plugin_runs_out_of_process_with_ctx_round_trips_and_survives_host_crash
     from agent.image_gen_provider import ImageGenProvider
     from tools.registry import registry
 
-    _home_with_plugins(tmp_path, monkeypatch, {"hostprobe": PROBE_PLUGIN, "platformprobe": PLATFORM_PLUGIN})
+    home = _home_with_plugins(tmp_path, monkeypatch, {"hostprobe": PROBE_PLUGIN, "platformprobe": PLATFORM_PLUGIN})
+    settings = home / "config.yaml"
+    with settings.open("a", encoding="utf-8") as stream:
+        stream.write("kanban:\n  dispatch_profiles: [default]\n  default_assignee: default\n")
+    researcher = home / "profiles" / "researcher"
+    researcher.mkdir(parents=True)
+    (researcher / "profile.yaml").write_text("description: Research public archives\n", encoding="utf-8")
+    (researcher / "config.yaml").write_text("model: {provider: ollama, default: example}\n", encoding="utf-8")
     manager = PluginManager()
     manager.discover_and_load()
     try:
@@ -81,6 +91,13 @@ def test_plugin_runs_out_of_process_with_ctx_round_trips_and_survives_host_crash
         # A handler calling back into Nara while Nara waits on it (nested ctx.dispatch_tool).
         nested = json.loads(registry.dispatch("hostprobe_nested", {}, scope=manager.scope_key))
         assert nested["pid"] == host_pid and nested["x"] == "nested"
+        roster = {row["name"]: row for row in json.loads(
+            registry.dispatch("hostprobe_worker_roster", {}, scope=manager.scope_key))}
+        assert roster["default"]["eligible"] and roster["default"]["is_default_assignee"]
+        assert roster["researcher"] == {
+            "name": "researcher", "description": "Research public archives", "provider": "ollama",
+            "model": "example", "eligible": False, "is_active": False, "is_default_assignee": False,
+        }
         # Hooks fire in the host; provider objects arrive as instances of the ABC Nara checks.
         manager.invoke_hook("post_tool_call", tool_name="read_file", args={}, result="ok")
         assert "read_file" in json.loads(registry.dispatch("hostprobe_pid", {}, scope=manager.scope_key))["seen"]
