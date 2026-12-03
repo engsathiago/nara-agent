@@ -12,6 +12,7 @@ import queue
 import sys
 import threading
 import time
+from contextvars import copy_context
 
 from pathlib import Path
 from rich import box as rich_box
@@ -253,10 +254,14 @@ class CLIChatTurnMixin:
             turn.stop_event = threading.Event()
             speech_session_id = str(getattr(self, "session_id", "") or "")
             speech_request_id = f"tts:{time.time_ns()}"
+            # The speaker and its playback worker run in separate threads. Keep the
+            # turn's home/plugin scope when publishing presence from either one.
+            presence_context = copy_context()
 
             def voice_presence(state: str) -> None:
                 from nara_cli.cli_voice_mixin import _emit_voice_hook
-                _emit_voice_hook(
+                presence_context.copy().run(
+                    _emit_voice_hook,
                     "voice_presence", session_id=speech_session_id, presence=state,
                     surface="cli", request_id=speech_request_id,
                 )

@@ -103,15 +103,20 @@ def test_streaming_tts_arms_without_importing_sounddevice(monkeypatch):
     assert spoke is True, "the TTS speaker thread must have been started"
 
 
-def test_streaming_tts_publishes_presence_for_own_session(monkeypatch):
+def test_streaming_tts_publishes_presence_for_own_profile(monkeypatch, tmp_path):
     """The CLI wires speaker lifecycle to the generic plugin hook."""
     from tools import tts_tool
     import tools.tts_tool_speaker as speaker_mod
     import nara_cli.cli_voice_mixin as voice_mod
+    from nara_constants import reset_nara_home_override, set_nara_home_override
+    from plugins.mission_control.store import MissionStore
 
     monkeypatch.setattr(tts_tool, "check_tts_requirements", lambda: True)
     events = []
-    monkeypatch.setattr(voice_mod, "_emit_voice_hook", lambda hook, **kw: events.append((hook, kw)))
+    monkeypatch.setattr(
+        voice_mod, "_emit_voice_hook",
+        lambda hook, **kw: events.append((hook, kw, MissionStore.open_default().path)),
+    )
 
     def fake_speaker(_queue, _stop, done, **kwargs):
         kwargs["on_playback_start"]()
@@ -122,15 +127,23 @@ def test_streaming_tts_publishes_presence_for_own_session(monkeypatch):
     cli = _StreamingTTSArming().make_cli()
     cli.session_id = "voice-session-1"
     turn = _StreamingTTSArming().make_turn()
-    cli._chat_setup_turn_audio(turn, "hello", True)
+    profile = tmp_path / "profile-b"
+    profile.mkdir()
+    token = set_nara_home_override(profile)
+    try:
+        expected_store = MissionStore.open_default().path
+        cli._chat_setup_turn_audio(turn, "hello", True)
+    finally:
+        reset_nara_home_override(token)
     turn.tts_thread.join(timeout=2)
 
     assert [(hook, data["presence"], data["session_id"])
-            for hook, data in events] == [
+            for hook, data, _path in events] == [
         ("voice_presence", "speaking", "voice-session-1"),
         ("voice_presence", "followup", "voice-session-1"),
     ]
     assert events[0][1]["request_id"] == events[1][1]["request_id"]
+    assert [path for _hook, _data, path in events] == [expected_store, expected_store]
 
 
 def test_streaming_tts_arms_with_a_plain_working_import_too(monkeypatch):
