@@ -516,6 +516,14 @@ class MissionStore:
             ).fetchall()
         return [_event_from_row(row) for row in rows]
 
+    def count_events(self, mission_id: str, *, event_type: str, actor_id: str) -> int:
+        with transaction(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM mission_events WHERE mission_id = ? AND event_type = ? AND actor_id = ?",
+                (mission_id, event_type, actor_id),
+            ).fetchone()
+        return int(row[0])
+
     def reconstruct(self, mission_id: str) -> Mission:
         events = self.events(mission_id)
         if not events:
