@@ -1368,6 +1368,10 @@ Ordem preferida:
 
 Cada capacidade declarará disponibilidade, custo, latência, cancelamento, idempotência e forma de
 verificação.
+Uma rota já confirmada por recibo agora é reutilizada após reinício, mesmo
+quando os adapters disponíveis mudam; o mesmo identificador para outra tarefa
+é recusado. A regressão foi reproduzida antes da correção. Isso prova
+continuidade da decisão, não execução em todas as superfícies.
 
 ### 7.15 Controle do computador
 
