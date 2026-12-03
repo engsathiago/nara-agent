@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -38,6 +39,112 @@ def test_goal_claim_has_one_winner_across_concurrent_sessions(tmp_path):
         assert store.verify_projection(mission_id)
         assert store.bind_goal(mission_id, {"session_id": winner}).goal_ref["session_id"] == winner
         assert [event.event_type for event in store.events(mission_id)].count("mission.goal_bound") == 1
+
+
+def test_chat_start_uses_runtime_identity_and_replays_without_duplicate(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from nara_cli.goals import load_goal
+    from nara_cli.plugins import discover_plugins
+    from tools.registry import registry
+
+    discover_plugins(force=True)
+    args = {"objective": "Build report", "completion_criteria": ["report exists"],
+            "session_id": "spoofed", "tool_call_id": "spoofed"}
+    context = {"session_id": "real-session", "tool_call_id": "call-1"}
+    first = json.loads(registry.dispatch("nara_mission_start", args, **context))
+    assert first["status"] == "running"
+    assert first["session_id"] == "real-session"
+    store = MissionStore.open_default()
+    mission_id = first["mission_id"]
+    assert store.get(mission_id).goal_ref["session_id"] == "real-session"
+    assert load_goal("real-session").goal == "Build report"
+    assert [event.event_type for event in store.events(mission_id)] == [
+        "mission.created", "mission.goal_bound", "mission.status_changed", "mission.status_changed"]
+
+    replay = json.loads(registry.dispatch("nara_mission_start", args, **context))
+    assert replay["mission_id"] == mission_id and replay["event_count"] == first["event_count"]
+    changed = json.loads(registry.dispatch("nara_mission_start", {
+        **args, "objective": "Different"}, **context))
+    assert changed["status"] == "refused"
+    second_call = json.loads(registry.dispatch("nara_mission_start", args,
+                                               session_id="real-session", tool_call_id="call-2"))
+    assert second_call["status"] == "refused"
+    assert second_call["mission_id"] == mission_id
+    assert len(store.list()) == 1
+
+
+def test_chat_start_requires_tool_identity_and_uses_production_dispatch(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from model_tools import handle_function_call
+    from nara_cli.plugins import discover_plugins
+
+    discover_plugins(force=True)
+    args = {"objective": "Create a file", "completion_criteria": ["file has expected bytes"]}
+    missing = json.loads(handle_function_call(
+        "nara_mission_start", args, task_id="task-1", session_id="chat-session"))
+    assert missing["status"] == "refused"
+    assert MissionStore.open_default().list() == []
+
+    started = json.loads(handle_function_call(
+        "nara_mission_start", args, task_id="task-1", session_id="chat-session",
+        tool_call_id="call-1"))
+    assert started["status"] == "running"
+    assert MissionStore.open_default().get(started["mission_id"]).objective == "Create a file"
+
+
+def test_explicit_new_mission_gets_context_without_creating_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    hint = pre_llm_mission_context("Crie uma missão para preparar o relatório", session_id="chat-session")
+    assert hint is not None and "nara_mission_start" in hint["context"]
+    assert MissionStore.open_default().list() == []
+    assert pre_llm_mission_context("Resuma este texto", session_id="chat-session") is None
+
+
+def test_two_chat_starts_for_one_session_leave_only_one_active_mission(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from plugins.mission_control.mission_surface import start_mission_tool
+
+    original_list = MissionStore.list
+    barrier = Barrier(2)
+
+    def both_observe_empty(self, **kwargs):
+        rows = original_list(self, **kwargs)
+        barrier.wait(timeout=5)
+        return rows
+
+    monkeypatch.setattr(MissionStore, "list", both_observe_empty)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(start_mission_tool, "Build report", ["report exists"],
+                            session_id="shared-session", tool_call_id="call-a")
+        second = pool.submit(start_mission_tool, "Build report", ["report exists"],
+                             session_id="shared-session", tool_call_id="call-b")
+        results = [first.result(), second.result()]
+
+    store = MissionStore.open_default()
+    missions = original_list(store)
+    assert sorted(result["status"] for result in results) == ["refused", "running"]
+    assert len([mission for mission in missions if mission.status is MissionStatus.RUNNING]) == 1
+    assert len([mission for mission in missions if mission.status is MissionStatus.CANCELLED]) == 1
+    assert sum(event.event_type == "mission.goal_bound" for mission in missions
+               for event in store.events(mission.mission_id)) == 1
+
+
+def test_chat_start_resumes_durable_create_after_interruption(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from plugins.mission_control.mission_surface import start_mission_tool
+
+    mission_id = "chat-" + hashlib.sha256(b"session-a\0call-1").hexdigest()[:24]
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id=mission_id, objective="Build report",
+                         completion_criteria=["report exists"], session_id="session-a"),
+                 actor_id="mission-leader", idempotency_key="chat-start:call-1")
+    assert [event.event_type for event in store.events(mission_id)] == ["mission.created"]
+
+    result = start_mission_tool("Build report", ["report exists"],
+                                session_id="session-a", tool_call_id="call-1")
+    assert result["status"] == "running" and result["mission_id"] == mission_id
+    assert [event.event_type for event in store.events(mission_id)] == [
+        "mission.created", "mission.goal_bound", "mission.status_changed", "mission.status_changed"]
 
 
 def test_session_claim_has_one_active_mission_across_concurrent_missions(tmp_path):
@@ -132,6 +239,9 @@ def test_continuation_context_uses_exact_existing_mission_without_changing_state
 
     assert hint is not None and "nara_mission_resume" in hint["context"]
     assert "my-mission-42" in hint["context"]
+    start_worded_hint = pre_llm_mission_context(
+        "Comece a missão my-mission-42", session_id="real-session")
+    assert start_worded_hint is not None and "nara_mission_resume" in start_worded_hint["context"]
     assert [event.event_type for event in store.events("my-mission-42")] == ["mission.created"]
     assert pre_llm_mission_context("Liste a missão my-mission-42", session_id="real-session") is None
     assert pre_llm_mission_context("Continue a missão unknown-id", session_id="real-session") is None

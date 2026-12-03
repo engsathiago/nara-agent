@@ -153,6 +153,16 @@ missão não terminal por sessão. O registro de ferramentas real persiste o goa
 sem evento duplicado. O gate cobre a chamada local da ferramenta; não cobre ainda um turno
 real em mensageiro nem a ação correspondente no Electron. Recibo:
 `research/NARA_MISSION_GATEWAY_RESUME_2026-11-29.md`.
+O chat agora também pode **iniciar** uma missão: `nara_mission_start` recebe
+objetivo e critérios, enquanto o runtime fornece sessão e ID da chamada.
+Repetição e reconstrução preservam uma única missão; uma segunda missão ativa
+é recusada. Um gate com modelo controlado e dois ensaios positivos com Ollama
+local atravessaram chat HTTP, Tool Search, Mission Store, goal, CLI e dashboard.
+O ensaio local com pedido vago ampliou indevidamente o objetivo e foi
+rejeitado; os positivos exigiram objetivo e critério explícitos. Esta prova
+cobre criação, não decomposição automática, execução ou conclusão da missão.
+Contrato e recibos: `docs/NARA_CHAT_MISSION_START.md` e
+`research/NARA_CHAT_MISSION_START_2026-12-03.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
 local autenticada, usando a mesma projeção do Mission Store. Cada ação exige
 versão esperada e ID idempotente; versões antigas recebem 409. Cancelar preserva

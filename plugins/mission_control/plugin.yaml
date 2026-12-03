@@ -22,6 +22,8 @@ provides_hooks:
   - voice_transcript
   - pre_llm_call
 provides_tools:
+  - nara_mission_start
+  - nara_mission_resume
   - nara_competence_status
   - nara_gap_record
   - nara_evolution_status
