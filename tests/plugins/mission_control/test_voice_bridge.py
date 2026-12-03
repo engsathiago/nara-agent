@@ -117,3 +117,55 @@ def test_wake_record_race_accepts_only_matching_committed_payload(tmp_path, monk
     decision = voice_bridge.on_voice_wake(session_id="session", request_id="raced")
     assert decision["reuse_session"] is True
     assert len(store.get("race").voice_events) == 1
+
+
+def test_transcript_and_reconnect_presence_replay_after_store_reopen(tmp_path, monkeypatch):
+    from plugins.mission_control.store import IdempotencyConflictError
+    import pytest
+
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id="voice-replay", objective="continue", completion_criteria=["done"]))
+    store.bind_goal("voice-replay", {"session_id": "voice-session"})
+    times = iter((
+        "2026-12-03T01:00:00+00:00", "2026-12-03T01:01:00+00:00",
+        "2026-12-03T01:02:00+00:00", "2026-12-03T01:03:00+00:00",
+        "2026-12-03T01:04:00+00:00", "2026-12-03T01:05:00+00:00",
+    ))
+    monkeypatch.setattr(voice_bridge, "utc_now", lambda: next(times))
+
+    voice_bridge.on_voice_transcript(
+        session_id="voice-session", request_id="utterance-7", transcript="continue a missão",
+        surface="desktop", barge_in=True,
+    )
+    first = next(event for event in MissionStore.open_default().get("voice-replay").voice_events.values()
+                 if event["kind"] == "barge_in")
+    voice_bridge.on_voice_transcript(
+        session_id="voice-session", request_id="utterance-7", transcript="continue a missão",
+        surface="desktop", barge_in=True,
+    )
+    voice_bridge.record_presence(
+        "voice-session", voice_bridge.PresenceState.RECONNECTING,
+        surface="desktop", request_id="transport-7", provider="webrtc",
+    )
+    replayed_presence = voice_bridge.record_presence(
+        "voice-session", voice_bridge.PresenceState.RECONNECTING,
+        surface="desktop", request_id="transport-7", provider="webrtc",
+    )
+
+    events = list(MissionStore.open_default().get("voice-replay").voice_events.values())
+    assert len(events) == 2
+    assert next(event for event in events if event["kind"] == "barge_in") == first
+    reconnect = next(event for event in events if event["kind"] == "presence")
+    assert reconnect["observed_at"] == "2026-12-03T01:02:00+00:00"
+    assert replayed_presence["observed_at"] == reconnect["observed_at"]
+    with pytest.raises(IdempotencyConflictError):
+        voice_bridge.on_voice_transcript(
+            session_id="voice-session", request_id="utterance-7", transcript="mude a missão",
+            surface="desktop", barge_in=True,
+        )
+    with pytest.raises(IdempotencyConflictError):
+        voice_bridge.record_presence(
+            "voice-session", voice_bridge.PresenceState.RECONNECTING,
+            surface="desktop", request_id="transport-7", provider="other",
+        )

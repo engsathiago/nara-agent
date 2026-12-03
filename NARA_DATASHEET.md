@@ -286,6 +286,10 @@ acústico “Ei, Nara” continua deliberadamente não promovido até receber o 
 seção 22 e passar o benchmark no hardware real. O relatório de bancada v2 contabiliza todos os
 disparos separados e a duração de áudio negativo efetivamente processada; a promoção requer
 100 amostras positivas, 8 horas negativas, detecção de pelo menos 95% e até 1 falso disparo.
+Os hooks de transcrição e presença agora preservam o horário original ao
+receber novamente o mesmo `request_id` após reabrir a missão; payload alterado
+continua em conflito. Isso cobre replay de transporte com ID estável, não a
+captura de áudio da CLI sem esse ID nem o fluxo completo STT–LLM–TTS.
 Um baseline offline de ASR com duas vozes sintéticas pt-BR e faster-whisper
 Small reconheceu 1/4 frases positivas e 0/8 controles negativos; as duas
 frases isoladas falharam. É diagnóstico de transcrição em arquivos, não
@@ -316,6 +320,20 @@ Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
 do gateway para recuperar o fato corrigido, o original e sua fonte em outro
 processo. Isso comprova continuidade dessa rota, sem medir qualidade geral de
 recuperação por LLM ou compactação reversível entre sessões.
+Em uma bancada separada com `qwen3.5:4b` no Ollama local, três fatos sintéticos
+passaram por processos novos: 3/3 respostas exatas com memória, 0/3 sem memória,
+e 3/3 com recibo e origem. A correção temporal foi respeitada. A pergunta sem
+resposta recuperou duas memórias irrelevantes, embora a resposta tenha sido
+`DESCONHECIDO`; a precisão da recuperação falhou nesse caso. A bancada usa o
+provedor real de memória, mas não o loop completo do agente ou gateway e não
+estabelece ganho geral. Recibo:
+`research/NARA_GATE4_LOCAL_LLM_TRANSFER_2026-12-03.md`.
+Uma correção posterior rejeitou memórias com identificador de registro
+divergente antes do ranking. A consulta negativa passou de dois registros
+irrelevantes a zero; as três respostas positivas e a correção temporal
+continuaram exatas no Ollama local. O ajuste cobre identificadores
+alfanuméricos com hífen, sem provar precisão geral. Recibo:
+`research/NARA_GATE4_RETRIEVAL_PRECISION_2026-12-03.md`.
 
 A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
 correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,
@@ -472,6 +490,11 @@ variante anterior. Interrupções com execução desconhecida exigem reconcilia�
 confirmados são reutilizados. Os testes verticais cobrem o gateway em segundo plano e três quedas
 reais de processo. São provas de integração com avaliadores preparados, não de ganho geral com LLM
 real. Sem `skill_admission`, o estudo continua produzindo candidatas inativas.
+Um gate pelo gateway em segundo plano observou candidata, holdout, canário,
+ativação e rollback automático quando a verificação terminal detectou conflito.
+O estado passou por `active` antes de `rolled_back`, com memória e variante
+restauradas. A detecção automática de regressão que surja depois da missão
+concluída ainda não foi provada e o rollback posterior permanece manual.
 
 Em 28 de novembro, o estudo ZIP com `qwen3.5:4b` passou por pesquisa, currículo,
 prática e comparação nativa reservada em perfis temporários. Dois ensaios completos
@@ -632,7 +655,11 @@ representativas, em vez de considerar quantidade de workers como sucesso.
 No Kanban Swarm, o requisito `metadata.gate=pass` do verificador agora fica
 persistido e impede a liberação do sintetizador mesmo com `force=True` quando
 a aprovação não existe. O teste de regressão reabre o banco antes de concluir;
-a prova de três processos reais em paralelo continua pendente.
+um gate posterior iniciou três processos reais do dispatcher em paralelo,
+encerrou um deles com SIGKILL, confirmou a recuperação sem conclusão duplicada
+e recebeu a síntese estruturada somente depois do `gate=pass`. O provider
+da bancada responde por roteiro controlado; qualidade de três LLMs reais,
+roteamento multimodelo e custo representativo ainda não foram medidos.
 A rota confiável de delegação agora também aceita `worker_profile` v1 por
 worker, reduzindo toolsets aos disponíveis no pai e limitando iterações pelo
 teto global. Um child real recebeu somente as ferramentas permitidas; tentativas
@@ -1472,6 +1499,11 @@ O gate bloqueou sem input; o `computer_use` agora trata captura `mode=ax` sem
 estabelece disponibilidade atual ou repetibilidade. Duas tentativas isoladas
 com Ollama local também não passaram o validador do plano e não foram
 promovidas. Diagnóstico: `research/NARA_AX_DEGRADED_CAPTURE_2026-12-03.md`.
+O diagnóstico seguinte localizou a janela própria em outro Space do macOS.
+Após ativar o TextEdit e conferir o título em cada captura, duas execuções
+determinísticas terminaram com arquivo, recibos e verificação confirmados.
+A causa de capturas AX vazias com janela visível ainda não foi isolada, e
+esse resultado não valida planejamento por LLM no aplicativo real.
 
 ### 7.16 Voz e palavra de ativação
 

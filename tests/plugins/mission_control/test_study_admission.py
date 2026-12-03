@@ -6,10 +6,15 @@ from pathlib import Path
 import pytest
 
 from plugins.mission_control.evolution import EvolutionLab
+from plugins.mission_control.artifacts import ArtifactStore
+from plugins.mission_control.contracts import Verification, VerificationStatus
 from plugins.mission_control.learning_cli import open_learning_lab
 from plugins.mission_control.store import MissionStore
+from plugins.mission_control.study_jobs import CRITERION
+from plugins.mission_control.verification import VerificationService
 from tests.plugins.mission_control import test_study_jobs as job_tests
 from tests.plugins.mission_control.test_study_jobs import command
+from tests.waiting import wait_until
 from tools.skills_tool import find_all_skills
 
 job_profile = job_tests.job_profile
@@ -64,6 +69,41 @@ def test_study_activates_exact_native_skill_after_reserved_canary(admission_job,
     assert evolution.active_variant(admission["experiment_id"]) == admission["variant_id"]
     assert evolution.reload_variant(admission["variant_id"]) == active[0].read_bytes()
     assert open_learning_lab().verified_evaluation(admission["candidate_id"])["passed"]
+
+
+def test_background_study_withdraws_admitted_skill_when_terminal_proof_conflicts(admission_job, capsys):
+    home, _, registry, plan, _, _, ctx, _, _ = admission_job
+    job = enqueue(admission_job, capsys)
+    missions = MissionStore.open_default()
+    artifacts = ArtifactStore.open_default()
+    conflicting = artifacts.put_bytes(job["mission_id"], b"older contradictory evidence", producer_id="independent-verifier")
+    VerificationService(missions, artifacts).record(Verification(
+        verification_id="study-proof", mission_id=job["mission_id"], criterion=CRITERION,
+        verifier_id="independent-verifier", executor_id="study-worker", status=VerificationStatus.PASS,
+        evidence_artifact_ids=[conflicting.artifact_id], method="observed-file",
+        explanation="Frozen evidence predates this study run"))
+
+    ctx.get_config = lambda key, default=None: {"enabled": True, "interval_seconds": 600}
+    hook = ctx.hooks["on_gateway_housekeeping"]
+    assert hook()["study"]["state"] == "started"
+    wait_until(lambda: missions.get(job["mission_id"]).status == "failed", timeout=30,
+               what="background admission and automatic rollback")
+    wait_until(lambda: hook()["study"]["state"] == "not_due", timeout=30,
+               what="background study worker exit")
+    mission = missions.get(job["mission_id"])
+    state = mission.diagnostics["skill_admission"]
+    assert "existing study job proof" in mission.diagnostics["study_state"]["result"]["reason"]
+    admission_states = [event.payload["status"] for event in missions.events(job["mission_id"])
+                        if event.event_type == "mission.diagnostic_recorded"
+                        and event.payload["diagnostic_id"] == "skill_admission"]
+    assert admission_states.index("active") < admission_states.index("rolled_back")
+    assert mission.status == "failed" and missions.verify_projection(job["mission_id"])
+    assert state["status"] == "rolled_back" and len(state["observations"]) == 2
+    assert state["evaluation"]["passed"] and state["rollback"]["restored"] == state["experiment_id"] + ":baseline"
+    assert EvolutionLab.open_default().active_variant(state["experiment_id"]) == state["experiment_id"] + ":baseline"
+    assert open_learning_lab().memory.get("procedure:" + state["candidate_id"])["status"] == "rejected"
+    assert not list((home / "skills").glob("nara-learned-*/SKILL.md"))
+    assert registry.gap(plan.gap_id)["state"] == "unresolved"
 
 
 def test_evaluation_only_canary_proves_transfer_without_publishing(admission_job, capsys):

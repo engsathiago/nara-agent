@@ -45,7 +45,7 @@ def _event_id(kind: str, session_id: str, request_id: str) -> str:
     return hashlib.sha256(f"{kind}\0{session_id}\0{request_id}".encode()).hexdigest()[:24]
 
 
-def _record_wake_once(store: MissionStore, mission_id: str, payload: dict[str, Any]) -> None:
+def _record_voice_once(store: MissionStore, mission_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     """The first observed time belongs to the event, not to each transport retry."""
     event_id = payload["voice_event_id"]
     existing = store.get(mission_id).voice_events.get(event_id)
@@ -54,10 +54,12 @@ def _record_wake_once(store: MissionStore, mission_id: str, payload: dict[str, A
     try:
         store.record_voice_event(mission_id, payload, idempotency_key=f"voice:{event_id}")
     except IdempotencyConflictError:
-        # Another reader may have committed the same wake after our lookup.
+        # Another reader may have committed the same event after our lookup.
         existing = store.get(mission_id).voice_events.get(event_id)
         if not existing or {**existing, "observed_at": payload["observed_at"]} != payload:
             raise
+        return existing
+    return payload
 
 
 def on_voice_wake(
@@ -72,7 +74,7 @@ def on_voice_wake(
         return {"reuse_session": False, "presence": PresenceState.LISTENING.value}
     stable_request = request_id or uuid.uuid4().hex
     voice_event_id = _event_id("wake", session_id, stable_request)
-    _record_wake_once(
+    _record_voice_once(
         store, mission.mission_id,
         {
             "voice_event_id": voice_event_id,
@@ -108,8 +110,8 @@ def on_voice_transcript(
     intent = classify_voice_intent(transcript, barge_in=barge_in)
     stable_request = request_id or f"{digest}:{len(mission.voice_events)}"
     voice_event_id = _event_id("transcript", session_id, stable_request)
-    store.record_voice_event(
-        mission.mission_id,
+    _record_voice_once(
+        store, mission.mission_id,
         {
             "voice_event_id": voice_event_id,
             "kind": "barge_in" if barge_in else "transcript",
@@ -121,7 +123,6 @@ def on_voice_transcript(
             "transcript_chars": len(transcript),
             "observed_at": utc_now(),
         },
-        idempotency_key=f"voice:{voice_event_id}",
     )
 
 
@@ -141,8 +142,8 @@ def record_presence(
         "surface": surface, "presence": state.value, "provider": provider or None,
         "observed_at": utc_now(),
     }
-    store.record_voice_event(mission.mission_id, event, idempotency_key=f"voice:{identity}")
-    return {"mission_id": mission.mission_id, **event}
+    recorded = _record_voice_once(store, mission.mission_id, event)
+    return {"mission_id": mission.mission_id, **recorded}
 
 
 VOICE_PRESENCE_SCHEMA = {

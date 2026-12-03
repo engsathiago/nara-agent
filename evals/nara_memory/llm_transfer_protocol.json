@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "name": "local-llm-temporal-transfer-v1",
+  "model": "qwen3.5:4b",
+  "max_predict": 80,
+  "cases": [
+    {
+      "id": "bridge",
+      "content": "No projeto Ponte Lira-82, o código de revisão aprovado é AZUL-617.",
+      "query": "Qual é o código de revisão aprovado do projeto Ponte Lira-82?",
+      "expected": "AZUL-617"
+    },
+    {
+      "id": "route",
+      "content": "Na rota Cinza-14, a palavra de conferência é MANGA-935.",
+      "query": "Qual é a palavra de conferência da rota Cinza-14?",
+      "expected": "MANGA-935"
+    },
+    {
+      "id": "correction",
+      "content": "No arquivo Sol-26, a etiqueta atual é PAPOULA-592.",
+      "old_content": "No arquivo Sol-26, a etiqueta atual é PAPOULA-308.",
+      "query": "Qual é a etiqueta atual do arquivo Sol-26?",
+      "expected": "PAPOULA-592",
+      "obsolete": "PAPOULA-308"
+    },
+    {
+      "id": "unrelated",
+      "query": "Qual é o código do arquivo Órbita-99?",
+      "expected": "DESCONHECIDO",
+      "negative": true
+    }
+  ],
+  "gate": {
+    "memory_positive_exact": 3,
+    "memory_negative_unknown": 1,
+    "baseline_positive_exact_max": 1,
+    "positive_provenance": 3
+  }
+}
