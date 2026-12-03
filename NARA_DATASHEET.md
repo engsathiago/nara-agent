@@ -528,14 +528,17 @@ rejeição da memória e restauração da variante anterior. Carregar instruçõ
 não prova sozinho que elas causaram uma falha: o verificador precisa atribuir
 explicitamente o resultado à variante, missões com várias skills observadas
 são excluídas, e ainda falta medir regressões reais em uso amplo.
-O comando `nara mission verify-native-skill` agora produz essa prova para
+O comando `nara mission verify-native-skill` e a ferramenta publicada
+`nara_native_skill_verify` produzem essa prova para
 saídas determinísticas: a missão congela um artefato de oráculo já concluído e
 verificado independentemente; após `skill_view`, o worker anexa o resultado,
 e outro verificador compara os bytes. A evidência com hash/variante é gerada
 pelo verificador e o monitor refaz a comparação, recusando metadados forjados.
-Um teste da CLI percorreu PASS, ausência de skill e duas falhas que acionaram
+Um teste do handler publicado percorreu PASS, ausência de skill e duas falhas que acionaram
 rollback sem duplicar eventos no replay. Isso exige oráculo explícito e não
-resolve verificação semântica automática de tarefas abertas. Contrato:
+resolve verificação semântica automática de tarefas abertas. O despachante de
+missões ainda não cria automaticamente um subagente verificador; a ferramenta
+ou o CLI precisam ser chamados após a entrega. Contrato:
 `docs/NARA_NATIVE_SKILL_OUTCOME.md`.
 
 Em 28 de novembro, o estudo ZIP com `qwen3.5:4b` passou por pesquisa, currículo,

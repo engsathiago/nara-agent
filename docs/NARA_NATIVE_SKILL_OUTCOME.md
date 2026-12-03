@@ -15,9 +15,12 @@ falha à skill apenas porque suas instruções foram abertas.
 3. Inicie a missão. O worker deve carregar a skill ativa por `skill_view` e
    anexar seu resultado com `nara mission artifact-add` usando sua identidade
    de executor. O resultado deve ser registrado **depois** do carregamento.
-4. Um verificador diferente do executor chama `nara mission
-   verify-native-skill MISSAO CRITERIO ARTEFATO_OBSERVADO --verifier ID
-   --executor ID`. A Nara relê os dois arquivos, compara os bytes, gera um
+4. Um verificador diferente do executor chama a ferramenta publicada
+   `nara_native_skill_verify` com `mission_id`, `criterion` e
+   `observed_artifact_id`. A identidade do verificador vem da sessão do runtime;
+   a identidade do executor vem do artefato registrado. Também existe o comando
+   de operador `nara mission verify-native-skill MISSAO CRITERIO
+   ARTEFATO_OBSERVADO --verifier ID --executor ID`. A Nara relê os dois arquivos, compara os bytes, gera um
    artefato próprio com os hashes e a variante observada, e grava PASS/FAIL.
    Em FAIL, a missão passa para `failed`. Repetir o mesmo comando recupera a
    verificação existente sem duplicar eventos.
@@ -29,3 +32,8 @@ oráculo congelado, carregamento inequívoco ou verificador independente, não h
 essa decisão. Identidades de CLI são rótulos do operador, não autenticação
 criptográfica; não se deve tratar esse contrato como uma prova de causalidade
 para saídas abertas ou para ações que não cabem na comparação de bytes.
+
+A ferramenta permite a chamada por um subagente verificador com sessão própria.
+O agendador de missões ainda não despacha automaticamente esse subagente para
+cada entrega. Portanto, a execução da verificação depende de uma chamada
+explícita à ferramenta ou ao CLI, após o registro da saída observada.

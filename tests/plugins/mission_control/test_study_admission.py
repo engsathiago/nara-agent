@@ -216,7 +216,7 @@ def test_regression_monitor_rejects_untrusted_failure_evidence(admission_job, ca
 
 
 def test_runtime_oracle_verifier_produces_real_regression_evidence(admission_job, capsys):
-    """The operator CLI compares frozen bytes before the monitor may withdraw a skill."""
+    """A registered verifier tool compares frozen bytes before the monitor may withdraw a skill."""
     _, parser, registry, _, _, _, ctx, _, _ = admission_job
     job = enqueue(admission_job, capsys)
     assert command(ctx, parser, capsys, "study-work")[1]["status"] == "completed"
@@ -257,16 +257,27 @@ def test_runtime_oracle_verifier_produces_real_regression_evidence(admission_job
                            result=skill_view(admission["skill_name"]), status="ok", task_id=task_id,
                            session_id=mission_id, turn_id="turn-1", tool_call_id=call_id)
         output = artifacts.put_bytes(mission_id, observed_bytes, producer_id="worker")
-        code, result = command(ctx, parser, capsys, "verify-native-skill", mission_id,
-                               "Check the delivered result", output.artifact_id,
-                               "--verifier", "oracle-verifier", "--executor", "worker")
+        result = json.loads(ctx.tools["nara_native_skill_verify"]["handler"](
+            {"mission_id": mission_id, "criterion": "Check the delivered result",
+             "observed_artifact_id": output.artifact_id}, session_id="independent-verifier"))
+        code = 1 if result["status"] == "refused" else 0
         return code, result, output.artifact_id
 
-    code, passed, _ = run_case("native-skill-pass", b"approved result\n")
+    code, passed, passed_artifact = run_case("native-skill-pass", b"approved result\n")
     assert code == 0 and passed["status"] == "pass"
     assert missions.get("native-skill-pass").status == "running"
+    recorded = missions.get("native-skill-pass").verifications[passed["verification_id"]]
+    assert (recorded["verifier_id"], recorded["executor_id"]) == ("independent-verifier", "worker")
+    unbound = json.loads(ctx.tools["nara_native_skill_verify"]["handler"](
+        {"mission_id": "native-skill-pass", "criterion": "Check the delivered result",
+         "observed_artifact_id": passed_artifact}))
+    assert unbound["status"] == "refused"
+    self_check = json.loads(ctx.tools["nara_native_skill_verify"]["handler"](
+        {"mission_id": "native-skill-pass", "criterion": "Check the delivered result",
+         "observed_artifact_id": passed_artifact}, session_id="worker"))
+    assert self_check["status"] == "refused"
     code, refused, _ = run_case("native-skill-no-load", b"wrong result\n", load_skill=False)
-    assert code == 1 and "skill" in refused["message"].lower()
+    assert code == 1 and "skill" in refused["reason"].lower()
     assert not missions.get("native-skill-no-load").verifications
 
     for mission_id in ("native-skill-fail-one", "native-skill-fail-two"):
@@ -279,9 +290,10 @@ def test_runtime_oracle_verifier_produces_real_regression_evidence(admission_job
         assert evidence.metadata["skill_sha256"] == admission["skill_sha256"]
         assert missions.verify_projection(mission_id)
         before_replay = len(missions.events(mission_id))
-        code, replayed = command(ctx, parser, capsys, "verify-native-skill", mission_id,
-                                 "Check the delivered result", observed_id,
-                                 "--verifier", "oracle-verifier", "--executor", "worker")
+        replayed = json.loads(ctx.tools["nara_native_skill_verify"]["handler"](
+            {"mission_id": mission_id, "criterion": "Check the delivered result",
+             "observed_artifact_id": observed_id}, session_id="independent-verifier"))
+        code = 0 if replayed["status"] == "fail" else 1
         assert code == 0 and replayed["verification_id"] == failed["verification_id"]
         assert len(missions.events(mission_id)) == before_replay
     assert StudyJobs(missions, registry, None, None).monitor_regressions()["status"] == "rolled_back"

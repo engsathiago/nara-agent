@@ -18,6 +18,25 @@ from plugins.mission_control.verification import VerificationService
 _MAX_BYTES = 1_000_000
 _METHOD = "native-skill-outcome"
 
+NATIVE_SKILL_VERIFY_SCHEMA = {
+    "name": "nara_native_skill_verify",
+    "description": (
+        "Independently compare a mission output with its frozen native skill oracle. "
+        "Use from a verifier session after the worker has registered its output artifact. "
+        "The runtime supplies verifier identity; the stored artifact supplies executor identity."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "mission_id": {"type": "string", "minLength": 1},
+            "criterion": {"type": "string", "minLength": 1},
+            "observed_artifact_id": {"type": "string", "minLength": 1},
+        },
+        "required": ["mission_id", "criterion", "observed_artifact_id"],
+        "additionalProperties": False,
+    },
+}
+
 
 def freeze_oracle(missions: MissionStore, artifacts: ArtifactStore,
                   source_mission_id: str, artifact_id: str) -> dict[str, str]:
@@ -136,6 +155,29 @@ def verify_native_skill_outcome(missions: MissionStore, artifacts: ArtifactStore
         missions.transition(mission_id, MissionStatus.FAILED, actor_id=verifier_id,
                             reason="native skill output differs from frozen oracle")
     return result
+
+
+def verify_native_skill_tool(mission_id: str, criterion: str, observed_artifact_id: str,
+                             *, session_id: str = "", **_: Any) -> dict[str, Any]:
+    """Expose the byte comparison to a separate runtime verifier without model-supplied identities."""
+    verifier_id = str(session_id or "").strip()
+    if not verifier_id or any(not isinstance(value, str) or not value.strip()
+                              for value in (mission_id, criterion, observed_artifact_id)):
+        return {"status": "refused", "reason": "runtime verifier and artifact identifiers are required"}
+    missions = MissionStore.open_default()
+    artifacts = ArtifactStore(missions, missions.path.parent / "artifacts")
+    try:
+        observed = artifacts.get(mission_id, observed_artifact_id)
+        if observed is None:
+            raise MissionStoreError("observed artifact is unknown")
+        result = verify_native_skill_outcome(
+            missions, artifacts, mission_id, criterion, observed_artifact_id,
+            verifier_id=verifier_id, executor_id=observed.producer_id)
+    except (MissionStoreError, OSError, ValueError) as exc:
+        return {"status": "refused", "reason": str(exc), "mission_id": mission_id}
+    return {"status": result.status.value, "mission_id": mission_id,
+            "verification_id": result.verification_id,
+            "evidence_artifact_ids": result.evidence_artifact_ids}
 
 
 def attested_failure(missions: MissionStore, artifacts: ArtifactStore, mission,
