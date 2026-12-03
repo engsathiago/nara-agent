@@ -37,8 +37,8 @@ def create_mission_task(
         previous = current.task_requests.get(request_key, {}).get("spec", {})
         board = previous.get("board") if isinstance(previous, dict) else None
         if board is None:
-            from nara_cli.kanban_db import get_current_board
-            board = get_current_board()
+            from nara_cli.kanban_provenance import current_board
+            board = current_board()
     task_args = {
         "title": title,
         "assignee": assignee,

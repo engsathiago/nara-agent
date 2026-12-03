@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import closing
-import json
-from pathlib import Path
-import sqlite3
-
-from nara_cli.kanban_db import kanban_db_path
+from nara_cli.kanban_provenance import admitted_run_session
 
 
 def admitted_session(mission, lease: dict) -> str | None:
@@ -34,29 +29,4 @@ def admitted_session(mission, lease: dict) -> str | None:
     board = spec.get("board") if isinstance(spec, dict) else None
     if not isinstance(board, str) or not board:
         return None
-    try:
-        path = kanban_db_path(board=board)
-    except (OSError, ValueError):
-        return None
-    if not Path(path).is_file():
-        return None
-    try:
-        with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
-            run = db.execute("SELECT task_id, profile FROM task_runs WHERE id=?", (run_id,)).fetchone()
-            if run != (task_id, lease.get("worker_id")):
-                return None
-            rows = db.execute("SELECT payload FROM task_events WHERE task_id=? AND run_id=? "
-                              "AND kind='owner_admitted' LIMIT 2", (task_id, run_id)).fetchall()
-    except (OSError, sqlite3.Error):
-        return None
-    if len(rows) != 1:
-        return None
-    try:
-        marker = json.loads(rows[0][0])
-    except (TypeError, ValueError):
-        return None
-    expected = "kanban:" + json.dumps([board, task_id, run_id], separators=(",", ":"))
-    session = marker.get("session_id") if isinstance(marker, dict) else None
-    if not isinstance(marker, dict) or marker.get("request_id") != expected or not isinstance(session, str) or not session:
-        return None
-    return session
+    return admitted_run_session(board, task_id, run_id, lease.get("worker_id"))

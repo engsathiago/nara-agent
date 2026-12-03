@@ -141,6 +141,12 @@
       "entries": [
         "nara_cli.plugin_session:session_client"
       ]
+    },
+    {
+      "source": "Kanban provenance for in-process plugins",
+      "entries": [
+        "nara_cli.kanban_provenance"
+      ]
     }
   ]
 }
