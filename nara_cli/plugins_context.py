@@ -215,6 +215,26 @@ class PluginContext(PluginCapabilityCtxMixin):
         except Exception:
             return "default"
 
+    def list_kanban_worker_profiles(self) -> list[dict[str, Any]]:
+        """Describe installed profiles and claim eligibility for the current Kanban dispatcher."""
+        from nara_cli.config import load_config_readonly
+        from nara_cli.kanban_db_dispatch import _profile_exists_fn
+        from nara_cli.profiles import list_profiles, normalize_profile_name
+
+        can_dispatch = _profile_exists_fn()
+        kanban = load_config_readonly().get("kanban") or {}
+        default = kanban.get("default_assignee")
+        default = normalize_profile_name(default) if isinstance(default, str) and default.strip() else None
+        active = self.profile_name
+        return [
+            {"name": profile.name, "description": profile.description,
+             "provider": profile.provider, "model": profile.model,
+             "eligible": can_dispatch is not None and can_dispatch(profile.name),
+             "is_active": profile.name == active,
+             "is_default_assignee": profile.name == default}
+            for profile in list_profiles(lazy_skill_count=True)
+        ]
+
     def current_cron_execution(self) -> Any:
         """The cron run executing now (``cron.execution_identity.CronExecution``), else ``None``."""
         from cron.execution_identity import current_cron_execution

@@ -18,6 +18,12 @@ def _write_report_profile(home, name, model="fixture-writer"):
         f"model: {{provider: ollama, default: {model}}}\n", encoding="utf-8")
 
 
+def _list_worker_profiles():
+    from nara_cli.plugins import PluginContext, PluginManager, PluginManifest
+
+    return PluginContext(PluginManifest(name="mission_control"), PluginManager()).list_kanban_worker_profiles()
+
+
 def test_chat_task_uses_bound_mission_and_canonical_kanban(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
     from model_tools import handle_function_call
@@ -157,7 +163,8 @@ def test_auto_route_freezes_selection_before_dispatch_and_preserves_it_on_retry(
 
     def add(assignee=None):
         return add_mission_task_tool("Write report", assignee, "Create report.md", session_id="chat",
-                                     tool_call_id="task", dispatch_tool=dispatch)
+                                     tool_call_id="task", dispatch_tool=dispatch,
+                                     list_worker_profiles=_list_worker_profiles)
 
     pending = add()
     assert pending["status"] == "reconcile_required"
@@ -188,11 +195,12 @@ def test_auto_route_fallback_respects_dispatch_allowlist(tmp_path, monkeypatch, 
     from plugins.mission_control.mission_task_routing import select_task_profile
     from plugins.mission_control.store import MissionStoreError
 
+    roster = {profile["name"]: profile for profile in _list_worker_profiles()}
     if expected_basis is None:
         with pytest.raises(MissionStoreError, match="eligible default profile"):
-            select_task_profile("Write report", "Create report.md", None)
+            select_task_profile("Write report", "Create report.md", None, roster)
     else:
-        result = select_task_profile("Write report", "Create report.md", None)
+        result = select_task_profile("Write report", "Create report.md", None, roster)
         assert (result["assignee"], result["basis"]) == ("default", expected_basis)
 
 

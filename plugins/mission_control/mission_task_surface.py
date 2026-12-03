@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Callable
 
-from nara_cli.profiles import list_profile_names, normalize_profile_name, profile_exists
 from plugins.mission_control.contracts import MissionStatus
 from plugins.mission_control.kanban_bridge import create_mission_task
 from plugins.mission_control.mission_task_routing import select_task_profile
@@ -40,6 +39,7 @@ MISSION_TASK_ADD_SCHEMA = {
 def add_mission_task_tool(
     title: str, assignee: str | None, body: str, *, session_id: str = "", tool_call_id: str = "",
     parents: list[str] | None = None, dispatch_tool: Callable[[str, dict[str, Any]], str],
+    list_worker_profiles: Callable[[], list[dict[str, Any]]],
 ) -> dict[str, Any]:
     """Only the runtime's bound mission can receive the task; a retry keeps its request key."""
     session_id, tool_call_id = str(session_id or "").strip(), str(tool_call_id or "").strip()
@@ -64,21 +64,21 @@ def add_mission_task_tool(
         return {"status": "refused", "reason": "parent task is not linked to this mission",
                 "mission_id": mission.mission_id}
     request_key = "chat:" + hashlib.sha256(f"{session_id}\0{tool_call_id}".encode()).hexdigest()[:24]
-    return _route_and_create(store, dispatch_tool, mission, request_key, title, body, assignee, parents)
+    return _route_and_create(store, dispatch_tool, mission, request_key, title, body, assignee, parents,
+                             list_worker_profiles)
 
 
-def _route_and_create(store, dispatch_tool, mission, request_key, title, body, assignee, parents):
-    try:
-        assignee = normalize_profile_name(assignee) if assignee is not None else None
-    except ValueError:
-        return {"status": "refused", "reason": "assignee must be a valid profile name"}
+def _route_and_create(store, dispatch_tool, mission, request_key, title, body, assignee, parents, list_worker_profiles):
+    assignee = assignee.strip().lower() if assignee is not None else None
     previous = mission.task_requests.get(request_key)
-    if assignee is not None and previous is None and not profile_exists(assignee):
+    pending = not previous or not previous.get("task_id")
+    roster = {profile["name"]: profile for profile in list_worker_profiles()} if pending else {}
+    if assignee is not None and previous is None and assignee not in roster:
         return {"status": "refused", "reason": "assignee profile does not exist",
-                "available_profiles": list_profile_names()[:16]}
+                "available_profiles": list(roster)[:16]}
     try:
-        assigned, routing = _assignment(previous, title, body, assignee)
-        if not (previous and previous.get("task_id")) and not profile_exists(assigned):
+        assigned, routing = _assignment(previous, title, body, assignee, roster)
+        if pending and assigned not in roster:
             raise MissionStoreError("the selected assignee profile no longer exists")
         task = create_mission_task(
             store, dispatch_tool, mission_id=mission.mission_id, request_key=request_key,
@@ -94,13 +94,14 @@ def _route_and_create(store, dispatch_tool, mission, request_key, title, body, a
             "task_status": task.get("status") or "unknown", "assignee": assigned, "routing": routing}
 
 
-def _assignment(previous: dict | None, title: str, body: str, assignee: str | None) -> tuple[str, dict | None]:
+def _assignment(previous: dict | None, title: str, body: str, assignee: str | None,
+                roster: dict) -> tuple[str, dict | None]:
     if previous is None:
-        routing = select_task_profile(title, body, assignee)
+        routing = select_task_profile(title, body, assignee, roster)
         return routing["assignee"], routing
     spec = previous["spec"]
     routing = spec.get("routing")
-    requested = routing["requested_assignee"] if routing is not None else normalize_profile_name(spec["assignee"])
+    requested = routing["requested_assignee"] if routing is not None else spec["assignee"].strip().lower()
     if assignee != requested:
         raise MissionStoreError("this task request already has a different assignee instruction")
     return spec["assignee"], routing

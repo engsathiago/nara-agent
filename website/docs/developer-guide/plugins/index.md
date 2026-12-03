@@ -1938,10 +1938,11 @@ This is the public, stable interface for tool dispatch from plugin commands. Plu
 
 ### Act from inside a hook (profile + tools)
 
-`ctx._cli_ref` is only populated in an **interactive CLI** session. It is `None` in the gateway, in non-interactive `nara chat -q` runs, and in **kanban-spawned worker sessions** — so any plugin logic that reaches through `_cli_ref` silently no-ops in exactly those contexts. Two stable, session-agnostic APIs cover what hooks actually need:
+`ctx._cli_ref` is only populated in an **interactive CLI** session. It is `None` in the gateway, in non-interactive `nara chat -q` runs, and in **kanban-spawned worker sessions**. Use the public context API to work in all these sessions.
 
 - **`ctx.profile_name`** — the active profile name (e.g. `"default"`, or the assignee profile in a kanban worker). Derived from `NARA_HOME`, so it works everywhere with no `_cli_ref` dependency.
 - **`ctx.dispatch_tool(name, args)`** — invoke any registered tool (built-in or plugin), including the `kanban_*` tools, `delegate_task`, `terminal`, `read_file`, etc. Works from hook callbacks regardless of which process the hook fires in.
+- **`ctx.list_kanban_worker_profiles()`** returns JSON-compatible records for installed profiles. Each record contains `name`, `description`, configured `provider` and `model` (which can be null), and `eligible`, `is_active`, and `is_default_assignee` flags. `eligible` uses the current dispatcher's claim policy. Actual execution also depends on worker and provider availability. The method is available to hosted plugins.
 
 Together these let a kanban lifecycle hook observe a transition and act on the board without touching framework internals:
 
