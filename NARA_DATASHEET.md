@@ -493,8 +493,20 @@ real. Sem `skill_admission`, o estudo continua produzindo candidatas inativas.
 Um gate pelo gateway em segundo plano observou candidata, holdout, canário,
 ativação e rollback automático quando a verificação terminal detectou conflito.
 O estado passou por `active` antes de `rolled_back`, com memória e variante
-restauradas. A detecção automática de regressão que surja depois da missão
-concluída ainda não foi provada e o rollback posterior permanece manual.
+restauradas.
+O monitor de regressão da admissão ativa usa o `skill_view` concluído no
+runtime para vincular hash e variante da skill à missão. Em cada rodada do
+worker de estudo no gateway, examina até 100 missões falhadas e só retira a
+skill após duas missões distintas com verificações independentes posteriores
+ao carregamento, método `native-skill-outcome`, artefato com hash/variante
+explícitos e até cinco evidências íntegras de 1 MB por falha.
+O diagnóstico e as referências dos verificadores aparecem em `study-jobs`;
+repetir a rodada após rollback não repete a retirada. O gate com perfil
+descartável percorreu publicação, duas falhas verificadas, retirada da skill,
+rejeição da memória e restauração da variante anterior. Carregar instruções
+não prova sozinho que elas causaram uma falha: o verificador precisa atribuir
+explicitamente o resultado à variante, missões com várias skills observadas
+são excluídas, e ainda falta medir regressões reais em uso amplo.
 
 Em 28 de novembro, o estudo ZIP com `qwen3.5:4b` passou por pesquisa, currículo,
 prática e comparação nativa reservada em perfis temporários. Dois ensaios completos

@@ -13,6 +13,7 @@ import uuid
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.contracts import Mission, Verification, VerificationStatus
+from plugins.mission_control.evolution import EvolutionLab
 from plugins.mission_control.learning_acceptance import validate_minimum_score
 from plugins.mission_control.learning_cli import open_learning_lab
 from plugins.mission_control.learning_fabric import LearningFabric
@@ -21,6 +22,7 @@ from plugins.mission_control.learning_runner import load_evaluation_cases
 from plugins.mission_control.study_checkpoint import StudyBusyError, read_checkpoint, study_lock
 from plugins.mission_control.study_cycle import run_study_cycle
 from plugins.mission_control.study_research import SourceResearch, preferred_source_urls, research_options
+from plugins.mission_control.study_regression import verified_failures
 from plugins.mission_control.study_source_selection import SourceSelection
 from plugins.mission_control.study_source_context import validate_source_context
 from plugins.mission_control.study_admission import StudyAdmission, prepare_experiment
@@ -259,6 +261,44 @@ class StudyJobs:
             if job is None or not job.constraints.get("study_job"):
                 raise ValueError("unknown study job")
             return StudyAdmission(self, job, {"skill_admission": {}}, 0).rollback(reason)
+
+    def monitor_regressions(self):
+        """Withdraw one active native skill after two distinct verified failures."""
+        with study_lock(self.root, "worker"):
+            evolution = EvolutionLab.open_default()
+            for job in self.jobs():
+                admission = job.diagnostics.get("skill_admission") or {}
+                if job.status != "completed" or admission.get("status") != "active":
+                    continue
+                experiment_id, variant_id = admission.get("experiment_id"), admission.get("variant_id")
+                if not experiment_id or not variant_id or evolution.active_variant(experiment_id) != variant_id:
+                    continue
+                failures = verified_failures(self.missions, study_mission_id=job.mission_id,
+                                             variant_id=variant_id,
+                                             skill_sha256=admission.get("skill_sha256") or "")
+                if len(failures) < 2:
+                    continue
+                digest = hashlib.sha256(json.dumps(failures, sort_keys=True).encode()).hexdigest()[:20]
+                diagnostic = {"diagnostic_id": "regression_monitor", "status": "rollback_pending",
+                              "experiment_id": experiment_id, "variant_id": variant_id,
+                              "failures": failures}
+                self.missions.record_diagnostic(job.mission_id, diagnostic,
+                                                idempotency_key="regression:" + digest + ":pending")
+                reason = "verified post-publication regression: " + ", ".join(
+                    row["mission_id"] for row in failures)
+                try:
+                    rolled_back = StudyAdmission(self, job, {"skill_admission": {}}, 0).rollback(reason)
+                except (ValueError, OSError) as exc:
+                    self.missions.record_diagnostic(job.mission_id, {
+                        **diagnostic, "status": "rollback_pending", "reason": str(exc)},
+                        idempotency_key="regression:" + digest + ":error:" + hashlib.sha256(str(exc).encode()).hexdigest()[:12])
+                    return {"status": "rollback_pending", "job_id": job.mission_id, "reason": str(exc)}
+                self.missions.record_diagnostic(job.mission_id, {
+                    **diagnostic, "status": "rolled_back", "rollback": rolled_back},
+                    idempotency_key="regression:" + digest + ":done")
+                return {"status": "rolled_back", "job_id": job.mission_id,
+                        "variant_id": variant_id, "failures": failures}
+        return {"status": "no_regression"}
 
     def _research(self, job, protocol, state):
         remaining = state["deadline_at"] - time.time()

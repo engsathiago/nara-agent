@@ -7,14 +7,16 @@ import pytest
 
 from plugins.mission_control.evolution import EvolutionLab
 from plugins.mission_control.artifacts import ArtifactStore
-from plugins.mission_control.contracts import Verification, VerificationStatus
+from plugins.mission_control.contracts import Mission, Verification, VerificationStatus
+from plugins.mission_control.effect_hooks import post_tool_call, pre_tool_call
 from plugins.mission_control.learning_cli import open_learning_lab
 from plugins.mission_control.store import MissionStore
-from plugins.mission_control.study_jobs import CRITERION
+from plugins.mission_control.study_jobs import CRITERION, StudyJobs
 from plugins.mission_control.verification import VerificationService
 from tests.plugins.mission_control import test_study_jobs as job_tests
 from tests.plugins.mission_control.test_study_jobs import command
 from tests.waiting import wait_until
+from tools.skills_tool import skill_view
 from tools.skills_tool import find_all_skills
 
 job_profile = job_tests.job_profile
@@ -104,6 +106,89 @@ def test_background_study_withdraws_admitted_skill_when_terminal_proof_conflicts
     assert open_learning_lab().memory.get("procedure:" + state["candidate_id"])["status"] == "rejected"
     assert not list((home / "skills").glob("nara-learned-*/SKILL.md"))
     assert registry.gap(plan.gap_id)["state"] == "unresolved"
+
+
+def _failed_mission_after_loading_skill(missions, artifacts, mission_id, admission, *, bind_variant=True):
+    mission = missions.create(Mission(mission_id=mission_id, objective="Use the admitted skill",
+                                     completion_criteria=["Check the delivered result"]))
+    missions.transition(mission.mission_id, "planned", actor_id="operator")
+    missions.transition(mission.mission_id, "running", actor_id="worker")
+    task_id = mission_id + ":task"
+    missions.request_task(mission_id, task_id, {"title": "Produce the result"})
+    missions.link_task(mission_id, task_id, task_id, "active")
+    call_id = mission_id + ":skill-view"
+    args = {"name": admission["skill_name"]}
+    pre_tool_call(tool_name="skill_view", args=args, task_id=task_id, session_id=mission_id,
+                  turn_id="turn-1", tool_call_id=call_id)
+    result = skill_view(admission["skill_name"])
+    assert json.loads(result)["success"] is True
+    post_tool_call(tool_name="skill_view", args=args, result=result, status="ok", task_id=task_id,
+                   session_id=mission_id, turn_id="turn-1", tool_call_id=call_id)
+    evidence = artifacts.put_bytes(
+        mission_id, b"independent failed result: " + mission_id.encode(), producer_id="oracle",
+        metadata={"variant_id": admission["variant_id"], "skill_sha256": admission["skill_sha256"]}
+        if bind_variant else {})
+    VerificationService(missions, artifacts).record(Verification(
+        verification_id=mission_id + ":failure", mission_id=mission_id,
+        criterion="Check the delivered result", verifier_id="oracle", executor_id="worker",
+        status=VerificationStatus.FAIL, evidence_artifact_ids=[evidence.artifact_id],
+        method="native-skill-outcome", explanation="The result failed the declared criterion"))
+    missions.transition(mission_id, "failed", actor_id="oracle", reason="verified failure")
+    return evidence
+
+
+def test_background_rolls_back_active_skill_after_two_verified_runtime_failures(admission_job, capsys):
+    home, parser, registry, _, _, _, ctx, _, _ = admission_job
+    job = enqueue(admission_job, capsys)
+    _, completed = command(ctx, parser, capsys, "study-work")
+    assert completed["status"] == "completed"
+    missions = MissionStore.open_default()
+    artifacts = ArtifactStore.open_default()
+    admission = missions.get(job["mission_id"]).diagnostics["skill_admission"]
+    assert admission["status"] == "active"
+
+    _failed_mission_after_loading_skill(missions, artifacts, "regression-one", admission)
+    assert StudyJobs(missions, registry, None, None).monitor_regressions()["status"] == "no_regression"
+    assert missions.get(job["mission_id"]).diagnostics["skill_admission"]["status"] == "active"
+    _failed_mission_after_loading_skill(missions, artifacts, "regression-two", admission)
+
+    ctx.get_config = lambda key, default=None: {"enabled": True, "interval_seconds": 600}
+    hook = ctx.hooks["on_gateway_housekeeping"]
+    assert hook()["study"]["state"] == "started"
+    wait_until(lambda: missions.get(job["mission_id"]).diagnostics["skill_admission"]["status"] == "rolled_back",
+               timeout=30, what="verified regression rollback")
+    wait_until(lambda: hook()["study"]["state"] == "not_due", timeout=30,
+               what="background regression worker exit")
+    current = missions.get(job["mission_id"])
+    diagnosis = current.diagnostics["regression_monitor"]
+    assert diagnosis["status"] == "rolled_back"
+    assert {row["mission_id"] for row in diagnosis["failures"]} == {"regression-one", "regression-two"}
+    assert all(row["evidence_artifact_ids"] for row in diagnosis["failures"])
+    assert EvolutionLab.open_default().active_variant(admission["experiment_id"]) == admission["experiment_id"] + ":baseline"
+    assert open_learning_lab().memory.get("procedure:" + admission["candidate_id"])["status"] == "rejected"
+    assert not list((home / "skills").glob("nara-learned-*/SKILL.md"))
+    _, listed = command(ctx, parser, capsys, "study-jobs")
+    assert next(row for row in listed if row["job_id"] == job["mission_id"])["regression_monitor"]["status"] == "rolled_back"
+    assert StudyJobs(missions, registry, None, None).monitor_regressions()["status"] == "no_regression"
+
+
+@pytest.mark.parametrize("corruption", ["tampered", "unbound"])
+def test_regression_monitor_rejects_untrusted_failure_evidence(admission_job, capsys, corruption):
+    _, parser, registry, _, _, _, ctx, _, _ = admission_job
+    job = enqueue(admission_job, capsys)
+    _, completed = command(ctx, parser, capsys, "study-work")
+    assert completed["status"] == "completed"
+    missions = MissionStore.open_default()
+    artifacts = ArtifactStore.open_default()
+    admission = missions.get(job["mission_id"]).diagnostics["skill_admission"]
+    first = _failed_mission_after_loading_skill(
+        missions, artifacts, "tampered-one", admission, bind_variant=corruption != "unbound")
+    _failed_mission_after_loading_skill(missions, artifacts, "tampered-two", admission)
+    if corruption == "tampered":
+        Path(first.location).write_bytes(b"altered evidence")
+
+    assert StudyJobs(missions, registry, None, None).monitor_regressions()["status"] == "no_regression"
+    assert missions.get(job["mission_id"]).diagnostics["skill_admission"]["status"] == "active"
 
 
 def test_evaluation_only_canary_proves_transfer_without_publishing(admission_job, capsys):

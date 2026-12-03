@@ -59,6 +59,10 @@ class StudyBackground:
             report = jobs.run_once()
             if report["status"] != "idle":
                 logger.info("Background study: %s", report)
+            if config.get("regression_monitor", True):
+                regression = jobs.monitor_regressions()
+                if regression["status"] != "no_regression":
+                    logger.warning("Background study regression: %s", regression)
         except StudyBusyError:
             logger.debug("Another executor owns the background study queue")
         except Exception:
@@ -87,4 +91,5 @@ def job_command(store, args, dispatch, llm):
     return [{"job_id": job.mission_id, "status": job.status, "gap_id": job.constraints["gap_id"],
              "progress": job.diagnostics.get("study_state"),
              "admission": job.diagnostics.get("skill_admission"),
+             "regression_monitor": job.diagnostics.get("regression_monitor"),
              "admission_cleanup": job.diagnostics.get("admission_cleanup")} for job in jobs.jobs()]
