@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "surface": "NaraCLI.chat -> gateway AIAgent -> nara_temporal prefetch -> local Ollama",
+  "protocol_sha256": "80c37fc14dd082b50d06884b6c343c0c3630275d4dab5818ef4c1f243328534d",
+  "model": "qwen3.5:4b",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "case": "bridge",
+  "synthetic_fact": "No projeto Ponte Lira-82, o código de revisão aprovado é AZUL-617.",
+  "seed": {
+    "mission_id": "agent-memory-transfer-seed",
+    "mission_status": "completed",
+    "artifact_verification": "pass",
+    "session_id": "local-521e7a82b3afb22a6dd0336d714c6154ff3a81e200faa1769fa62935b261b6cb",
+    "memory_id": "df1801e8435a44cead460badae7f812d",
+    "source_type": "verified_mission",
+    "source_ref": "mission:agent-memory-transfer-seed"
+  },
+  "with_memory": {
+    "session_id": "local-f64e42ca79b19dd806f6f7e9f58b931e848917787a13113216490e65d1f2df92",
+    "response": "AZUL-617",
+    "receipt_id": "af9dbd7a567b4b40ba38349569497b6e",
+    "receipt_memory_ids": ["df1801e8435a44cead460badae7f812d"],
+    "api_contains_receipt": true,
+    "api_contains_fact": true
+  },
+  "empty_profile_baseline": {
+    "session_id": "local-ffe74e7d62e29da3bce62f717d46cc993708db31f5422b46191b1bbb77241a50",
+    "response": "DESCONHECIDO",
+    "receipt_ids": [],
+    "api_contains_fact": false
+  },
+  "counts": {
+    "transfer_exact": 1,
+    "baseline_exact": 0,
+    "provenance_verified": 1
+  },
+  "limits": [
+    "One synthetic approved fact and one question per condition",
+    "Local qwen3.5:4b only; no general memory reliability claim",
+    "The initial diagnostic with ignore_rules=true skipped memory by design and was excluded from the controlled comparison"
+  ]
+}
