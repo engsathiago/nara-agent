@@ -4,7 +4,7 @@
 .office-tool-description{display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem}
 .office-tool-description code{font-size:.7rem;color:var(--ui-text-secondary);overflow-wrap:anywhere}
 .nara-office-native header p,.nara-office-native header span,.nara-office-native small,.office-meta{color:var(--ui-text-secondary)}
-.office-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;margin-bottom:1rem}
+.office-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin-bottom:1rem}
 .office-summary>div,.office-mission{border:1px solid var(--ui-border);border-radius:.75rem;background:var(--ui-bg-secondary);padding:1rem}
 .office-summary>div{display:flex;justify-content:space-between;align-items:baseline}.office-summary strong{font-size:1.5rem}.office-summary span{font-size:.75rem}
 .office-floor{margin-bottom:1rem;border:1px solid var(--ui-border);border-radius:.75rem;overflow:hidden;background:var(--ui-bg-secondary)}

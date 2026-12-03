@@ -19,6 +19,7 @@ from plugins.plugin_storage import plugin_data_dir
 
 DB_SCHEMA_VERSION = 1
 OFFICE_ACTIVITY_LIMIT = 24
+OFFICE_FAILURE_LIMIT = 8
 _SAFE_TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
 
 
@@ -169,6 +170,38 @@ class ExperienceLedger:
                     candidates.append((event["occurred_at"], event["event_id"], projected))
         candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
         return [item[2] for item in candidates[:count]]
+
+    def office_tool_failures(self, mission_ids: list[str]) -> dict[str, Any]:
+        """Count recorded failed tool completions; return bounded, safe details."""
+        if not mission_ids:
+            return {"count": 0, "recent": []}
+        unique_ids = list(dict.fromkeys(mission_ids))
+        total = 0
+        candidates: list[tuple[str, str, dict[str, Any]]] = []
+        with transaction(self._connect()) as conn:
+            for start in range(0, len(unique_ids), 400):
+                ids = unique_ids[start:start + 400]
+                placeholders = ",".join("?" for _ in ids)
+                scope = f"mission_id IN ({placeholders}) AND kind = 'tool.completed' AND status = 'failed'"
+                total += conn.execute(
+                    f"SELECT COUNT(*) FROM experience_events WHERE {scope}", ids,
+                ).fetchone()[0]
+                rows = conn.execute(
+                    f"""SELECT event_id, mission_id, task_id, tool, occurred_at
+                        FROM experience_events WHERE {scope}
+                        ORDER BY occurred_at DESC, event_id DESC LIMIT ?""",
+                    (*ids, OFFICE_FAILURE_LIMIT),
+                ).fetchall()
+                for row in rows:
+                    tool = row["tool"]
+                    candidates.append((row["occurred_at"], row["event_id"], {
+                        "event_id": hashlib.sha256(row["event_id"].encode()).hexdigest()[:16],
+                        "mission_id": row["mission_id"], "task_id": row["task_id"],
+                        "tool": tool if isinstance(tool, str) and _SAFE_TOOL_NAME.fullmatch(tool) else "tool",
+                        "occurred_at": row["occurred_at"],
+                    }))
+        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return {"count": total, "recent": [item[2] for item in candidates[:OFFICE_FAILURE_LIMIT]]}
 
     def office_task_evidence(self, mission_id: str, task_id: str) -> dict[str, Any]:
         """Bounded task traces and complete task usage; neither proves a worker identity."""

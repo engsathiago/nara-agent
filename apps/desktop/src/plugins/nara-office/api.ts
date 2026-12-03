@@ -22,6 +22,8 @@ export interface OfficeState {
   missions: MissionRow[]
   activity: OfficeActivity[]
   activity_available: boolean
+  tool_failures: { count: number; recent: Array<Pick<OfficeActivity, 'event_id' | 'mission_id' | 'task_id' | 'tool' | 'occurred_at'>> }
+  tool_failures_available: boolean
   summary: { missions: number; active: number; workers: number; artifacts: number }
 }
 

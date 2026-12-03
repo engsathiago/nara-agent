@@ -26,7 +26,25 @@ const mission = (status: string, version: number): MissionRow => ({
 
 const state = (row: MissionRow): OfficeState => ({
   activity: [], activity_available: true, authority: 'mission_control', missions: [row],
+  tool_failures: { count: 0, recent: [] }, tool_failures_available: true,
   summary: { active: row.status === 'running' ? 1 : 0, artifacts: 0, missions: 1, workers: 0 }
+})
+
+it.each([
+  ['en', 'Failed tool calls', 'File writing'],
+  ['pt-br', 'Chamadas de ferramenta com falha', 'Gravação de arquivo']
+])('shows recorded failed tool calls in %s', async (locale, label, toolLabel) => {
+  const rest: OfficeRest = async () => ({
+    ...state(mission('running', 1)),
+    tool_failures: { count: 1, recent: [{ event_id: 'failure-one', mission_id: 'office-one',
+      task_id: 'task-one', tool: 'write_file', occurred_at: '2026-11-29T12:00:00Z' }] }
+  }) as never
+
+  const { container } = mount(rest, locale)
+  const failures = await screen.findByRole('region', { name: label })
+  expect(within(failures).getByText(toolLabel)).toBeTruthy()
+  expect(within(failures).getByText('office-one / task-one')).toBeTruthy()
+  expect([...container.querySelectorAll('.office-summary strong')].at(-1)?.textContent).toBe('1')
 })
 
 it.each([

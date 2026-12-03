@@ -4,6 +4,8 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
   en: {
     nav: 'Nara Office', title: 'Nara Office', subtitle: 'Live missions from the active gateway',
     missions: 'Missions', active: 'Active', workers: 'Workers', artifacts: 'Artifacts',
+    failedToolCalls: 'Failed tool calls', noFailedToolCalls: 'No failed tool calls recorded.',
+    failuresUnavailable: 'Failed tool call history is temporarily unavailable.',
     liveOffice: 'Live office', floorSource: 'Mission Control state', leadZone: 'Coordination', workZone: 'Execution',
     liveMissionCount: (count: number) => `${count} mission(s) in progress`,
     workerTasks: (tasks: number, missions: number) => `${tasks} task(s) · ${missions} mission(s)`,
@@ -62,6 +64,8 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
   'pt-br': {
     nav: 'Nara Office', title: 'Nara Office', subtitle: 'Missões reais do gateway ativo',
     missions: 'Missões', active: 'Ativas', workers: 'Agentes', artifacts: 'Artefatos',
+    failedToolCalls: 'Chamadas de ferramenta com falha', noFailedToolCalls: 'Nenhuma falha de ferramenta registrada.',
+    failuresUnavailable: 'O histórico de falhas de ferramentas está temporariamente indisponível.',
     liveOffice: 'Escritório ao vivo', floorSource: 'Estado do Mission Control', leadZone: 'Coordenação', workZone: 'Execução',
     liveMissionCount: (count: number) => `${count} ${count === 1 ? 'missão' : 'missões'} em andamento`,
     workerTasks: (tasks: number, missions: number) => `${tasks} ${tasks === 1 ? 'tarefa' : 'tarefas'} · ${missions} ${missions === 1 ? 'missão' : 'missões'}`,

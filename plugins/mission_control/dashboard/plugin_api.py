@@ -155,11 +155,14 @@ def office_state(*, observed_at: datetime | None = None) -> dict[str, Any]:
             if isinstance(task_id, str) and isinstance(worker_id, str) and worker_id:
                 worker_by_task.setdefault((mission.mission_id, task_id), set()).add(worker_id)
     try:
-        activity = ExperienceLedger.open_default().recent_tool_activity(
-            [mission.mission_id for mission in mission_records])
+        ledger = ExperienceLedger.open_default()
+        mission_ids = [mission.mission_id for mission in mission_records]
+        activity = ledger.recent_tool_activity(mission_ids)
+        tool_failures = ledger.office_tool_failures(mission_ids)
         activity_available = True
     except (OSError, RuntimeError, SQLiteError):
         activity = []
+        tool_failures = {"count": 0, "recent": []}
         activity_available = False
     for event in activity:
         workers = worker_by_task.get((event["mission_id"], event["task_id"]), set())
@@ -169,6 +172,8 @@ def office_state(*, observed_at: datetime | None = None) -> dict[str, Any]:
         "missions": rows,
         "activity": activity,
         "activity_available": activity_available,
+        "tool_failures": tool_failures,
+        "tool_failures_available": activity_available,
         "summary": {
             "missions": len(rows),
             "active": sum(row["status"] in {"planned", "running", "verifying"} for row in rows),
