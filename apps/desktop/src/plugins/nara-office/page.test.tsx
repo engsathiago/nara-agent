@@ -149,6 +149,47 @@ it('reassigns a queued mission task through Office REST and refreshes the canoni
     body: { profile: 'reviewer', expected_assignee: 'writer' } }])
 })
 
+it('stops the selected Kanban worker run through the Office lease fence', async () => {
+  const current = mission('running', 3)
+  current.tasks = [{ task_id: 'task-one', status: 'active',
+    assignment: { status: 'running', assignee: 'writer', current_run_id: 7, reassignable: false } }]
+  current.workers = [{ lease_id: 'kanban:task-one:7', worker_id: 'writer', task_id: 'task-one',
+    status: 'active', presence: 'active', claimed_at: '2026-11-29T00:00:00Z', model: null, provider: null }]
+
+  const detail: WorkerDetail = {
+    authority: 'mission_control', evidence_scope: 'task',
+    mission: { mission_id: 'office-one', status: 'running', version: 3, unresolved_effect_count: 0, office_action_count: 0 },
+    task: { task_id: 'task-one', status: 'active', context_grant: null },
+    lease: { lease_id: 'kanban:task-one:7', worker_id: 'writer', status: 'active', presence: 'active',
+      claimed_at: '2026-11-29T00:00:00Z', heartbeat_at: '2026-11-29T00:00:00Z',
+      expires_at: '2026-11-29T00:05:00Z', model: null, provider: null },
+    ledger_available: false, activity: [], usage: null, api_retry_attempts: null,
+    receipt_count: 0, receipts: [], artifact_count: 0, artifacts: []
+  }
+
+  const writes: Array<{ path: string; body: unknown }> = []
+
+  const rest: OfficeRest = async (path, options) => {
+    if (options) {
+      writes.push({ path, body: options.body })
+      current.tasks[0].assignment = { ...current.tasks[0].assignment!, status: 'blocked', current_run_id: null }
+
+      return { task_id: 'task-one', run_id: 7, terminated: true, termination_attempted: true } as never
+    }
+
+    return (path === '/state' ? state(current) : detail) as never
+  }
+
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  mount(rest)
+  fireEvent.click(within(await screen.findByRole('region', { name: 'Live office' })).getByRole('button', { name: /writer/ }))
+  const panel = await screen.findByRole('region', { name: 'Agent details' })
+  fireEvent.click(await within(panel).findByRole('button', { name: 'Stop this agent run' }))
+  expect(await screen.findByText('Agent stopped on task-one; task is waiting for review.')).toBeTruthy()
+  expect(writes).toEqual([{ path: '/missions/office-one/workers/kanban%3Atask-one%3A7/stop',
+    body: { expected_run_id: 7 } }])
+})
+
 it('refetches after a version conflict and keeps profiles in separate caches', async () => {
   let current = mission('planned', 2)
   const reads: string[] = []

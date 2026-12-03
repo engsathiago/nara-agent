@@ -1,4 +1,4 @@
-"""Published operator seam for assigning queued Kanban tasks from plugins.
+"""Published operator seam for Kanban task assignment and active-run control.
 
 The caller supplies the board and the task's observed assignee. A live claim or
 an assignment changed since the observation refuses the write.
@@ -11,7 +11,7 @@ from typing import Any
 
 from nara_cli import kanban_db
 from nara_cli import kanban_db_connect
-from nara_cli.kanban_db_operator import reassign_unclaimed_task
+from nara_cli.kanban_db_operator import reassign_unclaimed_task, stop_claimed_run
 from nara_cli.profiles import normalize_profile_name, validate_profile_name
 
 
@@ -42,6 +42,7 @@ def task_assignment(board: str, task_id: str) -> dict[str, Any] | None:
     if task is None:
         return None
     return {"status": task.status, "assignee": task.assignee,
+            **({"current_run_id": task.current_run_id} if task.current_run_id is not None else {}),
             "reassignable": task.status in {"todo", "ready", "blocked"}
             and task.claim_lock is None and task.current_run_id is None}
 
@@ -62,3 +63,15 @@ def reassign_queued_task(board: str, task_id: str, profile: str, *, expected_ass
         return reassign_unclaimed_task(
             conn, task_id, profile, expected_assignee=expected_assignee, board=board,
         )
+
+
+def stop_active_task(board: str, task_id: str, *, expected_run_id: int) -> dict[str, Any] | None:
+    """Stop a fingerprinted, host-local Kanban run and park its task for review."""
+    if not isinstance(board, str) or not board or not isinstance(task_id, str) or not task_id:
+        raise ValueError("board and task_id are required")
+    if not isinstance(expected_run_id, int) or expected_run_id <= 0:
+        raise ValueError("expected_run_id must be positive")
+    if not _open_board(board):
+        return None
+    with closing(kanban_db_connect.connect(board=board)) as conn:
+        return stop_claimed_run(conn, task_id, expected_run_id=expected_run_id, board=board)

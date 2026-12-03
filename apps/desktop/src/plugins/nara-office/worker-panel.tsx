@@ -16,6 +16,7 @@ interface WorkerPanelProps {
   connection: null | string
   mission: MissionRow | undefined
   onAction: (mission: MissionRow, action: 'cancel' | 'resume') => Promise<void>
+  onStop: (missionId: string, leaseId: string, runId: number) => Promise<void>
   onClose: () => void
   onSelect: (assignment: OfficeAssignment) => void
   profile: string
@@ -121,7 +122,20 @@ function WorkerEvidence({ evidence, assignment, connection, profile, rest }: {
   </>
 }
 
-export function WorkerPanel({ assignment, assignments, busy, connection, mission, onAction, onClose, onSelect, profile, rest }: WorkerPanelProps) {
+function WorkerStopAction({ assignment, busy, mission, onStop, presence }: Pick<WorkerPanelProps, 'assignment' | 'busy' | 'mission' | 'onStop'> & { presence: string }) {
+  const t = useOfficeText()
+  const task = mission?.tasks.find(item => item.task_id === assignment.taskId)
+  const runId = task?.assignment?.current_run_id
+
+  if (!runId || mission?.mission_id !== assignment.missionId || task.assignment?.status !== 'running'
+      || assignment.leaseId !== `kanban:${assignment.taskId}:${runId}` || !['active', 'claimed'].includes(presence)) {
+    return null
+  }
+
+  return <button disabled={busy} onClick={() => void onStop(assignment.missionId, assignment.leaseId, runId)} type="button">{t('stopWorker')}</button>
+}
+
+export function WorkerPanel({ assignment, assignments, busy, connection, mission, onAction, onStop, onClose, onSelect, profile, rest }: WorkerPanelProps) {
   const t = useOfficeText()
   const [selectedPreview, setSelectedPreview] = useState<null | string>(null)
 
@@ -159,6 +173,7 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
       </p>}
       <WorkerEvidence assignment={assignment} connection={connection} evidence={data.worker_evidence} profile={profile} rest={rest} />
       <p className="office-worker-scope">{t('taskEvidenceScope')}</p>
+      <WorkerStopAction assignment={assignment} busy={busy} mission={mission} onStop={onStop} presence={data.lease.presence} />
       <div className="office-worker-evidence">
         <section><h3>{t('taskUsage')}</h3>
           {!data.ledger_available || !data.usage ? <p>{t('usageUnavailable')}</p> : <>

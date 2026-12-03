@@ -1,11 +1,12 @@
-"""Atomic queued-task assignment primitive for operator surfaces."""
+"""Atomic Kanban assignment and run controls for operator surfaces."""
 
 from __future__ import annotations
 
 import sqlite3
-from typing import Optional
+from typing import Any, Optional
 
 from nara_cli import kanban_db as _kb
+from nara_cli import kanban_db_dispatch as _dispatch
 
 
 def reassign_unclaimed_task(
@@ -32,3 +33,50 @@ def reassign_unclaimed_task(
         _kb._append_event(conn, task_id, "assigned", {"assignee": profile, "from": row["assignee"]})
     _kb.notify_task_updated(conn, task_id, ("assignee",), board=board)
     return True
+
+
+def stop_claimed_run(
+    conn: sqlite3.Connection, task_id: str, *, expected_run_id: int, board: str,
+) -> dict[str, Any] | None:
+    """Stop exactly one host-local, fingerprinted run and park its card for an operator.
+
+    The committed run/status transition precedes signalling. A worker that tries
+    to publish a verdict after that transition loses its run fence; the dispatcher
+    cannot claim the sticky blocked card while termination is in progress.
+    """
+    with _kb.write_txn(conn):
+        row = conn.execute(
+            "SELECT status, current_run_id, claim_lock, worker_pid, worker_started_at "
+            "FROM tasks WHERE id = ?", (task_id,),
+        ).fetchone()
+        if (row is None or row["status"] != "running"
+                or row["current_run_id"] != expected_run_id):
+            return None
+        lock, pid, fingerprint = row["claim_lock"], row["worker_pid"], row["worker_started_at"]
+        if (not lock or not lock.startswith(_kb._host_prefix()) or not pid or pid == _dispatch.os.getpid()
+                or not isinstance(fingerprint, str) or "|" not in fingerprint
+                or not _dispatch._worker_alive(pid, fingerprint)):
+            return None
+        changed = conn.execute(
+            "UPDATE tasks SET status = 'blocked', block_kind = 'needs_input', "
+            "block_recurrences = 1, claim_lock = NULL, claim_expires = NULL, "
+            "worker_pid = NULL, worker_started_at = NULL "
+            "WHERE id = ? AND status = 'running' AND current_run_id = ? AND claim_lock = ? "
+            "AND worker_pid = ? AND worker_started_at = ?",
+            (task_id, expected_run_id, lock, pid, fingerprint),
+        ).rowcount
+        if changed != 1:
+            return None
+        run_id = _kb._end_run(
+            conn, task_id, outcome="operator_stopped", status="operator_stopped",
+            summary="stopped by operator", metadata={"actor": "operator"},
+        )
+        _kb._append_event(conn, task_id, "operator_stopped", {
+            "actor": "operator", "worker_pid": pid,
+        }, run_id=run_id)
+    termination = _dispatch._terminate_reclaimed_worker(pid, lock, started_at=fingerprint)
+    with _kb.write_txn(conn):
+        _kb._append_event(conn, task_id, "operator_stop_termination", termination, run_id=run_id)
+    _kb.notify_task_updated(conn, task_id, ("status",), board=board)
+    return {"run_id": run_id, "terminated": termination["terminated"],
+            "termination_attempted": termination["termination_attempted"]}
