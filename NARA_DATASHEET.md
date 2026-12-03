@@ -197,6 +197,11 @@ em voo, mensageiro externo e escolha espontânea pelo LLM seguem sem prova.
 Recibos: `research/NARA_CLI_ELECTRON_GATEWAY_CONTINUITY_GATE_2026-11-29.md`,
 `research/NARA_OFFICE_BACKEND_RECONNECT_GATE_2026-11-29.md` e
 `research/NARA_OFFICE_NATIVE_DESKTOP_GATE_2026-11-29.md`.
+No pacote macOS bundled de 02/12, um smoke com perfil descartável confirmou
+o gateway iniciado pelo Electron, a recusa HTTP 401 sem token e a projeção
+autenticada da mesma missão criada e depois alterada pelo CLI empacotado.
+Esse gate não observou a navegação visual do pacote. Recibo:
+`research/NARA_BUNDLED_MACOS_BUILD_2C3CF5A_2026-12-02.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
 
