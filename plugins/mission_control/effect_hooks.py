@@ -20,7 +20,12 @@ from plugins.mission_control.store import MissionStore, MissionStoreError
 LARGE_RESULT_BYTES = 16 * 1024
 
 
-def _receipt_id(mission_id: str, task_id: str, tool_call_id: str) -> str:
+def _receipt_id(mission_id: str, task_id: str, session_id: str, turn_id: str, tool_call_id: str) -> str:
+    digest = hashlib.sha256(f"v2\0{mission_id}\0{task_id}\0{session_id}\0{turn_id}\0{tool_call_id}".encode()).hexdigest()
+    return f"tool:{digest}"
+
+
+def _legacy_receipt_id(mission_id: str, task_id: str, tool_call_id: str) -> str:
     digest = hashlib.sha256(f"{mission_id}\0{task_id}\0{tool_call_id}".encode()).hexdigest()
     return f"tool:{digest}"
 
@@ -63,19 +68,20 @@ def pre_tool_call(
     mission = missions.mission_for_task(task_id)
     if mission is None:
         return
+    receipt_id = _receipt_id(mission.mission_id, task_id, session_id, turn_id, tool_call_id)
     ReceiptStore(missions).prepare(Receipt(
-        receipt_id=_receipt_id(mission.mission_id, task_id, tool_call_id),
+        receipt_id=receipt_id,
         mission_id=mission.mission_id,
         task_id=task_id,
         intention=f"execute tool {tool_name}",
         agent_id=session_id or "runtime-agent",
         tool=tool_name,
         target=_target(args),
-        idempotency_key=f"tool-call:{tool_call_id}",
-        adapter_version="runtime-hook-v1",
+        idempotency_key=f"tool-call:{receipt_id}",
+        adapter_version="runtime-hook-v2",
     ))
     ExperienceLedger.open_default().record(
-        event_id=f"tool-start:{mission.mission_id}:{tool_call_id}",
+        event_id=f"tool-start:{receipt_id}",
         kind="tool.started",
         mission_id=mission.mission_id,
         task_id=task_id,
@@ -108,10 +114,16 @@ def post_tool_call(
     mission = missions.mission_for_task(task_id)
     if mission is None:
         return
-    receipt_id = _receipt_id(mission.mission_id, task_id, tool_call_id)
+    receipt_id = _receipt_id(mission.mission_id, task_id, session_id, turn_id, tool_call_id)
     receipts = ReceiptStore(missions)
     if receipts.get(mission.mission_id, receipt_id) is None:
-        return
+        # An in-flight call prepared before v2 can still settle, but only for
+        # its original agent. A different worker never adopts a legacy intent.
+        legacy_id = _legacy_receipt_id(mission.mission_id, task_id, tool_call_id)
+        legacy = receipts.get(mission.mission_id, legacy_id)
+        if legacy is None or legacy.agent_id != (session_id or "runtime-agent"):
+            return
+        receipt_id = legacy_id
     content = _result_bytes(result)
     artifact_ids: list[str] = []
     observed_result: dict[str, Any] = {
@@ -147,7 +159,7 @@ def post_tool_call(
             observed_result=observed_result,
             artifact_ids=artifact_ids,
             error=error_message,
-            idempotency_key=f"tool-settle:{tool_call_id}:{effect_status.value}",
+            idempotency_key=f"tool-settle:{receipt_id}:{effect_status.value}",
         )
     except MissionStoreError:
         # Duplicate terminal observer delivery is harmless; incompatible state
@@ -156,7 +168,9 @@ def post_tool_call(
         if current is None or current.effect_status is not effect_status:
             raise
     ExperienceLedger.open_default().record(
-        event_id=f"tool-end:{mission.mission_id}:{tool_call_id}",
+        event_id=(f"tool-end:{mission.mission_id}:{tool_call_id}"
+                  if receipt_id == _legacy_receipt_id(mission.mission_id, task_id, tool_call_id)
+                  else f"tool-end:{receipt_id}"),
         kind="tool.completed",
         mission_id=mission.mission_id,
         task_id=task_id,

@@ -19,6 +19,7 @@ from plugins.plugin_storage import plugin_data_dir
 
 DB_SCHEMA_VERSION = 1
 OFFICE_ACTIVITY_LIMIT = 24
+OFFICE_FAILURE_LIMIT = 8
 _SAFE_TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
 
 
@@ -134,8 +135,9 @@ class ExperienceLedger:
             ).fetchall()
         return [{**dict(row), "payload": json.loads(row["payload_json"])} for row in rows]
 
-    def recent_tool_activity(self, mission_ids: list[str], *, limit: int = OFFICE_ACTIVITY_LIMIT) -> list[dict[str, Any]]:
-        """Bounded Office projection from mission-linked tool events, without payloads or session IDs."""
+    def recent_tool_activity(self, mission_ids: list[str], *, limit: int = OFFICE_ACTIVITY_LIMIT,
+                             include_session: bool = False) -> list[dict[str, Any]]:
+        """Bounded Office projection; session identity is opt-in for the server-side join."""
         if not mission_ids:
             return []
         count = max(1, min(int(limit), OFFICE_ACTIVITY_LIMIT))
@@ -147,7 +149,7 @@ class ExperienceLedger:
                 ids = unique_ids[start:start + 400]
                 placeholders = ",".join("?" for _ in ids)
                 rows = conn.execute(
-                    f"""SELECT event_id, mission_id, task_id, kind, status, tool, duration_ms, occurred_at
+                    f"""SELECT event_id, mission_id, task_id, session_id, kind, status, tool, duration_ms, occurred_at
                         FROM experience_events
                         WHERE mission_id IN ({placeholders}) AND kind IN ('tool.started', 'tool.completed')
                         ORDER BY occurred_at DESC, event_id DESC LIMIT ?""",
@@ -166,31 +168,67 @@ class ExperienceLedger:
                         "duration_ms": event["duration_ms"] if isinstance(event["duration_ms"], int) and event["duration_ms"] >= 0 else None,
                         "occurred_at": event["occurred_at"],
                     }
+                    if include_session:
+                        projected["session_id"] = event["session_id"]
                     candidates.append((event["occurred_at"], event["event_id"], projected))
         candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
         return [item[2] for item in candidates[:count]]
 
-    def office_task_evidence(self, mission_id: str, task_id: str) -> dict[str, Any]:
-        """Bounded task traces and complete task usage; neither proves a worker identity."""
+    def office_tool_failures(self, mission_ids: list[str]) -> dict[str, Any]:
+        """Count recorded failed tool completions; return bounded, safe details."""
+        if not mission_ids:
+            return {"count": 0, "recent": []}
+        unique_ids = list(dict.fromkeys(mission_ids))
+        total = 0
+        candidates: list[tuple[str, str, dict[str, Any]]] = []
+        with transaction(self._connect()) as conn:
+            for start in range(0, len(unique_ids), 400):
+                ids = unique_ids[start:start + 400]
+                placeholders = ",".join("?" for _ in ids)
+                scope = f"mission_id IN ({placeholders}) AND kind = 'tool.completed' AND status = 'failed'"
+                total += conn.execute(
+                    f"SELECT COUNT(*) FROM experience_events WHERE {scope}", ids,
+                ).fetchone()[0]
+                rows = conn.execute(
+                    f"""SELECT event_id, mission_id, task_id, tool, occurred_at
+                        FROM experience_events WHERE {scope}
+                        ORDER BY occurred_at DESC, event_id DESC LIMIT ?""",
+                    (*ids, OFFICE_FAILURE_LIMIT),
+                ).fetchall()
+                for row in rows:
+                    tool = row["tool"]
+                    candidates.append((row["occurred_at"], row["event_id"], {
+                        "event_id": hashlib.sha256(row["event_id"].encode()).hexdigest()[:16],
+                        "mission_id": row["mission_id"], "task_id": row["task_id"],
+                        "tool": tool if isinstance(tool, str) and _SAFE_TOOL_NAME.fullmatch(tool) else "tool",
+                        "occurred_at": row["occurred_at"],
+                    }))
+        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return {"count": total, "recent": [item[2] for item in candidates[:OFFICE_FAILURE_LIMIT]]}
+
+    def office_task_evidence(self, mission_id: str, task_id: str, *, session_id: str | None = None) -> dict[str, Any]:
+        """Bounded task traces, optionally narrowed to a proven worker session."""
+        session_clause = " AND session_id = ?" if session_id is not None else ""
+        args = (mission_id, task_id, session_id) if session_id is not None else (mission_id, task_id)
         with transaction(self._connect()) as conn:
             rows = conn.execute(
-                """SELECT event_id, kind, status, tool, turn_id, payload_json, duration_ms, occurred_at
+                f"""SELECT event_id, kind, status, tool, turn_id, payload_json, duration_ms, occurred_at
                    FROM experience_events
                    WHERE mission_id = ? AND task_id = ?
-                     AND kind IN ('tool.started', 'tool.completed')
+                     {session_clause} AND kind IN ('tool.started', 'tool.completed')
                    ORDER BY occurred_at DESC, event_id DESC LIMIT ?""",
-                (mission_id, task_id, OFFICE_ACTIVITY_LIMIT),
+                (*args, OFFICE_ACTIVITY_LIMIT),
             ).fetchall()
             totals = conn.execute(
-                """SELECT COUNT(*) AS calls, COUNT(input_tokens) AS input_known,
+                f"""SELECT COUNT(*) AS calls, COUNT(input_tokens) AS input_known,
                           SUM(input_tokens) AS input_tokens,
                           COUNT(output_tokens) AS output_known,
                           SUM(output_tokens) AS output_tokens,
                           COUNT(CASE WHEN cost_usd >= 0 AND cost_usd < 1e100 THEN 1 END) AS cost_known,
                           SUM(CASE WHEN cost_usd >= 0 AND cost_usd < 1e100 THEN cost_usd END) AS cost_known_usd
                    FROM experience_events
-                   WHERE mission_id = ? AND task_id = ? AND kind = 'llm.completed'""",
-                (mission_id, task_id),
+                   WHERE mission_id = ? AND task_id = ? {session_clause} AND kind = 'llm.completed'""",
+                args,
             ).fetchone()
         activity = []
         for row in rows:

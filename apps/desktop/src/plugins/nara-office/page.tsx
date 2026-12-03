@@ -134,6 +134,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
         <div aria-label={t('missions')} className="office-summary">
           {([['missions', data.summary.missions], ['active', data.summary.active], ['workers', data.summary.workers], ['artifacts', data.summary.artifacts]] as const).map(([name, value]) =>
             <div key={name}><strong>{value}</strong><span>{t(name)}</span></div>)}
+          <div><strong>{data.tool_failures_available ? data.tool_failures.count : t('unknownValue')}</strong><span>{t('failedToolCalls')}</span></div>
         </div>
         <OfficeFloorView floor={floor} onSelect={desk => {
           const first = desk.assignments[0]
@@ -165,6 +166,19 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
               {CANCELLABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'cancel')} type="button">{t('cancel')}</button>}
             </div>
           </article>)}
+        </section>
+        <section aria-label={t('failedToolCalls')} className="office-activity">
+          <h2>{t('failedToolCalls')}</h2>
+          {!data.tool_failures_available ? <p className="office-activity-empty" role="status">{t('failuresUnavailable')}</p> :
+            data.tool_failures.recent.length === 0 ? <p className="office-activity-empty">{t('noFailedToolCalls')}</p> :
+            <ol>{data.tool_failures.recent.map(event => <li key={event.event_id}>
+              <span aria-hidden="true" className="office-activity-dot office-activity-dot--failed" />
+              <div className="office-activity-content">
+                <OfficeToolDescription tool={event.tool} />
+                <small>{event.mission_id}{event.task_id ? ` / ${event.task_id}` : ''}</small>
+              </div>
+              <time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>
+            </li>)}</ol>}
         </section>
         <section aria-label={t('recentActivity')} className="office-activity">
           <h2>{t('recentActivity')}</h2>

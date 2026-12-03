@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 
 from nara_cli import web_server
+from plugins.mission_control import effect_hooks
 from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.contracts import LeaseStatus, Mission, MissionStatus
 from plugins.mission_control.dashboard import plugin_api
@@ -72,6 +73,38 @@ def test_office_keeps_missions_when_activity_ledger_is_unavailable(tmp_path, mon
     assert state["missions"][0]["mission_id"] == "mission-office"
     assert state["activity"] == []
     assert state["activity_available"] is False
+    assert state["tool_failures_available"] is False
+
+
+def test_office_counts_persisted_failed_tool_completions_not_claims_or_unknown_effects(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    missions = MissionStore(tmp_path / "missions.db")
+    ledger_path = tmp_path / "ledger.db"
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: missions))
+    monkeypatch.setattr(ExperienceLedger, "open_default", classmethod(lambda cls: ExperienceLedger(ledger_path)))
+    missions.create(Mission(mission_id="mission-failures", objective="Run a tool",
+                            completion_criteria=["done"]))
+    missions.request_task("mission-failures", "request", {"title": "one task"})
+    missions.link_task("mission-failures", "request", "task-one", "active")
+    for call_id, status in (("failed-one", "failed"), ("cancelled-one", "cancelled"), ("ok-one", "ok")):
+        effect_hooks.pre_tool_call(tool_name="write_file", args={"path": "/tmp/secret.txt"},
+                                   task_id="task-one", tool_call_id=call_id)
+        effect_hooks.post_tool_call(tool_name="write_file", task_id="task-one",
+                                    tool_call_id=call_id, result={"secret": "never-return"}, status=status)
+
+    state = plugin_api.office_state()
+    assert state["tool_failures_available"] is True
+    assert state["tool_failures"]["count"] == 1
+    assert len(state["tool_failures"]["recent"]) == 1
+    assert state["tool_failures"]["recent"][0]["tool"] == "write_file"
+    assert state["tool_failures"]["recent"][0]["task_id"] == "task-one"
+    assert "secret" not in str(state["tool_failures"])
+    assert ExperienceLedger(ledger_path).office_tool_failures(["mission-failures"])["count"] == 1
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+    response = client.get("/api/plugins/mission-control/state")
+    assert response.status_code == 200, response.text
+    assert response.json()["tool_failures"] == state["tool_failures"]
 
 
 def test_office_ledger_projection_is_scoped_bounded_and_sanitized(tmp_path):

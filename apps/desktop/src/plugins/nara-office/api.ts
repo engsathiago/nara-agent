@@ -22,6 +22,8 @@ export interface OfficeState {
   missions: MissionRow[]
   activity: OfficeActivity[]
   activity_available: boolean
+  tool_failures: { count: number; recent: Array<Pick<OfficeActivity, 'event_id' | 'mission_id' | 'task_id' | 'tool' | 'occurred_at'>> }
+  tool_failures_available: boolean
   summary: { missions: number; active: number; workers: number; artifacts: number }
 }
 
@@ -54,6 +56,10 @@ export interface WorkerDetail {
   activity: Array<Pick<OfficeActivity, 'event_id' | 'kind' | 'status' | 'tool' | 'duration_ms' | 'occurred_at'> & {
     turn_id: null | string; artifact_ids: string[]
   }>
+  worker_evidence?: null | {
+    activity: WorkerDetail['activity']; usage: WorkerDetail['usage']; artifact_count: number
+    artifacts: WorkerDetail['artifacts']
+  }
   usage: null | { llm_calls: number; input_tokens: null | number; output_tokens: null | number
     cost_usd: null | number; cost_known_usd: null | number; unknown_cost_calls: number }
   receipt_count: number

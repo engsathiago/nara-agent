@@ -42,7 +42,7 @@ def test_office_activity_is_authenticated_bounded_and_excludes_tool_secrets(tmp_
     assert response.status_code == 200, response.text
     activity = response.json()["activity"]
     assert {event["kind"] for event in activity} == {"tool.completed", "tool.started"}
-    assert all(event["worker_id"] == "worker-real" for event in activity)
+    assert all(event["worker_id"] is None for event in activity)
     assert all(event["tool"] == "terminal" and event["task_id"] == "task-real" for event in activity)
     assert all(set(event) == {"event_id", "mission_id", "task_id", "worker_id", "kind",
                               "status", "tool", "duration_ms", "occurred_at"} for event in activity)
