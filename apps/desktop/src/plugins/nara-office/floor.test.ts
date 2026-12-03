@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import type { MissionRow } from './api'
-import { projectOfficeFloor } from './floor'
+import { countTaskLeaseRecoveries, projectOfficeFloor } from './floor'
 
 const mission = (id: string, status: string, workers: MissionRow['workers']): MissionRow => ({
   artifact_count: 0, mission_id: id, objective: id, receipt_counts: {}, status,
@@ -62,4 +62,21 @@ it('projects offline, reclaim and replacement from successive leases on one task
   expect(replaced.handoffs).toMatchObject([{
     fromWorkerId: 'worker-a', toWorkerId: 'worker-b', taskId: 'task-1', kind: 'replaced'
   }])
+})
+
+it('counts only task reclaims following an expired lease, including historical recoveries', () => {
+  const attempts = [
+    lease('first', 'worker-a', 'expired', 'task-1', '2026-11-29T00:00:00Z'),
+    lease('second', 'worker-a', 'expired', 'task-1', '2026-11-29T00:01:00Z'),
+    lease('third', 'worker-b', 'active', 'task-1', '2026-11-29T00:02:00Z'),
+    lease('other', 'worker-c', 'active', 'task-2', '2026-11-29T00:03:00Z')
+  ]
+
+  expect(countTaskLeaseRecoveries(attempts, 'task-1')).toBe(2)
+  expect(countTaskLeaseRecoveries(attempts, 'task-2')).toBe(0)
+  expect(countTaskLeaseRecoveries([lease('only', 'worker-a', 'expired', 'task-1')], 'task-1')).toBe(0)
+  expect(countTaskLeaseRecoveries([
+    lease('released', 'worker-a', 'released', 'task-1', '2026-11-29T00:00:00Z'),
+    lease('new', 'worker-b', 'active', 'task-1', '2026-11-29T00:01:00Z')
+  ], 'task-1')).toBe(0)
 })

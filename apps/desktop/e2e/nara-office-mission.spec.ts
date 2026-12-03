@@ -215,10 +215,18 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   await page.screenshot({ path: test.info().outputPath('office-worker-offline.png') })
   changeWorkerLease('reclaim')
   await expect(floor.getByText('worker-office-proof reclaimed office-activity-task')).toBeVisible({ timeout: 15_000 })
+  await floor.getByRole('button', { name: /worker-office-proof/ }).click()
+  await expect(page.getByRole('region', { name: 'Agent details' })
+    .getByText('Task claims after an expired lease: 1 (not tool or model retries)')).toBeVisible()
+  await page.getByRole('region', { name: 'Agent details' }).getByRole('button', { name: 'Close details' }).click()
   await page.screenshot({ path: test.info().outputPath('office-worker-reclaimed.png') })
   changeWorkerLease('replace')
   await expect(floor.getByText('worker-office-replacement replaced worker-office-proof on office-activity-task')).toBeVisible({ timeout: 15_000 })
   await expect(floor.locator('.office-floor-desk').getByText('worker-office-replacement')).toBeVisible()
+  await floor.getByRole('button', { name: /worker-office-replacement/ }).click()
+  await expect(page.getByRole('region', { name: 'Agent details' })
+    .getByText('Task claims after an expired lease: 2 (not tool or model retries)')).toBeVisible()
+  await page.getByRole('region', { name: 'Agent details' }).getByRole('button', { name: 'Close details' }).click()
   expect(await floor.locator('.office-floor-desk').getByText('worker-office-proof').count()).toBe(0)
   await expect(page.getByText('Worker not linked · native-office-proof / office-activity-task').first()).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('office-worker-replaced.png') })
@@ -228,6 +236,8 @@ test('CLI mission continues through native Office and a durable gateway chat', a
   expect(persisted.status).toBe('running')
   expect((persisted.events as Array<{ actor_id: string; payload: { reason?: string } }>).filter(event =>
     event.actor_id === 'nara-office-user' && event.payload.reason === 'nara-office:resume')).toHaveLength(1)
+  expect(Object.values(persisted.leases as Record<string, { status: string }>).map(lease => lease.status).sort())
+    .toEqual(['active', 'expired', 'expired'])
   expect((persisted.events as Array<{ event_type: string }>).map(event => event.event_type)).toEqual([
     'mission.created', 'mission.status_changed', 'mission.task_requested', 'mission.task_linked',
     'mission.worker_lease_recorded', 'mission.receipt_prepared', 'mission.artifact_registered',
