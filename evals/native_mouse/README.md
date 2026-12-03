@@ -27,3 +27,13 @@ O planner roda em grupo de processos próprio com prazo rígido de 90 segundos.
 Se exceder, o gate encerra apenas esse grupo, registra `blocked` e fecha sua
 janela AppKit. `run_budget_seconds` no `AIAgent` é orçamento do turno, não
 interrompe por si só um stream lento.
+
+Para testar escolha de janela e sequência completa de ações com um modelo cloud,
+use `NARA_CLOUD_PROBE_ENV_FILE=/caminho/privado/credenciais.env scripts/nara-python
+-m evals.native_mouse.two_window_cloud_action_gate --root /private/tmp/novo-diretorio`.
+O arquivo deve conter `OLLAMA_API_KEY`; o gate lê a chave somente no processo
+do planner e não a copia para o recibo. Ele abre duas janelas descartáveis da
+Nara, pede ao modelo um único JSON com o ID da janela Report e as três ações,
+valida o plano antes de input e verifica que Draft ficou intacta. A execução
+usa `computer_use`, Mission Store, Receipt Store e verificação independente.
+O ensaio não concede controle de aplicações arbitrárias ao modelo.
