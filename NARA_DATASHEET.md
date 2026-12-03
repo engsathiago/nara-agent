@@ -324,6 +324,12 @@ resposta recuperou duas memórias irrelevantes, embora a resposta tenha sido
 provedor real de memória, mas não o loop completo do agente ou gateway e não
 estabelece ganho geral. Recibo:
 `research/NARA_GATE4_LOCAL_LLM_TRANSFER_2026-12-03.md`.
+Uma correção posterior rejeitou memórias com identificador de registro
+divergente antes do ranking. A consulta negativa passou de dois registros
+irrelevantes a zero; as três respostas positivas e a correção temporal
+continuaram exatas no Ollama local. O ajuste cobre identificadores
+alfanuméricos com hífen, sem provar precisão geral. Recibo:
+`research/NARA_GATE4_RETRIEVAL_PRECISION_2026-12-03.md`.
 
 A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
 correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,
@@ -480,6 +486,11 @@ variante anterior. Interrupções com execução desconhecida exigem reconcilia�
 confirmados são reutilizados. Os testes verticais cobrem o gateway em segundo plano e três quedas
 reais de processo. São provas de integração com avaliadores preparados, não de ganho geral com LLM
 real. Sem `skill_admission`, o estudo continua produzindo candidatas inativas.
+Um gate pelo gateway em segundo plano observou candidata, holdout, canário,
+ativação e rollback automático quando a verificação terminal detectou conflito.
+O estado passou por `active` antes de `rolled_back`, com memória e variante
+restauradas. A detecção automática de regressão que surja depois da missão
+concluída ainda não foi provada e o rollback posterior permanece manual.
 
 Em 28 de novembro, o estudo ZIP com `qwen3.5:4b` passou por pesquisa, currículo,
 prática e comparação nativa reservada em perfis temporários. Dois ensaios completos
@@ -640,7 +651,11 @@ representativas, em vez de considerar quantidade de workers como sucesso.
 No Kanban Swarm, o requisito `metadata.gate=pass` do verificador agora fica
 persistido e impede a liberação do sintetizador mesmo com `force=True` quando
 a aprovação não existe. O teste de regressão reabre o banco antes de concluir;
-a prova de três processos reais em paralelo continua pendente.
+um gate posterior iniciou três processos reais do dispatcher em paralelo,
+encerrou um deles com SIGKILL, confirmou a recuperação sem conclusão duplicada
+e recebeu a síntese estruturada somente depois do `gate=pass`. O provider
+da bancada responde por roteiro controlado; qualidade de três LLMs reais,
+roteamento multimodelo e custo representativo ainda não foram medidos.
 A rota confiável de delegação agora também aceita `worker_profile` v1 por
 worker, reduzindo toolsets aos disponíveis no pai e limitando iterações pelo
 teto global. Um child real recebeu somente as ferramentas permitidas; tentativas
