@@ -34,8 +34,21 @@ aggregate input/output bytes, 128–8192 requested output tokens, and 5–100 ru
 seconds. The profile/global iteration intersection still applies, capped at eight.
 Profiles are exactly `file`, `terminal`, or `file` plus `terminal`. File tools are
 the native `read_file`, `search_files`, `write_file`, and `patch`; every required
-tool must be available to the parent. The initial contract does not expose process
-management, Tool Search, web, MCP, cloud models, or arbitrary AgentProfiles.
+tool must be available to the parent. The contract does not expose process
+management, Tool Search, web, MCP, or arbitrary AgentProfiles.
+
+A cloud model can use the same Docker workspace with backend
+`ollama-cloud-workspace`. Its trusted route must set `provider: ollama-cloud`, a
+`model` ending in `:cloud`, and `base_url: https://ollama.com/v1`; it must omit
+`api_key`. The owning profile supplies `OLLAMA_API_KEY` as a secret. Terminal-only
+version 1 remains local. Cloud admission checks the owner key and exact model
+name in the provider catalog before a durable worker claim. The key is absent
+from the frozen route and journal; it crosses the supervisor's stdin pipe into
+a temporary host worker process. That process calls the cloud model while file
+and terminal tools stay inside the Docker container without a network or host
+directory mount. Task text, granted memory and workspace inputs can reach the
+cloud model through its prompt and tool results, so use this backend only when
+those data may be sent to Ollama Cloud. Fallback routes are disallowed.
 
 The worker sees authorized files in `/opt/nara-worker/inbox`, scratch space in
 `/opt/nara-worker/workspace`, memory records in `/opt/nara-worker/context.json`,
@@ -100,6 +113,10 @@ If a lease was already ended or expired, a new delivery remains indeterminate
 without a new inference or grade; this is not unrestricted recovery after any delay.
 
 These limits cover bounded file handoffs, not arbitrary projects or representative
-model quality. Full AgentProfiles, cloud/web/MCP execution, larger workspaces and
-broader budgets remain separate requirements. Tests of controlled HTTP execution
+model quality. Full AgentProfiles, web/MCP execution, larger workspaces and
+broader budgets remain separate requirements. A cloud trial proved the real
+worker and Docker boundary; one native Mission Control task then delivered a
+real cloud-generated file, received an independent grade and replayed without
+another model call. A complete three-specialist cloud handoff, representative
+quality and conventional-worker isolation remain open. Tests of controlled HTTP execution
 prove orchestration; they do not establish autonomous model reliability.

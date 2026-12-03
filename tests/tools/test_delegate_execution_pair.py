@@ -197,3 +197,21 @@ def test_pair_cannot_bypass_placeholder_or_template_validation(dispatch, goal):
     result = invoke()
     assert result.get('error') and 'results' not in result
     assert not probes
+
+
+def test_cloud_admission_checks_exact_catalog_model_without_exposing_key(monkeypatch):
+    import io
+    import urllib.request
+    from tools.delegate_execution_pair import _verify_cloud_model
+
+    monkeypatch.setattr('agent.secret_scope.get_secret_str',
+                        lambda name, default='': 'synthetic-private-key' if name == 'OLLAMA_API_KEY' else default)
+    seen = []
+    def catalog(request, timeout):
+        seen.append((request.full_url, request.get_header('Authorization'), timeout))
+        return io.BytesIO(b'{"data":[{"id":"glm-5.3-flash"}]}')
+    monkeypatch.setattr(urllib.request, 'urlopen', catalog)
+    _verify_cloud_model('glm-5.3-flash:cloud')
+    with pytest.raises(ValueError, match='unavailable'):
+        _verify_cloud_model('different:cloud')
+    assert seen == [('https://ollama.com/v1/models', 'Bearer synthetic-private-key', 8)] * 2

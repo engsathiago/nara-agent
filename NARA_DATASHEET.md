@@ -1126,6 +1126,19 @@ criação do worker o alias de 16K que falhou na segunda etapa do piloto real.
 Os testes de seleção, replay e workspace passaram; não houve novo piloto com
 LLM real, portanto ganho de equipe e qualidade da entrega continuam abertos.
 
+**Workspace isolado com modelo cloud (03/12/2026):** a rota
+`scoped_workspace` agora aceita `ollama-cloud-workspace` com chave do perfil
+dono, sem gravá-la no plano ou journal. A admissão consulta o catálogo cloud;
+as ferramentas continuam no Docker privado, sem rede ou mount do host. Um
+worker real com `glm-5.3-flash:cloud` usou somente `terminal`, selou um arquivo
+de 24 bytes e confirmou limpeza. Outra execução atravessou a rota nativa,
+Mission Control e avaliação independente: entregou `spec.json`, recebeu nota
+1,0 e reapresentou o mesmo recibo sem nova inferência. A chave não apareceu
+no journal nem nos arquivos do perfil de teste. A missão de três especialistas
+com handoff cloud, isolamento de Agent Profiles convencionais e ganho
+representativo permanecem abertos. Contrato: `docs/SCOPED_WORKSPACES.md`; prova:
+`research/NARA_SCOPED_CLOUD_WORKSPACE_2026-12-03.md`.
+
 ### 7.10 Roteamento em camadas
 
 | Trabalho | Camada preferida |

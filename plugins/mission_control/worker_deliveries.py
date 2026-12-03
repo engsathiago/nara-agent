@@ -71,7 +71,8 @@ def _authorize(request):
     bound, _ = bound_execution(observation['binding_token'], actor)
     expected = bound.get('scoped_route', {}).get('scoped_execution')
     if (not isinstance(expected, dict) or expected.get('version') != 2
-            or expected.get('backend') != 'ollama-local-workspace' or request['execution'] != expected):
+            or expected.get('backend') not in {'ollama-local-workspace', 'ollama-cloud-workspace'}
+            or request['execution'] != expected):
         raise ValueError('Workspace execution changed after dispatch preparation')
     artifacts = ArtifactStore.open_default()
     mission = artifacts.missions.mission_for_task(actor['worker_id'])

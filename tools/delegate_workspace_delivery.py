@@ -104,17 +104,18 @@ def _commit(broker, parent, plan, journal, index, provider, config, *, replay):
                 **({'_execution_evidence': result['_execution_evidence']} if not replay and '_execution_evidence' in result else {})}
 
 
-def run_workspace_plan(broker, parent, plan, grant, journal, index, provider, config):
+def run_workspace_plan(broker, parent, plan, grant, journal, index, provider, config, *, model_connection=None):
     from tools.delegate_scoped_terminal import run_terminal_worker
 
     request = _request(parent, plan, grant, journal, index)
     prepared = prepared_workspace(provider.prepare_workspace(request, config), request['execution'])
     journal.stage_workspace(index, request, prepared)
     spec = plan['execution']
-    result = run_terminal_worker(broker, grant, plan['model'], plan['steps'], spec['terminal'], spec['port'],
+    result = run_terminal_worker(broker, grant, plan['model'], plan['steps'], spec['terminal'], spec.get('port'),
                                  instructions=plan['instructions'], workspace=prepared, budgets=spec['budgets'],
                                  toolsets=plan['worker_profile']['toolsets'],
-                                 seal=lambda manifest, observed: journal.seal_workspace(index, manifest, observed))
+                                 seal=lambda manifest, observed: journal.seal_workspace(index, manifest, observed),
+                                 **({'model_connection': model_connection} if model_connection is not None else {}))
     if journal.workspace(index)['sealed'] is None:
         return result
     if result.get('cleanup_status') == 'confirmed':

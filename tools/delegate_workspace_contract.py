@@ -71,7 +71,8 @@ def output_contract(value):
 
 def workspace_spec(spec):
     _object(spec, {'version', 'backend', 'memory_ids', 'terminal', 'workspace', 'budgets'})
-    if type(spec['version']) is not int or spec['version'] != 2 or spec['backend'] != 'ollama-local-workspace':
+    if (type(spec['version']) is not int or spec['version'] != 2
+            or spec['backend'] not in {'ollama-local-workspace', 'ollama-cloud-workspace'}):
         raise ValueError('Invalid scoped workspace execution version')
     workspace = spec['workspace']
     _object(workspace, {'version', 'inputs', 'input_manifest_sha256', 'output_contract'})

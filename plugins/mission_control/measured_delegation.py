@@ -75,7 +75,7 @@ def scoped_context_failure(candidates, task):
     minimum = _requirements(task)['min_context']
     if all(candidate.context_window < minimum for candidate in candidates):
         return (f'All configured scoped models declare context below the {minimum:,}-token minimum '
-                'for this task; choose a local model with enough served context')
+                'for this task; choose a model with enough served context')
     return None
 
 

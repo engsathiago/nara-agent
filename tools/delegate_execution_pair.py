@@ -140,9 +140,41 @@ def _skip(journal, index, reason):
                                "reason": reason, "error": "Additional paired worker was not started"})
 
 
+def _verify_cloud_model(model):
+    """Check the exact Ollama Cloud catalog before admitting a durable worker."""
+    import urllib.request
+    from agent.secret_scope import get_secret_str
+
+    key = get_secret_str('OLLAMA_API_KEY', '').strip()
+    if not key:
+        raise ValueError('Scoped cloud workspace credential unavailable')
+    request = urllib.request.Request('https://ollama.com/v1/models',
+                                     headers={'Authorization': 'Bearer ' + key})
+    with urllib.request.urlopen(request, timeout=8) as response:
+        catalog = json.load(response)
+    rows = catalog.get('data') if isinstance(catalog, dict) else None
+    if not isinstance(rows, list) or model.removesuffix(':cloud') not in {
+            row.get('id') for row in rows if isinstance(row, dict) and isinstance(row.get('id'), str)}:
+        raise ValueError('Scoped cloud workspace model unavailable in provider catalog')
+
+
+def _model_identity(plan):
+    execution = plan['execution']
+    return plan['model'], execution['backend'], execution.get('port')
+
+
+def _verify_plan_model(plan):
+    from tools.delegate_memory_reader import _verify_model
+
+    model, backend, port = _model_identity(plan)
+    if backend == 'ollama-cloud-workspace':
+        _verify_cloud_model(model)
+    else:
+        _verify_model(model, port=port)
+
+
 def admit_pending(parent, plans, journal, skip_indices=()):
     import http.client
-    from tools.delegate_memory_reader import _verify_model
     from tools.delegate_tool import _oneshot_spawn_budget
 
     pending = [index for index in range(len(plans)) if index not in skip_indices and journal.existing(index) is None]
@@ -151,18 +183,18 @@ def admit_pending(parent, plans, journal, skip_indices=()):
     checked = set()
     for index in originals:
         plan = plans[index]
-        identity = (plan['model'], plan['execution']['port'])
+        identity = _model_identity(plan)
         if identity not in checked:
-            _verify_model(identity[0], port=identity[1])
+            _verify_plan_model(plan)
             checked.add(identity)
     if originals and (refusal := _oneshot_spawn_budget(parent, len(originals))):
         return refusal
     for index in challengers:
         plan = plans[index]
-        identity = (plan['model'], plan['execution']['port'])
+        identity = _model_identity(plan)
         try:
             if identity not in checked:
-                _verify_model(identity[0], port=identity[1])
+                _verify_plan_model(plan)
                 checked.add(identity)
         except (ValueError, OSError, http.client.HTTPException):
             _skip(journal, index, 'challenger_model_unavailable')

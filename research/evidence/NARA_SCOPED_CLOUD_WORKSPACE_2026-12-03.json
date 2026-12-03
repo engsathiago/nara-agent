@@ -1,0 +1,60 @@
+{
+  "api_calls": 2,
+  "base_commit": "08b7baeab164108917c58077b534512c1bc55906",
+  "cleanup_status": "confirmed",
+  "cost_status": "unknown",
+  "credential_scan": {
+    "credential_hits": 0,
+    "files_scanned": 3
+  },
+  "date": "2026-12-03",
+  "files": [
+    {
+      "bytes_verified": true,
+      "path": "result.txt",
+      "sha256": "1013651ff53b1852a4bb0507ab250b45455a864c1aba010094aac88fd0beea26",
+      "size_bytes": 24
+    }
+  ],
+  "model_requested": "glm-5.3-flash:cloud",
+  "native_mission": {
+    "api_calls": 3,
+    "credential_scan": {
+      "credential_hits": 0,
+      "files_scanned": 39,
+      "read_errors": 0
+    },
+    "delivery_status": "completed",
+    "files": [
+      {
+        "path": "spec.json",
+        "sha256": "1f7dd7227124f0d89f73e42d63013fc6d3b75159ac28da5fb17d92d043a2cb0b",
+        "size_bytes": 319
+      }
+    ],
+    "grade_count": 1,
+    "independent_scores": [
+      1.0
+    ],
+    "local_report_path": "/private/tmp/nara-cloud-workspace-mission-20261203-d/report.json",
+    "owned_containers_remaining": 0,
+    "replay_new_api_calls": 0,
+    "replay_verified": true,
+    "report_sha256": "9b7e6152c27e413b65a3fbc9969392cad95f5832a336b2dc76956cd8f0180834",
+    "status": "completed"
+  },
+  "owned_containers_remaining": 0,
+  "result_sha256": "fd94fa5daef3c119f4f2f21c35272a6aff10d314c1cd31cf38ad957341c2a69a",
+  "scope": "direct_real_cloud_worker_and_synthetic_native_route",
+  "sealed_sha256": "22cb97a99c8401bce4d2402972849113dfcc5dbd626155be4ae83cf25b60f710",
+  "sealed_status": "completed",
+  "server_model_attested": false,
+  "tool_trace": {
+    "tool_call_count": 1,
+    "tool_names": [
+      "terminal"
+    ],
+    "tool_result_count": 1
+  },
+  "worker_status": "completed"
+}

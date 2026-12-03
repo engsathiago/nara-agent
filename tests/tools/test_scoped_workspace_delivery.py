@@ -109,6 +109,53 @@ def test_lost_commit_reply_replays_exact_sealed_artifact_not_the_worker(workspac
     assert len(calls) == len(probes) == 1
 
 
+def test_cloud_workspace_key_reaches_only_ephemeral_worker_request(workspace, monkeypatch, tmp_path):
+    invoke, provider, calls, probes, _parent, _config = workspace
+    route = provider.routes[0]
+    route.update(provider='ollama-cloud', model='fixture:cloud', base_url='https://ollama.com/v1')
+    route['scoped_execution']['backend'] = 'ollama-cloud-workspace'
+    monkeypatch.setenv('OLLAMA_API_KEY', 'synthetic-private-key')
+    admitted = []
+    monkeypatch.setattr('tools.delegate_execution_pair._verify_cloud_model', lambda model: admitted.append(model))
+    import tools.delegate_scoped_terminal as runtime
+    original = runtime.run_terminal_worker
+    connections = []
+    def cloud(*args, model_connection, **kwargs):
+        connections.append(model_connection)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(runtime, 'run_terminal_worker', cloud)
+    result = invoke()['results'][0]
+    assert result['status'] == 'completed' and len(calls) == 1 and probes == []
+    assert admitted == ['fixture:cloud']
+    assert connections == [{'provider': 'ollama-cloud', 'base_url': 'https://ollama.com/v1',
+                            'api_key': 'synthetic-private-key'}]
+    assert 'synthetic-private-key' not in json.dumps(result)
+    assert 'synthetic-private-key' not in json.dumps(provider.commit_calls)
+    journal = Path(__import__('os').environ['NARA_HOME']) / 'state/scoped-workers/operations.db'
+    assert b'synthetic-private-key' not in journal.read_bytes()
+    replay = invoke()['results'][0]
+    assert replay['replayed'] and replay['new_api_calls'] == 0
+    assert len(connections) == 1
+
+
+@pytest.mark.parametrize('invalid', ['credential_in_route', 'lookalike_host', 'missing_credential'])
+def test_cloud_workspace_rejects_untrusted_routes_before_worker(workspace, monkeypatch, invalid):
+    invoke, provider, calls, probes, _parent, _config = workspace
+    route = provider.routes[0]
+    route.update(provider='ollama-cloud', model='fixture:cloud', base_url='https://ollama.com/v1')
+    route['scoped_execution']['backend'] = 'ollama-cloud-workspace'
+    monkeypatch.setenv('OLLAMA_API_KEY', 'synthetic-private-key')
+    if invalid == 'credential_in_route':
+        route['api_key'] = 'synthetic-private-key'
+    elif invalid == 'lookalike_host':
+        route['base_url'] = 'https://ollama.com.attacker.test/v1'
+    else:
+        monkeypatch.delenv('OLLAMA_API_KEY')
+    result = invoke()
+    assert result.get('error') and not calls and not probes
+    assert 'synthetic-private-key' not in json.dumps(result)
+
+
 def test_cleanup_must_be_confirmed_before_artifacts_are_committed(workspace, monkeypatch):
     invoke, provider, calls, _probes, _parent, _config = workspace
     import tools.delegate_scoped_terminal as runtime
