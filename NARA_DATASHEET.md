@@ -343,6 +343,13 @@ irrelevantes a zero; as três respostas positivas e a correção temporal
 continuaram exatas no Ollama local. O ajuste cobre identificadores
 alfanuméricos com hífen, sem provar precisão geral. Recibo:
 `research/NARA_GATE4_RETRIEVAL_PRECISION_2026-12-03.md`.
+Uma prova posterior atravessou o `NaraCLI.chat`, gateway e `AIAgent` com Ollama
+local em sessões/processos distintos. A missão de origem teve artefato e
+verificação independente; a nova sessão recebeu o fato e o recibo na mensagem
+enviada à API e respondeu `AZUL-617`. Um perfil vazio com a mesma pergunta
+respondeu `DESCONHECIDO` sem recibo. O gate cobre um fato sintético e uma
+pergunta por condição, sem medir qualidade geral ou compactação sob carga.
+Recibo: `research/NARA_GATE4_AGENT_TRANSFER_2026-12-03.md`.
 
 A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
 correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,
