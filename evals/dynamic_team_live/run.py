@@ -138,7 +138,7 @@ def _prompt(case: dict) -> str:
             + ", ".join(keys) + ". Valores numéricos devem ser números JSON, sem unidades.")
 
 
-def _specialist_tasks(case: dict, resolver) -> tuple[list[dict], list[dict]]:
+def _specialist_tasks(case: dict, resolver, *, session_id: str = "", delegation_config: dict | None = None) -> tuple[list[dict], list[dict]]:
     from plugins.mission_control.specialist_dispatch import _bind_task
 
     tasks, receipts = [], []
@@ -146,7 +146,7 @@ def _specialist_tasks(case: dict, resolver) -> tuple[list[dict], list[dict]]:
         task = {"goal": description + "\nResponda com contas ou justificativa; não execute ferramentas.",
                 "context": "Solicitação original do usuário:\n" + case["request"],
                 "task_category": case["category"]}
-        binding = _bind_task(task, resolver)
+        binding = _bind_task(task, resolver, {}, delegation_config or {}, session_id, {}, None, None)
         receipts.append({"task_index": index, "decision_id": binding["decision_id"] if binding else None,
                          "specialist": binding["selected"] if binding else None,
                          "context_sha256": hashlib.sha256(task.get("context", "").encode()).hexdigest()})
@@ -201,7 +201,8 @@ def run_case(case: dict, folder: Path, *, model: str, worker_model: str,
                           "session_id": direct_id}
         _json(folder / "direct.json", direct_receipt)
 
-        tasks, decisions = _specialist_tasks(case, resolver)
+        tasks, decisions = _specialist_tasks(case, resolver, session_id=team_id,
+                                            delegation_config=config["delegation"])
         db.ensure_session(team_id, source="cli", model=model)
         leader = _agent(db, team_id, model, endpoint)
         try:
