@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 from contextlib import closing
 from dataclasses import asdict, replace
+from functools import partial
 import threading
 import json
 from pathlib import Path
@@ -387,14 +388,16 @@ def _run_task_turns(agent, frame, history, context):
     if missing and not loaded:
         raise ValueError('kanban_skills_unavailable')
     prompt = '\n\n'.join(p for p in (skills, context['context'], frame['text']) if p)
-    result = agent.run_conversation(prompt, conversation_history=history, turn_author=KANBAN_TURN_AUTHOR)
+    # The adopted frame carries the verified board task. Keep tool lifecycle
+    # observers on that task across the first, recovery and goal-loop turns.
+    run_turn = partial(agent.run_conversation, task_id=context['task_id'], turn_author=KANBAN_TURN_AUTHOR)
+    result = run_turn(prompt, conversation_history=history)
 
     def recover(nudge):
         nonlocal result
         prior = result.get('messages') if isinstance(result, dict) else None
-        result = agent.run_conversation(nudge, conversation_history=prior or
-                                        agent._session_db.get_messages_as_conversation(agent.session_id),
-                                        turn_author=KANBAN_TURN_AUTHOR)
+        result = run_turn(nudge, conversation_history=prior or
+                          agent._session_db.get_messages_as_conversation(agent.session_id))
     # Same in-place retry as the one-shot CLI worker (agent/kanban_turn_recovery.py), but the
     # carrier is this frame's bound claim, never the owner process's environment.
     from agent.kanban_turn_recovery import recover_failed_kanban_turns
@@ -416,8 +419,7 @@ def _run_task_turns(agent, frame, history, context):
             kb.block_task(conn, context['task_id'], reason=reason, expected_run_id=context['run_id'])
     def turn(prompt):
         nonlocal result
-        result = agent.run_conversation(prompt, conversation_history=agent._session_db.get_messages_as_conversation(agent.session_id),
-                                        turn_author=KANBAN_TURN_AUTHOR)
+        result = run_turn(prompt, conversation_history=agent._session_db.get_messages_as_conversation(agent.session_id))
         return result.get('final_response', '')
     run_kanban_goal_loop(task_id=context['task_id'], goal_text=context['goal_text'], run_turn=turn,
         task_status_fn=status, block_fn=block, max_turns=context['goal_max_turns'] or DEFAULT_MAX_TURNS,
