@@ -1541,6 +1541,10 @@ confirmados e o servidor recebeu exatamente um POST; a captura AX da janela
 AppKit própria retornou `capture_unavailable` mesmo após ativação limitada.
 Nenhum clique foi enviado e o Gate 5 conjunto permanece bloqueado nesse
 ambiente. Recibo: `research/NARA_GATE5_MULTISURFACE_BLOCKER_2026-12-03.md`.
+Uma checagem independente com Orca também não obteve AX da mesma janela
+AppKit visível, enquanto o doctor global reportou permissão geral disponível.
+A causa específica de janela, Space ou serviço segue aberta. Recibo:
+`research/NARA_GATE5_AX_INDEPENDENT_DIAG_2026-12-03.md`.
 
 ### 7.16 Voz e palavra de ativação
 
