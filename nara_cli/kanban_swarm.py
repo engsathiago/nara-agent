@@ -206,6 +206,7 @@ def _create_swarm_uncommitted(
         verifier_id = existing.get("verifier_id")
         synthesizer_id = existing.get("synthesizer_id")
         if worker_ids and verifier_id and synthesizer_id:
+            _require_verifier_pass(conn, str(verifier_id))
             return SwarmCreated(root, worker_ids, str(verifier_id), str(synthesizer_id))
 
     context_suffix = _swarm_context(root, goal)
@@ -238,6 +239,7 @@ def _create_swarm_uncommitted(
         skills=["requesting-code-review"],
         **common,
     )
+    _require_verifier_pass(conn, verifier)
     synthesizer = kb.create_task(
         conn,
         title=synthesizer_title,
@@ -256,6 +258,14 @@ def _create_swarm_uncommitted(
     created = SwarmCreated(root, worker_ids, verifier, synthesizer)
     post_blackboard_update(conn, root, author=created_by, key="topology", value=created.as_dict() | {"goal": goal})
     return created
+
+
+def _require_verifier_pass(conn: sqlite3.Connection, task_id: str) -> None:
+    conn.execute(
+        "INSERT OR IGNORE INTO task_completion_requirements "
+        "(task_id, metadata_key, expected_value) VALUES (?, 'gate', 'pass')",
+        (task_id,),
+    )
 
 
 def post_blackboard_update(conn: sqlite3.Connection, root_id: str, *, author: str, key: str, value: Any) -> int:

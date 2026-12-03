@@ -260,3 +260,32 @@ def test_swarm_verifier_and_synthesis_are_dependency_gated(tmp_path):
         assert synthesizer.status == "ready"
     finally:
         conn.close()
+
+
+def test_swarm_verifier_requires_a_pass_handoff_before_synthesis(tmp_path):
+    conn = kbc.connect(tmp_path / "kanban.db")
+    try:
+        created = create_swarm(
+            conn, goal="Produce three independent findings",
+            workers=[
+                SwarmWorkerSpec(profile=f"worker-{i}", title=f"Finding {i}", body=f"Inspect {i}")
+                for i in range(3)
+            ],
+            verifier_assignee="reviewer", synthesizer_assignee="writer",
+        )
+        for task_id in created.worker_ids:
+            assert kb.complete_task(conn, task_id, summary=f"Evidence for {task_id}")
+        assert kb.get_task(conn, created.verifier_id).status == "ready"
+        conn.close()
+        conn = kbc.connect(tmp_path / "kanban.db")
+        for metadata in (None, {"gate": "fail"}):
+            with pytest.raises(ValueError, match="gate.*pass"):
+                kb.complete_task(conn, created.verifier_id, summary="Review completed", metadata=metadata,
+                                 force=True)
+            assert kb.get_task(conn, created.verifier_id).status == "ready"
+            assert kb.get_task(conn, created.synthesizer_id).status == "todo"
+        assert kb.complete_task(conn, created.verifier_id, summary="Evidence accepted",
+                                metadata={"gate": "pass"})
+        assert kb.get_task(conn, created.synthesizer_id).status == "ready"
+    finally:
+        conn.close()

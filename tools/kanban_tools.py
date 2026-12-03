@@ -784,6 +784,10 @@ def _handle_complete(args: dict, **kw) -> str:
                 f"kanban_complete blocked: {empty_err}. Your task is still in-flight (no state "
                 f"change). Retry kanban_complete with a non-empty summary or result describing "
                 f"what was done.")
+        except kb.CompletionRequirementError as gate_err:
+            return tool_error(
+                f"kanban_complete blocked: {gate_err}. Your task is still in-flight. "
+                "Supply the required verification handoff, or block the task with the missing evidence.")
         task = kb.get_task(conn, tid)
         if not ok:
             # complete_task reports every refusal as bare False; a reopened or
