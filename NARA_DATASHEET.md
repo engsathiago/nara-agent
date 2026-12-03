@@ -286,6 +286,10 @@ acústico “Ei, Nara” continua deliberadamente não promovido até receber o 
 seção 22 e passar o benchmark no hardware real. O relatório de bancada v2 contabiliza todos os
 disparos separados e a duração de áudio negativo efetivamente processada; a promoção requer
 100 amostras positivas, 8 horas negativas, detecção de pelo menos 95% e até 1 falso disparo.
+Os hooks de transcrição e presença agora preservam o horário original ao
+receber novamente o mesmo `request_id` após reabrir a missão; payload alterado
+continua em conflito. Isso cobre replay de transporte com ID estável, não a
+captura de áudio da CLI sem esse ID nem o fluxo completo STT–LLM–TTS.
 Um baseline offline de ASR com duas vozes sintéticas pt-BR e faster-whisper
 Small reconheceu 1/4 frases positivas e 0/8 controles negativos; as duas
 frases isoladas falharam. É diagnóstico de transcrição em arquivos, não
