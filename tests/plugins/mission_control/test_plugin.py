@@ -47,7 +47,7 @@ def test_plugin_registers_real_mission_cli():
     assert set(context.hooks) == {
         "kanban_task_completed", "kanban_task_blocked", "pre_tool_call", "post_tool_call",
         "kanban_task_claimed", "on_kanban_worker_exited", "on_kanban_worker_stale_claim",
-        "post_llm_call", "subagent_execution",
+        "post_llm_call", "pre_api_request", "subagent_execution",
         "voice_wake_detected", "voice_transcript", "pre_llm_call",
         "on_gateway_housekeeping",
     }
