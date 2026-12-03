@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import asyncio
 
+import pytest
+
 from plugins.mission_control.store import MissionStore
 
 
@@ -78,6 +80,7 @@ def test_chat_task_does_not_create_without_runtime_call_identity(tmp_path, monke
 
 def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    pytest.importorskip("aiohttp")
     from aiohttp import web
     from aiohttp.test_utils import TestClient, TestServer
     from evals.mission_gateway_start_gate.run import _reply as start_reply
