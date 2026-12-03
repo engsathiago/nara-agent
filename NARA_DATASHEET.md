@@ -1472,6 +1472,11 @@ O gate bloqueou sem input; o `computer_use` agora trata captura `mode=ax` sem
 estabelece disponibilidade atual ou repetibilidade. Duas tentativas isoladas
 com Ollama local também não passaram o validador do plano e não foram
 promovidas. Diagnóstico: `research/NARA_AX_DEGRADED_CAPTURE_2026-12-03.md`.
+O diagnóstico seguinte localizou a janela própria em outro Space do macOS.
+Após ativar o TextEdit e conferir o título em cada captura, duas execuções
+determinísticas terminaram com arquivo, recibos e verificação confirmados.
+A causa de capturas AX vazias com janela visível ainda não foi isolada, e
+esse resultado não valida planejamento por LLM no aplicativo real.
 
 ### 7.16 Voz e palavra de ativação
 
