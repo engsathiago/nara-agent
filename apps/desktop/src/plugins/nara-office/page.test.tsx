@@ -244,6 +244,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
       expires_at: '2026-11-29T00:06:00Z', model: 'model-a', provider: 'ollama' },
     ledger_available: true,
     activity: [{ event_id: 'safe-event', kind: 'tool.completed', status: 'ok', tool: 'terminal',
+      turn_id: 'safe-turn', artifact_ids: ['safe-artifact'],
       duration_ms: 12, occurred_at: '2026-11-29T00:02:00Z' }],
     usage: { llm_calls: 2, input_tokens: 17, output_tokens: 8, cost_usd: null,
       cost_known_usd: .01, unknown_cost_calls: 1 },
@@ -273,7 +274,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   expect(within(panel).getByText(/Task cost: Unknown/)).toBeTruthy()
   expect(within(panel).getByText(/1 call\(s\) without cost/)).toBeTruthy()
   expect(within(panel).getByText('safe-artifact', { exact: false })).toBeTruthy()
-  fireEvent.click(within(panel).getByRole('button', { name: 'View text' }))
+  fireEvent.click(within(panel).getAllByRole('button', { name: 'View text' }).at(-1)!)
   expect(await within(panel).findByText('verified content')).toBeTruthy()
   expect(paths).toContain('/missions/office-one/workers/lease-a')
   expect(within(panel).getByRole('button', { name: 'Cancel mission' })).toBeTruthy()

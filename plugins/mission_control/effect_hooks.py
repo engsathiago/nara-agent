@@ -48,6 +48,7 @@ def pre_tool_call(
     task_id: str = "",
     session_id: str = "",
     tool_call_id: str = "",
+    turn_id: str = "",
     **_: Any,
 ) -> dict[str, str] | None:
     """Persist intent before a real tool call belonging to a linked mission task."""
@@ -79,6 +80,7 @@ def pre_tool_call(
         mission_id=mission.mission_id,
         task_id=task_id,
         session_id=session_id or None,
+        turn_id=turn_id or None,
         agent_id=session_id or "runtime-agent",
         status="pending",
         tool=tool_name,
@@ -92,6 +94,7 @@ def post_tool_call(
     task_id: str = "",
     session_id: str = "",
     tool_call_id: str = "",
+    turn_id: str = "",
     status: str = "",
     error_type: str | None = None,
     error_message: str | None = None,
@@ -158,6 +161,7 @@ def post_tool_call(
         mission_id=mission.mission_id,
         task_id=task_id,
         session_id=session_id or None,
+        turn_id=turn_id or None,
         agent_id=session_id or "runtime-agent",
         status="ok" if effect_status is EffectStatus.CONFIRMED else effect_status.value,
         tool=tool_name,

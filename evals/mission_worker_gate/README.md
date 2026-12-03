@@ -14,9 +14,20 @@ SHA-256 contra o recibo e compara o anexo Kanban com os bytes esperados. A
 missão passa para `completed` depois da verificação.
 
 ```sh
-scripts/nara-python -m evals.mission_worker_gate.run --output /tmp/nara-worker-gate
 scripts/run_tests.sh tests/evals/mission_worker_gate/test_run.py
+python -m pm.build_env --source . --out .venv --group dev --group test
+.venv/bin/python -m evals.mission_worker_gate.run --output /tmp/nara-worker-gate
+.venv/bin/python -m evals.mission_worker_gate.run --crash-recovery-output /tmp/nara-worker-crash-gate
 ```
+
+O segundo teste do mesmo arquivo encerra com `SIGKILL` o processo do gate e
+seu gateway depois que o worker confirmou os três efeitos e antes da
+verificação. Um novo intérprete reinicia o gateway no mesmo `NARA_HOME`
+temporário, confere
+uma única tentativa Kanban, três recibos e seus seis eventos de preparo e
+assentamento, verifica o artefato e conclui a missão. Ele cobre esse ponto de
+queda específico; não cobre quedas durante uma chamada de ferramenta nem
+todos os estados intermediários do worker.
 
 Use um diretório de saída novo. `result.json` registra o resultado e as
 identidades observadas. Os logs e os bancos isolados ficam na mesma saída.

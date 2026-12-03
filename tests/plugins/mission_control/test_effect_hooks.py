@@ -29,6 +29,7 @@ def test_real_hook_pair_persists_and_settles_tool_receipt(tmp_path, monkeypatch)
         task_id="task-1",
         session_id="worker-1",
         tool_call_id="call-1",
+        turn_id="turn-1",
     )
     pending = store.get("mission-1")
     receipt = next(iter(pending.receipts.values()))
@@ -40,6 +41,7 @@ def test_real_hook_pair_persists_and_settles_tool_receipt(tmp_path, monkeypatch)
         task_id="task-1",
         session_id="worker-1",
         tool_call_id="call-1",
+        turn_id="turn-1",
         status="ok",
         duration_ms=12,
     )
@@ -51,6 +53,7 @@ def test_real_hook_pair_persists_and_settles_tool_receipt(tmp_path, monkeypatch)
     assert [event["kind"] for event in ledger.events("mission-1")] == [
         "tool.started", "tool.completed",
     ]
+    assert {event["turn_id"] for event in ledger.events("mission-1")} == {"turn-1"}
 
 
 def test_large_runtime_result_becomes_content_addressed_artifact(tmp_path, monkeypatch):

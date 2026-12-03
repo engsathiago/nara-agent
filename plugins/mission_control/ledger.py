@@ -174,7 +174,7 @@ class ExperienceLedger:
         """Bounded task traces and complete task usage; neither proves a worker identity."""
         with transaction(self._connect()) as conn:
             rows = conn.execute(
-                """SELECT event_id, kind, status, tool, duration_ms, occurred_at
+                """SELECT event_id, kind, status, tool, turn_id, payload_json, duration_ms, occurred_at
                    FROM experience_events
                    WHERE mission_id = ? AND task_id = ?
                      AND kind IN ('tool.started', 'tool.completed')
@@ -195,8 +195,13 @@ class ExperienceLedger:
         activity = []
         for row in rows:
             tool = row["tool"]
+            payload = json.loads(row["payload_json"])
+            artifact_ids = payload.get("artifact_ids")
             activity.append({
                 "event_id": hashlib.sha256(row["event_id"].encode()).hexdigest()[:16],
+                "turn_id": hashlib.sha256(row["turn_id"].encode()).hexdigest()[:16] if row["turn_id"] else None,
+                "artifact_ids": [hashlib.sha256(item.encode()).hexdigest()[:16] for item in artifact_ids
+                                 if isinstance(item, str)] if isinstance(artifact_ids, list) else [],
                 "kind": row["kind"],
                 "status": row["status"] if row["status"] in {"pending", "ok", "failed", "unknown", "cancelled"} else "unknown",
                 "tool": tool if isinstance(tool, str) and _SAFE_TOOL_NAME.fullmatch(tool) else "tool",

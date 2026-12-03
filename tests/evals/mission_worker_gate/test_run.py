@@ -2,7 +2,7 @@
 
 import pytest
 
-from evals.mission_worker_gate.run import run
+from evals.mission_worker_gate.run import run, run_crash_recovery
 
 
 @pytest.mark.platforms('posix')
@@ -15,4 +15,17 @@ def test_native_chat_mission_has_independently_verified_worker_evidence(tmp_path
     assert report['worker_admission_status'] == 'terminal'
     assert report['read_effect_receipt_id'].startswith('tool:')
     assert report['artifact_id'].startswith('sha256:')
+    assert report['verification_status'] == 'pass'
+
+
+@pytest.mark.platforms('posix')
+def test_killed_gate_recovers_confirmed_worker_effects_without_reexecution(tmp_path):
+    report = run_crash_recovery(tmp_path / 'crash-gate')
+    assert report['status'] == 'passed', report
+    assert report['crash_point'] == 'after_worker_effects_before_verification'
+    assert report['restarted_owner_pid'] != report['original_owner_pid']
+    assert report['restarted_gateway_instance_id'] != report['original_gateway_instance_id']
+    assert report['mission_status'] == 'completed'
+    assert report['worker_attempt_count'] == 1
+    assert report['confirmed_effect_count'] == 3
     assert report['verification_status'] == 'pass'
