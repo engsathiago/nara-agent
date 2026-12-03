@@ -341,10 +341,13 @@ class MissionStore:
             actor_id=receipt.agent_id, idempotency_key=f"receipt-prepare:{receipt.idempotency_key}",
         )
 
-    def settle_receipt(self, receipt: Receipt, *, idempotency_key: str) -> Mission:
+    def settle_receipt(self, receipt: Receipt, *, idempotency_key: str,
+                       expected_version: int | None = None,
+                       actor_id: str | None = None) -> Mission:
         return self._append(
             receipt.mission_id, "mission.receipt_settled", {"receipt": receipt.to_dict()},
-            actor_id=receipt.agent_id, idempotency_key=idempotency_key,
+            actor_id=actor_id or receipt.agent_id, idempotency_key=idempotency_key,
+            expected_version=expected_version,
         )
 
     def register_artifact(self, artifact: Artifact) -> Mission:

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
 from nara_cli import web_server
 from plugins.mission_control.contracts import EffectStatus, Mission, MissionStatus, Receipt
 from plugins.mission_control.store import MissionStore
+from plugins.mission_control.receipts import ReceiptStore
+from plugins.mission_control.supervisor import MissionSupervisor
 from plugins.mission_control.workers import WorkerLeaseService
 from plugins.mission_control.effect_hooks import pre_tool_call, post_tool_call
 
@@ -143,3 +146,89 @@ def test_cancel_preserves_unknown_effect_and_stale_click_cannot_erase_it(tmp_pat
     assert sum(event.event_type == "mission.receipt_prepared" for event in store.events("office-owned")) == 1
     assert sum(event.event_type == "mission.receipt_settled" for event in store.events("office-owned")) == 1
     assert store.verify_projection("office-owned")
+
+
+def test_office_recovers_after_observing_every_restart_effect(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    store = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    store.create(Mission(mission_id="office-owned", objective="Recover writes",
+                         completion_criteria=["writes reconciled"]))
+    store.transition("office-owned", MissionStatus.PLANNED)
+    store.transition("office-owned", MissionStatus.RUNNING)
+    receipts = ReceiptStore(store)
+    for receipt_id in ("effect-a", "effect-b"):
+        receipts.prepare(Receipt(receipt_id=receipt_id, mission_id="office-owned", task_id="task-1",
+                                 intention="write once", agent_id="worker-1", tool="terminal",
+                                 target="destination-record", idempotency_key=f"write:{receipt_id}"))
+    receipts.settle("office-owned", "effect-a", "unknown", idempotency_key="lost-confirmation")
+    assert MissionSupervisor(store).flag_preexisting_effects(
+        started_at=datetime.now(UTC) + timedelta(seconds=10)) == ["office-owned"]
+
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    state_url = "/api/plugins/mission-control/state"
+    reconcile_url = "/api/plugins/mission-control/missions/office-owned/receipts"
+    initial_version = store.get("office-owned").version
+    base = {"status": "confirmed", "expected_version": initial_version,
+            "request_id": "reconcile-a", "observation_method": "destination query",
+            "evidence_reference": "record-123", "observation": "record exists once"}
+    assert client.post(f"{reconcile_url}/effect-a/reconcile", json=base).status_code == 401
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+    state = client.get(state_url).json()["missions"][0]
+    assert state["status"] == "needs_input"
+    assert {effect["receipt_id"] for effect in state["unresolved_effects"]} == {"effect-a", "effect-b"}
+    assert all(effect["target"] == "destination-record" for effect in state["unresolved_effects"])
+    assert client.post(BASE, json={"action": "resume", "expected_version": initial_version,
+                                   "request_id": "resume-early"}).status_code == 409
+    assert client.post(f"{reconcile_url}/effect-a/reconcile",
+                       json={**base, "evidence_reference": " "}).status_code == 422
+    first = client.post(f"{reconcile_url}/effect-a/reconcile", json=base)
+    assert first.status_code == 200, first.text
+    assert first.json()["receipt"]["observed_result"] == {
+        "observation": "record exists once", "evidence_reference": "record-123"}
+    assert first.json()["receipt"]["verification_method"] == "office manual: destination query"
+    assert client.post(f"{reconcile_url}/effect-a/reconcile", json=base).json()["event_count"] == first.json()["event_count"]
+    assert client.post(BASE, json={"action": "resume", "expected_version": first.json()["mission"]["version"],
+                                   "request_id": "resume-one-left"}).status_code == 409
+    stale = client.post(f"{reconcile_url}/effect-b/reconcile", json={
+        **base, "status": "failed", "request_id": "reconcile-b", "expected_version": initial_version})
+    assert stale.status_code == 409
+    second = client.post(f"{reconcile_url}/effect-b/reconcile", json={
+        **base, "status": "failed", "request_id": "reconcile-b", "expected_version": first.json()["mission"]["version"],
+        "evidence_reference": "query-456", "observation": "record absent"})
+    assert second.status_code == 200, second.text
+    assert second.json()["mission"]["unresolved_effect_count"] == 0
+    resume = {"action": "resume", "expected_version": second.json()["mission"]["version"],
+              "request_id": "resume-after-reconciliation"}
+    resumed = client.post(BASE, json=resume)
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["mission"]["status"] == "running"
+    assert client.post(BASE, json=resume).json()["event_count"] == resumed.json()["event_count"]
+    assert store.verify_projection("office-owned")
+    assert sum(event.event_type == "mission.receipt_prepared" for event in store.events("office-owned")) == 2
+    assert sum(event.event_type == "mission.receipt_settled" for event in store.events("office-owned")) == 3
+    assert sum(event.event_type == "mission.receipt_settled" and event.actor_id == "nara-office-user"
+               for event in store.events("office-owned")) == 2
+
+
+def test_office_requires_evidence_even_if_receipt_was_settled_elsewhere(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    store = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    store.create(Mission(mission_id="office-owned", objective="Recover write",
+                         completion_criteria=["write reconciled"]))
+    store.transition("office-owned", MissionStatus.PLANNED)
+    receipts = ReceiptStore(store)
+    receipts.prepare(Receipt(receipt_id="effect-a", mission_id="office-owned", task_id="task-1",
+                             intention="write once", agent_id="worker-1", tool="terminal",
+                             target="destination-record", idempotency_key="write:a"))
+    MissionSupervisor(store).flag_preexisting_effects(started_at=datetime.now(UTC) + timedelta(seconds=10))
+    receipts.settle("office-owned", "effect-a", "confirmed", idempotency_key="bare-settlement")
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+    result = client.post(BASE, json={"action": "resume", "expected_version": store.get("office-owned").version,
+                                     "request_id": "resume-without-evidence"})
+    assert result.status_code == 409
+    assert store.get("office-owned").status is MissionStatus.NEEDS_INPUT

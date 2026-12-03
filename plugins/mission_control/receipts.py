@@ -82,6 +82,8 @@ class ReceiptStore:
         verification_status: VerificationStatus | str | None = None,
         destination_operation_id: str | None = None,
         idempotency_key: str,
+        expected_version: int | None = None,
+        actor_id: str | None = None,
     ) -> Receipt:
         current = self.get(mission_id, receipt_id)
         if current is None:
@@ -113,6 +115,8 @@ class ReceiptStore:
             verification_status=requested_verification,
             destination_operation_id=destination_operation_id,
         )
-        self.missions.settle_receipt(settled, idempotency_key=idempotency_key)
+        self.missions.settle_receipt(
+            settled, idempotency_key=idempotency_key, expected_version=expected_version,
+            actor_id=actor_id)
         return settled
 
