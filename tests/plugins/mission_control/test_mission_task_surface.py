@@ -23,7 +23,7 @@ def test_chat_task_uses_bound_mission_and_canonical_kanban(tmp_path, monkeypatch
                                "completion_criteria": ["report exists"]},
         task_id="turn-1", session_id="session-a", tool_call_id="start-1"))
     assert started["status"] == "running"
-    args = {"title": "Write report", "assignee": "writer", "body": "Create report.md"}
+    args = {"title": "Write report", "assignee": "default", "body": "Create report.md"}
     result = json.loads(handle_function_call(
         "nara_mission_task_add", args, task_id="turn-2",
         session_id="session-a", tool_call_id="task-1"))
@@ -40,7 +40,7 @@ def test_chat_task_uses_bound_mission_and_canonical_kanban(tmp_path, monkeypatch
         canonical_task = get_task(conn, result["task_id"])
     assert canonical_task is not None
     assert canonical_task.title == "Write report"
-    assert canonical_task.assignee == "writer"
+    assert canonical_task.assignee == "default"
 
     replay = json.loads(handle_function_call(
         "nara_mission_task_add", args, task_id="turn-2",
@@ -63,6 +63,12 @@ def test_chat_task_uses_bound_mission_and_canonical_kanban(tmp_path, monkeypatch
         "nara_mission_task_add", {**args, "parents": ["not-in-mission"]}, task_id="turn-2",
         session_id="session-a", tool_call_id="task-3"))
     assert unknown_parent["status"] == "refused"
+    from nara_cli import kanban_db_dispatch as dispatch
+
+    with connect_closing() as conn:
+        tick = dispatch.dispatch_once(conn, spawn_fn=lambda task, workspace, board=None: 42424,
+                                      max_spawn=1, reconcile_orphans=False)
+    assert [row[0] for row in tick.spawned] == [result["task_id"]]
 
 
 def test_chat_task_does_not_create_without_runtime_call_identity(tmp_path, monkeypatch):
@@ -76,6 +82,25 @@ def test_chat_task_does_not_create_without_runtime_call_identity(tmp_path, monke
         task_id="turn-1", session_id="session-a"))
     assert result["status"] == "refused"
     assert MissionStore.open_default().list() == []
+
+
+def test_chat_task_refuses_nonexistent_profile_before_persisting_intent(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from model_tools import handle_function_call
+    from nara_cli.plugins import discover_plugins
+
+    discover_plugins(force=True)
+    started = json.loads(handle_function_call(
+        "nara_mission_start", {"objective": "Build report",
+                               "completion_criteria": ["report exists"]},
+        task_id="turn-1", session_id="session-a", tool_call_id="start-1"))
+    result = json.loads(handle_function_call(
+        "nara_mission_task_add", {"title": "Write report", "assignee": "missing-worker-20261203",
+                                  "body": "Create report.md"},
+        task_id="turn-2", session_id="session-a", tool_call_id="task-1"))
+    assert result["status"] == "refused"
+    assert "assignee" in result["reason"]
+    assert MissionStore.open_default().get(started["mission_id"]).task_requests == {}
 
 
 def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch):
@@ -108,7 +133,7 @@ def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch)
             "id": "task-once", "type": "function", "function": {
                 "name": "tool_call", "arguments": json.dumps({"calls": [{
                     "name": "nara_mission_task_add", "arguments": {
-                        "title": "Write report", "assignee": "writer", "body": "Create report.md",
+                        "title": "Write report", "assignee": "default", "body": "Create report.md",
                     },
                 }]})},
         }]}
@@ -124,7 +149,7 @@ def test_gateway_chat_starts_mission_then_links_real_task(tmp_path, monkeypatch)
                 return response.status, await response.json()
 
             first = await send("Crie uma missão para escrever um relatório verificável.")
-            second = await send("Adicione a tarefa de escrever o relatório para o perfil writer.")
+            second = await send("Adicione a tarefa de escrever o relatório para o perfil default.")
             return first, second
 
     try:

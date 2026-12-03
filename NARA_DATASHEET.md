@@ -167,7 +167,8 @@ O chat pode agora vincular uma tarefa executável à missão `running` da própr
 sessão: `nara_mission_task_add` grava a intenção antes de chamar `kanban_create`
 e registra o ID canônico. Um gate de dois turnos HTTP com modelo controlado
 confirmou missão, tarefa real no Kanban e sessão de origem; repetição não
-duplica eventos. A execução do worker, a escolha automática do melhor perfil,
+duplica eventos. Perfis inexistentes agora são recusados antes de criar a tarefa.
+A execução do worker, a escolha automática do melhor perfil,
 a síntese e a conclusão verificável continuam pendentes. Contrato:
 `docs/NARA_CHAT_MISSION_TASK.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
