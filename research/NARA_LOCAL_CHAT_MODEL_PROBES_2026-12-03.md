@@ -14,6 +14,17 @@ corrigiu na mesma conversa. Mission Store guardou um único objetivo e critério
 exatos; Kanban registrou uma tarefa `ready`, vinculada à mesma sessão e missão.
 O ensaio não iniciou o dispatcher nem executou o relatório.
 
+Uma segunda execução pediu seleção automática do perfil após acrescentar uma
+dica de contexto para tarefas de uma missão ativa. O turno de tarefa terminou,
+atribuiu `default` e vinculou o ID canônico, mas duas chamadas inválidas foram
+rejeitadas antes da terceira. O turno inicial criou missão com objetivo e
+critérios **diferentes** dos textos marcados como exatos pelo usuário; portanto
+o gate de fidelidade da missão bloqueia a conclusão geral desse ensaio. A dica
+de tarefa melhora a rota observada neste caso, sem provar fidelidade ou sucesso
+consistente do modelo. Recibo:
+`/var/folders/c4/sn_zf7557_1gcpsyy2qtvwzr0000gn/T/nara-local-chat-task-probe-i5wz7ncb/result.json`
+(SHA-256 `ede116e010c49d8c06ec464b33a80813d1f9c36a256cf5f6b6617cf9f539e46e`).
+
 Recibo local: `/var/folders/c4/sn_zf7557_1gcpsyy2qtvwzr0000gn/T/nara-local-chat-task-probe-e6t82ph6/result.json`
 (SHA-256 `e94dc359bc9b990130e0f004eb92fd9dab8396e0e6222d997d05276c27a6bb93`).
 O script exploratório anterior à inferência está em

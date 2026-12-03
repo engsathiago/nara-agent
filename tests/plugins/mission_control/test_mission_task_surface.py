@@ -119,6 +119,27 @@ def test_chat_task_refuses_invalid_or_ineligible_profiles_before_intent(tmp_path
     assert MissionStore.open_default().get(started["mission_id"]).task_requests == {}
 
 
+def test_active_mission_task_request_guides_tool_search_without_mutation(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from model_tools import handle_function_call
+    from nara_cli.plugins import discover_plugins
+    from plugins.mission_control.mission_surface import pre_llm_mission_context
+
+    discover_plugins(force=True)
+    started = json.loads(handle_function_call(
+        "nara_mission_start", {"objective": "Build report",
+                               "completion_criteria": ["report exists"]},
+        task_id="turn-1", session_id="session-a", tool_call_id="start-1"))
+    store = MissionStore.open_default()
+    before = [event.event_id for event in store.events(started["mission_id"])]
+    hint = pre_llm_mission_context(
+        "Crie uma tarefa para a missão ativa e escolha o perfil automaticamente.",
+        session_id="session-a")
+    assert hint is not None and "nara_mission_task_add" in hint["context"]
+    assert "nara_mission_start" not in hint["context"]
+    assert [event.event_id for event in store.events(started["mission_id"])] == before
+
+
 def test_auto_route_freezes_selection_before_dispatch_and_preserves_it_on_retry(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
     from plugins.mission_control.mission_surface import start_mission_tool
