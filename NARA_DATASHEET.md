@@ -223,6 +223,26 @@ em voo, mensageiro externo e escolha espontânea pelo LLM seguem sem prova.
 Recibos: `research/NARA_CLI_ELECTRON_GATEWAY_CONTINUITY_GATE_2026-11-29.md`,
 `research/NARA_OFFICE_BACKEND_RECONNECT_GATE_2026-11-29.md` e
 `research/NARA_OFFICE_NATIVE_DESKTOP_GATE_2026-11-29.md`.
+Gates posteriores percorreram chat → dispatcher → worker em processos reais,
+três efeitos confirmados, artefato e verificação independente no mesmo perfil.
+Um SIGKILL após os efeitos e antes da verificação preservou uma única tentativa
+após reiniciar o gateway. Outro SIGKILL entre a escrita do arquivo e o
+pós-hook deixou recibo pendente; uma instância nova observou o SHA-256,
+conciliou sem repetir a escrita e concluiu a missão. O housekeeping agora marca
+`needs_input` para efeitos antigos não resolvidos, sem reexecutar ferramentas;
+essa marcação segue a cadência existente e pode levar cerca de cinco minutos.
+O gate cobre o arquivo local determinístico e janelas específicas, não toda
+ferramenta ou transição possível.
+No Electron, o Office abriu a trilha missão → tarefa/agente → turno → ferramenta
+→ texto de artefato com ledger/recibo conferidos fora da tela. O painel também
+mostra ações explícitas do Office na missão e novas atribuições após lease
+expirado, separadas de retries de ferramenta/modelo. Na aba web do plugin,
+missões em `needs_input` exibem recibos pendentes/desconhecidos e exigem
+observação, método e referência antes de habilitar Retomar. O ensaio visual da
+conciliação usou o bundle real em HTML mínimo com API da mesma origem; não
+cobriu o shell Electron completo. Evidência de tarefa ainda não é atribuição
+comprovada a um worker. Recibo:
+`research/NARA_OFFICE_RECONCILIATION_E2E_2026-12-03.md`.
 No pacote macOS bundled de 02/12, um smoke com perfil descartável confirmou
 o gateway iniciado pelo Electron, a recusa HTTP 401 sem token e a projeção
 autenticada da mesma missão criada e depois alterada pelo CLI empacotado.
