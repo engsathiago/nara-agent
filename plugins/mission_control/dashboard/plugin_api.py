@@ -21,7 +21,8 @@ from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.policy import PolicyEngine
 from plugins.mission_control.privacy import PrivacyControl
 from plugins.mission_control.reverse_lab import ReverseEngineeringLab
-from plugins.mission_control.contracts import MissionStatus
+from plugins.mission_control.contracts import EffectStatus, MissionStatus
+from plugins.mission_control.receipts import ReceiptStore
 from plugins.mission_control.store import (
     IdempotencyConflictError, MissionNotFoundError, MissionStore, MissionStoreError,
     MissionVersionConflictError,
@@ -57,6 +58,13 @@ def _lease_presence(lease: dict[str, Any], observed_at: datetime) -> str:
 def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
     leases = list(mission.leases.values())
     receipt_counts = _counts(item.get("effect_status") for item in mission.receipts.values())
+    unresolved_effects = [{
+        "receipt_id": item.get("receipt_id"), "task_id": item.get("task_id"),
+        "effect_status": item.get("effect_status"), "tool": item.get("tool"),
+        "target": item.get("target"), "intention": item.get("intention"),
+        "attempted_at": item.get("attempted_at"),
+    } for item in mission.receipts.values()
+        if item.get("effect_status") in {EffectStatus.PENDING.value, EffectStatus.UNKNOWN.value}]
     task_specs: dict[str, dict[str, Any]] = {}
     for request in mission.task_requests.values():
         if not isinstance(request, dict) or request.get("status") != "linked":
@@ -89,6 +97,7 @@ def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
         } for item in leases],
         "receipt_counts": receipt_counts,
         "unresolved_effect_count": receipt_counts.get("pending", 0) + receipt_counts.get("unknown", 0),
+        "unresolved_effects": unresolved_effects,
         "artifact_count": len(mission.artifacts),
         "verification_counts": _counts(item.get("status") for item in mission.verifications.values()),
         "diagnostics": list(mission.diagnostics.values()),
@@ -308,6 +317,67 @@ class MissionAction(BaseModel):
     request_id: str = Field(min_length=8, max_length=128)
 
 
+class ReceiptReconciliation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["confirmed", "failed"]
+    expected_version: int = Field(ge=1)
+    request_id: str = Field(min_length=8, max_length=128)
+    observation_method: str = Field(min_length=1, max_length=200)
+    evidence_reference: str = Field(min_length=1, max_length=500)
+    observation: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/missions/{mission_id}/receipts/{receipt_id}/reconcile")
+def reconcile_receipt(mission_id: str, receipt_id: str,
+                      body: ReceiptReconciliation) -> dict[str, Any]:
+    """Record a user's destination observation; never repeat the external effect."""
+    store = MissionStore.open_default()
+    mission = store.get(mission_id)
+    if mission is None:
+        raise HTTPException(status_code=404, detail="mission not found")
+    if mission.status is not MissionStatus.NEEDS_INPUT:
+        raise HTTPException(status_code=409, detail="mission is not awaiting reconciliation")
+    if any(not value.strip() for value in (
+            body.observation_method, body.evidence_reference, body.observation)):
+        raise HTTPException(status_code=422, detail="destination observation and evidence are required")
+    try:
+        receipt = ReceiptStore(store).settle(
+            mission_id, receipt_id, body.status,
+            observed_result={"observation": body.observation.strip(),
+                             "evidence_reference": body.evidence_reference.strip()},
+            verification_method=f"office manual: {body.observation_method.strip()}",
+            idempotency_key=f"office:receipt:{body.request_id}",
+            expected_version=body.expected_version,
+            actor_id="nara-office-user",
+        )
+    except (MissionNotFoundError, MissionVersionConflictError, IdempotencyConflictError,
+            MissionStoreError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    changed = store.get(mission_id)
+    return {"receipt": {"receipt_id": receipt.receipt_id,
+                        "effect_status": receipt.effect_status.value,
+                        "observed_result": receipt.observed_result,
+                        "verification_method": receipt.verification_method},
+            "mission": _mission_row(changed, datetime.now(UTC)),
+            "event_count": len(store.events(mission_id))}
+
+
+def _recovery_receipt_ids(store: MissionStore, mission_id: str) -> set[str] | None:
+    """Find effects unresolved when the latest supervisor stop was recorded."""
+    receipts: dict[str, str] = {}
+    recovery: set[str] | None = None
+    for event in store.events(mission_id):
+        if event.event_type in {"mission.receipt_prepared", "mission.receipt_settled"}:
+            item = event.payload["receipt"]
+            receipts[item["receipt_id"]] = item["effect_status"]
+        elif event.event_type == "mission.status_changed" and event.payload["status"] == "needs_input":
+            recovery = ({receipt_id for receipt_id, status in receipts.items()
+                         if status in {"pending", "unknown"}}
+                        if event.actor_id == "mission-supervisor" else None)
+    return recovery
+
+
 @router.post("/missions/{mission_id}/actions")
 def act_on_mission(mission_id: str, body: MissionAction) -> dict[str, Any]:
     """Apply an explicit Office action to the canonical mission, fenced by version."""
@@ -315,8 +385,22 @@ def act_on_mission(mission_id: str, body: MissionAction) -> dict[str, Any]:
     mission = store.get(mission_id)
     if mission is None:
         raise HTTPException(status_code=404, detail="mission not found")
-    if body.action == "resume" and mission.status is MissionStatus.NEEDS_INPUT:
-        raise HTTPException(status_code=409, detail="mission needs reconciliation before resume")
+    if body.action == "resume":
+        unresolved = [item for item in mission.receipts.values()
+                      if item.get("effect_status") in {"pending", "unknown"}]
+        if unresolved:
+            raise HTTPException(status_code=409, detail="external effects need destination reconciliation before resume")
+        if mission.status is MissionStatus.NEEDS_INPUT:
+            recovery = _recovery_receipt_ids(store, mission_id)
+            if not recovery or any(
+                not (item := mission.receipts.get(receipt_id))
+                or item.get("effect_status") not in {"confirmed", "failed"}
+                or not item.get("verification_method")
+                or not item.get("observed_result", {}).get("observation")
+                or not item.get("observed_result", {}).get("evidence_reference")
+                for receipt_id in recovery
+            ):
+                raise HTTPException(status_code=409, detail="mission needs documented reconciliation before resume")
     target = MissionStatus.RUNNING if body.action == "resume" else MissionStatus.CANCELLED
     try:
         changed = store.transition(
