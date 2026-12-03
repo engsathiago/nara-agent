@@ -38,3 +38,28 @@ def test_empty_driver_frame_disarms_target_and_returns_explicit_failure():
 def test_empty_noop_frame_does_not_look_like_successful_observation():
     response = json.loads(tool._capture_response(CaptureResult(mode="vision", width=0, height=0)))
     assert response["code"] == "capture_unavailable"
+
+
+def test_screenshot_only_ax_frame_disarms_target_instead_of_appearing_observed():
+    class ScreenshotOnly(EmptyCapture):
+        def _capture_window_state(self):
+            return "aGVsbG8=", "image/png", [], "Example"
+
+    backend = ScreenshotOnly()
+    captured = backend.capture("ax", pid=42, window_id=12)
+    response = json.loads(tool._capture_response(captured))
+    assert response["code"] == "capture_unavailable"
+    assert "Accessibility tree unavailable" in response["error"]
+    assert backend._active_pid is backend._active_window_id is None
+
+
+def test_screenshot_only_som_frame_can_still_be_used_for_pixels():
+    class ScreenshotOnly(EmptyCapture):
+        def _capture_window_state(self):
+            return "aGVsbG8=", "image/png", [], "Example"
+
+    backend = ScreenshotOnly()
+    captured = backend.capture("som", pid=42, window_id=12)
+    assert captured.png_b64 == "aGVsbG8="
+    assert backend._active_pid == 42
+    assert backend._active_window_id == 12

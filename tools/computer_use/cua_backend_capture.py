@@ -325,6 +325,9 @@ class _CaptureMixin:
             self._last_app = app_name or app or ""
         png_b64, image_mime_type, elements, window_title = (
             self._capture_vision() if mode == "vision" else self._capture_window_state())
+        if mode == "ax" and not elements:
+            return self._failed_capture(mode, "Accessibility tree unavailable for this window. "
+                                        "Call list_windows and recapture, or use vision/som for pixels before acting.")
         if not png_b64 and not elements:
             return self._failed_capture(mode, "Window capture returned no image or accessibility elements. "
                                         "Call list_windows and capture a current window before acting.")

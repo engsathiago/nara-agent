@@ -1387,6 +1387,14 @@ foram determinadas pela bancada, não por LLM, e a prova vale para um
 aplicativo real, sem promover autonomia geral do Desktop. Recibo:
 `research/NARA_REAL_TEXTEDIT_GATE_2026-12-03.md`.
 
+Uma repetição posterior, ainda em 03/12, encontrou o TextEdit próprio, mas o
+driver devolveu captura sem elementos AX e reportou `ax_window_unresolved`.
+O gate bloqueou sem input; o `computer_use` agora trata captura `mode=ax` sem
+árvore como `capture_unavailable` e descarta o alvo. O sucesso anterior não
+estabelece disponibilidade atual ou repetibilidade. Duas tentativas isoladas
+com Ollama local também não passaram o validador do plano e não foram
+promovidas. Diagnóstico: `research/NARA_AX_DEGRADED_CAPTURE_2026-12-03.md`.
+
 ### 7.16 Voz e palavra de ativação
 
 **Objetivo:** permitir conversa natural semelhante a um assistente sempre disponível.
