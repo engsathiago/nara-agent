@@ -25,6 +25,14 @@ consistente do modelo. Recibo:
 `/var/folders/c4/sn_zf7557_1gcpsyy2qtvwzr0000gn/T/nara-local-chat-task-probe-i5wz7ncb/result.json`
 (SHA-256 `ede116e010c49d8c06ec464b33a80813d1f9c36a256cf5f6b6617cf9f539e46e`).
 
+Após migrar o roteamento para a API pública de plugins, o mesmo ensaio local
+registrou a tarefa com `assignee=default`, estado `ready` e ambos os turnos
+HTTP `completed`. O modelo preservou as palavras do objetivo e do critério,
+mas suprimiu os pontos finais pedidos como parte do texto exato. O gate de
+fidelidade continua bloqueado. Recibo:
+`/var/folders/c4/sn_zf7557_1gcpsyy2qtvwzr0000gn/T/nara-local-chat-task-probe-kvo7l2dr/result.json`
+(SHA-256 `8455bb1962bd64af50ebe4d36075bab3cd3c27bc7088b437a2883860bd6ebd5d`).
+
 Recibo local: `/var/folders/c4/sn_zf7557_1gcpsyy2qtvwzr0000gn/T/nara-local-chat-task-probe-e6t82ph6/result.json`
 (SHA-256 `e94dc359bc9b990130e0f004eb92fd9dab8396e0e6222d997d05276c27a6bb93`).
 O script exploratório anterior à inferência está em
