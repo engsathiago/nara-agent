@@ -168,8 +168,11 @@ sessão: `nara_mission_task_add` grava a intenção antes de chamar `kanban_crea
 e registra o ID canônico. Um gate de dois turnos HTTP com modelo controlado
 confirmou missão, tarefa real no Kanban e sessão de origem; repetição não
 duplica eventos. Perfis inexistentes agora são recusados antes de criar a tarefa.
-A execução do worker, a escolha automática do melhor perfil,
-a síntese e a conclusão verificável continuam pendentes. Contrato:
+A seleção automática compara a tarefa com as funções declaradas pelos perfis
+elegíveis e registra a justificativa junto à tarefa. Se a correspondência for
+fraca ou ambígua, usa o perfil padrão do Kanban ou o perfil ativo elegível.
+A execução do worker entre perfis, a síntese e a conclusão verificável
+continuam pendentes. Contrato:
 `docs/NARA_CHAT_MISSION_TASK.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
 local autenticada, usando a mesma projeção do Mission Store. Cada ação exige

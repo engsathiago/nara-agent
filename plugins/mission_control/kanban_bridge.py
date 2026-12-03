@@ -24,6 +24,7 @@ def create_mission_task(
     priority: int = 0,
     parents: list[str] | None = None,
     goal_mode: bool = True,
+    routing: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Persist intent, idempotently create the canonical task, then link the observed result."""
     if store.get(mission_id) is None:
@@ -39,7 +40,11 @@ def create_mission_task(
         "idempotency_key": f"mission:{mission_id}:task:{request_key}",
     }
     task_args = {key: value for key, value in task_args.items() if value is not None}
-    store.request_task(mission_id, request_key, task_args)
+    spec = {**task_args, "routing": routing} if routing is not None else task_args
+    mission = store.request_task(mission_id, request_key, spec)
+    linked_task = mission.task_requests[request_key].get("task_id")
+    if routing is not None and linked_task:
+        return {"ok": True, "task_id": linked_task, "status": mission.task_states[linked_task]}
 
     raw = dispatch_tool("kanban_create", task_args)
     try:
