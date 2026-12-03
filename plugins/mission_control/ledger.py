@@ -135,6 +135,36 @@ class ExperienceLedger:
             ).fetchall()
         return [{**dict(row), "payload": json.loads(row["payload_json"])} for row in rows]
 
+    def retention_status(self) -> dict[str, Any]:
+        """Report durable originals and storage pressure without expiring evidence."""
+        result: dict[str, Any] = {
+            "state": "not_created",
+            "policy": "preserve_originals",
+            "automatic_expiry_days": None,
+            "office_activity_limit": OFFICE_ACTIVITY_LIMIT,
+            "schema_version": DB_SCHEMA_VERSION,
+            "event_count": 0,
+            "oldest_event_at": None,
+            "newest_event_at": None,
+            "database_bytes": 0,
+        }
+        if not self.path.exists():
+            return result
+        with transaction(self._connect()) as conn:
+            result["state"] = "available"
+            row = conn.execute(
+                "SELECT COUNT(*) AS count, MIN(occurred_at) AS oldest, "
+                "MAX(occurred_at) AS newest FROM experience_events"
+            ).fetchone()
+            result["event_count"] = row["count"]
+            result["oldest_event_at"] = row["oldest"]
+            result["newest_event_at"] = row["newest"]
+            result["database_bytes"] = (
+                conn.execute("PRAGMA page_count").fetchone()[0]
+                * conn.execute("PRAGMA page_size").fetchone()[0]
+            )
+        return result
+
     def recent_tool_activity(self, mission_ids: list[str], *, limit: int = OFFICE_ACTIVITY_LIMIT,
                              include_session: bool = False) -> list[dict[str, Any]]:
         """Bounded Office projection; session identity is opt-in for the server-side join."""
@@ -230,6 +260,12 @@ class ExperienceLedger:
                    WHERE mission_id = ? AND task_id = ? {session_clause} AND kind = 'llm.completed'""",
                 args,
             ).fetchone()
+            retries = conn.execute(
+                f"""SELECT COUNT(*) FROM experience_events
+                    WHERE mission_id = ? AND task_id = ? {session_clause}
+                      AND kind = 'llm.retry.started'""",
+                args,
+            ).fetchone()[0]
         activity = []
         for row in rows:
             tool = row["tool"]
@@ -253,7 +289,7 @@ class ExperienceLedger:
         unknown_cost_calls = calls - totals["cost_known"]
         if calls and known_cost is None:
             unknown_cost_calls = max(1, unknown_cost_calls)
-        return {"activity": activity, "usage": {
+        return {"activity": activity, "api_retry_attempts": retries, "usage": {
             "llm_calls": calls,
             "input_tokens": totals["input_tokens"] if calls and totals["input_known"] == calls else None,
             "output_tokens": totals["output_tokens"] if calls and totals["output_known"] == calls else None,
@@ -343,4 +379,31 @@ def record_llm_call(
         cost_usd=_safe_float(cost_usd),
         status=status,
         payload={"usage_keys": sorted(token_usage)},
+    )
+
+
+def record_api_retry(
+    session_id: str = "", task_id: str = "", turn_id: str = "", api_request_id: str = "",
+    retry_count: int = 0, model: str = "", provider: str = "", **_: Any,
+) -> None:
+    """Persist only API requests the runtime entered with a positive retry counter.
+
+    This does not claim that an earlier failure was retryable or that the transport
+    completed the new attempt. Recovery paths that reuse counter zero are excluded.
+    """
+    if not session_id or not api_request_id or not isinstance(retry_count, int) or retry_count <= 0:
+        return
+    missions = MissionStore.open_default()
+    mission = missions.mission_for_task(task_id) if task_id else mission_for_session(missions, session_id)
+    if mission is None:
+        return
+    identity = hashlib.sha256(
+        f"{mission.mission_id}\0{session_id}\0{api_request_id}\0{retry_count}".encode()
+    ).hexdigest()
+    ExperienceLedger.open_default().record(
+        event_id=f"llm-retry:{identity}", kind="llm.retry.started",
+        mission_id=mission.mission_id, task_id=task_id or None,
+        session_id=session_id, turn_id=turn_id or None, agent_id=session_id,
+        model=model or None, provider=provider or None, status="started",
+        payload={"attempt_number": retry_count + 1},
     )

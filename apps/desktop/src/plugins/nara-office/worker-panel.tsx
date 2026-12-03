@@ -104,6 +104,7 @@ function WorkerEvidence({ evidence, assignment, connection, profile, rest }: {
         <p>{t('llmCalls', evidence.usage?.llm_calls ?? 0)} · {t('inputTokens')}: {evidence.usage?.input_tokens ?? t('unknownValue')} · {t('outputTokens')}: {evidence.usage?.output_tokens ?? t('unknownValue')}</p>
         <p>{t('workerCostLabel')}: {evidence.usage?.cost_usd == null ? t('unknownValue') : `$${evidence.usage.cost_usd.toFixed(4)}`}
           {(evidence.usage?.unknown_cost_calls ?? 0) > 0 && ` · ${t('unknownCostCalls', evidence.usage!.unknown_cost_calls)}`}</p>
+        <p>{t('apiRetryAttempts', evidence.api_retry_attempts)}</p>
       </section>
       <section><h3>{t('workerLogs')}</h3>
         {evidence.activity.length === 0 ? <p>{t('noActivity')}</p> :
@@ -164,6 +165,7 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
             <p>{t('llmCalls', data.usage.llm_calls)} · {t('inputTokens')}: {data.usage.input_tokens ?? t('unknownValue')} · {t('outputTokens')}: {data.usage.output_tokens ?? t('unknownValue')}</p>
             <p>{t('costLabel')}: {data.usage.cost_usd === null ? t('unknownValue') : `$${data.usage.cost_usd.toFixed(4)}`}
               {data.usage.unknown_cost_calls > 0 && ` · ${t('unknownCostCalls', data.usage.unknown_cost_calls)}`}</p>
+            <p>{t('apiRetryAttempts', data.api_retry_attempts)}</p>
           </>}
         </section>
         <section><h3>{t('taskLogs')}</h3>
