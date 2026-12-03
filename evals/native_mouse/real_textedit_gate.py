@@ -26,6 +26,7 @@ SESSION = 'owned-real-textedit-session-v1'
 CRITERION = 'Nara saves exact bytes in its owned TextEdit document'
 INITIAL = 'Nara real app gate: draft\n'
 EXPECTED = 'Nara real app gate: verified\n'
+TEXTEDIT_BUNDLE = 'com.apple.TextEdit'
 
 
 def _call(args):
@@ -46,7 +47,7 @@ def _window(title):
         if len(rows) > 1:
             raise ValueError('owned document title is ambiguous')
         time.sleep(.2)
-    raise TimeoutError('owned TextEdit window was not listed')
+    raise TimeoutError('owned TextEdit window was not visible on the current desktop')
 
 
 def _textedit_running():
@@ -58,6 +59,8 @@ def _capture(window):
                    'window_id': window['window_id']})
     if value.get('code') == 'capture_unavailable' or value.get('width', 0) <= 0:
         raise ValueError('owned TextEdit capture unavailable')
+    if value.get('window_title') != window['title']:
+        raise ValueError('TextEdit capture did not identify the owned document')
     return value
 
 
@@ -153,8 +156,13 @@ def run(root: Path):
         if _textedit_running():
             raise ValueError('TextEdit is already running; this gate requires its own app instance')
         store, receipts = _mission(root, title)
-        subprocess.run(['open', '-b', 'com.apple.TextEdit', str(path)], check=True, timeout=10)
+        subprocess.run(['open', '-b', TEXTEDIT_BUNDLE, str(path)], check=True, timeout=10)
         opened = True
+        # LaunchServices can open the document on a different Space while leaving
+        # our desktop on a fullscreen Space. Activate only the app we launched,
+        # then let exact-title discovery confirm the document is visible.
+        subprocess.run(['osascript', '-e', f'tell application id "{TEXTEDIT_BUNDLE}" to activate'],
+                       check=True, timeout=10)
         window = _window(title)
         observations = []
         set_approval_callback(lambda *_args, **_kwargs: 'once')
@@ -173,14 +181,14 @@ def run(root: Path):
                         verification_status=VerificationStatus.PASS,
                         idempotency_key='real-textedit:save-confirmed')
         result.update(_verify(root, path, window, observations, store))
-    except (OSError, RuntimeError, ValueError, TimeoutError) as exc:
+    except (OSError, RuntimeError, ValueError, TimeoutError, subprocess.SubprocessError) as exc:
         result['reason'] = str(exc)
     finally:
         set_approval_callback(None)
         release_computer_use_session(SESSION)
         if opened:
             try:
-                closed = subprocess.run(['osascript', '-e', 'tell application "TextEdit" to quit'],
+                closed = subprocess.run(['osascript', '-e', f'tell application id "{TEXTEDIT_BUNDLE}" to quit'],
                                         capture_output=True, timeout=10, check=False)
                 deadline = time.monotonic() + 3
                 while closed.returncode == 0 and _textedit_running() and time.monotonic() < deadline:
