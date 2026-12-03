@@ -28,6 +28,7 @@ from plugins.mission_control.store import (
     MissionVersionConflictError,
 )
 from plugins.mission_control.trading_lab import TradingLab
+from plugins.mission_control.worker_attribution import admitted_session
 
 
 router = APIRouter()
@@ -148,16 +149,17 @@ def office_state(*, observed_at: datetime | None = None) -> dict[str, Any]:
         for worker in row["workers"]
         if worker["presence"] in _PRESENT_LEASES and worker["worker_id"]
     }
-    worker_by_task: dict[tuple[str, str], set[str]] = {}
+    worker_by_session: dict[tuple[str, str, str], set[str]] = {}
     for mission in mission_records:
         for lease in mission.leases.values():
+            session_id = admitted_session(mission, lease)
             task_id, worker_id = lease.get("task_id"), lease.get("worker_id")
-            if isinstance(task_id, str) and isinstance(worker_id, str) and worker_id:
-                worker_by_task.setdefault((mission.mission_id, task_id), set()).add(worker_id)
+            if session_id and isinstance(task_id, str) and isinstance(worker_id, str) and worker_id:
+                worker_by_session.setdefault((mission.mission_id, task_id, session_id), set()).add(worker_id)
     try:
         ledger = ExperienceLedger.open_default()
         mission_ids = [mission.mission_id for mission in mission_records]
-        activity = ledger.recent_tool_activity(mission_ids)
+        activity = ledger.recent_tool_activity(mission_ids, include_session=True)
         tool_failures = ledger.office_tool_failures(mission_ids)
         activity_available = True
     except (OSError, RuntimeError, SQLiteError):
@@ -165,7 +167,7 @@ def office_state(*, observed_at: datetime | None = None) -> dict[str, Any]:
         tool_failures = {"count": 0, "recent": []}
         activity_available = False
     for event in activity:
-        workers = worker_by_task.get((event["mission_id"], event["task_id"]), set())
+        workers = worker_by_session.get((event["mission_id"], event["task_id"], event.pop("session_id")), set())
         event["worker_id"] = next(iter(workers)) if len(workers) == 1 else None
     return {
         "schema_version": 1, "authority": "mission_control",
@@ -245,16 +247,30 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
                  if isinstance(mission.artifacts.get(artifact_id), dict)]
     artifacts.sort(key=lambda item: str(item.get("artifact_id") or ""))
     artifact_root = ArtifactStore.open_default().root
+    session_id = admitted_session(mission, lease)
     try:
-        task_evidence = ExperienceLedger.open_default().office_task_evidence(mission_id, task_id)
+        ledger = ExperienceLedger.open_default()
+        task_evidence = ledger.office_task_evidence(mission_id, task_id)
+        worker_evidence = ledger.office_task_evidence(mission_id, task_id, session_id=session_id) if session_id else None
         ledger_available = True
     except (OSError, RuntimeError, SQLiteError):
         task_evidence = {"activity": [], "usage": None}
+        worker_evidence = None
         ledger_available = False
     linked_artifact_ids = {_evidence_id(artifact_id) for artifact_id in artifact_ids}
     for event in task_evidence["activity"]:
         event["artifact_ids"] = [identity for identity in event["artifact_ids"]
                                  if identity in linked_artifact_ids]
+    worker_linked_ids = {_evidence_id(str(item.get("artifact_id") or "")) for item in artifacts
+                         if item.get("producer_id") == session_id}
+    if worker_evidence is not None:
+        for event in worker_evidence["activity"]:
+            event["artifact_ids"] = [identity for identity in event["artifact_ids"]
+                                     if identity in worker_linked_ids]
+    worker_artifact_ids = {identity for event in (worker_evidence or {}).get("activity", [])
+                           for identity in event["artifact_ids"]}
+    worker_artifacts = [item for item in artifacts
+                        if _evidence_id(str(item.get("artifact_id") or "")) in worker_artifact_ids]
     observed_at = datetime.now(UTC)
     office_action_count = store.count_events(
         mission_id, event_type="mission.status_changed", actor_id="nara-office-user",
@@ -275,6 +291,15 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
                   "provider": lease.get("provider")},
         "activity": task_evidence["activity"], "ledger_available": ledger_available,
         "usage": task_evidence["usage"],
+        "worker_evidence": None if worker_evidence is None else {
+            "activity": worker_evidence["activity"], "usage": worker_evidence["usage"],
+            "artifact_count": len(worker_artifacts),
+            "artifacts": [{"id": _evidence_id(str(item.get("artifact_id") or "")),
+                           "preview_id": item["artifact_id"] if _previewable_artifact(item, artifact_root) else None,
+                           "media_type": _safe_label(item.get("media_type"), "artifact"),
+                           "size_bytes": item.get("size_bytes") if isinstance(item.get("size_bytes"), int) else None}
+                          for item in worker_artifacts[:_DETAIL_LIMIT]],
+        },
         "receipt_count": len(receipts),
         "receipts": [{"id": _evidence_id(str(item.get("receipt_id") or "")),
                       "tool": _safe_label(item.get("tool"), "tool"),

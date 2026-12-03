@@ -301,3 +301,39 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   await act(async () => { $activeGatewayProfile.set('other') })
   expect(screen.queryByRole('region', { name: 'Agent details' })).toBeNull()
 })
+
+it('shows admitted worker tool and artifact evidence separately from task history', async () => {
+  const current = mission('running', 2)
+  current.tasks = [{ task_id: 'task-a', status: 'done' }]
+  current.workers = [{ lease_id: 'kanban:task-a:7', worker_id: 'worker-a', task_id: 'task-a',
+    status: 'active', presence: 'active', claimed_at: '2026-11-29T00:00:00Z', model: null, provider: null }]
+
+  const detail: WorkerDetail = {
+    authority: 'mission_control', evidence_scope: 'task',
+    mission: { mission_id: 'office-one', status: 'running', version: 2, unresolved_effect_count: 0, office_action_count: 0 },
+    task: { task_id: 'task-a', status: 'done', context_grant: null },
+    lease: { lease_id: 'kanban:task-a:7', worker_id: 'worker-a', status: 'active', presence: 'active',
+      claimed_at: '2026-11-29T00:00:00Z', heartbeat_at: '2026-11-29T00:01:00Z',
+      expires_at: '2026-11-29T00:06:00Z', model: null, provider: null },
+    ledger_available: true, activity: [], usage: null, receipt_count: 0, receipts: [], artifact_count: 0, artifacts: [],
+    worker_evidence: {
+      activity: [{ event_id: 'worker-event', kind: 'tool.completed', status: 'ok', tool: 'read_file',
+        turn_id: 'worker-turn', artifact_ids: ['worker-artifact'], duration_ms: 9, occurred_at: '2026-11-29T00:02:00Z' }],
+      usage: { llm_calls: 1, input_tokens: 12, output_tokens: 4, cost_usd: null,
+        cost_known_usd: null, unknown_cost_calls: 1 },
+      artifact_count: 1, artifacts: [{ id: 'worker-artifact', preview_id: null, media_type: 'text/plain', size_bytes: 24 }]
+    }
+  }
+
+  const rest: OfficeRest = async path => (path === '/state' ? state(current) : detail) as never
+  mount(rest)
+  const floor = await screen.findByRole('region', { name: 'Live office' })
+  fireEvent.click(within(floor).getByRole('button', { name: /worker-a/ }))
+  const panel = await screen.findByRole('region', { name: 'Agent details' })
+  expect(await within(panel).findByText('Worker run and gateway session verified against the Kanban admission.')).toBeTruthy()
+  expect(within(panel).getByText('Verified worker tool log')).toBeTruthy()
+  expect(within(panel).getByText('File reading')).toBeTruthy()
+  expect(within(panel).getByText('Artifacts in the verified worker log (1)')).toBeTruthy()
+  expect(within(panel).getByText(/Worker cost: Unknown/)).toBeTruthy()
+  expect(within(panel).getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeTruthy()
+})

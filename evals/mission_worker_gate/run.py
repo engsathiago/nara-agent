@@ -256,6 +256,14 @@ def _exercise(output, *, crash_after_worker=False):
             receipt = _worker_admission(home, owner, chat_session)
             current = store.get(mission.mission_id)
             _require(current.task_states[task_id] == 'done', 'mission did not observe canonical task completion')
+            from plugins.mission_control.dashboard.plugin_api import get_worker_detail
+            detail = get_worker_detail(mission.mission_id, f'kanban:{task_id}:{run.id}')
+            worker_evidence = detail['worker_evidence']
+            _require(worker_evidence is not None and worker_evidence['artifact_count'] == 1
+                     and {item['tool'] for item in worker_evidence['activity']}
+                     == {'write_file', 'read_file', 'kanban_complete'}
+                     and any(item['artifact_ids'] for item in worker_evidence['activity']),
+                     'Office did not link this admitted worker session to its tools and artifact')
             if crash_after_worker:
                 checkpoint = {
                     'gate_pid': os.getpid(),

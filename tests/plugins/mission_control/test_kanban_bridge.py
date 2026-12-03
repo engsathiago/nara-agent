@@ -37,12 +37,16 @@ def test_bridge_persists_intent_then_links_public_kanban_result(tmp_path):
     assert store.get("mission-1").task_states == {"task-1": "ready"}
 
 
-def test_retry_after_unknown_result_reuses_request_and_kanban_key(tmp_path):
+def test_retry_after_unknown_result_reuses_request_and_kanban_key(tmp_path, monkeypatch):
+    from nara_cli import kanban_db as kb
+
+    boards = iter(("default", "other"))
+    monkeypatch.setattr(kb, "get_current_board", lambda: next(boards))
     store = _store(tmp_path)
     calls = []
 
     def dispatch(name, args):
-        calls.append(args["idempotency_key"])
+        calls.append((args["idempotency_key"], args["board"]))
         if len(calls) == 1:
             return "not-json"
         return json.dumps({"ok": True, "task_id": "task-1", "status": "ready"})
@@ -57,7 +61,7 @@ def test_retry_after_unknown_result_reuses_request_and_kanban_key(tmp_path):
         assignee="sol",
     )
 
-    assert calls == ["mission:mission-1:task:research"] * 2
+    assert calls == [("mission:mission-1:task:research", "default")] * 2
     assert [event.event_type for event in store.events("mission-1")].count("mission.task_requested") == 1
 
 

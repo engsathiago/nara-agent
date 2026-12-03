@@ -27,8 +27,18 @@ def create_mission_task(
     routing: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Persist intent, idempotently create the canonical task, then link the observed result."""
-    if store.get(mission_id) is None:
+    current = store.get(mission_id)
+    if current is None:
         raise MissionNotFoundError(mission_id)
+    # Freeze the board in the mission request. An omitted board otherwise follows
+    # the mutable current-board selector, so a later Office read cannot identify
+    # which board admitted the worker's run.
+    if board is None:
+        previous = current.task_requests.get(request_key, {}).get("spec", {})
+        board = previous.get("board") if isinstance(previous, dict) else None
+        if board is None:
+            from nara_cli.kanban_db import get_current_board
+            board = get_current_board()
     task_args = {
         "title": title,
         "assignee": assignee,

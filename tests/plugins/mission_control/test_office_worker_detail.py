@@ -60,6 +60,7 @@ def test_worker_detail_is_authenticated_scoped_to_lease_and_redacts_payloads(tmp
     assert response.status_code == 200, response.text
     detail = response.json()
     assert detail["evidence_scope"] == "task"
+    assert detail["worker_evidence"] is None  # legacy task row has no frozen board/run admission
     assert detail["task"]["context_grant"] is None
     assert detail["lease"]["worker_id"] == "new-worker"
     assert detail["lease"]["heartbeat_at"] and detail["lease"]["expires_at"]

@@ -88,6 +88,38 @@ function TaskTurnLog({ activity, artifacts, assignment, connection, profile, res
   </details>)}</>
 }
 
+function WorkerEvidence({ evidence, assignment, connection, profile, rest }: {
+  evidence: WorkerDetail['worker_evidence']; assignment: OfficeAssignment
+  connection: null | string; profile: string; rest: OfficeRest
+}) {
+  const t = useOfficeText()
+  const [selectedPreview, setSelectedPreview] = useState<null | string>(null)
+
+  if (!evidence) {return <p className="office-worker-scope">{t('workerEvidenceUnavailable')}</p>}
+
+  return <>
+    <p className="office-worker-scope">{t('workerEvidenceVerified')}</p>
+    <div className="office-worker-evidence">
+      <section><h3>{t('workerUsage')}</h3>
+        <p>{t('llmCalls', evidence.usage?.llm_calls ?? 0)} · {t('inputTokens')}: {evidence.usage?.input_tokens ?? t('unknownValue')} · {t('outputTokens')}: {evidence.usage?.output_tokens ?? t('unknownValue')}</p>
+        <p>{t('workerCostLabel')}: {evidence.usage?.cost_usd == null ? t('unknownValue') : `$${evidence.usage.cost_usd.toFixed(4)}`}
+          {(evidence.usage?.unknown_cost_calls ?? 0) > 0 && ` · ${t('unknownCostCalls', evidence.usage!.unknown_cost_calls)}`}</p>
+      </section>
+      <section><h3>{t('workerLogs')}</h3>
+        {evidence.activity.length === 0 ? <p>{t('noActivity')}</p> :
+          <TaskTurnLog activity={evidence.activity} artifacts={evidence.artifacts} assignment={assignment} connection={connection} profile={profile} rest={rest} />}
+      </section>
+      <section><h3>{t('workerArtifacts', evidence.artifact_count)}</h3>
+        {evidence.artifacts.length === 0 ? <p>{t('noArtifacts')}</p> : <ol>{evidence.artifacts.map(item => <li key={item.id}>
+          <strong>{item.media_type}</strong> · {item.size_bytes ?? t('unknownValue')} {t('bytes')} · {item.id}
+          {item.preview_id && <button onClick={() => setSelectedPreview(item.preview_id)} type="button">{t('viewArtifact')}</button>}
+        </li>)}</ol>}
+        {selectedPreview && <ArtifactText artifactId={selectedPreview} assignment={assignment} connection={connection} profile={profile} rest={rest} />}
+      </section>
+    </div>
+  </>
+}
+
 export function WorkerPanel({ assignment, assignments, busy, connection, mission, onAction, onClose, onSelect, profile, rest }: WorkerPanelProps) {
   const t = useOfficeText()
   const [selectedPreview, setSelectedPreview] = useState<null | string>(null)
@@ -124,6 +156,7 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
       {mission?.mission_id === assignment.missionId && <p className="office-worker-scope">
         {t('taskLeaseRecoveries', countTaskLeaseRecoveries(mission.workers, data.task.task_id))}
       </p>}
+      <WorkerEvidence assignment={assignment} connection={connection} evidence={data.worker_evidence} profile={profile} rest={rest} />
       <p className="office-worker-scope">{t('taskEvidenceScope')}</p>
       <div className="office-worker-evidence">
         <section><h3>{t('taskUsage')}</h3>
