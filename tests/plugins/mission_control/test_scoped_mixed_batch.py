@@ -41,3 +41,18 @@ def test_mixed_batch_refuses_before_binding_or_dispatch(scoped_profile, existing
             assert db.execute("SELECT payload FROM bindings").fetchall() == original
     else:
         assert not path.exists()
+
+
+@pytest.mark.parametrize("specialists_enabled", [True, False])
+def test_workspace_and_conventional_batch_refuses_before_binding(scoped_profile, specialists_enabled):
+    home, _, hook, config = scoped_profile
+    config["plugins"]["entries"]["mission_control"]["settings"]["specialist_delegation"] = specialists_enabled
+    (home / "config.yaml").write_text(json.dumps(config))
+    workspace = {**task("Deliver files in an isolated workspace."), "execution": "scoped_workspace"}
+    args = {"tasks": [{"goal": "Reply conventionally."}, workspace]}
+
+    directive = invoke(hook, args, "mixed-workspace-call")
+
+    assert directive["action"] == "error"
+    assert "Mixed conventional and scoped" in directive["message"]
+    assert not (home / "plugin-data/mission-control/specialist-bindings.db").exists()
