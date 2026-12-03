@@ -266,6 +266,11 @@ são inferidos dessa promoção local e mantêm seus próprios gates.
 O Experience Ledger local registra fatos de tool calls e LLM calls por missão, tarefa, agente,
 sessão e turno, mantendo hash/tamanho no lugar do conteúdo integral. `nara mission ledger` reúne
 essa telemetria com eventos, receipts, artefatos e verificações da autoridade canônica.
+O hook `pre_api_request` também registra `llm.retry.started` quando o contador
+de tentativa do runtime é positivo. O Office mostra a contagem da tarefa e,
+quando a sessão do worker foi admitida de forma inequívoca, a contagem desse
+worker. O evento prova entrada em outra tentativa da API, não sucesso do
+envio ao provider nem todas as formas de recuperação.
 
 A ponte inicial da Fase 1B também está `verified` por testes: o wake da CLI consulta a missão ativa
 antes de abrir sessão nova; wake, transcrição e barge-in entram como eventos da mesma missão sem
