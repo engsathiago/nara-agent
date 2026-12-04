@@ -28,8 +28,12 @@ a ferramenta conserva o objetivo e pede evidência verificável da conclusão.
 Com um modelo controlado, o teste da conversa comprovou a admissão antes da
 resposta e a repetição após cancelamento. Um ensaio pelo gateway local repetiu
 o mesmo `input_id` em `prompt.submit` e observou uma admissão, uma chamada
-de resposta ao modelo e uma missão com quatro eventos. A latência da resposta
-com Ollama e a execução das tarefas exigem validação própria.
+de resposta ao modelo e uma missão com quatro eventos. Em ensaio posterior,
+`qwen3.5:4b` local respondeu ao primeiro pedido em 33,3 s com uma chamada,
+com a missão já gravada. O avaliador auxiliar segurou o recibo; essa limitação
+e o gate corretivo estão em
+`research/NARA_LOCAL_GOAL_JUDGE_LATENCY_2026-12-04.md`. A execução das tarefas
+exige validação própria.
 
 ## Adicionar uma tarefa de relatório
 
