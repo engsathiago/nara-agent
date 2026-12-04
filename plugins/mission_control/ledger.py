@@ -359,15 +359,17 @@ def record_llm_call(
     session_id: str = "",
     task_id: str = "",
     turn_id: str = "",
+    api_request_id: str = "",
     model: str = "",
     provider: str = "",
-    duration_ms: int = 0,
+    api_duration: float | None = None,
     usage: dict[str, Any] | None = None,
     cost_usd: float | None = None,
     status: str = "ok",
     **_: Any,
 ) -> None:
-    if not session_id:
+    """Record one observed primary response per runtime request identity."""
+    if not session_id or not api_request_id:
         return
     missions = MissionStore.open_default()
     mission = missions.mission_for_task(task_id) if task_id else mission_for_session(missions, session_id)
@@ -375,9 +377,9 @@ def record_llm_call(
         return
     token_usage = usage or {}
     signature = hashlib.sha256(
-        f"{mission.mission_id}\0{session_id}\0{turn_id}\0{model}\0{duration_ms}".encode()).hexdigest()
+        f"{mission.mission_id}\0{session_id}\0{api_request_id}".encode()).hexdigest()
     ExperienceLedger.open_default().record(
-        event_id=f"llm:{signature}",
+        event_id=f"llm:request:{signature}",
         kind="llm.completed",
         mission_id=mission.mission_id,
         task_id=task_id or None,
@@ -386,12 +388,12 @@ def record_llm_call(
         agent_id=session_id,
         model=model or None,
         provider=provider or None,
-        duration_ms=_safe_int(duration_ms),
-        input_tokens=_safe_int(token_usage.get("input_tokens") or token_usage.get("prompt_tokens")),
-        output_tokens=_safe_int(token_usage.get("output_tokens") or token_usage.get("completion_tokens")),
+        duration_ms=round(api_duration * 1000) if api_duration is not None else None,
+        input_tokens=_safe_int(token_usage.get("prompt_tokens", token_usage.get("input_tokens"))),
+        output_tokens=_safe_int(token_usage.get("output_tokens", token_usage.get("completion_tokens"))),
         cost_usd=_safe_float(cost_usd),
         status=status,
-        payload={"usage_keys": sorted(token_usage)},
+        payload={"source": "post_api_request", "usage_keys": sorted(token_usage)},
     )
 
 

@@ -48,7 +48,7 @@ def test_plugin_registers_real_mission_cli():
         "kanban_task_completed", "kanban_task_blocked", "pre_tool_call", "post_tool_call",
         "pre_kanban_dispatch", "kanban_task_claimed", "on_kanban_worker_exited", "on_kanban_worker_stale_claim",
         "on_kanban_dispatch_tick",
-        "post_llm_call", "pre_api_request", "subagent_execution",
+        "post_api_request", "pre_api_request", "subagent_execution",
         "voice_wake_detected", "voice_transcript", "voice_presence", "pre_llm_call",
         "on_gateway_housekeeping",
     }
@@ -164,3 +164,51 @@ def test_cli_receipt_and_artifact_surfaces_are_real(tmp_path, monkeypatch, capsy
     assert cli.mission_command(artifact) == 0
     output = capsys.readouterr().out
     assert '"artifact_id": "sha256:' in output
+
+
+def test_worker_ledger_records_each_completed_api_request_once(tmp_path, monkeypatch):
+    from agent.turn_response_intake import _fire_post_api_request_hook
+    from nara_cli import lifecycle
+    from plugins.mission_control.ledger import ExperienceLedger
+
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id="usage", objective="Count worker usage", completion_criteria=["Usage counted"]))
+    store.request_task("usage", "request", {"title": "Work"})
+    store.link_task("usage", "request", "task", "running")
+    context = _Context()
+    mission_control.register(context)
+    monkeypatch.setattr(lifecycle, "has_hook", context.hooks.__contains__)
+    monkeypatch.setattr(lifecycle, "invoke_hook", lambda name, **kwargs: context.hooks[name](**kwargs))
+    monkeypatch.setattr("agent.execution_evidence.request_finished", lambda *args, **kwargs: None)
+    monkeypatch.setattr("agent.conversation_loop._moa_reference_metrics_for_hook", lambda agent: None)
+
+    agent = SimpleNamespace(
+        session_id="session", platform="cli", model="model", provider="custom",
+        base_url="https://provider.invalid", api_mode="chat_completions",
+        _api_response_payload_for_hook=lambda *args, **kwargs: {},
+        _usage_summary_for_api_request_hook=lambda response: response.usage,
+    )
+    for request_id, usage in (
+        ("turn:api:1", {"input_tokens": 7, "prompt_tokens": 19, "output_tokens": 4}),
+        ("turn:api:2", {"input_tokens": 0, "prompt_tokens": 0, "output_tokens": 0}),
+        ("turn:api:2", {"input_tokens": 0, "prompt_tokens": 0, "output_tokens": 0}),
+        ("turn:api:3", None),
+    ):
+        _fire_post_api_request_hook(
+            agent, SimpleNamespace(usage=usage), SimpleNamespace(content=""), "stop",
+            api_messages=[], api_call_count=1, api_duration=0.012, api_start_time=1.0,
+            api_request_id=request_id, effective_task_id="task", turn_id="turn",
+        )
+
+    ledger = ExperienceLedger.open_default()
+    events = ledger.events("usage")
+    assert len(events) == 3
+    assert {(row["input_tokens"], row["output_tokens"]) for row in events} == {
+        (19, 4), (0, 0), (None, None),
+    }
+    assert all(row["provider"] == "custom" and row["duration_ms"] == 12 for row in events)
+    assert ledger.office_task_evidence("usage", "task")["usage"] == {
+        "llm_calls": 3, "input_tokens": None, "output_tokens": None,
+        "cost_usd": None, "cost_known_usd": None, "unknown_cost_calls": 3,
+    }

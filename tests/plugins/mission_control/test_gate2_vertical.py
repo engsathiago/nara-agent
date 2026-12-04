@@ -40,10 +40,10 @@ def test_gate2_durable_observability_from_runtime_to_office(tmp_path, monkeypatc
     record_api_retry(session_id="session-one", task_id="task-one", turn_id="turn-one",
                      api_request_id="turn-one:api:1", retry_count=1, model="model-one")
     record_llm_call(session_id="session-one", task_id="task-one", turn_id="turn-one",
-                    model="model-one", provider="ollama", duration_ms=12,
+                    api_request_id="turn-one:api:1", model="model-one", provider="ollama", api_duration=.012,
                     usage={"input_tokens": 10, "output_tokens": 5}, cost_usd=.02)
     record_llm_call(session_id="session-one", task_id="task-one", turn_id="turn-two",
-                    model="model-one", provider="ollama", duration_ms=13,
+                    api_request_id="turn-two:api:1", model="model-one", provider="ollama", api_duration=.013,
                     usage={"input_tokens": 8, "output_tokens": 4}, cost_usd=None)
 
     for call_id, turn_id, status, result in (

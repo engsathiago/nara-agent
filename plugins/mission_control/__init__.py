@@ -212,7 +212,7 @@ def register(ctx) -> None:
     ctx.register_hook("on_kanban_worker_exited", release_from_kanban)
     ctx.register_hook("on_kanban_worker_stale_claim", expire_from_kanban)
     ctx.register_hook("on_kanban_dispatch_tick", reconcile_operator_stops)
-    ctx.register_hook("post_llm_call", record_llm_call)
+    ctx.register_hook("post_api_request", record_llm_call)
     ctx.register_hook("pre_api_request", record_api_retry)
     ctx.register_hook("voice_wake_detected", on_voice_wake)
     ctx.register_hook("voice_transcript", on_voice_transcript)
