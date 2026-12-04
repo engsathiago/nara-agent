@@ -339,7 +339,12 @@ injetado. O primeiro e o terceiro ensaios terminaram; um ensaio intermediário
 teve falha transitória de conexão com o modelo. A reprodução de TTS agora
 emite presença `speaking` e `followup` por hook nas rotas batch e streaming;
 os callbacks passaram em testes direcionados, mas essa presença corrigida
-ainda não foi confirmada em novo ensaio completo. Faltam wake acústico,
+ainda não foi confirmada em novo ensaio completo. O gate sintético agora exige
+`speaking` seguido de `followup` na mesma sessão/requisição e confere os dois
+eventos em ordem no log da missão; antes podia sinalizar verde sem esses estados.
+O gate reforçado ainda precisa de uma nova execução completa, e falta a prova
+com dispositivos reais. Recibo: `research/NARA_VOICE_PRESENCE_GATE_INTEGRITY_2026-12-04.md`.
+Faltam wake acústico,
 microfone, alto-falante, interrupção e repetibilidade. Recibo:
 `research/NARA_VOICE_LOCAL_GATE_2026-12-03.md`.
 Um baseline offline de ASR com duas vozes sintéticas pt-BR e faster-whisper

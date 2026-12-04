@@ -4,7 +4,7 @@ title: "Wake Word"
 description: "Hands-free 'Ei, Nara' wake word — start a voice session by speaking, the 'Hey Siri' way"
 ---
 
-# Wake Word ("Hey Nara")
+# Wake Word ("Ei, Nara")
 
 The wake word turns Nara into a hands-free assistant across the CLI, TUI, and
 desktop app: with one setting on, Nara listens in the background for a spoken
