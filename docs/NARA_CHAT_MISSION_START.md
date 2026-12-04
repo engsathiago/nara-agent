@@ -31,6 +31,21 @@ o mesmo `input_id` em `prompt.submit` e observou uma admissão, uma chamada
 de resposta ao modelo e uma missão com quatro eventos. A latência da resposta
 com Ollama e a execução das tarefas exigem validação própria.
 
+## Adicionar uma tarefa de relatório
+
+Se a sessão tiver uma missão em execução, o pedido abaixo em uma linha, com
+caminho absoluto e conteúdo literal entre aspas, pode criar o cartão antes
+da primeira chamada ao modelo.
+
+> Adicione uma tarefa à missão para gravar o relatório em "/caminho/relatorio.md". O conteúdo deve ser exatamente "Total: 42.".
+
+O pedido precisa trazer um ID de entrada persistente e a sessão precisa ter
+acesso ao Mission Control. A seleção de perfil segue as regras do Kanban.
+Repetir o mesmo ID de entrada recupera o cartão enquanto a missão está em
+execução. Pedidos sem as aspas do exemplo, com aspas dentro do conteúdo, com
+várias linhas ou com instruções adicionais seguem pelo modelo. O Kanban
+enfileira o cartão para o worker gravar o arquivo.
+
 ## Concluir uma missão com critério de arquivo
 
 Para uma missão com um único cartão, declare o caminho absoluto e o SHA-256

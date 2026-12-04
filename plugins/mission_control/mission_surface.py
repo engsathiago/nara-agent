@@ -10,6 +10,7 @@ from nara_cli.goals import load_goal
 from plugins.mission_control.contracts import Mission, MissionStatus, TERMINAL_MISSION_STATUSES
 from plugins.mission_control.file_completion import explicit_file_contract
 from plugins.mission_control.goal_bridge import bind_mission_goal
+from plugins.mission_control.mission_task_surface import MISSION_TASK_ADD_SCHEMA, direct_report_task_arguments
 from plugins.mission_control.store import MissionStore, MissionStoreError
 
 
@@ -149,7 +150,7 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
 
 def pre_llm_mission_context(user_message: Any = "", session_id: str = "", *, has_durable_input: bool = False,
                             parent_session_id: str = "", **_: Any) -> dict[str, Any] | None:
-    """Admit exact direct starts and guide model-mediated mission requests."""
+    """Admit exact direct requests and guide model-mediated mission requests."""
     text = user_message if isinstance(user_message, str) else ""
     if not session_id or not _MISSION_WORD.search(text):
         return None
@@ -164,6 +165,9 @@ def pre_llm_mission_context(user_message: Any = "", session_id: str = "", *, has
         active = [mission for mission in missions
                   if mission.status is MissionStatus.RUNNING
                   and mission.goal_ref.get("session_id") == session_id]
+        if len(active) == 1 and has_durable_input and not parent_session_id:
+            if arguments := direct_report_task_arguments(text):
+                return {"tool_call": {"name": MISSION_TASK_ADD_SCHEMA["name"], "arguments": arguments}}
         known_ids = {mission.mission_id for mission in missions}
         if len(active) == 1 and not any(
                 candidate != active[0].mission_id and candidate in known_ids

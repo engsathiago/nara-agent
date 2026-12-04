@@ -192,6 +192,14 @@ confirmou um único registro após repetir o mesmo input. Vinte e seis testes
 focados cobriram replay, veto e limites. A latência e a resposta com Ollama real
 após essa mudança ainda não foram medidas. Contrato:
 `docs/NARA_CHAT_MISSION_START.md`.
+Para uma tarefa de relatório escrita na sintaxe explícita com caminho POSIX
+absoluto e conteúdo literal entre aspas, a mesma admissão antecipada chama
+`nara_mission_task_add` na missão ativa. O gateway controlado confirmou cartão
+canônico antes da primeira resposta do modelo, seleção do perfil `relatorios`
+por função e replay sem duplicação. Trinta e um testes focados passaram. A
+frase exploratória sem aspas continua no fluxo mediado pelo modelo; o worker
+e a escrita do arquivo não foram exercitados nesse gate. Contrato:
+`docs/NARA_CHAT_MISSION_START.md`.
 Um gate posterior fechou o primeiro caso verificável de ponta a ponta: pedido
 direto em português com um cartão e critério explícito de caminho absoluto e
 SHA-256. O gateway/dispatcher executou o worker real em subprocesso, o

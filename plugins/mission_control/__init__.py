@@ -234,13 +234,15 @@ def register(ctx) -> None:
         result = add_mission_task_tool(
             payload.get("title", ""), payload.get("assignee"), payload.get("body", ""),
             parents=payload.get("parents"), session_id=context.get("session_id") or "",
-            tool_call_id=context.get("tool_call_id") or "", dispatch_tool=ctx.dispatch_tool,
+            tool_call_id=context.get("tool_call_id") or "", user_task=context.get("user_task"),
+            dispatch_tool=ctx.dispatch_tool,
             list_worker_profiles=ctx.list_kanban_worker_profiles)
         return json.dumps(result, ensure_ascii=False, sort_keys=True)
 
     ctx.register_tool(
         name="nara_mission_task_add", toolset="mission_control",
-        schema=MISSION_TASK_ADD_SCHEMA, handler=handle_mission_task_add, emoji="📌")
+        schema=MISSION_TASK_ADD_SCHEMA, handler=handle_mission_task_add, emoji="📌",
+        allow_pre_llm_call=True)
     def handle_mission_resume(args=None, **context):
         payload = args if isinstance(args, dict) else {}
         result = resume_mission_tool(

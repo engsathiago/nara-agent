@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any, Callable
 
 from plugins.mission_control.contracts import MissionStatus
@@ -35,9 +36,28 @@ MISSION_TASK_ADD_SCHEMA = {
     },
 }
 
+# Delimit the literal explicitly: an unquoted sentence could contain a second request.
+_DIRECT_REPORT_TASK = re.compile(
+    r'adicione uma tarefa à missão para (?P<body>(?P<title>gravar o relatório em '
+    r'"/(?:[\w-]+(?:[. ][\w-]+)*/)*[\w-]+(?:[. ][\w-]+)*")\. '
+    r'o conteúdo deve ser exatamente "[^"\x00-\x1f\x7f]+"\.?)',
+    re.IGNORECASE,
+)
+
+
+def direct_report_task_arguments(text: str | None) -> dict[str, str] | None:
+    if not isinstance(text, str) or len(text) > 10000:
+        return None
+    match = _DIRECT_REPORT_TASK.fullmatch(text.strip())
+    if match is None or len(match["title"]) > 200:
+        return None
+    # Keep the full requested instruction, including capitalization and punctuation.
+    return {"title": match["title"], "body": match["body"]}
+
 
 def add_mission_task_tool(
     title: str, assignee: str | None, body: str, *, session_id: str = "", tool_call_id: str = "",
+    user_task: str | None = None,
     parents: list[str] | None = None, dispatch_tool: Callable[[str, dict[str, Any]], str],
     list_worker_profiles: Callable[[], list[dict[str, Any]]],
 ) -> dict[str, Any]:
@@ -54,9 +74,14 @@ def add_mission_task_tool(
                                  or any(not isinstance(item, str) or not 0 < len(item) <= 128
                                         for item in parents))):
         return {"status": "refused", "reason": "parents must be task IDs"}
+    direct = tool_call_id.startswith("pre-llm:")
+    if direct and (assignee is not None or parents
+                   or direct_report_task_arguments(user_task) != {"title": title, "body": body}):
+        return {"status": "refused", "reason": "direct task must match the original report request"}
     store = MissionStore.open_default()
-    missions = [mission for mission in store.list(status=MissionStatus.RUNNING)
-                if mission.goal_ref.get("session_id") == session_id]
+    bound = [mission for mission in store.list(status=None if direct else MissionStatus.RUNNING)
+             if mission.goal_ref.get("session_id") == session_id]
+    missions = [mission for mission in bound if mission.status is MissionStatus.RUNNING]
     if len(missions) != 1:
         return {"status": "refused", "reason": "session must have one running mission"}
     mission = missions[0]
@@ -64,6 +89,9 @@ def add_mission_task_tool(
         return {"status": "refused", "reason": "parent task is not linked to this mission",
                 "mission_id": mission.mission_id}
     request_key = "chat:" + hashlib.sha256(f"{session_id}\0{tool_call_id}".encode()).hexdigest()[:24]
+    if direct and any(prior.mission_id != mission.mission_id and request_key in prior.task_requests
+                      for prior in bound):
+        return {"status": "refused", "reason": "this input already requested a task in a previous mission"}
     return _route_and_create(store, dispatch_tool, mission, request_key, title, body, assignee, parents,
                              list_worker_profiles)
 
