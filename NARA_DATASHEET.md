@@ -257,9 +257,12 @@ verificado. A API autenticada confere missão, lease, tarefa e board congelado;
 o Kanban bloqueia a tarefa, fecha somente aquele run e sinaliza o PID após
 persistir o fence. Um teste com subprocesso real confirmou a parada e que
 run ou fingerprint divergente não sinaliza o processo. Se o processo sobreviver,
-o reaper de runs terminados retenta a finalização; o lease da missão só é
-cancelado na resposta imediata quando a terminação foi confirmada. A retomada
-e a reatribuição de um worker em execução permanecem pendentes.
+o reaper de runs terminados retenta a finalização. Após confirmar a saída, o
+próximo tick do dispatcher cancela o lease da missão e grava um evento de
+reconciliação; uma queda entre as duas gravações permite repetir sem duplicar
+o efeito. Um teste com subprocesso real cobriu esse caminho tardio e seu replay.
+A retomada e a reatribuição de um worker em execução permanecem pendentes.
+Operação e limites: `docs/NARA_OFFICE_WORKER_STOP.md`.
 Recibo:
 `research/NARA_OFFICE_RECONCILIATION_E2E_2026-12-03.md`.
 No pacote macOS bundled de 02/12, um smoke com perfil descartável confirmou

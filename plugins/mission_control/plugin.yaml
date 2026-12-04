@@ -17,6 +17,7 @@ provides_hooks:
   - kanban_task_claimed
   - on_kanban_worker_exited
   - on_kanban_worker_stale_claim
+  - on_kanban_dispatch_tick
   - post_llm_call
   - voice_wake_detected
   - voice_transcript
