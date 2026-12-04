@@ -60,3 +60,10 @@ def test_stale_window_recovery_requires_same_owned_pid_and_title(monkeypatch) ->
     monkeypatch.setattr(run_gate, "_call", wrong_owner)
     with pytest.raises(RuntimeError, match="exact owned visible window not found"):
         run_gate._capture_owned(17, 41)
+
+
+def test_capture_accepts_real_tool_response_without_ok_field(monkeypatch) -> None:
+    monkeypatch.setattr(run_gate, "_call", lambda _args: {"summary": CAPTURE})
+    window_id, capture = run_gate._capture_owned(17, 41)
+    assert window_id == 41
+    assert coordinate_from_capture(capture["summary"]) == (480, 384)
