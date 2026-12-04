@@ -184,6 +184,14 @@ goal, CLI e dashboard. O modelo precisou corrigir duas chamadas inválidas; o
 caso explícito preservou objetivo e critério, mas o ensaio atingiu o limite de
 tempo antes da resposta final. Outros formatos e a conclusão autônoma da missão
 seguem abertos. Recibo: `research/NARA_CHAT_SCOPE_FIDELITY_2026-12-04.md`.
+Para pedidos diretos com objetivo, critério explícito e ID durável de entrada,
+o hook agora propõe a mesma ferramenta antes da inferência. O runtime aplica os
+vetos, grant e validação do dispatcher; o resultado da missão entra no contexto
+da resposta do modelo. Um gate `prompt.submit` com modelo HTTP controlado
+confirmou um único registro após repetir o mesmo input. Vinte e seis testes
+focados cobriram replay, veto e limites. A latência e a resposta com Ollama real
+após essa mudança ainda não foram medidas. Contrato:
+`docs/NARA_CHAT_MISSION_START.md`.
 Um gate posterior fechou o primeiro caso verificável de ponta a ponta: pedido
 direto em português com um cartão e critério explícito de caminho absoluto e
 SHA-256. O gateway/dispatcher executou o worker real em subprocesso, o
