@@ -694,6 +694,16 @@ excedeu o prazo e ficou sem nota. A nova bancada não mediu transferência,
 canário nativo nem ganho de aprendizado e não promoveu skill. Requer Docker,
 imagem e VM local previamente preparados; não comprova instalação em VPS.
 Recibo e limites: `research/NARA_ZIP_DOCKER_EXECUTOR_2026-11-30.md`.
+Um painel v9 novo com entradas ZIP de nomes duplicados foi pré-registrado após
+duas falhas de desenvolvimento reproduzíveis do `qwen3.5:4b` no total de bytes.
+A candidata nativa inativa marcou 1/1 na prática. O baseline da primeira
+transferência reservada terminou sem nota por timeout do supervisor Docker;
+o braço candidato e o canário não rodaram. Não há ganho demonstrado nem skill
+ativa. A primeira tentativa de avaliação falhou em uma comparação de
+serialização antes de pontuar; apenas essa normalização foi corrigida, com
+recibo preservado e sem alterar painel, oráculo ou candidata. Recibos:
+`research/NARA_ZIP_NATIVE_V9_PREREGISTRATION_2026-12-04.md` e
+`research/NARA_ZIP_NATIVE_V9_OUTCOME_2026-12-04.md`.
 Falhas e timeouts de avaliadores agora preservam recibos sem nota e diagnósticos
 locais limitados, inclusive os logs declarados pelo supervisor Docker. O ciclo
 de estudo e o artefato da missão carregam a referência por hash após a remoção

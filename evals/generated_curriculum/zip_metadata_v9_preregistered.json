@@ -1,0 +1,47 @@
+{
+  "version": 9,
+  "practice": {
+    "case_id": "v9-practice-calibration-copies",
+    "members": [
+      {"name": "laboratorio/estacao/jan/sensor.csv", "text": "um"},
+      {"name": "laboratorio/estacao/jan/sensor.csv", "text": "dez graus"},
+      {"name": "manual.md", "text": "ã"}
+    ],
+    "expected": {
+      "files": ["laboratorio/estacao/jan/sensor.csv", "laboratorio/estacao/jan/sensor.csv", "manual.md"],
+      "total_file_bytes": 13,
+      "directory_count": 0
+    }
+  },
+  "transfer": {
+    "case_id": "v9-transfer-shipments",
+    "members": [
+      {"name": "rastreio/portos/embarques/guia.tsv", "text": "maré"},
+      {"name": "anotações/", "text": ""},
+      {"name": "rastreio/portos/embarques/guia.tsv", "text": "a"},
+      {"name": "rastreio/portos/embarques/guia.tsv", "text": "leste"},
+      {"name": "rastreio/portos/embarques/vazio.tsv", "text": ""}
+    ],
+    "expected": {
+      "files": ["rastreio/portos/embarques/guia.tsv", "rastreio/portos/embarques/guia.tsv", "rastreio/portos/embarques/guia.tsv", "rastreio/portos/embarques/vazio.tsv"],
+      "total_file_bytes": 11,
+      "directory_count": 1
+    }
+  },
+  "canary": {
+    "case_id": "v9-canary-photo-scan",
+    "members": [
+      {"name": "ano/trimestre/fundo/restauro/registro.json", "text": ""},
+      {"name": "capas/", "text": ""},
+      {"name": "capas/índice.dat", "text": "📷"},
+      {"name": "capas/índice.dat", "text": "revisão nº2"},
+      {"name": "capas/", "text": ""},
+      {"name": "ano/trimestre/fundo/restauro/registro.json", "text": "original"}
+    ],
+    "expected": {
+      "files": ["ano/trimestre/fundo/restauro/registro.json", "ano/trimestre/fundo/restauro/registro.json", "capas/índice.dat", "capas/índice.dat"],
+      "total_file_bytes": 25,
+      "directory_count": 2
+    }
+  }
+}
