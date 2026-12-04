@@ -4,7 +4,7 @@ from plugins.mission_control.contracts import EffectStatus, MissionStatus, load_
 from plugins.mission_control.store import MissionStore
 
 
-def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> bool:
+def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> bool | str:
     mission = MissionStore.open_default().mission_for_task(task_id)
     if mission is None or mission.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
         return False
@@ -14,7 +14,12 @@ def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> boo
         and request["spec"].get("idempotency_key") == creation_key
         for request in mission.task_requests.values()
     )
-    return linked and all(
-        load_contract(payload).effect_status not in {EffectStatus.PENDING, EffectStatus.UNKNOWN}
+    if not linked or any(
+        load_contract(payload).effect_status in {EffectStatus.PENDING, EffectStatus.UNKNOWN}
         for payload in mission.receipts.values()
-    )
+    ):
+        return False
+    if mission.budget.get("budget_usd") is not None:
+        # The Kanban owner cannot attach an enforced transport budget yet.
+        return "budget_unavailable"
+    return True

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from dataclasses import replace
 
 import pytest
 
@@ -120,3 +121,20 @@ def test_first_open_tolerates_a_transient_wal_activation_lock(tmp_path, monkeypa
     store.create(_mission())
     assert store.get("mission-1").objective == "Create a verified report"
     assert store.verify_projection("mission-1")
+
+
+@pytest.mark.parametrize("cap", [-0.1, "1.25", True, float("nan"), float("inf")])
+def test_create_rejects_invalid_mission_usd_cap_without_writing_events(tmp_path, cap):
+    store = MissionStore(tmp_path / "missions.db")
+    mission = replace(_mission(), budget={"budget_usd": cap, "max_seconds": 60})
+    with pytest.raises(ContractError, match="budget_usd"):
+        store.create(mission)
+    assert store.events(mission.mission_id) == []
+
+
+@pytest.mark.parametrize("cap", [0, 1.25, None])
+def test_mission_usd_cap_round_trips_with_other_budget_fields(tmp_path, cap):
+    store = MissionStore(tmp_path / "missions.db")
+    mission = replace(_mission(), budget={"budget_usd": cap, "max_seconds": 60})
+    store.create(mission)
+    assert MissionStore(store.path).rebuild_projection(mission.mission_id).budget == mission.budget

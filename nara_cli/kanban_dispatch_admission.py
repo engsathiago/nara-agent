@@ -8,9 +8,9 @@ from nara_cli import lifecycle
 _log = logging.getLogger(__name__)
 
 
-def dispatch_admitted(*, board: str | None, task_id: str, creation_key: str | None) -> bool:
+def dispatch_denial(*, board: str | None, task_id: str, creation_key: str | None) -> str | None:
     if not (creation_key and creation_key.startswith("mission:")):
-        return True
+        return None
     # The durable namespace requires an affirmative answer even when its
     # plugin is absent, still loading, or unable to read the owning store.
     try:
@@ -23,5 +23,9 @@ def dispatch_admitted(*, board: str | None, task_id: str, creation_key: str | No
         )
     except Exception:
         _log.debug("Kanban admission unavailable for %s", task_id, exc_info=True)
-        return False
-    return bool(verdicts) and all(verdict is True for verdict in verdicts)
+        return "mission_admission"
+    if verdicts and all(verdict is True for verdict in verdicts):
+        return None
+    if "budget_unavailable" in verdicts:
+        return "budget_unavailable"
+    return "mission_admission"
