@@ -12,6 +12,7 @@ from typing import Any, Iterable
 from nara_cli.sqlite_util import open_db, transaction
 from plugins.mission_control.contracts import (
     Artifact,
+    EffectStatus,
     Mission,
     MissionEvent,
     MissionStatus,
@@ -228,6 +229,20 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
     raise MissionStoreError(f"unsupported mission event type: {event.event_type}")
 
 
+def _check_runtime_file_intent(current: Mission, receipt: dict[str, Any]) -> None:
+    if current.status in TERMINAL_MISSION_STATUSES or current.status is MissionStatus.NEEDS_INPUT:
+        raise MissionStoreError(f"mission status is {current.status.value}")
+    if receipt["task_id"] not in current.task_states:
+        raise MissionStoreError("task is no longer linked to the mission")
+    if receipt["receipt_id"] in current.receipts:
+        raise MissionStoreError("this file write already has a durable intent")
+    if any(
+        item["effect_status"] in (EffectStatus.PENDING, EffectStatus.UNKNOWN)
+        for item in current.receipts.values()
+    ):
+        raise MissionStoreError("a prior mission effect requires settlement")
+
+
 def completion_blockers(mission: Mission) -> list[str]:
     """Return criteria that do not have a latest independent PASS."""
     latest: dict[str, Verification] = {}
@@ -335,10 +350,11 @@ class MissionStore:
             actor_id=actor_id, idempotency_key=idempotency_key,
         )
 
-    def prepare_receipt(self, receipt: Receipt) -> Mission:
+    def prepare_receipt(self, receipt: Receipt, *, fence_runtime_file: bool = False) -> Mission:
         return self._append(
             receipt.mission_id, "mission.receipt_prepared", {"receipt": receipt.to_dict()},
             actor_id=receipt.agent_id, idempotency_key=f"receipt-prepare:{receipt.idempotency_key}",
+            fence_runtime_file=fence_runtime_file,
         )
 
     def settle_receipt(self, receipt: Receipt, *, idempotency_key: str,
@@ -473,12 +489,15 @@ class MissionStore:
     def _append(
         self, mission_id: str, event_type: str, payload: dict[str, Any], *, actor_id: str,
         idempotency_key: str | None, expected_version: int | None = None,
-        expected_lease: WorkerLease | None = None,
+        expected_lease: WorkerLease | None = None, fence_runtime_file: bool = False,
     ) -> Mission:
         with transaction(self._connect(), immediate=True) as conn:
             current = self._projection(conn, mission_id)
             if current is None:
                 raise MissionNotFoundError(mission_id)
+            if fence_runtime_file:
+                # Check before idempotency so replay never authorizes execution again.
+                _check_runtime_file_intent(current, payload["receipt"])
             event = MissionEvent(
                 event_id=uuid.uuid4().hex, mission_id=mission_id,
                 sequence=self._last_sequence(conn, mission_id) + 1, event_type=event_type,
