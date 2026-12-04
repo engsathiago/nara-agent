@@ -15,6 +15,30 @@ Use `--output <path>` for an atomic JSON receipt and `--strict` in a gate that s
 required capability is absent. The fixture intentionally starts with a local file effect: it is
 deterministic, hash-reconcilable and safe to fault immediately after the write.
 
+## WP-05 integrated fixture
+
+Run the deterministic fixture with a fresh root and an optional JSON receipt:
+
+```sh
+run_dir="$(mktemp -d)"
+scripts/nara-python -m evals.mission_continuity.run_fixture \
+  --root "$run_dir" --output "$run_dir/result.json"
+```
+
+A separate fixture worker writes the report and terminates before settling the
+receipt. On macOS and Linux it sends itself `SIGKILL`, recorded as exit code
+`-9`. On Windows it simulates the crash by exiting with code `86`. A fresh
+Python interpreter checks the rebuilt mission projection and pending receipt,
+reconciles the report by hash, runs the simulated browser probe (an HTML
+parser), and reopens the content-addressed report for independent verification.
+The JSON receipt includes the worker and recovery PIDs and asserts that the
+report effect happened once.
+
+This fixture uses a scripted file worker and simulated browser. The separate
+file-effect gate below covers the real file tool and production effect hook,
+and the browser-effect gate covers Chromium with a model. Gateway restart and
+automatic continuation of an interrupted model turn require separate evidence.
+
 The separate crash-window gate uses the real `write_file` tool and Mission Control's pre-tool
 hook in a temporary `NARA_HOME`. After the tool returns but before the post-tool hook settles its
 receipt, the parent sends `SIGKILL`. A fresh interpreter reads the destination, verifies its

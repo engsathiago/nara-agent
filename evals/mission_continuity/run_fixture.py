@@ -1,7 +1,7 @@
 """WP-05 vertical continuity fixture with a real process crash and restart.
 
-The worker process applies a file effect and exits before it can settle its
-receipt.  A fresh coordinator process view then reconciles by hash, stores the
+The worker process applies a file effect and is killed before it can settle its
+receipt. A fresh interpreter then reconciles by hash, stores the
 artifact, observes it through a controlled browser probe, verifies the evidence
 independently, and crosses the completion gate.
 """
@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import signal
 import subprocess
 import sys
 import uuid
@@ -31,7 +33,10 @@ from plugins.mission_control.store import MissionStore
 from plugins.mission_control.verification import VerificationService
 
 
-FAULT_EXIT = 86
+FAULT_EXIT = -signal.SIGKILL if os.name == "posix" else 86
+REPO = Path(__file__).resolve().parents[2]
+MISSION_ID = "continuity-file-effect-v1"
+FILE_RECEIPT_ID = "file-effect"
 REPORT_CONTENT = b"<html><body><main data-status='complete'>Nara continuity report</main></body></html>"
 
 
@@ -58,6 +63,8 @@ def _effect_worker(target: Path, counter: Path, content_hex: str) -> int:
         target.write_bytes(content)
         count = int(counter.read_text(encoding="utf-8")) if counter.exists() else 0
         counter.write_text(str(count + 1), encoding="utf-8")
+    if os.name == "posix":
+        os.kill(os.getpid(), signal.SIGKILL)
     return FAULT_EXIT
 
 
@@ -68,12 +75,14 @@ def _observe_page(path: Path) -> dict[str, object]:
 
 
 def run_fixture(root: Path) -> dict[str, object]:
+    root = root.resolve()
     root.mkdir(parents=True, exist_ok=True)
     db_path = root / "missions.db"
+    if any(root.iterdir()):
+        raise ValueError("continuity fixture requires an empty root directory")
     target = root / "workspace" / "report.html"
     counter = root / "effect-count.txt"
-    mission_id = "continuity-file-effect-v1"
-    expected_hash = hashlib.sha256(REPORT_CONTENT).hexdigest()
+    mission_id = MISSION_ID
 
     missions = MissionStore(db_path)
     mission = Mission(
@@ -90,8 +99,8 @@ def run_fixture(root: Path) -> dict[str, object]:
     missions.transition(mission_id, "running", idempotency_key="fixture:running")
 
     receipts = ReceiptStore(missions)
-    file_receipt = receipts.prepare(Receipt(
-        receipt_id="file-effect",
+    receipts.prepare(Receipt(
+        receipt_id=FILE_RECEIPT_ID,
         mission_id=mission_id,
         task_id="worker-file-task",
         intention="write the continuity report exactly once",
@@ -101,35 +110,55 @@ def run_fixture(root: Path) -> dict[str, object]:
         idempotency_key="continuity:report:v1",
     ))
 
-    worker = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "evals.mission_continuity.run_fixture",
-            "--effect-worker",
-            str(target),
-            str(counter),
-            REPORT_CONTENT.hex(),
-        ],
-        cwd=Path(__file__).resolve().parents[2],
+    command = [sys.executable, "-m", "evals.mission_continuity.run_fixture"]
+    worker = subprocess.Popen(
+        [*command, "--effect-worker", str(target), str(counter), REPORT_CONTENT.hex()],
+        cwd=REPO,
+        stdin=subprocess.DEVNULL,
+    )
+    try:
+        exit_code = worker.wait(timeout=30)
+    finally:
+        if worker.poll() is None:
+            worker.kill()
+            worker.wait(timeout=10)
+    if exit_code != FAULT_EXIT:
+        raise RuntimeError(f"fault worker exited {exit_code}, expected {FAULT_EXIT}")
+
+    recovery = subprocess.run(
+        [*command, "--recover", str(root)],
+        cwd=REPO,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=30,
         check=False,
     )
-    if worker.returncode != FAULT_EXIT:
-        raise RuntimeError(f"fault worker exited {worker.returncode}, expected {FAULT_EXIT}")
+    if recovery.returncode:
+        raise RuntimeError(f"fixture recovery failed: {recovery.stderr.strip()}")
+    result = json.loads(recovery.stdout)
+    result.update({"fault_exit_code": exit_code, "crashed_pid": worker.pid})
+    return result
 
-    # Fresh service objects are the restart boundary.  No in-memory mission state
-    # from before the worker death is reused below this line.
-    missions = MissionStore(db_path)
+
+def _recover(root: Path) -> dict[str, object]:
+    target = root / "workspace" / "report.html"
+    counter = root / "effect-count.txt"
+    mission_id = MISSION_ID
+    expected_hash = hashlib.sha256(REPORT_CONTENT).hexdigest()
+    missions = MissionStore(root / "missions.db")
     receipts = ReceiptStore(missions)
     reconstructed = missions.reconstruct(mission_id)
-    if receipts.get(mission_id, file_receipt.receipt_id).effect_status is not EffectStatus.PENDING:
+    if not missions.verify_projection(mission_id):
+        raise RuntimeError("mission projection disagrees with the reconstructed event log")
+    if receipts.get(mission_id, FILE_RECEIPT_ID).effect_status is not EffectStatus.PENDING:
         raise RuntimeError("crash boundary did not preserve a pending effect")
     observed_hash = hashlib.sha256(target.read_bytes()).hexdigest()
     if observed_hash != expected_hash:
         raise RuntimeError("reconciliation found unexpected report bytes")
     receipts.settle(
         mission_id,
-        file_receipt.receipt_id,
+        FILE_RECEIPT_ID,
         EffectStatus.CONFIRMED,
         observed_result={"sha256": observed_hash, "reconciled_after_restart": True},
         idempotency_key="fixture:file-reconciled",
@@ -199,8 +228,8 @@ def run_fixture(root: Path) -> dict[str, object]:
         "mission_status": completed.status.value,
         "reconstructed_version": reconstructed.version,
         "effect_count": effect_count,
-        "fault_exit_code": worker.returncode,
-        "receipt_status": receipts.get(mission_id, file_receipt.receipt_id).effect_status.value,
+        "recovery_pid": os.getpid(),
+        "receipt_status": receipts.get(mission_id, FILE_RECEIPT_ID).effect_status.value,
         "artifact_id": report.artifact_id,
         "artifact_verified": artifacts.verify(mission_id, report.artifact_id),
         "browser_observation": browser_observation,
@@ -215,6 +244,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--root", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--effect-worker", nargs=3, metavar=("TARGET", "COUNTER", "CONTENT_HEX"))
+    parser.add_argument("--recover", type=Path, help=argparse.SUPPRESS)
     return parser
 
 
@@ -223,6 +253,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.effect_worker:
         target, counter, content_hex = args.effect_worker
         return _effect_worker(Path(target), Path(counter), content_hex)
+    if args.recover:
+        print(json.dumps(_recover(args.recover)))
+        return 0
     if args.root is None:
         raise SystemExit("--root is required")
     result = run_fixture(args.root)
