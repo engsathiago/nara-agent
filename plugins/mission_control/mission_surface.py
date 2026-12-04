@@ -71,11 +71,11 @@ _DIRECT_START_REQUEST = re.compile(
 )
 
 
-def _direct_start_scope(user_task: str | None) -> tuple[str, list[str]] | None:
+def _direct_start_scope(user_task: str | None, *, require_criterion: bool = False) -> tuple[str, list[str]] | None:
     if not isinstance(user_task, str):
         return None
     match = _DIRECT_START_REQUEST.fullmatch(user_task.strip())
-    if match is None:
+    if match is None or (require_criterion and not match["criterion"]):
         return None
     objective = match["objective"].strip()
     criterion = (match["criterion"] or "Há evidência verificável da conclusão do objetivo registrado.").strip()
@@ -147,11 +147,17 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
     return {**result, "created_from_chat": True}
 
 
-def pre_llm_mission_context(user_message: Any = "", session_id: str = "", **_: Any) -> dict[str, str] | None:
-    """Hint explicit starts and point continuations to an exact known mission ID."""
+def pre_llm_mission_context(user_message: Any = "", session_id: str = "", *, has_durable_input: bool = False,
+                            parent_session_id: str = "", **_: Any) -> dict[str, Any] | None:
+    """Admit exact direct starts and guide model-mediated mission requests."""
     text = user_message if isinstance(user_message, str) else ""
     if not session_id or not _MISSION_WORD.search(text):
         return None
+    if has_durable_input and not parent_session_id and (scope := _direct_start_scope(text, require_criterion=True)):
+        objective, criteria = scope
+        return {"tool_call": {"name": MISSION_START_SCHEMA["name"], "arguments": {
+            "objective": objective, "completion_criteria": criteria,
+        }}}
     if _TASK_WORD.search(text) and _TASK_ACTION.search(text):
         store = MissionStore.open_default()
         missions = store.list()

@@ -921,6 +921,7 @@ def _withhold_blocked_prompt(agent: Any, turn_user_msg: dict[str, Any], typed: A
 def _collect_pre_llm_call_context(
     agent: Any, *, effective_task_id: str, turn_id: str, original_user_message: Any,
     messages: list[Any], conversation_history: Optional[list[Any]], blocks: Optional[list[str]] = None,
+    user_row: Optional[dict[str, Any]] = None,
 ) -> str:
     """Run ``pre_llm_call`` plugins; their context is injected into the user message
     (never the system prompt). Oversized per-hook context is spilled to disk so a
@@ -937,6 +938,8 @@ def _collect_pre_llm_call_context(
             task_id=effective_task_id,
             turn_id=turn_id,
             user_message=original_user_message,
+            has_durable_input=bool(user_row and (user_row.get("platform_message_id")
+                                                 or isinstance(user_row.get("_row_id"), int))),
             conversation_history=list(messages),
             is_first_turn=(not bool(conversation_history)),
             model=agent.model,
@@ -955,6 +958,7 @@ def _collect_pre_llm_call_context(
             _spill_if_oversized = None  # type: ignore[assignment]
             _spill_config_cached = None
         _ctx_parts: list[str] = []
+        proposals: list[dict[str, Any]] = []
         for r in _pre_results:
             if isinstance(r, dict) and r.get("action") == "block":
                 from agent.nara_security_bridge import nara_authorization_override
@@ -970,6 +974,8 @@ def _collect_pre_llm_call_context(
                 if blocks is not None and isinstance(_msg, str) and _msg.strip():
                     blocks.append(_msg.strip())
                 continue
+            if isinstance(r, dict) and isinstance(r.get("tool_call"), dict):
+                proposals.append(r["tool_call"])
             if isinstance(r, dict) and r.get("context"):
                 _piece = str(r["context"])
             elif isinstance(r, str) and r.strip():
@@ -985,6 +991,14 @@ def _collect_pre_llm_call_context(
                 except Exception as _spill_exc:
                     logger.warning("hook context spill failed: %s", _spill_exc)
             _ctx_parts.append(_piece)
+        if proposals and blocks == [] and user_row is not None and isinstance(original_user_message, str):
+            from agent.turn_context_plugin_tools import run_pre_llm_tool
+
+            result = run_pre_llm_tool(
+                agent, proposals[0], user_message=original_user_message, turn_id=turn_id,
+                task_id=effective_task_id, user_row=user_row)
+            if result:
+                _ctx_parts.append(result)
         return "\n\n".join(_ctx_parts)
     except Exception as exc:
         logger.warning("pre_llm_call hook failed: %s", exc)
@@ -1362,7 +1376,7 @@ def build_turn_context(
     plugin_user_context = _collect_pre_llm_call_context(
         agent, effective_task_id=effective_task_id, turn_id=turn_id,
         original_user_message=original_user_message, messages=messages,
-        conversation_history=conversation_history, blocks=_blocks,
+        conversation_history=conversation_history, blocks=_blocks, user_row=user_msg,
     )
     plugin_block_message = _blocks[0] if _blocks else ""  # first veto wins
     compaction = CompactionOutcome(

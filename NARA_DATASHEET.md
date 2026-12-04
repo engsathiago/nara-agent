@@ -184,6 +184,14 @@ goal, CLI e dashboard. O modelo precisou corrigir duas chamadas inválidas; o
 caso explícito preservou objetivo e critério, mas o ensaio atingiu o limite de
 tempo antes da resposta final. Outros formatos e a conclusão autônoma da missão
 seguem abertos. Recibo: `research/NARA_CHAT_SCOPE_FIDELITY_2026-12-04.md`.
+Para pedidos diretos com objetivo, critério explícito e ID durável de entrada,
+o hook agora propõe a mesma ferramenta antes da inferência. O runtime aplica os
+vetos, grant e validação do dispatcher; o resultado da missão entra no contexto
+da resposta do modelo. Um gate `prompt.submit` com modelo HTTP controlado
+confirmou um único registro após repetir o mesmo input. Vinte e seis testes
+focados cobriram replay, veto e limites. A latência e a resposta com Ollama real
+após essa mudança ainda não foram medidas. Contrato:
+`docs/NARA_CHAT_MISSION_START.md`.
 Um gate posterior fechou o primeiro caso verificável de ponta a ponta: pedido
 direto em português com um cartão e critério explícito de caminho absoluto e
 SHA-256. O gateway/dispatcher executou o worker real em subprocesso, o
@@ -316,6 +324,14 @@ de tentativa do runtime é positivo. O Office mostra a contagem da tarefa e,
 quando a sessão do worker foi admitida de forma inequívoca, a contagem desse
 worker. O evento prova entrada em outra tentativa da API, não sucesso do
 envio ao provider nem todas as formas de recuperação.
+Uma regressão de 04/12 reproduziu uma resposta medida que terminou por limite
+de saída seguida por falha na tentativa de continuação: o ledger antes marcava
+zero uso. O runtime agora registra os tokens da resposta recebida na rota de
+origem antes de tentar a recuperação. O teste controlado confirmou persistência
+após falha, soma sem duplicação na sessão retomada e custo desconhecido quando
+o provider não envia métricas. O estudo pareado anterior não recebeu backfill;
+seus recibos de transporte continuam sendo a fonte do consumo observado.
+Detalhes: `research/NARA_FAILED_TURN_USAGE_2026-12-04.md`.
 Um gate integrado reabriu o perfil e comparou hooks, recibos, artefato,
 intervenção, árvore CLI, API autenticada do Office e diagnóstico de retenção.
 Ele corrigiu a projeção de recibo `confirmed` e passou a distinguir custo

@@ -227,7 +227,8 @@ def register(ctx) -> None:
 
     ctx.register_tool(
         name="nara_mission_start", toolset="mission_control",
-        schema=MISSION_START_SCHEMA, handler=handle_mission_start, emoji="🚀")
+        schema=MISSION_START_SCHEMA, handler=handle_mission_start, emoji="🚀",
+        allow_pre_llm_call=True)
     def handle_mission_task_add(args=None, **context):
         payload = args if isinstance(args, dict) else {}
         result = add_mission_task_tool(

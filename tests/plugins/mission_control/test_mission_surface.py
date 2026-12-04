@@ -7,6 +7,8 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
+import pytest
+
 from plugins.mission_control.contracts import Mission, MissionStatus
 from plugins.mission_control.mission_surface import pre_llm_mission_context
 from plugins.mission_control.store import MissionStore, MissionStoreError
@@ -316,3 +318,100 @@ def test_chat_start_uses_user_scope_instead_of_model_expansion(tmp_path, monkeyp
             assert missions[0].objective == objective
             assert missions[0].completion_criteria == [criterion]
             assert load_goal(session_id).goal == objective
+
+
+def test_explicit_file_start_admits_before_model_without_rewriting_scope(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from evals.mission_gateway_turn_gate.run import _model_server
+    from nara_cli.goals import load_goal
+    from run_agent import AIAgent
+
+    output = tmp_path / "relatorio.md"
+    digest = hashlib.sha256(b"Total: 42.\n").hexdigest()
+    criterion = f'o arquivo "{output}" tenha SHA-256 {digest}'
+    request = f"Crie uma missão para preparar o relatório de vendas. O critério é que {criterion}."
+    session_id = "direct-file-start"
+
+    def reply(_body):
+        return {"role": "assistant", "content": "Pedido recebido."}
+
+    with _model_server(reply) as (base_url, calls):
+        agent = AIAgent(provider="custom", base_url=base_url, api_key="fixture",
+                        model="fixture-model", quiet_mode=True, max_iterations=3,
+                        skip_context_files=True, skip_memory=True, save_trajectories=False,
+                        enabled_toolsets=["mission_control"], session_id=session_id)
+        result = agent.run_conversation(request, persist_user_platform_id="admission-123")
+        store = MissionStore.open_default()
+        mission, = store.list()
+        store.transition(mission.mission_id, MissionStatus.CANCELLED)
+        replay = agent.run_conversation(request, persist_user_platform_id="admission-123",
+                                        conversation_history=result["messages"])
+
+    replayed, = store.list()
+    assert replayed.mission_id == mission.mission_id
+    assert replayed.status is MissionStatus.CANCELLED
+    assert len(store.events(mission.mission_id)) == 5
+    assert mission.status is MissionStatus.RUNNING
+    assert mission.objective == "preparar o relatório de vendas"
+    assert mission.completion_criteria == [criterion]
+    assert mission.constraints["local_file_completion"]["sha256"] == digest
+    assert mission.goal_ref["session_id"] == session_id
+    assert load_goal(session_id).goal == mission.objective
+    assert result["final_response"] == "Pedido recebido."
+    assert result["api_calls"] == replay["api_calls"] == 1
+    chat_calls = [call for call in calls if call.get("stream")]
+    first, second = chat_calls
+    assert mission.mission_id in first["messages"][-1]["content"]
+    assert '"replayed": true' in second["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize("restriction", ["veto", "disabled", "not_opted_in", "no_input_id", "free_form"])
+def test_pre_llm_mission_start_respects_turn_boundaries(tmp_path, monkeypatch, restriction):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from evals.mission_gateway_turn_gate.run import _model_server
+    from nara_cli import lifecycle
+    from run_agent import AIAgent
+
+    store = MissionStore.open_default()
+    request = "Crie uma missão para preparar um relatório. O critério é que os totais batam."
+    if restriction == "free_form":
+        request += " Em seguida compare o resultado com o mês anterior."
+    if restriction == "not_opted_in":
+        store.create(Mission(mission_id="existing-mission", objective="Build report",
+                             completion_criteria=["report exists"]))
+
+    original_invoke = lifecycle.invoke_hook
+
+    def invoke(hook_name, **kwargs):
+        results = original_invoke(hook_name, **kwargs)
+        if hook_name != "pre_llm_call":
+            return results
+        if restriction == "veto":
+            return [*results, {"action": "block", "message": "Policy veto"}]
+        if restriction == "not_opted_in":
+            return [{"tool_call": {"name": "nara_mission_resume",
+                                   "arguments": {"mission_id": "existing-mission"}}}]
+        return results
+
+    monkeypatch.setattr(lifecycle, "invoke_hook", invoke)
+    with _model_server(lambda _: {"role": "assistant", "content": "Pedido recebido."}) as (base_url, calls):
+        agent = AIAgent(provider="custom", base_url=base_url, api_key="fixture",
+                        model="fixture-model", quiet_mode=True, max_iterations=3,
+                        skip_context_files=True, skip_memory=True, save_trajectories=False,
+                        enabled_toolsets=[] if restriction == "disabled" else ["mission_control"],
+                        session_id="protected-session")
+        result = agent.run_conversation(
+            request, persist_user_platform_id=None if restriction == "no_input_id" else "admission-123")
+
+    if restriction == "not_opted_in":
+        mission, = store.list()
+        assert mission.status is MissionStatus.DRAFT
+        assert not mission.goal_ref
+    else:
+        assert store.list() == []
+    if restriction == "veto":
+        assert result["turn_exit_reason"] == "blocked_by_plugin_pre_llm_call"
+        assert not any("messages" in call for call in calls)
+    else:
+        assert result["api_calls"] == 1
+        assert all("[Nara executed" not in str(call.get("messages", ())) for call in calls)
