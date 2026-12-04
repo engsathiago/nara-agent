@@ -1,7 +1,7 @@
 ---
 sidebar_position: 11
 title: "Wake Word"
-description: "Hands-free 'Hey Nara' wake word — start a voice session by speaking, the 'Hey Siri' way"
+description: "Hands-free 'Ei, Nara' wake word — start a voice session by speaking, the 'Hey Siri' way"
 ---
 
 # Wake Word ("Hey Nara")
@@ -76,7 +76,7 @@ backend process.
 
 | Engine | Cost | API key | Notes |
 |--------|------|---------|-------|
-| **openWakeWord** | Free | None | TFLite through `pyopen-wakeword`. Includes the **"hey nara"** model. Custom models require a `.tflite` file. Not available on Intel macOS or native Windows ARM64. |
+| **openWakeWord** | Free | None | TFLite through `pyopen-wakeword`. Requires an explicit `.tflite` model trained for the wake phrase. Not available on Intel macOS or native Windows ARM64. |
 | **sherpa** | Free | None | Open-vocabulary detection for typed phrases. Downloads an English model on first use. Supports native Windows ARM64. |
 | **Porcupine** | Free tier / paid | `PORCUPINE_ACCESS_KEY` | Picovoice engine; built-in keywords + custom `.ppn` files |
 
@@ -94,10 +94,9 @@ Existing explicit settings are not migrated. To opt into automatic selection,
 run `nara config set wake_word.provider auto`. Wake detection stays **off**
 until you enable it.
 
-The default phrase label is **"hey nara"**. For openWakeWord, Nara includes
-its trained TFLite model.
-The `pyopen-wakeword` package includes the shared feature-extraction models, so
-this engine does not download models when it starts.
+The default phrase label is **"Ei, Nara"**. The `pyopen-wakeword` package
+includes shared feature-extraction models. Supply your own wake-phrase
+TFLite model in `wake_word.openwakeword.model`.
 
 If the selected engine is missing, Nara requests its PM extra when you enable
 wake-word detection. `security.allow_lazy_installs` controls this installation.
@@ -121,6 +120,8 @@ that engine, not every Nara feature. Termux's core/ACP package does not
 include this wake stack.
 
 ## Quick start
+
+Configure a model or keyword for the selected engine before enabling wake detection.
 
 ```bash
 # In an interactive `nara` session:
@@ -150,12 +151,12 @@ wake_word:
   input_device: null           # PortAudio input index or device-name substring; null = process default
   capture: auto               # auto | local | client — where PCM is captured (see Remote desktop)
   provider: auto              # auto | openwakeword | sherpa | porcupine (requires an access key)
-  phrase: "hey nara"        # cosmetic label only — detection is keyed by the model/keyword below
+  phrase: "Ei, Nara"          # sherpa detection phrase or display label for other engines
   sensitivity: 0.6            # 0.0-1.0 — higher = stricter (fewer false triggers), consistent across all engines
   confirmation_frames: 3      # openWakeWord only — consecutive over-threshold frames required to fire
   start_new_session: true     # start a fresh session on wake vs. continue the current one
   openwakeword:
-    model: hey_nara         # bundled default, or an absolute path to a custom .tflite
+    model: /absolute/path/to/ei_nara.tflite  # supply your trained model
   porcupine:
     keyword: jarvis           # built-in keyword OR path to a custom .ppn
 ```
@@ -177,7 +178,7 @@ threshold and fire the wake word unintentionally. Two knobs control this:
 
 - **`confirmation_frames`** (default `3`, openWakeWord only) — how many
   *consecutive* over-threshold frames are required before the wake fires. A real
-  "hey nara" holds a high score across several frames; an ambient blip spikes
+  wake phrase holds a high score across several frames; an ambient blip spikes
   just one. Raise it (e.g. `4`–`5`) if you still get false triggers in a noisy
   room; the cost is a few tens of milliseconds of extra latency. `1` restores
   the old fire-on-first-frame behavior.
@@ -188,7 +189,7 @@ threshold and fire the wake word unintentionally. Two knobs control this:
   internally so "higher = stricter" holds there too. The `0.6` default sits
   above openWakeWord's permissive `0.5` baseline, which let near-misses like
   "hey hor" through; raise toward `0.8` if you still get false fires, lower it
-  if real "hey nara" utterances are missed.
+  if real wake utterances are missed.
 
 The `sherpa` and `porcupine` engines decode the whole phrase internally, so they
 don't have the single-frame-spike problem and ignore `confirmation_frames`
@@ -196,8 +197,8 @@ don't have the single-frame-spike problem and ignore `confirmation_frames`
 
 The `openwakeword` provider name now selects
 [pyopen-wakeword](https://github.com/rhasspy/pyopen-wakeword). Its wheel includes
-the TFLite library and shared feature models. Nara uses the bundled
-`hey_nara.tflite` model by default. ONNX wake models and the
+the TFLite library and shared feature models. Configure the path to a trained
+TFLite classifier for your phrase. ONNX wake models and the
 `inference_framework` setting are no longer supported.
 
 ### Surfaces (CLI, TUI, GUI)
@@ -267,7 +268,7 @@ degrade accuracy — tune per-profile `sensitivity` if needed.
 
 ### Option B — openWakeWord (free, trained model)
 
-For a different phrase, obtain or train a compatible openWakeWord TFLite model.
+For your wake phrase, obtain or train a compatible openWakeWord TFLite model.
 Set its absolute path in the configuration. Nara does not resolve built-in
 names such as `hey_jarvis` or download their models for you.
 
