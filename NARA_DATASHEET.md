@@ -761,7 +761,13 @@ o hook congela identidade, hash do prompt e um token por tarefa; o backend
 os limites da rota. O child real recebeu apenas as ferramentas permitidas;
 token forjado, hash adulterado e tentativa de elevação foram recusados.
 Sem mapeamento, a rota conserva o perfil anterior. Custo, memória e ganho
-de equipe continuam pendentes. A consulta `session_search` agora recusa
+de equipe continuam pendentes. O roteador agora elimina modelos cujo perfil
+de ferramentas não cruza com o perfil do especialista antes de classificar
+as opções. Perfis compatíveis ainda preservam a interseção e o menor limite
+de iterações; um conjunto totalmente disjunto ou política malformada é
+recusado. A prova cobre os caminhos de rota congelada e delegação normal,
+sem inferência. Recibo: `research/NARA_MIXED_PROFILE_ROUTING_2026-12-04.md`.
+A consulta `session_search` agora recusa
 perfil diferente no contexto de child, inclusive por link de sessão; o
 agente principal mantém o acesso. Isso não estabelece isolamento de memória
 por worker enquanto ferramentas de arquivo/terminal puderem ler o mesmo
