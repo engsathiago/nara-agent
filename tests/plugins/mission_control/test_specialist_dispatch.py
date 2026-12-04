@@ -179,3 +179,67 @@ def test_operator_profile_requires_measured_backend(dispatch_profile):
     config_path.write_text(json.dumps(config), encoding='utf-8')
     directive = invoke(hook, {'goal': 'analise planilha e dashboard'}, 'wrong-backend')
     assert directive['action'] == 'error' and 'nara-measured' in directive['message']
+
+
+def _route_profile(toolsets, max_iterations=2):
+    return {'version': 1, 'toolsets': toolsets, 'max_iterations': max_iterations}
+
+
+def _mixed_route_config():
+    routes = [
+        {'provider': 'custom', 'model': 'terminal-only',
+         'capabilities': {'supports_tools': True, 'context_window': 64000},
+         'worker_profile': _route_profile(['terminal'])},
+        {'provider': 'custom', 'model': 'file-worker',
+         'capabilities': {'supports_tools': True, 'context_window': 32000},
+         'worker_profile': _route_profile(['file', 'web'])},
+    ]
+    return {'backend': 'nara-measured', 'backends': {'nara-measured': {'routes': routes}}}
+
+
+def test_prepared_worker_freezes_compatible_route_and_limits(dispatch_profile):
+    from plugins.mission_control.worker_routing import frozen_ordinary_route, prepare_ordinary_route
+
+    home, _, _ = dispatch_profile
+    config = _mixed_route_config()
+    (home / 'config.yaml').write_text(json.dumps({'delegation': config}), encoding='utf-8')
+    task = {'task_category': 'spreadsheet'}
+    bound = {'operator_profile': _route_profile(['file', 'browser'], max_iterations=4)}
+    bound.update(prepare_ordinary_route(task, config, bound))
+    restored = frozen_ordinary_route(bound, config)
+    assert restored['model'] == 'file-worker'
+    assert restored['worker_profile'] == _route_profile(['file'])
+
+
+@pytest.mark.parametrize(('profile', 'error'), [
+    (_route_profile(['terminal']), 'no common toolset'),
+    (_route_profile([], max_iterations=0), 'worker_profile.toolsets'),
+])
+def test_prepared_worker_refuses_disjoint_pool_or_malformed_policy(profile, error):
+    from agent.delegation_provider import DelegationRouteError
+    from plugins.mission_control.worker_routing import prepare_ordinary_route
+
+    config = _mixed_route_config()
+    config['backends']['nara-measured']['routes'][1]['worker_profile'] = profile
+    with pytest.raises(DelegationRouteError, match=error):
+        prepare_ordinary_route({'task_category': 'spreadsheet'}, config,
+                               {'operator_profile': _route_profile(['file'])})
+
+
+def test_native_profile_only_binding_routes_to_compatible_worker(dispatch_profile):
+    from plugins.mission_control.measured_delegation import MeasuredDelegationProvider
+
+    home, _, hook = dispatch_profile
+    config_path = home / 'config.yaml'
+    config = json.loads(config_path.read_text(encoding='utf-8'))
+    config['delegation'] = _mixed_route_config()
+    config['plugins']['entries']['mission_control']['settings']['specialist_worker_profiles'] = {
+        'legiao:analista_dados': _route_profile(['file'], max_iterations=4),
+    }
+    config_path.write_text(json.dumps(config), encoding='utf-8')
+    prepared = invoke(hook, {'tasks': [{'goal': 'analise planilha e dashboard'}]})
+    assert prepared['action'] == 'modify'
+    task = {**prepared['args']['tasks'][0], 'index': 0}
+    chosen = MeasuredDelegationProvider().route_task(task, config['delegation'])
+    assert chosen['model'] == 'file-worker'
+    assert chosen['worker_profile'] == _route_profile(['file'])

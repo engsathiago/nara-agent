@@ -1,0 +1,194 @@
+"""A worker launched by the real Kanban dispatcher writes into its chat mission ledger."""
+
+import hashlib
+import json
+
+import pytest
+
+from plugins.mission_control.artifacts import ArtifactStore
+from plugins.mission_control.file_completion import reconcile_completed_files
+from plugins.mission_control.store import MissionStore
+from tests.e2e.core.kanban._helpers import Board, wait_until
+from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
+
+
+@pytest.mark.live_system_guard_bypass
+@pytest.mark.parametrize("outcome", ["verified", "missing", "modified", "symlink", "free_text"])
+def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeypatch, outcome):
+    from run_agent import AIAgent
+
+    report = tmp_path / "report.md"
+    content = "Totais conferidos: 42\n"
+    digest = hashlib.sha256(content.encode()).hexdigest()
+    criterion = (f'o arquivo "{report}" tenha SHA-256 {digest}'
+                 if outcome != "free_text" else "o relatório seja confiável")
+    proposed_criterion = f'o arquivo "{report}" tenha SHA-256 {"0" * 64}'
+    start_request = ("Crie uma missão para preparar o relatório de vendas. "
+                     f"O critério é que {criterion}.")
+    task_request = "Adicione uma tarefa à missão para gravar o relatório."
+    objective = "preparar o relatório de vendas"
+    task_body = f"Grave o relatório em {report}."
+
+    def reply(record):
+        messages = record["body"]["messages"]
+        user_message = next((str(row.get("content")) for row in reversed(messages)
+                             if row.get("role") == "user"), "")
+        if task_request in user_message:
+            if messages[-1]["role"] == "tool":
+                return Text("Tarefa registrada.")
+            return ToolCall("tool_call", {"calls": [{
+                "name": "nara_mission_task_add", "arguments": {
+                    "title": "Gravar relatório", "body": task_body, "assignee": "default",
+                },
+            }]})
+        if start_request in user_message:
+            if messages[-1]["role"] == "tool":
+                return Text("Missão iniciada.")
+            return ToolCall("tool_call", {"calls": [{
+                "name": "nara_mission_start", "arguments": {
+                    "objective": objective, "completion_criteria": [proposed_criterion],
+                },
+            }]})
+        if not any("work kanban task" in str(message.get("content", "")) for message in messages):
+            return Text(json.dumps({"verdict": "done", "reason": "fixture"}))
+        tool_results = [message for message in messages if message["role"] == "tool"]
+        if not tool_results:
+            return ToolCall("write_file", {"path": str(report), "content": content})
+        if len(tool_results) == 1:
+            if outcome == "missing":
+                report.unlink()
+            if outcome == "modified":
+                report.write_text("Alterado depois da execução.", encoding="utf-8")
+            if outcome == "symlink":
+                other = report.with_name("other-report.md")
+                report.rename(other)
+                report.symlink_to(other)
+            return ToolCall("kanban_complete", {"summary": "Relatório gravado"})
+        return Text("Relatório entregue.")
+
+    with FakeLLMServer(reply, aux=lambda _: Text('{"verdict": "done", "reason": "fixture"}')) as server:
+        board = Board(tmp_path, server.base_url)
+        monkeypatch.setenv("NARA_HOME", str(board.nara_home))
+        monkeypatch.setenv("NARA_KANBAN_HOME", str(board.nara_home))
+        try:
+            agent = AIAgent(provider="custom", base_url=server.base_url, api_key="fixture",
+                            model="fake-model", quiet_mode=True, max_iterations=4,
+                            skip_context_files=True, skip_memory=True, save_trajectories=False,
+                            enabled_toolsets=["mission_control"], session_id="mission-chat")
+            started = agent.run_conversation(start_request)
+            linked = agent.run_conversation(task_request, conversation_history=started["messages"])
+            store = MissionStore.open_default()
+            mission, = store.list()
+            assert mission.objective == objective, started
+            contract = mission.constraints.get("local_file_completion")
+            if outcome == "free_text":
+                assert contract is None
+            else:
+                assert contract["path"] == str(report)
+                assert contract["sha256"] == digest
+            task_id, = mission.task_states
+            assert board.task(task_id)["status"] == "ready", linked
+
+            dispatch = board.dispatch()
+            assert [row["task_id"] for row in dispatch["spawned"]] == [task_id], dispatch
+            wait_until(lambda: board.task(task_id)["status"] in {"done", "blocked"},
+                       35, "real worker result")
+            assert board.task(task_id)["status"] == "done", board.diag(task_id)
+            wait_until(lambda: board.events(task_id, "worker_result"), 5, "worker result")
+            run, = board.runs(task_id)
+            assert run["outcome"] == "completed"
+            wait_until(lambda: store.get(mission.mission_id).task_states[task_id] == "done",
+                       5, "mission task status sync")
+            current = store.get(mission.mission_id)
+            receipt, = [row for row in current.receipts.values() if row["tool"] == "write_file"]
+            assert receipt["task_id"] == task_id
+            admitted, = board.events(task_id, "owner_admitted")
+            assert admitted["run_id"] == run["id"]
+            assert receipt["agent_id"] == admitted["payload"]["session_id"]
+            assert receipt["effect_status"] == "confirmed"
+            assert receipt["expected_effect"]["path"] == str(report)
+            assert receipt["expected_effect"]["sha256"] == digest
+            assert current.completion_criteria == [criterion]
+            if outcome == "verified":
+                wait_until(lambda: store.get(mission.mission_id).status == "completed",
+                           5, "independently verified mission completion")
+                current = store.get(mission.mission_id)
+                assert report.read_text(encoding="utf-8") == content
+                verification, = current.verifications.values()
+                assert verification["status"] == "pass"
+                assert verification["executor_id"] == receipt["agent_id"]
+                assert verification["verifier_id"] != receipt["agent_id"]
+                artifact_id, = verification["evidence_artifact_ids"]
+                evidence = json.loads(ArtifactStore.open_default().read_bytes(current.mission_id, artifact_id))
+                assert evidence["task_id"] == task_id
+                assert evidence["receipt_id"] == receipt["receipt_id"]
+                assert evidence["evidence_reference"] == f"sha256:{digest}"
+                assert evidence["path"] == str(report)
+            else:
+                assert current.status == "running"
+                assert not current.verifications
+            reconcile_completed_files(store)
+            assert store.get(mission.mission_id) == current
+        finally:
+            board.kill_workers()
+
+
+def test_file_reconciliation_retries_storage_failure_and_concurrent_ticks(tmp_path, monkeypatch, caplog):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from plugins.mission_control import file_completion
+    from plugins.mission_control.contracts import Receipt
+    from plugins.mission_control.mission_surface import start_mission_tool
+    from plugins.mission_control.receipts import ReceiptStore
+
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    output = tmp_path / "report.md"
+    content = b"42\n"
+    output.write_bytes(content)
+    digest = hashlib.sha256(content).hexdigest()
+    request = (f'Crie uma missão para preparar o relatório. O critério é que o arquivo '
+               f'"{output}" tenha SHA-256 {digest}.')
+    started = start_mission_tool("ignored", ["ignored"], session_id="chat", tool_call_id="start",
+                                 user_task=request)
+    mission_id = started["mission_id"]
+    store = MissionStore.open_default()
+    store.request_task(mission_id, "request", {"title": "Prepare report"})
+    mission = store.link_task(mission_id, "request", "card", "done")
+    receipts = ReceiptStore(store)
+    receipts.prepare(Receipt(mission_id=mission_id, receipt_id="write", task_id="card",
+                             intention="write the report", agent_id="worker", tool="write_file",
+                             target=str(output), idempotency_key="write-effect",
+                             expected_effect=mission.constraints["local_file_completion"]))
+    receipts.settle(mission_id, "write", "confirmed", idempotency_key="confirm-write")
+
+    def storage_unavailable(*args, **kwargs):
+        raise OSError("fixture storage failure")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(ArtifactStore, "put_bytes", storage_unavailable)
+        reconcile_completed_files(store)
+    assert "File completion deferred" in caplog.text
+    assert store.get(mission_id).status == "running"
+    assert not store.get(mission_id).verifications
+
+    overlap = Barrier(2)
+    original = file_completion.observe_local_file_write
+
+    def observe(receipt, **kwargs):
+        evidence = original(receipt, **kwargs)
+        overlap.wait(timeout=5)
+        return evidence
+
+    monkeypatch.setattr(file_completion, "observe_local_file_write", observe)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        attempts = [executor.submit(reconcile_completed_files, store) for _ in range(2)]
+        for attempt in attempts:
+            attempt.result(timeout=10)
+    current = store.get(mission_id)
+    assert current.status == "completed"
+    assert len(current.verifications) == len(current.artifacts) == 1
+    assert [event.payload.get("status") for event in store.events(mission_id)
+            if event.event_type == "mission.status_changed"] == [
+                "planned", "running", "verifying", "completed",
+            ]

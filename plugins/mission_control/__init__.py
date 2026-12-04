@@ -55,6 +55,7 @@ def register(ctx) -> None:
     from plugins.mission_control.effect_hooks import post_tool_call
     from plugins.mission_control.specialist_dispatch import pre_tool_call
     from plugins.mission_control.evolution import EVOLUTION_STATUS_SCHEMA, evolution_status_tool
+    from plugins.mission_control.file_completion import reconcile_completed_file, reconcile_completed_files
     from plugins.mission_control.fleet import FLEET_STATUS_SCHEMA, fleet_status_tool
     from plugins.mission_control.kanban_bridge import sync_task_status
     from plugins.mission_control.kanban_stop_reconciliation import reconcile_operator_stops
@@ -136,6 +137,7 @@ def register(ctx) -> None:
         missions = MissionStore.open_default()
         flagged = MissionSupervisor(missions).flag_preexisting_effects(
             started_at=gateway_started_at)
+        reconcile_completed_files(missions)
         native = verify_ready_outputs(missions)
         regression = None
         if any(row["status"] == "fail" for row in native["verified"]):
@@ -162,7 +164,11 @@ def register(ctx) -> None:
         return mission_command(args, dispatch_tool=ctx.dispatch_tool, llm=llm)
 
     def on_completed(*, task_id, run_id=None, **kwargs):
-        sync_task_status(task_id=task_id, status="done", run_id=run_id)
+        missions = MissionStore.open_default()
+        sync_task_status(task_id=task_id, status="done", run_id=run_id, store=missions)
+        mission = missions.mission_for_task(task_id)
+        if mission is not None:
+            reconcile_completed_file(missions, mission)
 
     def on_blocked(*, task_id, run_id=None, **kwargs):
         sync_task_status(task_id=task_id, status="blocked", run_id=run_id)

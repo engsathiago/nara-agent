@@ -9,9 +9,13 @@ from plugins.mission_control.model_benchmark_schema import execution_fingerprint
 from plugins.mission_control.specialist_bindings import canonical, digest
 
 
+class _DisjointWorkerProfiles(DelegationRouteError):
+    pass
+
+
 def effective_profile(route, bound):
     from tools.delegate_tool_routes import _worker_profile
-    profile = bound.get('operator_profile')
+    profile = _worker_profile(bound.get('operator_profile'))
     if profile is None:
         return copy.deepcopy(route)
     result = copy.deepcopy(route)
@@ -21,9 +25,21 @@ def effective_profile(route, bound):
         profile = {'version': 1, 'toolsets': [name for name in profile['toolsets'] if name in current['toolsets']],
                    'max_iterations': min(profile['max_iterations'], current['max_iterations'])}
         if not profile['toolsets']:
-            raise DelegationRouteError('Specialist and model worker profiles have no common toolset')
+            raise _DisjointWorkerProfiles('Specialist and model worker profiles have no common toolset')
     result['worker_profile'] = profile
     return result
+
+
+def compatible_worker_routes(candidates, routes, bound):
+    effective = {}
+    for key, route in routes.items():
+        try:
+            effective[key] = effective_profile(route, bound)
+        except _DisjointWorkerProfiles:
+            continue
+    if routes and not effective:
+        raise _DisjointWorkerProfiles('Specialist and model worker profiles have no common toolset')
+    return [candidate for candidate in candidates if (candidate.provider, candidate.model) in effective], effective
 
 
 def select_worker(candidates, routes, task, bound):
@@ -57,7 +73,7 @@ def prepare_ordinary_route(task, config, bound):
     candidates, routes = _pool((config.get('backends') or {}).get('nara-measured') or {})
     from plugins.mission_control.model_inventory import inventory_pool
     candidates, routes = inventory_pool(candidates, routes, bound.get('model_inventory'))
-    effective = {key: effective_profile(route, bound) for key, route in routes.items()}
+    candidates, effective = compatible_worker_routes(candidates, routes, bound)
     selected = select_worker(candidates, effective, task, bound)
     if selected is None:
         raise DelegationRouteError('No configured ordinary worker route satisfies this task')

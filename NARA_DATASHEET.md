@@ -184,6 +184,17 @@ goal, CLI e dashboard. O modelo precisou corrigir duas chamadas inválidas; o
 caso explícito preservou objetivo e critério, mas o ensaio atingiu o limite de
 tempo antes da resposta final. Outros formatos e a conclusão autônoma da missão
 seguem abertos. Recibo: `research/NARA_CHAT_SCOPE_FIDELITY_2026-12-04.md`.
+Um gate posterior fechou o primeiro caso verificável de ponta a ponta: pedido
+direto em português com um cartão e critério explícito de caminho absoluto e
+SHA-256. O gateway/dispatcher executou o worker real em subprocesso, o
+`write_file` gerou recibo no cartão canônico, e um verificador releu o arquivo
+sem seguir symlinks, registrou observação, artefato JSON e concluiu o mesmo ID
+de missão. Arquivo ausente, divergente, substituído por symlink e critério livre
+mantiveram a missão aberta; uma falha de armazenamento e dois sweeps
+concorrentes não duplicaram a conclusão. O modelo do chat foi roteirizado e o
+artefato contém observação/hash, não uma cópia dos bytes. A conclusão geral de
+missões e a síntese livre pelo LLM seguem abertas. Recibo:
+`research/NARA_CHAT_FILE_COMPLETION_2026-12-04.md`.
 Contrato:
 `docs/NARA_CHAT_MISSION_TASK.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
@@ -761,7 +772,13 @@ o hook congela identidade, hash do prompt e um token por tarefa; o backend
 os limites da rota. O child real recebeu apenas as ferramentas permitidas;
 token forjado, hash adulterado e tentativa de elevação foram recusados.
 Sem mapeamento, a rota conserva o perfil anterior. Custo, memória e ganho
-de equipe continuam pendentes. A consulta `session_search` agora recusa
+de equipe continuam pendentes. O roteador agora elimina modelos cujo perfil
+de ferramentas não cruza com o perfil do especialista antes de classificar
+as opções. Perfis compatíveis ainda preservam a interseção e o menor limite
+de iterações; um conjunto totalmente disjunto ou política malformada é
+recusado. A prova cobre os caminhos de rota congelada e delegação normal,
+sem inferência. Recibo: `research/NARA_MIXED_PROFILE_ROUTING_2026-12-04.md`.
+A consulta `session_search` agora recusa
 perfil diferente no contexto de child, inclusive por link de sessão; o
 agente principal mantém o acesso. Isso não estabelece isolamento de memória
 por worker enquanto ferramentas de arquivo/terminal puderem ler o mesmo
