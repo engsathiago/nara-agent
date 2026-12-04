@@ -412,12 +412,19 @@ def pre_llm_specialist_context(user_message: Any = "", **_: Any) -> dict[str, st
         "id": item["specialist_id"], "name": item["name"], "source": item["source"],
         "category": item["category"], "score": item["score"],
     } for item in decision["candidates"]]
+    selected = decision["selected"]
+    match = f"{selected['source']}:{selected['specialist_id']}" if selected else "none"
     return {"context": (
         "[Nara Specialist Resolver — metadata only]\n"
-        f"decision_id={decision['decision_id']} decision={decision['decision']}\n"
+        f"decision_id={decision['decision_id']} catalog_match={match}\n"
         f"candidates={json.dumps(rows, ensure_ascii=False)}\n"
-        "For a simple task, continue as leader. Native delegate_task calls automatically bind "
-        "the best matching specialist instructions when specialist_delegation is enabled. "
+        "Catalog matches indicate relevance. Default to direct execution. Unless the user "
+        "asked for delegation, use one specialist only for a specific capability that "
+        "improves the result or enables work you cannot do directly. Use a team only for "
+        "verifiable outputs with independent deliverables or explicit handoffs, and a concrete "
+        "benefit over direct execution or one worker after coordination, cost, and synthesis. "
+        "Prefer the smallest sufficient team. Native delegate_task binds the eligible "
+        "specialist instructions when specialist_delegation is enabled. "
         "Use nara_specialist_get to inspect a candidate when needed."
     )}
 
