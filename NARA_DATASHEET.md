@@ -249,6 +249,16 @@ ainda precisa de novo ensaio. Recibo:
 `research/NARA_TOOL_SEARCH_STALL_2026-12-04.md`.
 Contrato:
 `docs/NARA_CHAT_MISSION_TASK.md`.
+Antes da reivindicação no Kanban, o dispatcher consulta a missão do cartão
+identificado como próprio do Mission Control. A leitura adia a tarefa se o
+vínculo persistido ainda estiver incompleto, se o estado impedir despacho ou
+se houver efeito pendente ou incerto. Na gravação local recuperável por
+`write_file`, o runtime verifica o estado atual e registra a intenção na
+mesma transação SQLite. Uma gravação cuja intenção venceu essa corrida pode
+chegar ao arquivo depois de um cancelamento e requer conciliação se faltar o
+resultado. A ativação do worker, a reserva de orçamento, os outros efeitos e
+os agendadores externos ainda precisam de proteção própria. Recibo:
+`research/NARA_RUNTIME_FILE_EFFECT_FENCE.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
 local autenticada, usando a mesma projeção do Mission Store. Cada ação exige
 versão esperada e ID idempotente; versões antigas recebem 409. Cancelar preserva

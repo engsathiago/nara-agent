@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from plugins.mission_control.store import MissionStore, MissionStoreError
 
 
 LARGE_RESULT_BYTES = 16 * 1024
+_FILE_INTENT_BLOCK = "Mission file write deferred: "
 
 
 def _expected_file_effect(tool_name: str, args: dict[str, Any], task_id: str) -> dict[str, str]:
@@ -116,7 +118,7 @@ def pre_tool_call(
         if error:
             return {"action": "error", "message": error}
     receipt_id = _receipt_id(mission.mission_id, task_id, session_id, turn_id, tool_call_id)
-    ReceiptStore(missions).prepare(Receipt(
+    receipt = Receipt(
         receipt_id=receipt_id,
         mission_id=mission.mission_id,
         task_id=task_id,
@@ -127,7 +129,14 @@ def pre_tool_call(
         idempotency_key=f"tool-call:{receipt_id}",
         adapter_version="runtime-hook-v2",
         expected_effect=_expected_file_effect(tool_name, args, task_id),
-    ))
+    )
+    if receipt.expected_effect.get("kind") == "local_file_sha256_v1":
+        try:
+            missions.prepare_receipt(receipt, fence_runtime_file=True)
+        except (MissionStoreError, OSError, sqlite3.Error) as exc:
+            return {"action": "error", "message": f"{_FILE_INTENT_BLOCK}{exc}"}
+    else:
+        ReceiptStore(missions).prepare(receipt)
     ExperienceLedger.open_default().record(
         event_id=f"tool-start:{receipt_id}",
         kind="tool.started",
@@ -157,6 +166,9 @@ def post_tool_call(
     **_: Any,
 ) -> None:
     """Settle a prepared runtime receipt and offload large results by hash."""
+    if status == "blocked" and error_type == "plugin_block" and _FILE_INTENT_BLOCK in (error_message or ""):
+        # A rejected replay did not acquire the existing intent and cannot settle it.
+        return
     if not (task_id and tool_call_id):
         return
     missions = MissionStore.open_default()
