@@ -1629,6 +1629,17 @@ sucedida de efeito de desktop ainda incerto. Um `computer_use` com
 `effect=unverifiable` registra `unknown` até verificação independente, mesmo
 quando a chamada retornou `ok`; o teste atravessa o dispatch real com backend
 controlado. Recibo: `research/NARA_DESKTOP_EFFECT_RECEIPT_2026-12-04.md`.
+Um gate adicional deu a um `AIAgent` real as ferramentas `terminal`,
+`browser` e `computer_use` e mediu o efeito de uma tarefa de navegador. Com
+`glm-5.3-flash:cloud` solicitado, ele escolheu apenas `browser_exec` e o
+servidor próprio registrou exatamente um POST; a execução terminou em 25,51 s.
+Com `qwen3.5:4b` local solicitado, houve duas chamadas `browser_exec`, mas
+nenhum POST; a conversa terminou com relato de falha em 83,64 s. O modelo
+servido não foi atestado pelo servidor. É uma comparação de um caso isolado,
+que orienta a escolha do modelo para novos ensaios, sem validar roteamento
+geral, desktop guiado por LLM ou autonomia da missão completa. Runner e
+recibos: `evals/computer_control_gate/run_model_browser.py` e
+`research/NARA_MODEL_BROWSER_GATE_2026-12-04.md`.
 
 ### 7.16 Voz e palavra de ativação
 
