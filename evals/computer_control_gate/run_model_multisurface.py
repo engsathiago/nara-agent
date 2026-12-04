@@ -121,7 +121,8 @@ def _observed(calls: list[dict[str, Any]], messages: list[Any], sha: str,
     actions = [item.get("arguments") or {} for item in calls if item.get("name") == "computer_use"]
     return {
         "terminal_hash": "terminal" in names and sha in _tool_text(messages, "terminal"),
-        "browser_post": "browser_exec" in names and submissions == 1,
+        "browser_post": ("browser_exec" in names and submissions == 1
+                         and "nara-owned-commit:1" in _tool_text(messages, "browser_exec")),
         "desktop_marker": clicked.is_file() and clicked.read_text(encoding="utf-8") == "clicked\n"
             and any(item.get("action") == "click" and item.get("element") == button
                     for item in actions),

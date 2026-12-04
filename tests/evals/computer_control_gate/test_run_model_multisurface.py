@@ -31,7 +31,10 @@ def test_multisurface_oracle_requires_one_post_and_native_marker(tmp_path):
             "action": "capture", "pid": 42, "window_id": 7}},
         {"name": "computer_use", "arguments": {"action": "click", "element": 1}},
     ]
-    messages = [{"role": "tool", "tool_name": "terminal", "content": "expected-sha  page.html"}]
+    messages = [
+        {"role": "tool", "tool_name": "terminal", "content": "expected-sha  page.html"},
+        {"role": "tool", "tool_name": "browser_exec", "content": "nara-owned-commit:1"},
+    ]
     assert not all(_observed(calls, messages, "expected-sha", 1, marker, 42, 7, 1).values())
     marker.write_text("clicked\n", encoding="utf-8")
     assert all(_observed(calls, messages, "expected-sha", 1, marker, 42, 7, 1).values())
