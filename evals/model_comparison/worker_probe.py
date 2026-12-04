@@ -22,7 +22,7 @@ def main():
     manager.discover_and_load()
     db = SessionDB(db_path=profile / "state.db")
     db.ensure_session("measured-parent", source="cli")
-    parent = AIAgent(provider="custom", model=models[0], base_url="http://127.0.0.1:11434/v1",
+    parent = AIAgent(provider="custom", model=models[0], base_url=config["model"]["base_url"],
                     api_key="local-eval", session_db=db, session_id="measured-parent",
                     platform="cli", enabled_toolsets=["file", "delegation"],
                     quiet_mode=True, max_iterations=2, skip_background_review=True)
