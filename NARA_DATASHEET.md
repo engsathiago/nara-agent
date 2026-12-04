@@ -131,11 +131,11 @@ produto novo antes de serem anunciadas como prontas:
   SHA-256, hooks reais `pre_tool_call`/`post_tool_call`, offload de resultados grandes e gate de
   verificação independente para todos os critérios da missão;
 - WP-05: fixture vertical que delega o efeito a outro processo, injeta queda depois da escrita e
-  antes da confirmação, reconstrói a missão em nova instância, reconcilia por hash, observa o
-  resultado por browser controlado e conclui somente após reabrir as evidências;
-- prova executada em perfil temporário: scorecard sem bloqueadores, código de queda 86, um único
-  efeito, dois receipts confirmados, artefato recuperável e missão concluída com zero critérios
-  pendentes.
+  antes da confirmação, reconstrói a missão em outro interpretador, reconcilia por hash, observa o
+  resultado por browser simulado (parser HTML) e conclui após reabrir as evidências;
+- prova executada em diretório temporário: SIGKILL no worker local, reconstrução em PID distinto,
+  um único efeito, dois receipts confirmados, artefato recuperável e missão concluída com zero
+  critérios pendentes. No Windows, o cenário usa a saída simulada 86.
 
 Na manutenção do gateway, o Mission Control recupera o vínculo de uma tarefa
 cuja criação já foi gravada no Kanban antes da queda do processo. A busca usa
