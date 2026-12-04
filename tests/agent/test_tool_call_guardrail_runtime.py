@@ -510,3 +510,71 @@ def test_guardrail_halt_emits_final_response_through_stream_delta_callback():
     assert halt_text in text_deltas, (
         f"halt message was never streamed; callback only saw {deltas!r}"
     )
+
+
+@pytest.mark.parametrize("cap", [3, 0])
+def test_tool_search_halts_paraphrased_no_progress_after_allowing_a_new_tool(cap):
+    agent = _make_agent("tool_search", "read_file", max_iterations=12, config={
+        "tool_loop_guardrails": {"loop_caps": {"max_tool_search_stalls": cap}},
+    })
+    agent._disable_streaming = True
+    discoveries = [
+        ("add a task", ["nara_mission_task_add"]),
+        ("create a work item", ["nara_mission_task_add"]),
+        ("find a writer", []),
+        ("continue an existing mission", ["nara_mission_resume"]),
+        ("resume this work", ["nara_mission_resume"]),
+        ("enqueue work", ["nara_mission_task_add"]),
+        ("find a document writer", []),
+        ("spell out an output path", []),
+        ("publish a report", []),
+        ("locate a report publisher", []),
+    ]
+    responses, tool_results, search_indices = [], [], []
+    for index, (query, names) in enumerate(discoveries):
+        calls = [_mock_tool_call("tool_search", json.dumps({"queries": [query]}))]
+        search_indices.append(len(tool_results))
+        tool_results.append(json.dumps({"queries": [query], "results": [{"query": query, "matches": names}],
+                                        "tools": {name: {"name": name} for name in names}}))
+        if index == 6:
+            calls.append(_mock_tool_call("read_file", '{"path": "report.md"}'))
+            tool_results.append('{"content": "report contents"}')
+        responses.append(_mock_response(content="", finish_reason="tool_calls", tool_calls=calls))
+    responses.append(_mock_response(content="Finished with the available tools."))
+    agent.client.chat.completions.create.side_effect = responses
+
+    search_by_query = {query: tool_results[index]
+                       for (query, _), index in zip(discoveries, search_indices)}
+    read_result = tool_results[search_indices[6] + 1]
+
+    def dispatch_result(name, args, *_args, **_kwargs):
+        return search_by_query[args["queries"][0]] if name == "tool_search" else read_result
+
+    with (
+        patch("model_tools.handle_function_call", side_effect=dispatch_result) as dispatch,
+        patch.object(agent, "_persist_session"),
+        patch.object(agent, "_save_trajectory"),
+        patch.object(agent, "_cleanup_task_resources"),
+    ):
+        result = agent.run_conversation("Find a tool for this task.")
+
+    if cap:
+        assert result["turn_exit_reason"] == "guardrail_halt"
+        assert result["guardrail"]["code"] == "tool_search_no_progress_halt"
+        assert result["guardrail"]["count"] == cap
+        assert "max_tool_search_stalls" in result["final_response"]
+        assert "set it to `0`" in result["final_response"]
+    else:
+        assert "guardrail" not in result
+        assert result["final_response"] == "Finished with the available tools."
+    assert dispatch.call_count == len(tool_results)
+    assert agent.client.chat.completions.create.call_count == len(discoveries) + (not cap)
+    contents = [message["content"] for message in result["messages"] if message["role"] == "tool"]
+    search_contents = [contents[index] for index in search_indices]
+    assert "tool_search_no_progress_warning" in search_contents[2]
+    assert "nara_mission_task_add" in search_contents[2]
+    assert search_contents[3] == tool_results[search_indices[3]]
+    assert "tool_search_no_progress_warning" not in search_contents[4]
+    assert "nara_mission_resume" in search_contents[6]
+    assert "tool_search_no_progress_warning" not in search_contents[7]
+    assert [content.split("\n\n[Tool loop", 1)[0] for content in contents] == tool_results

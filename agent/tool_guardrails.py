@@ -100,11 +100,15 @@ def _is_non_interactive_platform(platform: str | None) -> bool:
 
 @dataclass(frozen=True)
 class LoopCapConfig:
-    """Per-turn hard ceilings on web_search calls / subagent spawns; count total calls (not
-    repeats), fire regardless of ``hard_stop_enabled``; ``0`` disables a cap."""
+    """Per-turn ceilings for runaway tools. Caps apply independently of hard stops.
+
+    Web search and delegation count total calls; tool search counts discovery stalls.
+    Set a cap to zero to disable it.
+    """
 
     max_web_searches: int = _DEFAULT_MAX_WEB_SEARCHES_PER_TURN
     max_subagents: int = _DEFAULT_MAX_SUBAGENTS_PER_TURN
+    max_tool_search_stalls: int = 5
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any] | None) -> LoopCapConfig:
@@ -342,6 +346,8 @@ class ToolCallGuardrailController:
         self._persisted_result_paths: dict[str, str] = {}
         self._turn_web_search_count = 0
         self._turn_subagent_count = 0
+        self._tool_search_discoveries: dict[str, None] = {}
+        self._tool_search_stalls = 0
 
     @property
     def halt_decision(self) -> ToolGuardrailDecision | None:
@@ -432,6 +438,10 @@ class ToolCallGuardrailController:
         if tool_name in PROGRESS_RESET_TOOL_NAMES or file_mutation_result_landed(tool_name, result):
             self._progress_since_failure.update(dict.fromkeys(self._exact_failure_counts, True))
             self._same_tool_failure_counts.clear()
+        if tool_name == "tool_search":
+            return self._observe_tool_search(result, signature)
+        self._tool_search_discoveries.clear()
+        self._tool_search_stalls = 0
         if not self._is_idempotent(tool_name):
             self._no_progress.pop(signature, None)
             return ToolGuardrailDecision(tool_name=tool_name, signature=signature)
@@ -443,6 +453,35 @@ class ToolCallGuardrailController:
         if warnings and repeat_count >= self.config.no_progress_warn_after:
             return self._decide("warn", "idempotent_no_progress_warning", tool_name, repeat_count, signature)
         return ToolGuardrailDecision(tool_name=tool_name, count=repeat_count, signature=signature)
+
+    def _observe_tool_search(
+        self, result: str | None, signature: ToolCallSignature,
+    ) -> ToolGuardrailDecision:
+        payload = safe_json_loads(result) if isinstance(result, str) else None
+        tools = payload.get("tools") if isinstance(payload, dict) else None
+        if isinstance(tools, dict):
+            new_tools = tools.keys() - self._tool_search_discoveries.keys()
+            self._tool_search_discoveries.update(dict.fromkeys(name for name in tools if name in new_tools))
+            self._tool_search_stalls = 0 if new_tools else self._tool_search_stalls + 1
+            if self.config.warnings_enabled and self._tool_search_stalls >= self.config.no_progress_warn_after:
+                return self._decide("warn", "tool_search_no_progress_warning", "tool_search",
+                                    self._tool_search_stalls, signature, message=self._tool_search_guidance())
+        return ToolGuardrailDecision(tool_name="tool_search", signature=signature)
+
+    def _tool_search_guidance(self) -> str:
+        names = ", ".join(f"`{name}`" for name in list(self._tool_search_discoveries)[-8:])
+        guidance = "These searches found no new tools. Use an available tool or finish with the evidence you have."
+        if names:
+            guidance += f" Tools already found: {names}. If one fits, use its exact name in tool_call."
+        return guidance
+
+    def tool_search_round_halt(self) -> ToolGuardrailDecision | None:
+        """Apply the stall cap after a search-only batch, once any new results have arrived."""
+        cap = self.config.loop_caps.max_tool_search_stalls
+        if cap and self._tool_search_stalls >= cap:
+            return ToolGuardrailDecision("halt", "tool_search_no_progress_halt", self._tool_search_guidance(),
+                                         "tool_search", self._tool_search_stalls)
+        return None
 
     def _is_idempotent(self, tool_name: str) -> bool:
         return tool_name not in self.config.mutating_tools and tool_name in self.config.idempotent_tools

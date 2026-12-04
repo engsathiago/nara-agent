@@ -195,6 +195,15 @@ concorrentes não duplicaram a conclusão. O modelo do chat foi roteirizado e o
 artefato contém observação/hash, não uma cópia dos bytes. A conclusão geral de
 missões e a síntese livre pelo LLM seguem abertas. Recibo:
 `research/NARA_CHAT_FILE_COMPLETION_2026-12-04.md`.
+Em um ensaio exploratório com `qwen3.5:4b` local, o modelo iniciou a missão
+corretamente na primeira inferência, mas fez duas chamadas malformadas e onze
+buscas de ferramentas sem avanço; o primeiro turno ainda estava aberto no
+limite de 168 s. Não houve cartão nem conclusão. O runtime agora conta buscas
+que não descobrem nomes novos, avisa as ferramentas já encontradas e encerra
+uma rodada somente de buscas após o limite configurável (padrão cinco; zero
+desativa). Testes com `AIAgent` roteirizado passaram; o efeito sobre Qwen real
+ainda precisa de novo ensaio. Recibo:
+`research/NARA_TOOL_SEARCH_STALL_2026-12-04.md`.
 Contrato:
 `docs/NARA_CHAT_MISSION_TASK.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
