@@ -1,0 +1,88 @@
+{
+  "case_timeout_seconds": 600,
+  "cases": [
+    {
+      "case_id": "offer_quote_v3",
+      "direct": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "gross_profit_brl": true,
+            "margin_pct": true,
+            "quote": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "seconds": 119.282,
+        "sha256": "fe40f5e477cfef603bac8f41a06b7258927af931779f9146dd0929169068281a",
+        "tokens": 1033
+      },
+      "team": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "gross_profit_brl": true,
+            "margin_pct": true,
+            "quote": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "seconds": 442.809,
+        "sha256": "ceb48208eab9075e1c0718e696c12cd213e487a2d46e496525fe68bc40be9189",
+        "tokens": 2073
+      },
+      "verified_team": true
+    },
+    {
+      "case_id": "replenishment_v3",
+      "direct": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "action": false,
+            "coverage_days": true,
+            "shortfall_units": false
+          },
+          "parseable": true,
+          "score": 0.3333333333333333
+        },
+        "seconds": 117.189,
+        "sha256": "8ea46e33d8de3614dfb6c43a9efd64284cac1618ee369ca7dd4aac9bf0ac7b8c",
+        "tokens": 1002
+      },
+      "team": {
+        "completed": true,
+        "grade": {
+          "checks": {
+            "action": true,
+            "coverage_days": true,
+            "shortfall_units": true
+          },
+          "parseable": true,
+          "score": 1.0
+        },
+        "seconds": 272.978,
+        "sha256": "20c3b763caf2f8039b1b6cd251c501fcd4b92cc7042439461a6ba03e9a18e404",
+        "tokens": 3331
+      },
+      "verified_team": true
+    }
+  ],
+  "kind": "dynamic_team_live_receipt",
+  "max_output_tokens": 384,
+  "model": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M",
+  "models": {
+    "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M": "6fac2f98fdf716f292de04c8554681b1e1f3a0d71445e374afebb3433911f705"
+  },
+  "ollama_no_think": true,
+  "report_sha256": "d580b3836c13d36b5e5deb142ccf92e482c7676f13ad45f9efe4891078813c90",
+  "schema_version": 1,
+  "specialist_binding": "mission_control.specialist_dispatch._bind_task",
+  "status": "completed_with_evidence",
+  "suite": "structured-v3",
+  "suite_source_sha256": "ebd289a987f13c77f957e119a32f21292c7e3010b98104ef5657edcbaeedb48a",
+  "worker_input": "case_request_and_assigned_goal",
+  "worker_model": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M"
+}

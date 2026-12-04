@@ -121,12 +121,15 @@ def _usage(db_path: Path, root_session: str) -> dict:
             if details else False}
 
 
-def _agent(db, session_id: str, model: str, endpoint: str):
+def _agent(db, session_id: str, model: str, endpoint: str, *,
+           max_output_tokens: int | None = None, ollama_no_think: bool = False):
     from run_agent import AIAgent
     return AIAgent(provider="custom", base_url=endpoint + "/v1", api_key="ollama",
                    model=model, session_db=db, session_id=session_id, quiet_mode=True,
                    platform="cli", enabled_toolsets=["dynamic_team_benchmark_no_tools"],
                    max_iterations=3, skip_memory=True, skip_background_review=True,
+                   max_tokens=max_output_tokens,
+                   request_overrides={"extra_body": {"think": False}} if ollama_no_think else None,
                    cwd=str(Path(__file__).resolve().parents[2]))
 
 
@@ -155,7 +158,8 @@ def _specialist_tasks(case: dict, resolver, *, session_id: str = "", delegation_
 
 
 def run_case(case: dict, folder: Path, *, model: str, worker_model: str,
-             endpoint: str, legiao_root: Path) -> dict:
+             endpoint: str, legiao_root: Path, max_output_tokens: int | None = None,
+             ollama_no_think: bool = False) -> dict:
     from nara_cli.plugins import PluginManager
     from nara_state import SessionDB
     from plugins.mission_control.specialists import SpecialistResolver
@@ -170,6 +174,8 @@ def run_case(case: dict, folder: Path, *, model: str, worker_model: str,
                              "backends": {"nara-measured": {"routes": [{
                                  "provider": "custom", "model": worker_model,
                                  "base_url": endpoint + "/v1", "api_key": "ollama",
+                                 **({"request_overrides": {"extra_body": {"think": False}}}
+                                    if ollama_no_think else {}),
                                  "capabilities": {"supports_tools": True, "supports_vision": False,
                                                   "supports_reasoning": False, "context_window": 8192},
                              }]}}}}
@@ -187,7 +193,8 @@ def run_case(case: dict, folder: Path, *, model: str, worker_model: str,
             raise ValueError("Legiao catalog is unavailable: " + str(legiao_root))
         direct_id, team_id = ("live-" + uuid.uuid4().hex for _ in range(2))
         db = SessionDB(db_path=home / "state.db")
-        direct = _agent(db, direct_id, model, endpoint)
+        direct = _agent(db, direct_id, model, endpoint,
+                        max_output_tokens=max_output_tokens, ollama_no_think=ollama_no_think)
         try:
             started = time.monotonic()
             direct_result = direct.run_conversation(_prompt(case))
@@ -204,7 +211,8 @@ def run_case(case: dict, folder: Path, *, model: str, worker_model: str,
         tasks, decisions = _specialist_tasks(case, resolver, session_id=team_id,
                                             delegation_config=config["delegation"])
         db.ensure_session(team_id, source="cli", model=model)
-        leader = _agent(db, team_id, model, endpoint)
+        leader = _agent(db, team_id, model, endpoint,
+                        max_output_tokens=max_output_tokens, ollama_no_think=ollama_no_think)
         try:
             started = time.monotonic()
             delegated = json.loads(delegate_task(tasks=tasks, parent_agent=leader, background=False))
@@ -295,6 +303,10 @@ def main() -> int:
     parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
     parser.add_argument("--model", default="qwen3.5:4b")
     parser.add_argument("--worker-model", default="llama3.2:3b")
+    parser.add_argument("--max-output-tokens", type=int,
+                        help="shared output cap for direct agent, leader and children (64-4096)")
+    parser.add_argument("--ollama-no-think", action="store_true",
+                        help="request think=false for every Ollama model call")
     parser.add_argument("--legiao-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--receipt-dir", type=Path, help="archive compact evidence outside the raw run")
@@ -310,6 +322,8 @@ def main() -> int:
         parser.error("--live is required; this benchmark calls real Ollama models")
     if not 120 <= args.case_timeout <= 900:
         parser.error("--case-timeout must be between 120 and 900 seconds")
+    if args.max_output_tokens is not None and not 64 <= args.max_output_tokens <= 4096:
+        parser.error("--max-output-tokens must be between 64 and 4096")
     suite_digest = frozen_suite_sha256(args.suite)
     if args.expected_suite_sha256 and args.expected_suite_sha256 != suite_digest:
         parser.error("worker suite digest differs from parent")
@@ -324,7 +338,8 @@ def main() -> int:
             parser.error("--worker-case does not belong to --suite")
         row = run_case(case, output / case['id'], model=args.model,
                        worker_model=args.worker_model, endpoint=endpoint,
-                       legiao_root=legiao_root)
+                       legiao_root=legiao_root, max_output_tokens=args.max_output_tokens,
+                       ollama_no_think=args.ollama_no_think)
         if frozen_suite_sha256(args.suite) != suite_digest:
             raise ValueError("Frozen benchmark changed during worker execution")
         print(json.dumps(row, ensure_ascii=False))
@@ -339,6 +354,10 @@ def main() -> int:
                    '--worker-model', args.worker_model, '--legiao-root', str(legiao_root),
                    '--output', str(output), '--suite', args.suite, '--worker-case', case['id'],
                    '--case-timeout', str(args.case_timeout)]
+        if args.max_output_tokens is not None:
+            command.extend(('--max-output-tokens', str(args.max_output_tokens)))
+        if args.ollama_no_think:
+            command.append('--ollama-no-think')
         if suite_digest:
             command.extend(('--expected-suite-sha256', suite_digest))
         rows.append(_run_bounded_case(case, output, command, args.case_timeout))
@@ -352,6 +371,8 @@ def main() -> int:
               "status": "completed_with_evidence"
               if all(row.get("verified_team") for row in rows) else "incomplete",
               "model": args.model, "worker_model": args.worker_model,
+              "max_output_tokens": args.max_output_tokens,
+              "ollama_no_think": args.ollama_no_think,
               "models": digests, "cases": rows, "case_timeout_seconds": args.case_timeout,
               "interpretation": "A comparison only; no automatic phase promotion or model selection."}
     _json(output / "report.json", report)

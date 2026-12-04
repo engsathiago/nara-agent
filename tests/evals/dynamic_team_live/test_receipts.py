@@ -20,14 +20,17 @@ def test_export_verified_grades_and_unscored_timeout(tmp_path):
             {"case_id": "replenishment", "verified_team": False, "error_type": "CaseTimeout",
              "timeout_seconds": 120}]
     report = {"schema_version": 1, "kind": "dynamic_team_live", "cases": rows,
-              "status": "incomplete", "models": {}, "case_timeout_seconds": 120}
+              "status": "incomplete", "models": {}, "case_timeout_seconds": 120,
+              "max_output_tokens": 384, "ollama_no_think": True}
     (output / "report.json").write_text(json.dumps(report))
     folder = tmp_path / "archive"
     path = export_receipt(output, folder)
     assert path.stem == hashlib.sha256(path.read_bytes()).hexdigest()
     assert path == export_receipt(output, folder)
     assert "private" not in path.read_text()
-    completed, timed_out = json.loads(path.read_bytes())["cases"]
+    receipt = json.loads(path.read_bytes())
+    assert receipt["max_output_tokens"] == 384 and receipt["ollama_no_think"] is True
+    completed, timed_out = receipt["cases"]
     assert completed["team"]["grade"] == grade
     assert timed_out["team"]["grade"] is None
     assert timed_out["direct"]["grade"] is None

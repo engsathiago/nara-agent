@@ -720,6 +720,13 @@ contra 2/3) e 4B para pedidos (empate 2/3, desempatado por latência), com
 quatro chamadas de filhos reais. Isso prova seleção diferenciada nessa
 bancada pequena, não ganho de equipe ou roteamento geral. Recibo:
 `research/NARA_GATE3_QWEN4_QWEN27_SELECTION_2026-12-04.md`.
+Uma comparação pareada posterior com 27B local nos dois braços, teto de
+384 tokens por chamada e `think=false`, encontrou empate de qualidade na
+cotação (3/3 cada), com a equipe 3,7 vezes mais lenta. Na reposição, a equipe
+melhorou de 1/3 para 3/3, mas levou 2,3 vezes mais tempo e 3,3 vezes mais
+tokens. Os filhos eram reais; nenhum especialista Legião foi selecionado na
+reposição. Dois casos não sustentam promoção automática nem ganho de equipe
+representativo. Recibo: `research/NARA_TEAM_QWEN27_BOUNDED_2026-12-04.md`.
 A rota confiável de delegação agora também aceita `worker_profile` v1 por
 worker, reduzindo toolsets aos disponíveis no pai e limitando iterações pelo
 teto global. Um child real recebeu somente as ferramentas permitidas; tentativas

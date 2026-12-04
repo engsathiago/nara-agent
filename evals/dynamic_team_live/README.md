@@ -25,6 +25,14 @@ e `--case-timeout` permitem ajustes. O prazo externo por caso é 300 segundos
 fica incompleta; os arquivos de stdout e stderr do worker permanecem no
 diretório de saída.
 
+`--max-output-tokens` aplica o mesmo teto (64 a 4096) às chamadas principais
+da agente direta, líder e filhos. `--ollama-no-think` solicita `think=false`
+nessas chamadas;
+use somente quando o modelo instalado aceitar esse campo. Os dois controles
+são opt-in, seguem para os processos filhos e aparecem em `report.json`. Eles
+definem um novo cohort: não compare suas notas ou latências com execuções que
+usaram outros limites como se fossem o mesmo experimento.
+
 `report.json` traz a comparação e cada caso guarda `direct.json`, `team.json`,
 `outcome.json` e um perfil isolado. `verified_team` confirma apenas que a rota
 real de delegação terminou, não que o especialista era apropriado nem que a
