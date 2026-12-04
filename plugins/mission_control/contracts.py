@@ -226,6 +226,7 @@ class Receipt(VersionedContract):
     verification_method: str | None = None
     verification_status: VerificationStatus | None = None
     destination_operation_id: str | None = None
+    expected_effect: dict[str, Any] = field(default_factory=dict)
     attempt: int = 1
     adapter_version: str | None = None
 
@@ -236,6 +237,7 @@ class Receipt(VersionedContract):
             object.__setattr__(self, name, _required_text(getattr(self, name), name))
         object.__setattr__(self, "effect_status", _enum(EffectStatus, self.effect_status, "effect_status"))
         object.__setattr__(self, "observed_result", _mapping(self.observed_result, "observed_result"))
+        object.__setattr__(self, "expected_effect", _mapping(self.expected_effect, "expected_effect"))
         object.__setattr__(self, "artifact_ids", _string_list(self.artifact_ids, "artifact_ids"))
         if self.verification_status is not None:
             object.__setattr__(self, "verification_status",

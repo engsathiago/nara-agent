@@ -1665,6 +1665,14 @@ reconciliação automática de sites arbitrários, retomada do turno interrompid
 nem queda do gateway inteiro. Recibo:
 `research/NARA_MODEL_BROWSER_CRASH_RECOVERY_2026-12-04.md`.
 
+O supervisor agora reconcilia automaticamente um `write_file` local quando o
+recibo preparado antes da chamada contém o caminho resolvido e SHA-256 exato,
+e uma leitura após reinício confirma os bytes no destino. O teste reabre o
+Mission Store, não repete a escrita e mantém `needs_input` quando o arquivo
+diverge. A reconciliação é específica para arquivo local; efeitos em browser,
+terminal, SSH e aplicativos sem observador continuam exigindo evidência própria.
+Recibo: `research/NARA_LOCAL_FILE_EFFECT_RECOVERY_2026-12-04.md`.
+
 ### 7.16 Voz e palavra de ativação
 
 **Objetivo:** permitir conversa natural semelhante a um assistente sempre disponível.
