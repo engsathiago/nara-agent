@@ -18,8 +18,17 @@ def _die() -> None:
 
 
 def main() -> None:
-    importlib.import_module("tools.kanban_tools")  # Register the canonical tool.
     stage = sys.argv[1]
+    if stage == "housekeeping":
+        from plugins import mission_control
+        from tests.plugins.mission_control.test_plugin import _Context
+
+        context = _Context()
+        mission_control.register(context)
+        for _ in range(2):
+            context.hooks["on_gateway_housekeeping"]()
+        return
+    importlib.import_module("tools.kanban_tools")  # Register the canonical tool.
     store = MissionStore.open_default()
     if stage == "after_request":
         original = store.request_task
