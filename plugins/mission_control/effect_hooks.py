@@ -109,6 +109,12 @@ def pre_tool_call(
     mission = missions.mission_for_task(task_id)
     if mission is None:
         return
+    if tool_name == "kanban_complete":
+        from plugins.mission_control.file_completion import file_completion_error
+
+        error = file_completion_error(mission, task_id)
+        if error:
+            return {"action": "error", "message": error}
     receipt_id = _receipt_id(mission.mission_id, task_id, session_id, turn_id, tool_call_id)
     ReceiptStore(missions).prepare(Receipt(
         receipt_id=receipt_id,

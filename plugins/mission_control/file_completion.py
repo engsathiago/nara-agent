@@ -10,7 +10,7 @@ from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.contracts import (
     Mission, MissionStatus, Receipt, Verification, VerificationStatus, load_contract,
 )
-from plugins.mission_control.effect_observers import observe_local_file_write
+from plugins.mission_control.effect_observers import observe_local_file_sha256, observe_local_file_write
 from plugins.mission_control.store import (
     IdempotencyConflictError, MissionStore, MissionStoreError, MissionVersionConflictError,
 )
@@ -32,21 +32,55 @@ def explicit_file_contract(criterion: str) -> dict[str, str] | None:
     return {"kind": "local_file_sha256_v1", "path": match["path"], "sha256": match["sha256"].lower()}
 
 
-def _verify_completed_file(missions: MissionStore, mission: Mission) -> None:
+def _single_card_file_contract(mission: Mission) -> dict[str, str] | None:
     expected = mission.constraints.get("local_file_completion")
-    if (not expected or len(mission.completion_criteria) != 1
-            or mission.status not in {MissionStatus.RUNNING, MissionStatus.VERIFYING}
-            or list(mission.task_states.values()) != ["done"]
-            or expected != explicit_file_contract(mission.completion_criteria[0])):
+    if (expected and len(mission.completion_criteria) == 1 and len(mission.task_states) == 1
+            and mission.status in {MissionStatus.RUNNING, MissionStatus.VERIFYING}
+            and expected == explicit_file_contract(mission.completion_criteria[0])):
+        return expected
+    return None
+
+
+def _confirmed_file_write(mission: Mission, task_id: str, expected: dict[str, str]) -> Receipt | None:
+    # A worker can correct a rejected write. Only an exact confirmed intent can
+    # supply provenance, and a retry does not invalidate an earlier matching receipt.
+    for row in mission.receipts.values():
+        if (row["task_id"] == task_id and row["tool"] == "write_file"
+                and row["effect_status"] == "confirmed" and row.get("expected_effect") == expected):
+            receipt = load_contract(row)
+            if isinstance(receipt, Receipt):
+                return receipt
+    return None
+
+
+def file_completion_error(mission: Mission, task_id: str) -> str | None:
+    expected = _single_card_file_contract(mission)
+    if expected is None or task_id not in mission.task_states:
+        return None
+    path, digest = expected["path"], expected["sha256"]
+    actual = observe_local_file_sha256(path, no_symlink_components=True)
+    if actual is None:
+        detail = "the destination could not be verified as a regular file on a symlink-free path"
+    elif actual != digest:
+        detail = f"observed SHA-256 {actual}"
+    elif _confirmed_file_write(mission, task_id, expected) is None:
+        detail = "there is no confirmed write_file receipt for the expected bytes"
+    else:
+        return None
+    return (
+        f'kanban_complete refused for "{path}": expected SHA-256 {digest}, but {detail}. '
+        "The card is still open. Write the exact requested bytes with write_file "
+        "(including the specified final newline, if any), then retry kanban_complete."
+    )
+
+
+def _verify_completed_file(missions: MissionStore, mission: Mission) -> None:
+    expected = _single_card_file_contract(mission)
+    if expected is None or list(mission.task_states.values()) != ["done"]:
         return
     task_id, = mission.task_states
-    candidates = [row for row in mission.receipts.values()
-                  if row["task_id"] == task_id and row["tool"] == "write_file"
-                  and row.get("expected_effect", {}).get("path") == expected["path"]]
-    if len(candidates) != 1 or candidates[0]["effect_status"] != "confirmed":
-        return
-    receipt = load_contract(candidates[0])
-    if not isinstance(receipt, Receipt) or receipt.expected_effect != expected:
+    receipt = _confirmed_file_write(mission, task_id, expected)
+    if receipt is None:
         return
     observation = observe_local_file_write(receipt, no_symlink_components=True)
     if observation is None:

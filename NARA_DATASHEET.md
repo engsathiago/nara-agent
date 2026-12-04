@@ -221,6 +221,15 @@ concorrentes não duplicaram a conclusão. O modelo do chat foi roteirizado e o
 artefato contém observação/hash, não uma cópia dos bytes. A conclusão geral de
 missões e a síntese livre pelo LLM seguem abertas. Recibo:
 `research/NARA_CHAT_FILE_COMPLETION_2026-12-04.md`.
+Um ensaio com Qwen 4B local atravessou os dois turnos de chat, despachou um
+worker real e executou `write_file`. O worker acrescentou uma quebra de linha
+que o critério de hash não permitia e marcou o cartão `done`. A missão ficou
+`running`, corretamente sem verificação. O hook do cartão agora recusa o
+fechamento do único cartão quando o contrato de arquivo não foi satisfeito e
+permite ao worker corrigir os bytes e tentar novamente; a verificação final
+reobserva o arquivo. A correção passou em testes com worker real e provedor
+roteirizado. Ainda não há ensaio de conclusão com LLM real após a correção. Recibo:
+`research/NARA_QWEN_FILE_MISSION_2026-12-04.md`.
 Em um ensaio exploratório com `qwen3.5:4b` local, o modelo iniciou a missão
 corretamente na primeira inferência, mas fez duas chamadas malformadas e onze
 buscas de ferramentas sem avanço; o primeiro turno ainda estava aberto no

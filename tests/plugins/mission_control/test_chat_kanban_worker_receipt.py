@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from threading import Event
 
 import pytest
 
@@ -13,7 +14,7 @@ from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
 
 
 @pytest.mark.live_system_guard_bypass
-@pytest.mark.parametrize("outcome", ["verified", "missing", "modified", "symlink", "free_text"])
+@pytest.mark.parametrize("outcome", ["verified", "corrected", "missing", "modified", "symlink", "free_text"])
 def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeypatch, outcome):
     from run_agent import AIAgent
 
@@ -22,6 +23,11 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
     digest = hashlib.sha256(content.encode()).hexdigest()
     criterion = (f'o arquivo "{report}" tenha SHA-256 {digest}'
                  if outcome != "free_text" else "o relatório seja confiável")
+    blocked = outcome in {"missing", "modified", "symlink"}
+    wrong_content = content + "\n"
+    wrong_digest = hashlib.sha256(wrong_content.encode()).hexdigest()
+    rejected = []
+    worker_started = Event()
     proposed_criterion = f'o arquivo "{report}" tenha SHA-256 {"0" * 64}'
     start_request = ("Crie uma missão para preparar o relatório de vendas. "
                      f"O critério é que {criterion}.")
@@ -53,7 +59,9 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
             return Text(json.dumps({"verdict": "done", "reason": "fixture"}))
         tool_results = [message for message in messages if message["role"] == "tool"]
         if not tool_results:
-            return ToolCall("write_file", {"path": str(report), "content": content})
+            worker_started.set()
+            initial_content = wrong_content if outcome == "corrected" else content
+            return ToolCall("write_file", {"path": str(report), "content": initial_content})
         if len(tool_results) == 1:
             if outcome == "missing":
                 report.unlink()
@@ -64,6 +72,13 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
                 report.rename(other)
                 report.symlink_to(other)
             return ToolCall("kanban_complete", {"summary": "Relatório gravado"})
+        if len(tool_results) == 2 and (blocked or outcome == "corrected"):
+            rejected.append((str(tool_results[-1]["content"]), board.task(task_id)["status"]))
+            if blocked:
+                return ToolCall("kanban_block", {"reason": "A verificação do arquivo falhou."})
+            return ToolCall("write_file", {"path": str(report), "content": content})
+        if len(tool_results) == 3 and outcome == "corrected":
+            return ToolCall("kanban_complete", {"summary": "Arquivo corrigido"})
         return Text("Relatório entregue.")
 
     with FakeLLMServer(reply, aux=lambda _: Text('{"verdict": "done", "reason": "fixture"}')) as server:
@@ -91,16 +106,36 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
 
             dispatch = board.dispatch()
             assert [row["task_id"] for row in dispatch["spawned"]] == [task_id], dispatch
-            wait_until(lambda: board.task(task_id)["status"] in {"done", "blocked"},
-                       35, "real worker result")
-            assert board.task(task_id)["status"] == "done", board.diag(task_id)
+            # A fresh gateway and worker can spend most of the dispatch window
+            # importing before sending their first request on a busy host.
+            assert worker_started.wait(timeout=75), board.diag(task_id)
+            try:
+                wait_until(lambda: board.task(task_id)["status"] in {"done", "blocked"},
+                           35, "real worker result")
+            except AssertionError as exc:
+                raise AssertionError(board.diag(task_id)) from exc
+            terminal_status = "blocked" if blocked else "done"
+            assert board.task(task_id)["status"] == terminal_status, board.diag(task_id)
+            if blocked or outcome == "corrected":
+                (message, status_at_rejection), = rejected
+                assert status_at_rejection == "running"
+                assert "SHA-256" in message
+                assert digest in message
+                assert "kanban_complete" in message
+                if outcome == "corrected":
+                    assert wrong_digest in message
             wait_until(lambda: board.events(task_id, "worker_result"), 5, "worker result")
             run, = board.runs(task_id)
-            assert run["outcome"] == "completed"
-            wait_until(lambda: store.get(mission.mission_id).task_states[task_id] == "done",
+            assert run["outcome"] == ("blocked" if blocked else "completed")
+            wait_until(lambda: store.get(mission.mission_id).task_states[task_id] == terminal_status,
                        5, "mission task status sync")
             current = store.get(mission.mission_id)
-            receipt, = [row for row in current.receipts.values() if row["tool"] == "write_file"]
+            writes = [event.payload["receipt"] for event in store.events(mission.mission_id)
+                      if event.event_type == "mission.receipt_prepared"
+                      and event.payload["receipt"]["tool"] == "write_file"]
+            assert [row["expected_effect"]["sha256"] for row in writes] == (
+                [wrong_digest, digest] if outcome == "corrected" else [digest])
+            receipt = current.receipts[writes[-1]["receipt_id"]]
             assert receipt["task_id"] == task_id
             admitted, = board.events(task_id, "owner_admitted")
             assert admitted["run_id"] == run["id"]
@@ -109,7 +144,7 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
             assert receipt["expected_effect"]["path"] == str(report)
             assert receipt["expected_effect"]["sha256"] == digest
             assert current.completion_criteria == [criterion]
-            if outcome == "verified":
+            if outcome in {"verified", "corrected"}:
                 wait_until(lambda: store.get(mission.mission_id).status == "completed",
                            5, "independently verified mission completion")
                 current = store.get(mission.mission_id)
