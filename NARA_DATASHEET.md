@@ -184,6 +184,17 @@ goal, CLI e dashboard. O modelo precisou corrigir duas chamadas inválidas; o
 caso explícito preservou objetivo e critério, mas o ensaio atingiu o limite de
 tempo antes da resposta final. Outros formatos e a conclusão autônoma da missão
 seguem abertos. Recibo: `research/NARA_CHAT_SCOPE_FIDELITY_2026-12-04.md`.
+Um gate posterior fechou o primeiro caso verificável de ponta a ponta: pedido
+direto em português com um cartão e critério explícito de caminho absoluto e
+SHA-256. O gateway/dispatcher executou o worker real em subprocesso, o
+`write_file` gerou recibo no cartão canônico, e um verificador releu o arquivo
+sem seguir symlinks, registrou observação, artefato JSON e concluiu o mesmo ID
+de missão. Arquivo ausente, divergente, substituído por symlink e critério livre
+mantiveram a missão aberta; uma falha de armazenamento e dois sweeps
+concorrentes não duplicaram a conclusão. O modelo do chat foi roteirizado e o
+artefato contém observação/hash, não uma cópia dos bytes. A conclusão geral de
+missões e a síntese livre pelo LLM seguem abertas. Recibo:
+`research/NARA_CHAT_FILE_COMPLETION_2026-12-04.md`.
 Contrato:
 `docs/NARA_CHAT_MISSION_TASK.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
