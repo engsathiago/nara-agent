@@ -64,11 +64,16 @@ def test_real_parent_child_route_and_legiao_receipts(tmp_path):
         endpoint = server.base_url.removesuffix("/v1")
         result = run_case(CASES[0], tmp_path / "evidence", model="leader-model",
                           worker_model="worker-model", endpoint=endpoint,
-                          legiao_root=legiao.parent)
+                          legiao_root=legiao.parent, max_output_tokens=384,
+                          ollama_no_think=True)
         requests = server.main_requests() + server.aux_requests()
     assert result["verified_team"], result
     assert result["direct_score"] == result["team_score"] == 1
     assert {row["model"] for row in requests} == {"leader-model", "worker-model"}
+    bounded_requests = [row for row in requests if row.get("max_tokens") is not None]
+    assert len(bounded_requests) >= 3
+    assert {row["model"] for row in bounded_requests} == {"leader-model", "worker-model"}
+    assert all(row.get("think") is False and row["max_tokens"] == 384 for row in bounded_requests)
     worker_requests = [row for row in requests if row["model"] == "worker-model"]
     assert any("ESPECIALISTA-precificacao" in json.dumps(row["messages"])
                for row in worker_requests)

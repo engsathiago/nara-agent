@@ -60,6 +60,7 @@ def export_receipt(output: Path, archive: Path) -> Path:
     if [row["case_id"] for row in report["cases"]] != [case["id"] for case in SUITES[suite]]:
         raise ValueError("Expected one report row for each frozen benchmark case, in order")
     receipt = {key: report[key] for key in ("status", "models", "case_timeout_seconds",
+               "max_output_tokens", "ollama_no_think",
                "specialist_binding", "worker_input", "model", "worker_model",
                "suite", "suite_source_sha256") if key in report}
     receipt.update(kind="dynamic_team_live_receipt", schema_version=1,
