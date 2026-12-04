@@ -26,6 +26,8 @@ from nara_time import safe_strftime
 
 logger = logging.getLogger(__name__)
 
+GoalJudgment = tuple[str, str, bool, Optional[dict[str, Any]], bool]
+
 
 # ── Constants & defaults ──────────────────────────────────────────────
 
@@ -900,7 +902,7 @@ def judge_goal(
     background_processes: Optional[list[dict[str, Any]]] = None,
     contract: Optional[GoalContract] = None,
     active_delegations: int = 0,
-) -> tuple[str, str, bool, Optional[dict[str, Any]], bool]:
+) -> GoalJudgment:
     """Ask the auxiliary model whether the goal is satisfied.
 
     Returns ``(verdict, reason, parse_failed, wait_directive, transport_failed)``; verdict is done /
@@ -1489,6 +1491,16 @@ class GoalManager:
         """Run gates + judge and update state. Return a decision dict (``status``, ``should_continue``,
         ``continuation_prompt``, ``verdict``, ``reason``, ``message``). Both real user prompts and our
         own continuations increment ``turns_used`` — both consume model budget."""
+        decision = self.prepare_judgment()
+        if decision is not None:
+            return decision
+        judgment = self.request_judgment(
+            last_response, background_processes=background_processes, active_delegations=active_delegations,
+        )
+        return self.apply_judgment(judgment, active_delegations=active_delegations)
+
+    def prepare_judgment(self) -> Optional[dict[str, Any]]:
+        """Check wait barriers and gates before making a model request."""
         state = self._state
         if state is None or state.status != "active":
             return _decision(state.status if state else None, False, None, "inactive", "no active goal", "")
@@ -1507,11 +1519,24 @@ class GoalManager:
             if gate_decision.get("should_continue") and state.turns_used >= state.max_turns:
                 return self._budget_pause(state, "gate_failed", gate_decision.get("reason", ""), note=" (a quality gate is still failing)")
             return gate_decision
+        return None
 
-        verdict, reason, parse_failed, wait_directive, transport_failed = judge_goal(
-            state.goal, last_response, subgoals=state.subgoals or None, background_processes=background_processes,
+    def request_judgment(
+        self, last_response: str, *, background_processes: Optional[list[dict[str, Any]]] = None,
+        active_delegations: int = 0, timeout: Optional[float] = None,
+    ) -> GoalJudgment:
+        """Request a verdict without changing goal state or scheduling a continuation."""
+        state = self._require_active()
+        return judge_goal(
+            state.goal, last_response, timeout=timeout, subgoals=state.subgoals or None,
+            background_processes=background_processes,
             contract=state.contract if state.has_contract() else None, active_delegations=active_delegations,
         )
+
+    def apply_judgment(self, judgment: GoalJudgment, *, active_delegations: int = 0) -> dict[str, Any]:
+        """Persist a verdict and decide whether a follow-up turn is warranted."""
+        state = self._require_active()
+        verdict, reason, parse_failed, wait_directive, transport_failed = judgment
         state.last_verdict = verdict
         state.last_reason = reason
         # Parse failures reset on any usable reply INCLUDING transport errors, so a flaky network

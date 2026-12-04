@@ -12,6 +12,8 @@ import dataclasses
 import logging
 import time
 from contextlib import nullcontext, suppress
+from functools import partial
+from threading import Event
 from typing import TYPE_CHECKING, Any, Optional
 
 from gateway.config import Platform
@@ -23,6 +25,9 @@ if TYPE_CHECKING:  # string annotations only; never imported at runtime (cycle)
 
 # Log-record parity with the origin module.
 logger = logging.getLogger("gateway.run")
+
+# Local prompt receipts hold the admission lane until this hook returns.
+_LOCAL_GOAL_JUDGE_BUDGET_SECONDS = 8.0
 
 
 class GatewayGoalsMixin:
@@ -321,15 +326,15 @@ class GatewayGoalsMixin:
             _bg_procs = _gather_bg(owner_task_id=getattr(session_entry, "session_id", None) or None)
             _active_deleg = count_active_delegations(getattr(session_entry, "session_id", None))
 
-        # judge_goal() is a synchronous aux-LLM HTTP call (10-40 s; would block Discord heartbeats).
-        # _run_in_executor_with_context carries the profile secret scope / aux runtime contextvars
-        # without which aux credential resolution fails under multiplexing.
-        decision = await self._run_in_executor_with_context(
-            lambda: mgr.evaluate_after_turn(
-                final_response or "", user_initiated=True, background_processes=_bg_procs,
-                active_delegations=_active_deleg,
-            ),
-        )
+        evidence = {"background_processes": _bg_procs, "active_delegations": _active_deleg}
+        if getattr(source, "platform", None) == Platform.LOCAL:
+            decision = await self._evaluate_local_goal(mgr, final_response or "", **evidence)
+            if decision is None:
+                return
+        else:
+            decision = await self._run_in_executor_with_context(
+                partial(mgr.evaluate_after_turn, final_response or "", **evidence),
+            )
         msg = decision.get("message") or ""
         # Deferred until the visible final response is delivered, else "✓ Goal achieved" precedes it.
         if msg and source is not None:
@@ -354,6 +359,41 @@ class GatewayGoalsMixin:
                 self._enqueue_fifo(_quick_key, self._synthetic_prompt_event(source, prompt), adapter)
         except Exception as exc:
             logger.debug("goal continuation: enqueue failed: %s", exc)
+
+    async def _evaluate_local_goal(self, mgr, response: str, *, background_processes, active_delegations: int):
+        """Keep provider resolution, dispatch and retries inside one foreground budget."""
+        from agent.auxiliary_client import aux_interrupt_protection
+        from nara_cli.goals import _goal_judge_timeout
+
+        decision = await self._run_in_executor_with_context(mgr.prepare_judgment)
+        if decision is not None:
+            return decision
+
+        cancelled = Event()
+        budget = _LOCAL_GOAL_JUDGE_BUDGET_SECONDS
+
+        def request():
+            with aux_interrupt_protection(cancel_event=cancelled):
+                return mgr.request_judgment(
+                    response, background_processes=background_processes, active_delegations=active_delegations,
+                    timeout=min(budget, _goal_judge_timeout()),
+                )
+
+        try:
+            async with asyncio.timeout(budget):
+                judgment = await self._run_in_executor_with_context(request)
+        except TimeoutError:
+            # Leave the goal active for the next human turn. With no verdict there is no
+            # judge write or automatic continuation. Any already-run quality gates stand.
+            logger.info("Goal judge exceeded the %.1fs local-turn budget for %s", budget, mgr.session_id)
+            return None
+        finally:
+            # A thread can finish after its asyncio waiter is cancelled. Only the waiter applies
+            # a verdict, and the auxiliary client stops its recovery ladder when asked to cancel.
+            cancelled.set()
+        return await self._run_in_executor_with_context(
+            partial(mgr.apply_judgment, judgment, active_delegations=active_delegations),
+        )
 
     async def _run_post_turn_hooks(
         self, *, agent_result: Any, source: Any, is_internal: bool, event: Any = None,
