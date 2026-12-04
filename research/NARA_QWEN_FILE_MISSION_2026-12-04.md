@@ -27,8 +27,12 @@ missão corretamente ficou aberta. O recibo dessa tentativa ficou em
 `/private/tmp/nara-live-direct-task-postjudge/result.json` (SHA-256
 `883c609a8783c3ecc3883fed4b86a8cfdfc8b09a8833cfd6c516c64d57ca0f58`).
 
-O defeito de produto revelado pelo ensaio fechado é permitir que um worker
-marque como pronta a única tarefa de uma missão com contrato de arquivo e hash
-sem satisfazer esse contrato. A correção deve devolver a divergência ao worker
-antes do fechamento do cartão. Este recibo não demonstra conclusão da missão
-com LLM real, nem confiabilidade longitudinal do modelo.
+O defeito de produto revelado pelo ensaio fechado era permitir que um worker
+marcasse como pronta a única tarefa de uma missão com contrato de arquivo e hash
+sem satisfazer esse contrato. O hook de `kanban_complete` foi corrigido depois
+deste ensaio: a divergência é devolvida ao worker antes do fechamento, e o
+verificador final relê os bytes. Uma matriz de sete testes com dispatcher e
+worker reais, provedor roteirizado, cobriu correção, arquivo ausente, bytes
+alterados e link simbólico; 19 testes relacionados também passaram. Este
+recibo continua sem demonstrar conclusão da missão com LLM real após a correção,
+nem confiabilidade longitudinal do modelo.

@@ -59,14 +59,21 @@ pelos dados do arquivo esperado.
 > Crie uma missão para preparar o relatório. O critério é que o arquivo
 > "/caminho/relatorio.md" tenha SHA-256 <64 dígitos hexadecimais>.
 
-Envie o pedido em uma linha e adicione a tarefa à missão no chat. Quando o
-worker concluir o cartão após gravar o arquivo com `write_file`, o verificador
-relê o destino. O Mission Control registra a confirmação e um artefato JSON
-com o caminho, o hash e os IDs do cartão e do recibo. O artefato registra a
-observação, e o conteúdo do arquivo continua no destino. A missão só passa para
+Envie o pedido em uma linha e adicione a tarefa à missão no chat. Para esse
+contrato de um cartão, `kanban_complete` exige um recibo confirmado de
+`write_file` com o hash esperado e relê o arquivo antes de fechar o cartão.
+Se o arquivo estiver ausente, for um link simbólico ou tiver bytes diferentes,
+o cartão permanece em execução e o worker recebe o hash esperado e o observado
+para corrigir o arquivo e tentar de novo. Após o fechamento, o verificador
+independente relê o destino. O Mission Control registra a confirmação e um
+artefato JSON com o caminho, o hash e os IDs do cartão e do recibo. Ele registra
+a observação, e o conteúdo do arquivo continua no destino. A missão só passa para
 `completed` se o arquivo corresponder ao hash que o usuário forneceu.
 
 Use um destino persistente. O Kanban pode remover o workspace temporário do
 worker ao concluir o cartão. A verificação exige um caminho sem links
 simbólicos. Arquivo ausente, bytes divergentes ou critérios em texto livre
-mantêm a missão aberta para verificação.
+mantêm a missão aberta para verificação. A checagem anterior ao fechamento e
+a transição do cartão usam recursos distintos; por isso a segunda leitura
+continua necessária. A proteção anterior ao fechamento cobre somente o
+contrato explícito de um cartão.

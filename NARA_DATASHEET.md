@@ -224,9 +224,11 @@ missões e a síntese livre pelo LLM seguem abertas. Recibo:
 Um ensaio com Qwen 4B local atravessou os dois turnos de chat, despachou um
 worker real e executou `write_file`. O worker acrescentou uma quebra de linha
 que o critério de hash não permitia e marcou o cartão `done`. A missão ficou
-`running`, corretamente sem verificação. Isso ainda não prova conclusão com
-LLM real e expõe a necessidade de recusar o fechamento do único cartão quando
-o contrato de arquivo da missão não foi satisfeito. Recibo:
+`running`, corretamente sem verificação. O hook do cartão agora recusa o
+fechamento do único cartão quando o contrato de arquivo não foi satisfeito e
+permite ao worker corrigir os bytes e tentar novamente; a verificação final
+reobserva o arquivo. A correção passou em testes com worker real e provedor
+roteirizado. Ainda não há ensaio de conclusão com LLM real após a correção. Recibo:
 `research/NARA_QWEN_FILE_MISSION_2026-12-04.md`.
 Em um ensaio exploratório com `qwen3.5:4b` local, o modelo iniciou a missão
 corretamente na primeira inferência, mas fez duas chamadas malformadas e onze
