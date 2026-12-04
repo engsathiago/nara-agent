@@ -1640,6 +1640,19 @@ que orienta a escolha do modelo para novos ensaios, sem validar roteamento
 geral, desktop guiado por LLM ou autonomia da missão completa. Runner e
 recibos: `evals/computer_control_gate/run_model_browser.py` e
 `research/NARA_MODEL_BROWSER_GATE_2026-12-04.md`.
+Na etapa seguinte, um `AIAgent` real planejou **uma missão** com as três
+superfícies. Ele usou terminal para o hash, `browser_exec` para um único POST e
+`computer_use` para capturar e clicar o botão AppKit próprio. O runner vinculou
+o turno a uma tarefa da missão: sete recibos ficaram `confirmed`, o artefato
+de verificação foi preservado e a missão terminou `completed` com 24 eventos.
+O clique chegou como `effect=unverifiable` e só foi confirmado depois que o
+aplicativo escreveu o marcador `clicked`. O ensaio passou duas vezes; na última,
+a captura enviada ao LLM continha apenas elementos da fixture. O runner
+descobriu previamente o PID, a janela e o botão exatos e limitou ações do
+modelo a esse alvo. Isso verifica planejamento e execução do LLM numa missão
+local própria; aplicativos arbitrários, recuperação após morte do processo,
+máquinas remotas e identidade do modelo atestada continuam abertos. Recibo:
+`research/NARA_MODEL_MULTISURFACE_GATE_2026-12-04.md`.
 
 ### 7.16 Voz e palavra de ativação
 
