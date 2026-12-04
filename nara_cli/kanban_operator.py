@@ -11,7 +11,11 @@ from typing import Any
 
 from nara_cli import kanban_db
 from nara_cli import kanban_db_connect
-from nara_cli.kanban_db_operator import reassign_unclaimed_task, stop_claimed_run
+from nara_cli.kanban_db_operator import (
+    has_unconfirmed_operator_stop,
+    reassign_unclaimed_task,
+    stop_claimed_run,
+)
 from nara_cli.profiles import normalize_profile_name, validate_profile_name
 
 
@@ -39,12 +43,13 @@ def task_assignment(board: str, task_id: str) -> dict[str, Any] | None:
         return None
     with closing(kanban_db_connect.connect(board=board)) as conn:
         task = kanban_db.get_task(conn, task_id)
-    if task is None:
-        return None
-    return {"status": task.status, "assignee": task.assignee,
-            **({"current_run_id": task.current_run_id} if task.current_run_id is not None else {}),
-            "reassignable": task.status in {"todo", "ready", "blocked"}
-            and task.claim_lock is None and task.current_run_id is None}
+        if task is None:
+            return None
+        return {"status": task.status, "assignee": task.assignee,
+                **({"current_run_id": task.current_run_id} if task.current_run_id is not None else {}),
+                "reassignable": task.status in {"todo", "ready", "blocked"}
+                and task.claim_lock is None and task.current_run_id is None
+                and not has_unconfirmed_operator_stop(conn, task_id)}
 
 
 def reassign_queued_task(board: str, task_id: str, profile: str, *, expected_assignee: str | None) -> bool:

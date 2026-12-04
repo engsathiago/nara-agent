@@ -9,6 +9,18 @@ from nara_cli import kanban_db as _kb
 from nara_cli import kanban_db_dispatch as _dispatch
 
 
+def has_unconfirmed_operator_stop(conn: sqlite3.Connection, task_id: str) -> bool:
+    """Whether a stopped run still has worker identity and no verified exit receipt."""
+    return conn.execute(
+        "SELECT 1 FROM task_runs AS r WHERE r.task_id = ? "
+        "AND r.status = 'operator_stopped' AND r.worker_pid IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM task_events AS e WHERE e.task_id = r.task_id "
+        "AND e.run_id = r.id AND e.kind = 'operator_stop_termination' "
+        "AND json_extract(e.payload, '$.terminated') = 1) LIMIT 1",
+        (task_id,),
+    ).fetchone() is not None
+
+
 def reassign_unclaimed_task(
     conn: sqlite3.Connection, task_id: str, profile: str, *,
     expected_assignee: Optional[str], board: str,
@@ -22,7 +34,8 @@ def reassign_unclaimed_task(
         ).fetchone()
         if (row is None or row["status"] not in {"todo", "ready", "blocked"}
                 or row["claim_lock"] is not None or row["current_run_id"] is not None
-                or row["assignee"] != expected_assignee):
+                or row["assignee"] != expected_assignee
+                or has_unconfirmed_operator_stop(conn, task_id)):
             return False
         if row["assignee"] == profile:
             return True

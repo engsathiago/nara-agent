@@ -288,7 +288,9 @@ o reaper de runs terminados retenta a finalização. Após confirmar a saída, o
 próximo tick do dispatcher cancela o lease da missão e grava um evento de
 reconciliação; uma queda entre as duas gravações permite repetir sem duplicar
 o efeito. Um teste com subprocesso real cobriu esse caminho tardio e seu replay.
-A retomada e a reatribuição de um worker em execução permanecem pendentes.
+O Office permite reatribuir a tarefa bloqueada após confirmar a saída do
+worker. O dispatcher mantém a tarefa bloqueada para revisão. A retomada
+automática e a migração de um processo ativo permanecem pendentes.
 Operação e limites: `docs/NARA_OFFICE_WORKER_STOP.md`.
 Recibo:
 `research/NARA_OFFICE_RECONCILIATION_E2E_2026-12-03.md`.

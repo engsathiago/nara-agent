@@ -19,8 +19,9 @@ tick seguinte repete a operação idempotente. `nara gateway start` mantém o
 dispatcher embutido ativo; `nara kanban dispatch` também executa um tick
 manual. Um tick de simulação (`dry_run`) não reconcilia.
 
-Para retomar o trabalho, inspecione a tarefa bloqueada e os eventos do run,
-confirme que o processo saiu, ajuste o responsável se necessário e então
-retome a tarefa pelo fluxo do Kanban. A parada do processo não desfaz ações
-externas já confirmadas; recibos `unknown` precisam de conciliação própria.
-Esta ação não move um worker em execução para outro host ou perfil.
+O Office só permite reatribuir a tarefa depois de confirmar a saída do processo,
+pela parada imediata ou pelo reaper. A tarefa permanece bloqueada a cada tick do
+dispatcher e após a reatribuição. A liberação manual também exige confirmar a
+saída do processo. Inspecione a tarefa e os eventos do run e concilie recibos
+`pending` ou `unknown` no destino antes de retomar pelo fluxo do Kanban.
+A parada do processo preserva efeitos externos já confirmados.

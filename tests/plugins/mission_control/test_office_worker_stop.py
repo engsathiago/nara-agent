@@ -20,6 +20,9 @@ def test_office_stops_only_the_fenced_worker_on_linked_board(tmp_path, monkeypat
     root = tmp_path / ".nara"
     root.mkdir()
     (root / "config.yaml").write_text("{}\n")
+    profile = root / "profiles" / "successor"
+    profile.mkdir(parents=True)
+    (profile / "config.yaml").write_text("{}\n")
     monkeypatch.setenv("NARA_HOME", str(root))
     monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
     kanban_db.create_board("mission-board")
@@ -73,6 +76,12 @@ def test_office_stops_only_the_fenced_worker_on_linked_board(tmp_path, monkeypat
             kinds = [event.kind for event in kanban_db.list_events(conn, task_id)]
             assert "operator_stopped" in kinds and "operator_stop_termination" in kinds
         assert store.get("office-owned").task_states[task_id] == "blocked"
+        reassign_url = f"/api/plugins/mission-control/missions/office-owned/tasks/{task_id}/reassign"
+        response = client.post(reassign_url, json={"profile": "successor", "expected_assignee": None})
+        assert response.status_code == 200, response.text
+        assert response.json()["assignment"] == {
+            "status": "blocked", "assignee": "successor", "reassignable": True,
+        }
         assert client.post(url, json={"expected_run_id": run_id}).status_code in {404, 409}
     finally:
         if child.poll() is None:
