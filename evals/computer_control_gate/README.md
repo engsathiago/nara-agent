@@ -68,3 +68,32 @@ bloqueio, a missão fica em `needs_input` para inspeção.
 O reinício coberto pelo runner é o da sessão do navegador. A prova usa uma
 página loopback e um app nativo criados para o ensaio. Ela cobre as três
 superfícies locais do Gate 5.
+
+## Seleção de ferramenta por um LLM real
+
+`run_model_browser.py` dá a mesma página própria a um `AIAgent` real com
+`terminal`, `browser` e `computer_use` disponíveis. O agente deve escolher
+`browser_exec` e submeter o formulário uma vez. O servidor loopback conta os
+envios independentemente da resposta final do modelo. O gate só passa se a
+conversa termina, todas as ferramentas usadas são `browser_exec` e há
+exatamente um POST. Cada execução usa um `NARA_HOME` e navegador descartáveis.
+
+```sh
+scripts/run-in-nara-env scripts/nara-python \
+  -m evals.computer_control_gate.run_model_browser \
+  --provider custom --model qwen3.5:4b \
+  --root /private/tmp/nara-model-browser-local
+
+NARA_CLOUD_PROBE_ENV_FILE=/caminho/privado/credenciais.env \
+  scripts/run-in-nara-env scripts/nara-python \
+  -m evals.computer_control_gate.run_model_browser \
+  --provider ollama-cloud --model glm-5.3-flash:cloud \
+  --root /private/tmp/nara-model-browser-cloud
+```
+
+O arquivo de credenciais só é lido em memória; nenhuma chave entra no
+`result.json`. Use diretórios de saída novos. `result.json` guarda chamadas,
+tempo, resposta final e contador independente. Os nomes dos modelos são os
+solicitados pelo cliente; o servidor de inferência não os atesta neste gate.
+O runner mede um caso sintético. Não substitui o gate determinístico de três
+superfícies nem prova seleção geral de modelos.
