@@ -28,3 +28,39 @@ and waits for destination evidence. The crash-window gate proves that an explici
 confirm the receipt and complete the mission; the gateway does not automatically replay or
 confirm arbitrary external effects.
 
+## Browser effect after model process death
+
+`run_model_browser_crash.py` exercises a different crash window. An `AIAgent`
+with a cloud model requested chooses `browser_exec` to submit one form to a
+loopback server. Fault injection pauses in `model_tools` **after the browser
+tool returns and before its `post_tool_call` hook**. The parent confirms one
+POST, sends `SIGKILL` to the model process group, and starts a fresh Python
+interpreter against the same temporary `NARA_HOME`. The new process checks the
+pending receipt, lets the Mission Supervisor move the mission to `needs_input`,
+reads `/state` through Nara's browser, confirms the independent server count,
+settles the original receipt and completes the mission with an artifact.
+
+Run on macOS or Linux with Nara Chromium installed and an authorized Ollama
+Cloud credential file:
+
+```sh
+NARA_CLOUD_PROBE_ENV_FILE=/caminho/privado/credenciais.env \
+  scripts/run-in-nara-env scripts/nara-python \
+  -m evals.mission_continuity.run_model_browser_crash \
+  --output /private/tmp/nara-model-browser-crash-ensaio
+```
+
+Use a fresh output directory. `result.json`, `observed.json`, the isolated
+Mission Store and `effect-worker.log` remain there. The model credential is
+read only in memory and never written to these artifacts. Unit tests with a
+loopback destination cover successful reconciliation, missing effect and an
+unavailable recovery browser:
+
+```sh
+scripts/run_tests.sh tests/evals/mission_continuity/test_model_browser_crash.py
+```
+
+This gate proves one owned browser effect across a killed model process. It
+does not kill the gateway, resume the interrupted LLM turn, reconcile arbitrary
+sites automatically, or cover the complete three-surface mission after a crash.
+
