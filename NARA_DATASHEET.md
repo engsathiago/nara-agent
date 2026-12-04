@@ -377,8 +377,16 @@ O `session_search` também passou a recuperar o texto original de um resultado
 arquivado em páginas de até 4.000 caracteres. Um teste pela ferramenta
 registrada reencontrou o mesmo ID e reconstruiu o conteúdo exato após três
 compactações e reabertura do SQLite, sem expor o detalhe no contexto ativo.
-Ainda falta provar continuidade de uma missão real em novo processo sob carga
-e a associação estruturada entre turno, recibo e artefato nessa rota.
+Uma prova de missão adicionada depois detectou que o caminho inline do
+`AIAgent` descartava `content_offset`; a segunda página ficava inacessível
+apesar de a ferramenta registrada aceitá-la. Após a correção, um processo
+compactou 36 trocas em três ciclos, outro retomou o `AIAgent`, buscou o dado
+arquivado na página 2, escreveu o arquivo e vinculou turno, recibo e artefato
+verificado antes de concluir a missão. O modelo foi roteirizado e o teste
+registrou o artefato pela API do Mission Control; ainda faltam decisão do LLM
+real nessa rota, qualidade em tarefas variadas e associação automática de
+entregas sem a orquestração da fixture. Recibo:
+`research/NARA_COMPACTED_MISSION_MEMORY_GATE_2026-12-04.md`.
 
 A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
 correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,
