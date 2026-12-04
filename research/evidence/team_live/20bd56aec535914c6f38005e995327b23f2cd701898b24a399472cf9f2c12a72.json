@@ -1,0 +1,276 @@
+{
+  "arms": [
+    {
+      "arm": "direct",
+      "arm_status": "returned",
+      "budget_valid": false,
+      "case": "workshop_seats",
+      "model_turn_completed": false,
+      "nara_metered_api_calls": 0,
+      "nara_tokens": {
+        "input": 0,
+        "output": 0
+      },
+      "observed_tokens": {
+        "input": 1526,
+        "output": 288
+      },
+      "ollama_calls": [
+        {
+          "elapsed_seconds": 19.126763125066645,
+          "output_cap": 288,
+          "role": "leader",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 288,
+            "prompt_tokens": 1526,
+            "prompt_tokens_details": {
+              "cached_tokens": 3
+            },
+            "total_tokens": 1814
+          }
+        },
+        {
+          "role": "leader",
+          "status": "rejected"
+        },
+        {
+          "role": "leader",
+          "status": "rejected"
+        },
+        {
+          "role": "leader",
+          "status": "rejected"
+        }
+      ],
+      "quality_score": null,
+      "raw_receipt_sha256": "1f17b1a452856ab7194ac12a0f599e8de66ab6b08130df4f5bdeede35fb02abd",
+      "wall_seconds": 28.418
+    },
+    {
+      "arm": "team",
+      "arm_status": "returned",
+      "budget_valid": false,
+      "case": "workshop_seats",
+      "model_turn_completed": false,
+      "nara_metered_api_calls": 0,
+      "nara_tokens": {
+        "input": 0,
+        "output": 0
+      },
+      "observed_tokens": {
+        "input": 3323,
+        "output": 224
+      },
+      "ollama_calls": [
+        {
+          "elapsed_seconds": 13.759714041021653,
+          "output_cap": 160,
+          "role": "worker",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 160,
+            "prompt_tokens": 1662,
+            "prompt_tokens_details": {
+              "cached_tokens": 4
+            },
+            "total_tokens": 1822
+          }
+        },
+        {
+          "elapsed_seconds": 22.01564979099203,
+          "output_cap": 64,
+          "role": "worker",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 64,
+            "prompt_tokens": 1661,
+            "prompt_tokens_details": {
+              "cached_tokens": 238
+            },
+            "total_tokens": 1725
+          }
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        }
+      ],
+      "quality_score": null,
+      "raw_receipt_sha256": "6fae26d2162471be02abe092854bc80da011865e0ff80fad349231c689fb9eb1",
+      "wall_seconds": 33.25
+    },
+    {
+      "arm": "team",
+      "arm_status": "returned",
+      "budget_valid": false,
+      "case": "document_release",
+      "model_turn_completed": false,
+      "nara_metered_api_calls": 0,
+      "nara_tokens": {
+        "input": 0,
+        "output": 0
+      },
+      "observed_tokens": {
+        "input": 3347,
+        "output": 224
+      },
+      "ollama_calls": [
+        {
+          "elapsed_seconds": 12.862000999972224,
+          "output_cap": 160,
+          "role": "worker",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 160,
+            "prompt_tokens": 1673,
+            "prompt_tokens_details": {
+              "cached_tokens": 238
+            },
+            "total_tokens": 1833
+          }
+        },
+        {
+          "elapsed_seconds": 21.083692874992266,
+          "output_cap": 64,
+          "role": "worker",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 64,
+            "prompt_tokens": 1674,
+            "prompt_tokens_details": {
+              "cached_tokens": 263
+            },
+            "total_tokens": 1738
+          }
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        }
+      ],
+      "quality_score": null,
+      "raw_receipt_sha256": "7ea0f829dacb7d5fb54e8651188220807e99e74ce48a5b80a7bf314211a24694",
+      "wall_seconds": 31.043
+    },
+    {
+      "arm": "direct",
+      "arm_status": "returned",
+      "budget_valid": false,
+      "case": "document_release",
+      "model_turn_completed": false,
+      "nara_metered_api_calls": 0,
+      "nara_tokens": {
+        "input": 0,
+        "output": 0
+      },
+      "observed_tokens": {
+        "input": 1533,
+        "output": 288
+      },
+      "ollama_calls": [
+        {
+          "elapsed_seconds": 18.78011629206594,
+          "output_cap": 288,
+          "role": "leader",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 288,
+            "prompt_tokens": 1533,
+            "prompt_tokens_details": {
+              "cached_tokens": 238
+            },
+            "total_tokens": 1821
+          }
+        },
+        {
+          "role": "leader",
+          "status": "rejected"
+        },
+        {
+          "role": "leader",
+          "status": "rejected"
+        },
+        {
+          "role": "leader",
+          "status": "rejected"
+        }
+      ],
+      "quality_score": null,
+      "raw_receipt_sha256": "e5b97373636015f0680e1aa128ebc0b16642bb4d49faf4bc139052d481b4b5cd",
+      "wall_seconds": 30.507
+    }
+  ],
+  "code_sha256": {
+    "NARA_TEAM_BUDGET_V4_PREREGISTRATION_2026-12-04.md": "b80cd13a9979ff0c7b0f9ee3394d5fb402cec180cd309623240abb3516814dce",
+    "gateway.py": "c95209d47e8955dd307652446010eb822d107afc97f78ffaa3c056cdb2b89a6f",
+    "run.py": "65fda221977e0beb1c121b03edaaad9e403c46a757bb489b387745da91c3ad8c"
+  },
+  "cohort": {
+    "combined_cap": 8192,
+    "deadline_seconds": 40,
+    "frozen": {
+      "grade.py": "5f5e925f6796e4255475fc4fed960fd196a513af613116f0e7a68a8c3c62c121",
+      "oracle.json": "bd93cb6ffe7864f3a4847a80bbb341554ac4b3ac3b9fb30325ee6f6eb63fe010",
+      "panel.json": "c5c4f3f8b9663c047fef2239388d4293108b0cbe3154feebef1ba72b8830c94a"
+    },
+    "model_digests": {
+      "qwen3.5:4b": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    },
+    "output_cap": 288
+  },
+  "energy": null,
+  "kind": "nara_team_budget_v4",
+  "monetary_cost": null,
+  "ollama_version": "0.40.5",
+  "quality_conclusion": null,
+  "remaining_pairs_unrun": [
+    "delivery_clock",
+    "room_reassignment",
+    "meter_reconciliation",
+    "package_batches"
+  ],
+  "requested_think": false,
+  "state": "stopped_for_operational_futility",
+  "stop_criterion": "Both arms of the first two pairs consumed their output allocations without a valid answer."
+}
