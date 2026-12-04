@@ -713,8 +713,13 @@ a aprovação não existe. O teste de regressão reabre o banco antes de conclui
 um gate posterior iniciou três processos reais do dispatcher em paralelo,
 encerrou um deles com SIGKILL, confirmou a recuperação sem conclusão duplicada
 e recebeu a síntese estruturada somente depois do `gate=pass`. O provider
-da bancada responde por roteiro controlado; qualidade de três LLMs reais,
-roteamento multimodelo e custo representativo ainda não foram medidos.
+da bancada responde por roteiro controlado; qualidade de três LLMs reais
+na mesma equipe e custo representativo ainda não foram medidos. Um ensaio
+posterior de duas categorias com Ollama local selecionou 27B para ZIP (3/3
+contra 2/3) e 4B para pedidos (empate 2/3, desempatado por latência), com
+quatro chamadas de filhos reais. Isso prova seleção diferenciada nessa
+bancada pequena, não ganho de equipe ou roteamento geral. Recibo:
+`research/NARA_GATE3_QWEN4_QWEN27_SELECTION_2026-12-04.md`.
 A rota confiável de delegação agora também aceita `worker_profile` v1 por
 worker, reduzindo toolsets aos disponíveis no pai e limitando iterações pelo
 teto global. Um child real recebeu somente as ferramentas permitidas; tentativas
@@ -1174,6 +1179,12 @@ já criado mantém seu modelo. Comandos, formato, critérios e limites estão em
 `docs/NARA_MODEL_BENCHMARKS.md`. Inventário amplo, classificação automática,
 exploração agendada e integração de todas as superfícies continuam pendentes;
 este incremento não comprova superioridade geral de nenhum modelo.
+Em 04/12, uma comparação local isolada de Qwen 4B e 27B aplicou dois modelos
+diferentes a duas categorias após medição real. O empate de qualidade numa
+categoria foi desempatado por latência; o verificador da bancada reproduziu
+a regra e recusou uma rota adulterada. Os conjuntos têm apenas três casos por
+categoria e não fecham o gate de orçamento e qualidade representativos.
+Detalhes: `research/NARA_GATE3_QWEN4_QWEN27_SELECTION_2026-12-04.md`.
 O backend `nara-measured` aplica a escolha à criação real de filhos pelo mecanismo
 de delegação existente, quando configurado com rotas e categoria. A montagem
 completa de todos os campos de Agent Profile e a prova representativa com três

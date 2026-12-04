@@ -1,0 +1,173 @@
+{
+  "models": [
+    {
+      "model": "qwen3.5:4b",
+      "digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13"
+    },
+    {
+      "model": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M",
+      "digest": "6fac2f98fdf716f292de04c8554681b1e1f3a0d71445e374afebb3433911f705"
+    }
+  ],
+  "ollama_url": "http://127.0.0.1:11435",
+  "git_head": "7321b7edb2a3c55941bdfa007f641e3dfbc67286",
+  "categories": [
+    {
+      "category": "archive.zip-manifest.prediction",
+      "mission_id": "model-benchmark-c0e7ca42e5154b989bbf06abd38be5ca",
+      "protocol_sha256": "531506599acaec0ffc87eda100dedc622d44e9c5c672abb6e648028e8fc4a133",
+      "exit_code": 0,
+      "performance": [
+        {
+          "benchmark_scope": "2d7990e0fff1609987a3c8b183a2f755331fac71e2300c917169411722c23a51",
+          "call_failure_count": 0,
+          "category": "archive.zip-manifest.prediction",
+          "evidence_missions": [
+            "model-benchmark-c0e7ca42e5154b989bbf06abd38be5ca"
+          ],
+          "graded_count": 3,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 22729.0,
+          "mean_score": 1.0,
+          "model": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 3,
+          "success_rate": 1.0
+        },
+        {
+          "benchmark_scope": "2d7990e0fff1609987a3c8b183a2f755331fac71e2300c917169411722c23a51",
+          "call_failure_count": 0,
+          "category": "archive.zip-manifest.prediction",
+          "evidence_missions": [
+            "model-benchmark-c0e7ca42e5154b989bbf06abd38be5ca"
+          ],
+          "graded_count": 3,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 2705.6666666666665,
+          "mean_score": 0.6666666666666666,
+          "model": "qwen3.5:4b",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 3,
+          "success_rate": 0.6666666666666666
+        }
+      ],
+      "run_stdout_sha256": "1fcf1e495db5105a62b047f9e9e09f1c115f0f13bc9b61fc854a29a8637f9684"
+    },
+    {
+      "category": "structured.approved-order-total",
+      "mission_id": "model-benchmark-89a07edb2ab3498aa7943e95907d903f",
+      "protocol_sha256": "fdee1ef6078121146db95a7af27487dbacdef3998541fe179b89757b4328041b",
+      "exit_code": 0,
+      "performance": [
+        {
+          "benchmark_scope": "abaedb23b1c3652cdb997dbc95cc328d9b1d294afd7d3989ac2dc2f263688f13",
+          "call_failure_count": 0,
+          "category": "structured.approved-order-total",
+          "evidence_missions": [
+            "model-benchmark-89a07edb2ab3498aa7943e95907d903f"
+          ],
+          "graded_count": 3,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 13281.0,
+          "mean_score": 0.6666666666666666,
+          "model": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 3,
+          "success_rate": 0.6666666666666666
+        },
+        {
+          "benchmark_scope": "abaedb23b1c3652cdb997dbc95cc328d9b1d294afd7d3989ac2dc2f263688f13",
+          "call_failure_count": 0,
+          "category": "structured.approved-order-total",
+          "evidence_missions": [
+            "model-benchmark-89a07edb2ab3498aa7943e95907d903f"
+          ],
+          "graded_count": 3,
+          "mean_cost_usd": null,
+          "mean_duration_ms": 2177.0,
+          "mean_score": 0.6666666666666666,
+          "model": "qwen3.5:4b",
+          "priced_sample_count": 0,
+          "provider": "custom",
+          "route_mismatch_count": 0,
+          "sample_count": 3,
+          "success_rate": 0.6666666666666666
+        }
+      ],
+      "run_stdout_sha256": "9354575f2c0df47ae7a4e26d422172e61bed27a825bb31a8cb3b7f3c8fb29e6e"
+    }
+  ],
+  "worker_exit_code": 0,
+  "worker_stdout_sha256": "e461a41f08b53d275561f4e9d8351bc4241a6bd6a032de7d2e1e96496c23b285",
+  "worker": {
+    "results": [
+      {
+        "category": "archive.zip-manifest.prediction",
+        "repeat": 0,
+        "status": "completed",
+        "api_calls": 1,
+        "route": {
+          "backend": "nara-measured",
+          "label": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M: 100.0% verified in archive.zip-manifest.prediction (3 samples; cohort 2d7990e0fff1609987a3c8b183a2f755331fac71e2300c917169411722c23a51)",
+          "provider": "custom",
+          "model": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M",
+          "reasoning_effort": null,
+          "service_tier": "normal"
+        },
+        "summary": "ACK"
+      },
+      {
+        "category": "archive.zip-manifest.prediction",
+        "repeat": 1,
+        "status": "completed",
+        "api_calls": 1,
+        "route": {
+          "backend": "nara-measured",
+          "label": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M: 100.0% verified in archive.zip-manifest.prediction (3 samples; cohort 2d7990e0fff1609987a3c8b183a2f755331fac71e2300c917169411722c23a51)",
+          "provider": "custom",
+          "model": "orcarouter/Qwen3.8-27B-Uncensored:q4_K_M",
+          "reasoning_effort": null,
+          "service_tier": "normal"
+        },
+        "summary": "ACK"
+      },
+      {
+        "category": "structured.approved-order-total",
+        "repeat": 0,
+        "status": "completed",
+        "api_calls": 1,
+        "route": {
+          "backend": "nara-measured",
+          "label": "qwen3.5:4b: 66.7% verified in structured.approved-order-total (3 samples; cohort abaedb23b1c3652cdb997dbc95cc328d9b1d294afd7d3989ac2dc2f263688f13)",
+          "provider": "custom",
+          "model": "qwen3.5:4b",
+          "reasoning_effort": null,
+          "service_tier": "normal"
+        },
+        "summary": "ACK"
+      },
+      {
+        "category": "structured.approved-order-total",
+        "repeat": 1,
+        "status": "completed",
+        "api_calls": 1,
+        "route": {
+          "backend": "nara-measured",
+          "label": "qwen3.5:4b: 66.7% verified in structured.approved-order-total (3 samples; cohort abaedb23b1c3652cdb997dbc95cc328d9b1d294afd7d3989ac2dc2f263688f13)",
+          "provider": "custom",
+          "model": "qwen3.5:4b",
+          "reasoning_effort": null,
+          "service_tier": "normal"
+        },
+        "summary": "ACK"
+      }
+    ]
+  },
+  "route_gate_error": "structured.approved-order-total has no unique measured winner"
+}
