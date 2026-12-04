@@ -124,10 +124,12 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
             wait_until(lambda: store.get(mission.mission_id).task_states[task_id] == terminal_status,
                        5, "mission task status sync")
             current = store.get(mission.mission_id)
-            writes = [row for row in current.receipts.values() if row["tool"] == "write_file"]
+            writes = [event.payload["receipt"] for event in store.events(mission.mission_id)
+                      if event.event_type == "mission.receipt_prepared"
+                      and event.payload["receipt"]["tool"] == "write_file"]
             assert [row["expected_effect"]["sha256"] for row in writes] == (
                 [wrong_digest, digest] if outcome == "corrected" else [digest])
-            receipt = writes[-1]
+            receipt = current.receipts[writes[-1]["receipt_id"]]
             assert receipt["task_id"] == task_id
             admitted, = board.events(task_id, "owner_admitted")
             assert admitted["run_id"] == run["id"]
