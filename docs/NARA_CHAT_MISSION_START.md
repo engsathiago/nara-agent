@@ -15,14 +15,21 @@ missão existente pelo ID.
 
 Criar uma missão não cria automaticamente tarefas, não executa a solicitação
 nem comprova conclusão. Conclusão exige os receipts e verificações do Mission
-Control. O modelo deve ler o resultado da ferramenta antes de afirmar que a
-missão foi iniciada. Em pedidos diretos em português como “Crie uma missão para preparar um
-relatório verificável”, a ferramenta registra o objetivo escrito pelo usuário.
-Quando a frase vem sozinha, o critério mínimo exige evidência verificável da
-conclusão do objetivo registrado. A forma “O critério é que …” em uma segunda frase também
-preserva o texto fornecido. Pedidos em outros formatos continuam dependendo
-da interpretação do modelo. O teste de regressão força uma ampliação indevida
-com modelo controlado e confere o objetivo e o critério registrados.
+Control. Em uma entrada com ID estável e acesso ao Mission Control, a forma
+direta “Crie/Inicie/Comece uma missão para X. O critério é que Y.” admite a
+missão antes de o modelo responder. O runtime fornece X e Y à mesma ferramenta,
+que grava o escopo e vincula o goal à sessão. O resultado segue para o modelo
+com o ID da missão e o estado registrado. Reprocessar a mesma entrada recupera
+a mesma missão, inclusive após um estado terminal.
+
+Pedidos sem critério explícito ou com instruções adicionais passam pelo modelo.
+Para a frase isolada “Crie uma missão para preparar um relatório verificável”,
+a ferramenta conserva o objetivo e pede evidência verificável da conclusão.
+Com um modelo controlado, o teste da conversa comprovou a admissão antes da
+resposta e a repetição após cancelamento. Um ensaio pelo gateway local repetiu
+o mesmo `input_id` em `prompt.submit` e observou uma admissão, uma chamada
+de resposta ao modelo e uma missão com quatro eventos. A latência da resposta
+com Ollama e a execução das tarefas exigem validação própria.
 
 ## Concluir uma missão com critério de arquivo
 
