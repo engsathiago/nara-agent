@@ -1653,6 +1653,17 @@ modelo a esse alvo. Isso verifica planejamento e execução do LLM numa missão
 local própria; aplicativos arbitrários, recuperação após morte do processo,
 máquinas remotas e identidade do modelo atestada continuam abertos. Recibo:
 `research/NARA_MODEL_MULTISURFACE_GATE_2026-12-04.md`.
+Um gate de continuidade posterior interrompeu com `SIGKILL` o processo do
+`AIAgent` depois que `browser_exec` enviou um formulário próprio e antes do
+hook de assentamento do recibo. Em novo intérprete e no mesmo perfil temporário,
+o supervisor encontrou o recibo `pending` e marcou a missão `needs_input`.
+O browser da Nara leu o estado do servidor, a conferência independente manteve
+exatamente um POST, e o recibo original foi reconciliado como `confirmed` sem
+novo envio. A missão terminou `completed` com artefato e 19 eventos. A
+recuperação foi orquestrada pelo runner específico desse destino; não prova
+reconciliação automática de sites arbitrários, retomada do turno interrompido
+nem queda do gateway inteiro. Recibo:
+`research/NARA_MODEL_BROWSER_CRASH_RECOVERY_2026-12-04.md`.
 
 ### 7.16 Voz e palavra de ativação
 
