@@ -75,7 +75,7 @@ def _capture_owned(pid: int, window_id: int) -> tuple[int, dict[str, Any]]:
     for attempt in range(2):
         capture = _call({"action": "capture", "mode": "ax", "pid": pid,
                          "window_id": window_id})
-        if capture.get("ok") is True and capture.get("summary"):
+        if capture.get("ok") is not False and capture.get("summary"):
             return window_id, capture
         if attempt == 0:
             window_id = _owned_window(pid)["window_id"]

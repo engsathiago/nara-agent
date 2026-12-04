@@ -36,3 +36,35 @@ Este teste demonstra a ligação local de terminal, navegador e verificação.
 Não mede uso de mouse no sistema, autenticação, sites públicos, modelo LLM,
 retomada após queda do processo principal da Nara nem o gate amplo de
 controle do computador descrito no datasheet.
+
+## Terminal, navegador e AppKit na mesma missão
+
+No macOS, use o runner conjunto para verificar as três superfícies com o mesmo
+identificador de missão e o mesmo `missions.db`. O desktop usa a janela AppKit
+do gate AX. O runner só envia um clique por índice quando a janela corresponde
+ao PID e ao título da fixture e a captura AX mostra um único botão
+`Confirmar Nara`. Depois, exige que o app tenha gravado o marcador `clicked`
+e recaptura a mesma janela. O rótulo `CLICKED` pode não aparecer na árvore AX
+do CuaDriver; o marcador escrito pelo handler do botão é a prova independente
+do efeito, e essa limitação fica explícita no resultado.
+
+Na raiz do repositório, com CuaDriver autorizado pela Acessibilidade do macOS e
+com a sessão gráfica disponível:
+
+```sh
+scripts/run-in-nara-env scripts/nara-python \
+  -m evals.computer_control_gate.run_multisurface \
+  --root /private/tmp/nara-multisurface-ensaio
+```
+
+O diretório de saída deve ser novo. `--driver` aceita o caminho para outro
+executável CuaDriver. `result.json` dá o estado final, `observed.json` registra
+as chamadas e observações e `missions.db` guarda os recibos e a verificação.
+O código de saída é 0 quando a missão chega a `completed` após confirmar as
+três etapas, ou 2 quando uma etapa bloqueia. Os recibos já confirmados
+permanecem disponíveis. Se houve algum efeito observável de escrita antes do
+bloqueio, a missão fica em `needs_input` para inspeção.
+
+O reinício coberto pelo runner é o da sessão do navegador. A prova usa uma
+página loopback e um app nativo criados para o ensaio. Ela cobre as três
+superfícies locais do Gate 5.

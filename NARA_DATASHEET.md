@@ -1600,8 +1600,8 @@ esse resultado não valida planejamento por LLM no aplicativo real.
 No gate de três superfícies da mesma missão, terminal e navegador ficaram
 confirmados e o servidor recebeu exatamente um POST; a captura AX da janela
 AppKit própria retornou `capture_unavailable` mesmo após ativação limitada.
-Nenhum clique foi enviado e o Gate 5 conjunto permanece bloqueado nesse
-ambiente. Recibo: `research/NARA_GATE5_MULTISURFACE_BLOCKER_2026-12-03.md`.
+Nenhum clique foi enviado e o Gate 5 conjunto ficou bloqueado nesse
+ensaio. Recibo: `research/NARA_GATE5_MULTISURFACE_BLOCKER_2026-12-03.md`.
 Uma checagem independente com Orca também não obteve AX da mesma janela
 AppKit visível, enquanto o doctor global reportou permissão geral disponível.
 A causa específica de janela, Space ou serviço segue aberta. Recibo:
@@ -1611,8 +1611,19 @@ efeito independente. A janela `.app` do gate por coordenadas permaneceu com
 captura vazia no CuaDriver, inclusive após relistar seu PID e título exatos;
 o Orca capturou e clicou a mesma janela em ensaio independente. Nenhum clique
 da Nara foi enviado no gate por coordenadas, e o gate conjunto de três
-superfícies permanece aberto. Recibo:
+superfícies ainda estava aberto nesse ensaio. Recibo:
 `research/NARA_GATE5_AX_RECOVERY_AND_COORDINATE_2026-12-04.md`.
+Uma bancada posterior passou por terminal, navegador e desktop na **mesma
+missão** e no caminho real das três ferramentas. O terminal confirmou o hash
+da página própria, o servidor confirmou exatamente um POST mesmo após reinício
+da sessão do browser, e o aplicativo AppKit escreveu `clicked` após a ação AX
+da Nara. O banco reconstruído apresentou três recibos `confirmed`, verificação
+final `pass` e missão `completed`. A recaptura AX encontrou a mesma janela,
+mas não expôs o rótulo atualizado; o marcador do aplicativo foi a prova
+independente do efeito. Isso fecha a prova local determinística das três
+superfícies, enquanto planejamento por LLM, aplicativos arbitrários,
+execução remota e retomada da missão após queda do processo seguem abertos.
+Recibo: `research/NARA_GATE5_MULTISURFACE_PASS_2026-12-04.md`.
 
 ### 7.16 Voz e palavra de ativação
 
