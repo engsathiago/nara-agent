@@ -1757,6 +1757,16 @@ reconciliação automática de sites arbitrários, retomada do turno interrompid
 nem queda do gateway inteiro. Recibo:
 `research/NARA_MODEL_BROWSER_CRASH_RECOVERY_2026-12-04.md`.
 
+No Kanban, a próxima reivindicação da tarefa projeta uma nova concessão no
+Mission Control quando o histórico confirma que a execução anterior encerrou
+por queda ou limite de requisições. O teste local envia `SIGKILL` ao worker
+e ao processo do dispatcher após o commit do Kanban e antes da notificação
+ao Mission Control. Ao reabrir os bancos, a reivindicação pelo mesmo
+responsável encerra a concessão anterior e mantém ativa apenas a nova.
+Esse ensaio cobre a recuperação da concessão na nova tentativa. A retomada
+do turno interrompido e a reconciliação de efeitos dessa execução seguem
+como provas separadas.
+
 O supervisor agora reconcilia automaticamente um `write_file` local quando o
 recibo preparado antes da chamada contém o caminho resolvido e SHA-256 exato,
 e uma leitura após reinício confirma os bytes no destino. O teste reabre o

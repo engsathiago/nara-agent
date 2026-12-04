@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from plugins.mission_control.contracts import LeaseStatus, WorkerLease, load_contract, utc_now
 from plugins.mission_control.store import (
-    MissionNotFoundError, MissionStore, MissionStoreError, MissionVersionConflictError,
+    IdempotencyConflictError, MissionNotFoundError, MissionStore, MissionStoreError, MissionVersionConflictError,
 )
 
 
@@ -139,15 +139,52 @@ class WorkerLeaseService:
         return expired
 
 
+def _release_previous_kanban_run(
+    service: WorkerLeaseService, mission_id: str, task_id: str, board: str, run_id: int,
+    leases: list[WorkerLease],
+) -> None:
+    """Recover a dead-worker notification lost after the Kanban commit."""
+    from nara_cli.kanban_db_connect import connect_closing
+
+    prefix = f"kanban:{task_id}:"
+    for lease in leases:
+        if lease.task_id != task_id or lease.status not in {LeaseStatus.ACTIVE, LeaseStatus.CLAIMED}:
+            continue
+        if not lease.lease_id.startswith(prefix):
+            continue
+        previous_id = lease.lease_id.removeprefix(prefix)
+        if not previous_id.isdecimal() or int(previous_id) >= run_id:
+            continue
+        with connect_closing(board=board) as conn:
+            exited = conn.execute(
+                "SELECT 1 FROM task_runs WHERE task_id = ? AND id = ? "
+                "AND ended_at IS NOT NULL AND status IN ('crashed', 'rate_limited')",
+                (task_id, int(previous_id)),
+            ).fetchone()
+        if not exited:
+            continue
+        try:
+            service.release(mission_id, lease.lease_id)
+        except (IdempotencyConflictError, MissionVersionConflictError):
+            # The delayed exit observer may have released the same lease first.
+            if service.get(mission_id, lease.lease_id).status in {LeaseStatus.ACTIVE, LeaseStatus.CLAIMED}:
+                raise
+
+
 def claim_from_kanban(
-    *, task_id: str, assignee: str, run_id: int | None = None, store: MissionStore | None = None,
-    **_: object,
+    *, task_id: str, assignee: str, run_id: int | None = None, board: str | None = None,
+    store: MissionStore | None = None, **_: object,
 ) -> None:
     missions = store or MissionStore.open_default()
     mission = missions.mission_for_task(task_id)
     if mission is None:
         return
-    WorkerLeaseService(missions).claim(
+    service = WorkerLeaseService(missions)
+    if board and run_id is not None and mission.leases:
+        _release_previous_kanban_run(
+            service, mission.mission_id, task_id, board, run_id, service.leases(mission.mission_id),
+        )
+    service.claim(
         mission.mission_id,
         task_id,
         assignee or "kanban-worker",
