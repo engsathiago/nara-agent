@@ -366,6 +366,12 @@ enviada à API e respondeu `AZUL-617`. Um perfil vazio com a mesma pergunta
 respondeu `DESCONHECIDO` sem recibo. O gate cobre um fato sintético e uma
 pergunta por condição, sem medir qualidade geral ou compactação sob carga.
 Recibo: `research/NARA_GATE4_AGENT_TRANSFER_2026-12-03.md`.
+O `session_search` também passou a recuperar o texto original de um resultado
+arquivado em páginas de até 4.000 caracteres. Um teste pela ferramenta
+registrada reencontrou o mesmo ID e reconstruiu o conteúdo exato após três
+compactações e reabertura do SQLite, sem expor o detalhe no contexto ativo.
+Ainda falta provar continuidade de uma missão real em novo processo sob carga
+e a associação estruturada entre turno, recibo e artefato nessa rota.
 
 A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
 correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,
@@ -1600,6 +1606,13 @@ Uma checagem independente com Orca também não obteve AX da mesma janela
 AppKit visível, enquanto o doctor global reportou permissão geral disponível.
 A causa específica de janela, Space ou serviço segue aberta. Recibo:
 `research/NARA_GATE5_AX_INDEPENDENT_DIAG_2026-12-03.md`.
+Após novo reinício em 04/12, o gate AX da janela própria passou novamente com
+efeito independente. A janela `.app` do gate por coordenadas permaneceu com
+captura vazia no CuaDriver, inclusive após relistar seu PID e título exatos;
+o Orca capturou e clicou a mesma janela em ensaio independente. Nenhum clique
+da Nara foi enviado no gate por coordenadas, e o gate conjunto de três
+superfícies permanece aberto. Recibo:
+`research/NARA_GATE5_AX_RECOVERY_AND_COORDINATE_2026-12-04.md`.
 
 ### 7.16 Voz e palavra de ativação
 

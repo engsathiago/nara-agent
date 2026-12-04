@@ -12,6 +12,28 @@ from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
 from tests.waiting import wait_until
 
 
+def test_catalog_match_reaches_leader_as_capability_evidence_not_dispatch(tmp_path, monkeypatch):
+    from run_agent import AIAgent
+
+    with FakeLLMServer(default_text='DIRECT-RESULT') as server:
+        _, manager = _runtime_home(tmp_path, monkeypatch, server.base_url)
+        parent = AIAgent(provider='custom', base_url=server.base_url, api_key='fixture-key',
+                         model='parent-model', session_id='route-parent', quiet_mode=True,
+                         platform='cli', enabled_toolsets=['delegation'], skip_background_review=True)
+        try:
+            parent.run_conversation('Analise esta planilha e o dashboard de vendas.')
+            requests = server.main_requests()
+            assert [request['model'] for request in requests] == ['parent-model']
+            messages = json.dumps(requests[0]['messages'], ensure_ascii=False)
+            assert 'catalog_match=legiao:analista_dados' in messages
+            assert 'Default to direct execution' in messages
+            assert 'independent deliverables' in messages
+            assert 'SECRET-DATA-PROMPT' not in messages
+        finally:
+            parent.close()
+            manager.unload()
+
+
 def _runtime_home(tmp_path, monkeypatch, base_url, *, worker_profile=None, measured=False, worker_limit=None):
     from nara_cli import plugins as plugins_mod
     from nara_cli.plugins import PluginManager

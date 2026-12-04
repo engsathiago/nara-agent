@@ -38,6 +38,7 @@ _DEMOTED_SESSION_SOURCES = ("cron",)
 # Bounding message COUNT (head/tail) is not enough when content per message is
 # unbounded; the agent can scroll around a message for detail (#114344).
 _READ_MAX_CONTENT = 2000
+_RECOVERY_PAGE_CHARS = 4000
 # FTS rows scanned before dedup-by-lineage — well above the distinct sessions a query
 # returns, so interactive matches buried under cron hits survive the demotion pass.
 _DISCOVER_SCAN_LIMIT = 300
@@ -428,7 +429,8 @@ def _discover(db, query: str, role_filter: Optional[list[str]], limit: int, sort
         "verbatim inline mid-sentence (it renders as a titled link) — never "
         "as markdown, in backticks, on its own line, or next to the "
         "title/id/date. To read more around a compact result, scroll: "
-        "session_search(session_id=..., around_message_id=match_message_id)."))
+        "session_search(session_id=..., around_message_id=match_message_id). "
+        "Add content_offset=0 to read just the original matched message in pages."))
 
 
 def _resolve_profile_db(profile: str):
@@ -529,13 +531,13 @@ def _anchor_in_live_context(db, anchor_state, anchor_sid: str, current_session_i
 
 
 def _scroll(db, session_id: str, around_message_id: int, window: int = 5,
-            current_session_id: str | None = None) -> str:
+            current_session_id: str | None = None, content_offset: int | None = None) -> str:
     """Scroll shape: a window centered on an anchor (no FTS5, no bookends)."""
     try:
         around_message_id = int(around_message_id)
     except (TypeError, ValueError):
         return tool_error("scroll requires integer around_message_id", success=False)
-    window = _clamp_int(window, 5, 1, 20)
+    window = 0 if content_offset is not None else _clamp_int(window, 5, 1, 20)
     # Locate the anchor BEFORE the current-lineage guard (see _anchor_in_live_context).
     anchor_state = _get_message_storage_state(db, around_message_id)
     owning = (anchor_state or {}).get("session_id")
@@ -563,6 +565,22 @@ def _scroll(db, session_id: str, around_message_id: int, window: int = 5,
             session_meta = _get_session_meta(db, owning) or session_meta
     if not messages:
         return tool_error(f"around_message_id {around_message_id} not in session_id {session_id}", success=False)
+    if content_offset is not None:
+        anchor = messages[0]
+        if not (anchor["active"] or anchor["compacted"]):
+            return tool_error("Message was removed from session history", success=False)
+        content = anchor["content"]
+        if not isinstance(content, str):
+            return tool_error("Message has no plain text to recover", success=False)
+        page = content[content_offset:content_offset + _RECOVERY_PAGE_CHARS]
+        next_offset = content_offset + len(page)
+        message = {key: anchor[key] for key in ("id", "role", "timestamp", "tool_name", "tool_call_id")
+                   if anchor.get(key) is not None}
+        return _ok(
+            mode="scroll", session_id=session_id, around_message_id=around_message_id,
+            session_meta=_session_meta_block(session_meta), content_offset=content_offset,
+            original_content_chars=len(content), next_content_offset=next_offset if next_offset < len(content) else None,
+            messages=[{**message, "anchor": True, "content": page}], **extra)
     return _ok(
         mode="scroll", session_id=session_id, around_message_id=around_message_id,
         session_meta=_session_meta_block(session_meta), window=window,
@@ -576,11 +594,17 @@ def _scroll(db, session_id: str, around_message_id: int, window: int = 5,
 
 def _dispatch(query, role_filter, limit, db, current_session_id, session_id,
               around_message_id, window, sort, profile, detail,
-              after=None, before=None, exclude_session_ids=None) -> str:
+              after=None, before=None, exclude_session_ids=None, content_offset=None) -> str:
     """Mode dispatch (see module docstring); scroll wins when an anchor is set."""
-    if isinstance(session_id, str) and session_id.strip():
+    has_session_id = isinstance(session_id, str) and bool(session_id.strip())
+    if content_offset is not None:
+        if not has_session_id or around_message_id is None:
+            return tool_error("content_offset requires session_id and around_message_id", success=False)
+        if type(content_offset) is not int or content_offset < 0:
+            return tool_error("content_offset must be a nonnegative integer", success=False)
+    if has_session_id:
         if around_message_id is not None:
-            return _scroll(db, session_id.strip(), around_message_id, window, current_session_id)
+            return _scroll(db, session_id.strip(), around_message_id, window, current_session_id, content_offset)
         return _read_scoped(db, session_id.strip(), profile)
     browse = not query or not isinstance(query, str) or not query.strip()
     # Browse lists enough recent sessions to pick from; discovery returns a few ranked hits.
@@ -603,7 +627,8 @@ def _dispatch(query, role_filter, limit, db, current_session_id, session_id,
 def session_search(query: str = "", role_filter: str | None = None, limit: int | None = None, db=None,
                    current_session_id: str | None = None, session_id: str | None = None, around_message_id: int | None = None,
                    window: int = 5, sort: str | None = None, profile: str | None = None, detail: str = "adaptive",
-                   after: str | None = None, before: str | None = None, exclude_session_ids: Optional[list[str]] = None) -> str:
+                   after: str | None = None, before: str | None = None, exclude_session_ids: Optional[list[str]] = None,
+                   content_offset: int | None = None) -> str:
     """Run session search, closing DBs opened here. Positional order is frozen for old callers;
     new parameters are appended after ``detail``."""
     from nara_constants import get_nara_home
@@ -659,7 +684,8 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
     try:
         return _dispatch(query, role_filter, limit, db, current_session_id, session_id,
                          around_message_id, window, sort, profile, detail,
-                         after=after, before=before, exclude_session_ids=exclude_session_ids)
+                         after=after, before=before, exclude_session_ids=exclude_session_ids,
+                         content_offset=content_offset)
     finally:
         for owned_db in reversed(owned_dbs):
             _quiet(lambda: release_or_close(owned_db), None, "Failed to close session_search SessionDB")
@@ -782,6 +808,16 @@ SESSION_SEARCH_SCHEMA = {
                 ),
                 "default": 5,
             },
+            "content_offset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": (
+                    "Optional with session_id + around_message_id. Read only the selected "
+                    "message's original text, at most 4000 characters per call. Start at 0 "
+                    "or a known character offset and pass next_content_offset to continue. "
+                    "Use this when a discovery preview omits part of an archived result."
+                ),
+            },
             "role_filter": {
                 "type": "string",
                 "description": (
@@ -816,6 +852,6 @@ registry.register(
         query=args.get("query") or "", limit=args.get("limit"), window=args.get("window", 5),
         detail=args.get("detail", "adaptive"), db=kw.get("db"), current_session_id=kw.get("current_session_id"),
         **{k: args.get(k) for k in ("role_filter", "session_id", "around_message_id", "sort", "profile",
-                                    "after", "before", "exclude_session_ids")}),
+                                    "after", "before", "exclude_session_ids", "content_offset")}),
     check_fn=check_session_search_requirements,
     emoji="🔍")

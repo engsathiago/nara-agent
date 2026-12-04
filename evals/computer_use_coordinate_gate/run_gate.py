@@ -61,6 +61,28 @@ def _effect(path: Path, timeout: float = 2) -> bool:
     return False
 
 
+def _owned_window(pid: int) -> dict[str, Any]:
+    windows = _call({"action": "list_windows"}).get("windows", [])
+    own = [w for w in windows if w.get("pid") == pid and w.get("title") == TITLE
+           and w.get("app_name") == TITLE and not w.get("off_screen")]
+    if len(own) != 1:
+        raise RuntimeError(f"exact owned visible window not found (matches={len(own)})")
+    return own[0]
+
+
+def _capture_owned(pid: int, window_id: int) -> tuple[int, dict[str, Any]]:
+    """Refresh a stale window id once, never crossing the owned PID/title fence."""
+    for attempt in range(2):
+        capture = _call({"action": "capture", "mode": "ax", "pid": pid,
+                         "window_id": window_id})
+        if capture.get("ok") is True and capture.get("summary"):
+            return window_id, capture
+        if attempt == 0:
+            window_id = _owned_window(pid)["window_id"]
+    raise RuntimeError(f"owned AX capture unavailable after relisting: "
+                       f"{capture.get('code') or capture.get('message') or 'empty result'}")
+
+
 def _fixture_app(root: Path) -> Path:
     app = root / "NaraCoordinateFixture.app"
     binary = app / "Contents" / "MacOS" / "NaraCoordinateFixture"
@@ -106,14 +128,10 @@ def run_gate(root: Path, driver: Path) -> dict[str, Any]:
         pid = int(ready.read_text(encoding="utf-8").strip())
         os.environ["NARA_HOME"] = str(profile)
         os.environ["NARA_CUA_DRIVER_CMD"] = str(driver)
-        windows = _call({"action": "list_windows"}).get("windows", [])
-        own = [w for w in windows if w.get("pid") == pid and w.get("title") == TITLE
-               and w.get("app_name") == TITLE and not w.get("off_screen")]
-        if len(own) != 1:
-            raise RuntimeError(f"exact owned visible window not found (matches={len(own)})")
-        window_id = own[0]["window_id"]
+        window_id = _owned_window(pid)["window_id"]
         result.update(fixture_pid=pid, window_id=window_id)
-        capture = _call({"action": "capture", "mode": "ax", "pid": pid, "window_id": window_id})
+        window_id, capture = _capture_owned(pid, window_id)
+        result["window_id"] = window_id
         result["capture_summary"] = " | ".join(capture.get("summary", "").splitlines()[:2])
         coordinate = coordinate_from_capture(capture.get("summary", ""))
         if clicked.exists():
@@ -122,7 +140,7 @@ def run_gate(root: Path, driver: Path) -> dict[str, Any]:
         attempts: list[dict[str, Any]] = []
         for mode, bring_to_front in (("background", False), ("foreground", True)):
             if mode == "foreground":
-                fresh = _call({"action": "capture", "mode": "ax", "pid": pid, "window_id": window_id})
+                window_id, fresh = _capture_owned(pid, window_id)
                 coordinate = coordinate_from_capture(fresh.get("summary", ""))
             action = _call({"action": "click", "coordinate": list(coordinate),
                             "delivery_mode": mode, "bring_to_front": bring_to_front})
