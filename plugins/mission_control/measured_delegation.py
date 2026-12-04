@@ -130,6 +130,7 @@ class MeasuredDelegationProvider(DelegationProvider):
                 'This does not change the model of an already running child.' + scoped)
 
     def route_task(self, task, config):
+        from plugins.mission_control.worker_routing import compatible_worker_routes, frozen_ordinary_route
         from plugins.mission_control.specialist_scoped_routes import frozen_scoped_route, scoped_request
 
         from plugins.mission_control.joint_capabilities import required_tools
@@ -139,33 +140,23 @@ class MeasuredDelegationProvider(DelegationProvider):
         if scoped_request(task):
             bound = verified_bound_specialist(task.get('delegation_binding'), task)
             return frozen_scoped_route(bound, config)
-        if task.get('delegation_binding'):
+        bound = None
+        if task.get('delegation_binding') is not None:
             bound = verified_bound_specialist(task['delegation_binding'], task)
             if bound.get('ordinary_route'):
-                from plugins.mission_control.worker_routing import frozen_ordinary_route
                 return frozen_ordinary_route(bound, config)
         from plugins.mission_control.model_inventory import inventory_settings
         if inventory_settings(config) is not None:
             raise DelegationRouteError('Inventory routing requires a host-prepared delegation binding')
         candidates, routes = _pool(self.settings(config))
         requirements = _requirements(task)
+        if bound is not None:
+            candidates, routes = compatible_worker_routes(candidates, routes, bound)
         selected = ModelCapabilityRegistry(candidates).select(**requirements)
         if selected is None:
             raise DelegationRouteError('No configured nara-measured route satisfies this task; revise requirements or routes')
         route = routes[(selected.provider, selected.model)]
-        if task.get('delegation_binding') is not None:
-            bound = verified_bound_specialist(task['delegation_binding'], task)
-            profile = bound['operator_profile']
-            existing = route.get('worker_profile')
-            if existing is not None:
-                from tools.delegate_tool_routes import _worker_profile
-                current = _worker_profile(existing)
-                profile = {'version': 1, 'toolsets': [name for name in profile['toolsets']
-                           if name in current['toolsets']],
-                           'max_iterations': min(profile['max_iterations'], current['max_iterations'])}
-                if not profile['toolsets']:
-                    raise DelegationRouteError('Specialist and model worker profiles have no common toolset')
-            route['worker_profile'] = profile
+        if bound is not None:
             route['label'] = f"{bound['selected']['source']}:{bound['selected']['specialist_id']} sha256={bound['selected']['prompt_hash']}"
         performance = selected.performance
         if performance and not task.get('delegation_binding'):
