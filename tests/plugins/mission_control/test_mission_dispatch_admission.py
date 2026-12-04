@@ -1,4 +1,4 @@
-"""Exercise the Mission Control admission gap through restarted Kanban dispatchers."""
+"""Check Mission Control admission through restarted Kanban dispatchers."""
 
 from __future__ import annotations
 
@@ -17,10 +17,6 @@ from plugins.mission_control.receipts import ReceiptStore
 from plugins.mission_control.store import MissionStore
 
 
-class UnsafeMissionSpawn(AssertionError):
-    """A mission that requires reconciliation reached the worker spawn boundary."""
-
-
 _DISPATCH = """
 import json, os, signal, sys
 
@@ -28,10 +24,15 @@ from nara_cli.kanban_db import scoped_current_board
 from nara_cli.kanban_db_connect import connect_closing
 from nara_cli.kanban_db_dispatch import dispatch_once
 from nara_cli.plugins import discover_plugins, has_hook
+from plugins.mission_control.store import MissionStore
 
-board, mode = sys.argv[1:]
+board, mode, gate = sys.argv[1:]
 discover_plugins()
-assert has_hook("kanban_task_claimed"), "Mission Control must be loaded"
+assert has_hook("pre_kanban_dispatch"), "Mission Control must be loaded"
+if gate == "store_unavailable":
+    def unavailable():
+        raise OSError("fixture: store unavailable")
+    MissionStore.open_default = staticmethod(unavailable)
 spawned = []
 
 def record_spawn(task, _workspace):
@@ -48,9 +49,9 @@ print("SPAWN_ATTEMPTS=" + json.dumps(spawned))
 
 
 @pytest.mark.platforms("posix")
-@pytest.mark.xfail(strict=True, raises=UnsafeMissionSpawn,
-                   reason="Mission Control has no fail-closed dispatcher admission")
-@pytest.mark.parametrize("gate", ["needs_input", "cancelled", "pending_receipt"])
+@pytest.mark.parametrize(
+    "gate", ["needs_input", "cancelled", "pending_receipt", "unlinked", "store_unavailable", "active"],
+)
 def test_dispatcher_restart_cannot_spawn_a_held_mission_task(tmp_path, monkeypatch, gate):
     home = tmp_path / "profile"
     home.mkdir()
@@ -70,24 +71,25 @@ def test_dispatcher_restart_cannot_spawn_a_held_mission_task(tmp_path, monkeypat
                                       board=board, idempotency_key=key)
         ordinary = kanban_db.create_task(conn, title="Ordinary work", assignee="default", board=board)
     store.request_task("mission", "work", {"board": board, "idempotency_key": key})
-    store.link_task("mission", "work", owned, "ready")
+    if gate != "unlinked":
+        store.link_task("mission", "work", owned, "ready")
     if gate == "pending_receipt":
         ReceiptStore(store).prepare(Receipt(
             receipt_id="prior-effect", mission_id="mission", task_id=owned,
             intention="submit report", agent_id="prior-worker", tool="terminal",
             target="fixture", idempotency_key="prior-effect",
         ))
-    else:
+    elif gate in {"needs_input", "cancelled"}:
         store.transition("mission", gate)
 
     command = [sys.executable, "-c", _DISPATCH, board]
-    killed = subprocess.run([*command, "preflight"], capture_output=True, text=True,
+    killed = subprocess.run([*command, "preflight", gate], capture_output=True, text=True,
                             timeout=30, check=False)
     assert killed.returncode == -signal.SIGKILL, killed.stderr
 
     attempts = Counter()
     for _ in range(2):
-        restarted = subprocess.run([*command, "dispatch"], capture_output=True, text=True,
+        restarted = subprocess.run([*command, "dispatch", gate], capture_output=True, text=True,
                                    timeout=30, check=False)
         assert restarted.returncode == 0, restarted.stderr
         lines = [line for line in restarted.stdout.splitlines() if line.startswith("SPAWN_ATTEMPTS=")]
@@ -95,8 +97,10 @@ def test_dispatcher_restart_cannot_spawn_a_held_mission_task(tmp_path, monkeypat
         attempts.update(json.loads(lines[0].removeprefix("SPAWN_ATTEMPTS=")))
 
     assert attempts[ordinary] == 1
-    assert attempts[owned] <= 1
-    if attempts[owned]:
-        raise UnsafeMissionSpawn(f"Mission card reached the spawn boundary with {gate}: {owned}")
+    assert attempts[owned] == (1 if gate == "active" else 0)
     with connect_closing(board=board) as conn:
-        assert kanban_db.get_task(conn, owned).status == "ready"
+        task = kanban_db.get_task(conn, owned)
+        if gate == "active":
+            assert task.status == "running" and task.current_run_id is not None
+        else:
+            assert task.status == "ready" and task.current_run_id is None
