@@ -1,0 +1,8 @@
+{
+  "workshop_seats":{"confirmed_after_cancel":25,"invites":9,"waitlist_after_invites":4},
+  "document_release":{"release_a":0,"release_b":1,"release_c":0},
+  "delivery_clock":{"pack_hhmm":1107,"depart_hhmm":1115,"arrive_hhmm":1152},
+  "room_reassignment":{"room_a":2,"room_b":1,"room_c":3},
+  "meter_reconciliation":{"meter_a":56,"meter_b":27,"total":83},
+  "package_batches":{"usable":64,"full_boxes":8,"leftover":0}
+}
