@@ -26,20 +26,9 @@ def _open_without_symlinks(path: Path) -> int:
         os.close(parent)
 
 
-def observe_local_file_write(receipt: Receipt, *, no_symlink_components: bool = False) -> dict[str, str] | None:
-    """Confirm the intended final bytes without repeating a lost file write.
-
-    A missing or different file is inconclusive: the write could have happened
-    and another actor could have changed the destination afterwards.
-    """
-    expected = receipt.expected_effect
-    if expected.get("kind") != "local_file_sha256_v1":
-        return None
-    path = expected.get("path")
-    digest = expected.get("sha256")
-    if (receipt.tool != "write_file" or not isinstance(path, str)
-            or not Path(path).is_absolute() or not isinstance(digest, str)
-            or len(digest) != 64 or not hasattr(os, "O_NOFOLLOW")):
+def observe_local_file_sha256(path: str, *, no_symlink_components: bool = False) -> str | None:
+    """Read the digest of a stable regular file without following the final symlink."""
+    if not Path(path).is_absolute() or not hasattr(os, "O_NOFOLLOW"):
         return None
     try:
         if no_symlink_components:
@@ -57,7 +46,27 @@ def observe_local_file_write(receipt: Receipt, *, no_symlink_components: bool = 
     except (NotImplementedError, OSError, ValueError):
         return None
     identity = lambda item: (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
-    if identity(before) != identity(after) or actual != digest:
+    if identity(before) != identity(after):
+        return None
+    return actual
+
+
+def observe_local_file_write(receipt: Receipt, *, no_symlink_components: bool = False) -> dict[str, str] | None:
+    """Confirm the intended final bytes without repeating a lost file write.
+
+    A missing or different file is inconclusive: the write could have happened
+    and another actor could have changed the destination afterwards.
+    """
+    expected = receipt.expected_effect
+    if expected.get("kind") != "local_file_sha256_v1":
+        return None
+    path = expected.get("path")
+    digest = expected.get("sha256")
+    if (receipt.tool != "write_file" or not isinstance(path, str)
+            or not isinstance(digest, str) or len(digest) != 64):
+        return None
+    actual = observe_local_file_sha256(path, no_symlink_components=no_symlink_components)
+    if actual != digest:
         return None
     return {"observation": "destination bytes match prepared write intent",
             "evidence_reference": f"sha256:{actual}", "path": path}
