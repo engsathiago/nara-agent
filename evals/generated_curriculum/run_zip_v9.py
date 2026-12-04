@@ -197,7 +197,7 @@ def evaluate(root, frozen_digest):
     try:
         lab = open_learning_lab()
         candidate = lab.load(generation["candidate_id"])
-        if candidate.to_dict() != _read(root / "generation.stdout")["candidate"]:
+        if json.loads(json.dumps(candidate.to_dict())) != _read(root / "generation.stdout")["candidate"]:
             raise ValueError("candidate differs from the native study receipt")
         if _score(root, "practice", candidate, "candidate", deadline, report) == 1:
             baseline = _score(root, "transfer", None, "baseline", deadline, report)
