@@ -50,7 +50,7 @@ print("SPAWN_ATTEMPTS=" + json.dumps(spawned))
 
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize(
-    "gate", ["needs_input", "cancelled", "pending_receipt", "unlinked", "store_unavailable", "active"],
+    "gate", ["needs_input", "cancelled", "pending_receipt", "unlinked", "store_unavailable", "active", "budget_capped"],
 )
 def test_dispatcher_restart_cannot_spawn_a_held_mission_task(tmp_path, monkeypatch, gate):
     home = tmp_path / "profile"
@@ -62,7 +62,8 @@ def test_dispatcher_restart_cannot_spawn_a_held_mission_task(tmp_path, monkeypat
     kanban_db.create_board(board)
 
     store = MissionStore.open_default()
-    store.create(Mission(mission_id="mission", objective="Run work", completion_criteria=["done"]))
+    budget = {"budget_usd": 2.0} if gate == "budget_capped" else {"max_seconds": 300, "budget_usd": None}
+    store.create(Mission(mission_id="mission", objective="Run work", completion_criteria=["done"], budget=budget))
     store.transition("mission", "planned")
     store.transition("mission", "running")
     key = "mission:mission:task:work"
@@ -104,3 +105,8 @@ def test_dispatcher_restart_cannot_spawn_a_held_mission_task(tmp_path, monkeypat
             assert task.status == "running" and task.current_run_id is not None
         else:
             assert task.status == "ready" and task.current_run_id is None
+        if gate == "budget_capped":
+            rows = conn.execute(
+                "SELECT payload FROM task_events WHERE task_id = ? AND kind = 'respawn_guarded'", (owned,),
+            ).fetchall()
+            assert {json.loads(row["payload"])["reason"] for row in rows} == {"budget_unavailable"}

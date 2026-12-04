@@ -26,7 +26,7 @@ from typing import Mapping
 from typing import Optional
 from typing import TYPE_CHECKING
 
-from nara_cli.kanban_dispatch_admission import dispatch_admitted
+from nara_cli.kanban_dispatch_admission import dispatch_denial
 from nara_cli.quiet_single_query import KANBAN_WORKER_EXIT_TRAILER
 
 if TYPE_CHECKING:
@@ -139,7 +139,8 @@ class DispatchResult:
     """``(task_id, reason)`` skipped by the respawn guard: ``"blocker_auth"``
     (quota/auth error — also auto-blocked), ``"recent_success"`` (completed run
     within guard window), ``"active_pr"`` (GitHub PR URL in a recent comment),
-    or ``"mission_admission"`` (affirmative admission unavailable)."""
+    or ``"mission_admission"`` (affirmative admission unavailable), or
+    ``"budget_unavailable"`` (the execution path cannot enforce a monetary cap)."""
     rate_limited: list[str] = field(default_factory=list)
     """Task ids whose workers bailed on a provider rate-limit / quota wall
     (EX_TEMPFAIL sentinel exit) and were released to ``ready`` WITHOUT counting
@@ -2100,10 +2101,8 @@ def _dispatch_lane_task(
             result.skipped_per_profile_capped.append((task_id, assignee, current))
             return False
     guard_reason = check_respawn_guard(conn, task_id, lane=lane)
-    if guard_reason is None and not dispatch_admitted(
-        board=board, task_id=task_id, creation_key=row["idempotency_key"],
-    ):
-        guard_reason = "mission_admission"
+    if guard_reason is None:
+        guard_reason = dispatch_denial(board=board, task_id=task_id, creation_key=row["idempotency_key"])
     if guard_reason is not None:
         result.respawn_guarded.append((task_id, guard_reason))
         # Event so ``nara kanban tail`` shows why the task looks stuck.
@@ -2336,9 +2335,9 @@ def _any_spawnable_review(
             continue
         if per_profile_cap is not None and running.get(assignee, 0) >= per_profile_cap:
             continue
-        if check_respawn_guard(conn, row["id"], lane="review") is None and dispatch_admitted(
+        if check_respawn_guard(conn, row["id"], lane="review") is None and dispatch_denial(
             board=board, task_id=row["id"], creation_key=row["idempotency_key"],
-        ):
+        ) is None:
             return True
     return False
 

@@ -1564,8 +1564,12 @@ The separate `pre_kanban_dispatch` admission hook runs in the dispatcher
 before claiming a card whose durable creation key starts with `mission:`.
 It receives `board`, `task_id`, and `creation_key`. Dispatch requires an
 explicit `True` result and honors any veto. A missing response, exception,
-or timeout leaves the card queued. Admission reflects the state read before
-the claim. It does not reserve resources or fence concurrent changes.
+or timeout leaves the card queued. The veto `"budget_unavailable"` records
+that reason on the card. Mission Control uses it for missions with an explicit
+`budget_usd` because the Kanban owner lacks a transport budget for those runs.
+New missions accept a finite nonnegative USD amount or null for that field.
+Admission reflects the state read before the claim. Monetary reservation and
+protection against concurrent changes remain separate from this check.
 
 The kanban lifecycle hooks fire **after** the board DB change commits, so a callback always sees durable state and can never hold the SQLite write lock. Because kanban workers run as separate `nara -p <profile> chat -q` subprocesses, `kanban_task_claimed` fires in the **dispatcher** process while `kanban_task_completed` / `kanban_task_blocked` fire in the **worker** process — hook in the dispatcher to observe every transition centrally, or in the worker for per-task in-session context.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import uuid
 from dataclasses import replace
@@ -12,6 +13,7 @@ from typing import Any, Iterable
 from nara_cli.sqlite_util import open_db, transaction
 from plugins.mission_control.contracts import (
     Artifact,
+    ContractError,
     EffectStatus,
     Mission,
     MissionEvent,
@@ -301,6 +303,12 @@ class MissionStore:
                 return projected
             if self._projection(conn, mission.mission_id) is not None:
                 raise MissionStoreError(f"mission already exists: {mission.mission_id}")
+            cap = mission.budget.get("budget_usd")
+            if cap is not None and (
+                type(cap) not in (int, float) or cap < 0
+                or (type(cap) is float and not math.isfinite(cap))
+            ):
+                raise ContractError("budget_usd must be a finite nonnegative number or null")
             self._insert_event(conn, event)
             self._write_projection(conn, reduce_event(None, event), event.sequence)
         return mission
