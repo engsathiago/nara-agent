@@ -97,3 +97,33 @@ tempo, resposta final e contador independente. Os nomes dos modelos são os
 solicitados pelo cliente; o servidor de inferência não os atesta neste gate.
 O runner mede um caso sintético. Não substitui o gate determinístico de três
 superfícies nem prova seleção geral de modelos.
+
+## Missão planejada pelo LLM nas três superfícies
+
+`run_model_multisurface.py` dá ao `AIAgent` uma única missão ligada ao
+Mission Control. O agente precisa calcular o hash pelo terminal, submeter a
+página pelo navegador e capturar/clicar uma janela AppKit própria com
+`computer_use`. O runner prepara um perfil isolado, identifica previamente o
+PID, o ID da janela e o botão exato e limita ações de desktop a essa fixture.
+A captura enviada ao modelo exclui itens globais de menu que o macOS inclui
+mesmo numa janela selecionada.
+
+```sh
+NARA_CLOUD_PROBE_ENV_FILE=/caminho/privado/credenciais.env \
+  scripts/run-in-nara-env scripts/nara-python \
+  -m evals.computer_control_gate.run_model_multisurface \
+  --root /private/tmp/nara-model-multisurface-ensaio
+```
+
+O diretório deve ser novo. O gate exige o hash na saída do terminal, exatamente
+um POST contado fora do navegador, marcador `clicked` escrito pelo aplicativo,
+captura AX e clique nas chamadas do modelo, recibos confirmados e missão
+`completed`. Um resultado `effect=unverifiable` do driver é reconciliado pelo
+marcador antes de concluir. `observed.json` é o artefato imutável de
+verificação; `result.json` contém o estado final e `profile/plugin-data/`
+preserva o Event Log da missão. A credencial cloud só é lida em memória.
+
+Esta prova dá ao modelo o alvo exato do aplicativo; ela não demonstra descoberta
+de um app arbitrário, controle irrestrito do PC, retomada após queda do processo
+ou identidade do modelo atestada pelo servidor. O alvo é descartável e o teste
+não depende da VPS.
