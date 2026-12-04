@@ -8,8 +8,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 from plugins.mission_control.competence import CompetenceRegistry
-from plugins.mission_control.contracts import EffectStatus, MissionStatus, load_contract, utc_now
-from plugins.mission_control.store import MissionNotFoundError, MissionStore, MissionVersionConflictError
+from plugins.mission_control.contracts import EffectStatus, MissionStatus, VerificationStatus, load_contract, utc_now
+from plugins.mission_control.effect_observers import observe_local_file_write
+from plugins.mission_control.receipts import ReceiptStore
+from plugins.mission_control.store import MissionNotFoundError, MissionStore, MissionStoreError, MissionVersionConflictError
 
 
 class MissionSupervisor:
@@ -21,12 +23,41 @@ class MissionSupervisor:
         """Stop missions whose unresolved effects predate this gateway process.
 
         An old pending receipt does not prove whether its destination changed.
-        Reconciliation needs an observation; this sweep never replays a tool.
+        Only exact, independently observable effects are reconciled here; this
+        sweep never replays a tool.
         """
         flagged = []
         for mission in self.missions.list():
             if mission.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
                 continue
+            for payload in mission.receipts.values():
+                receipt = load_contract(payload)
+                if receipt.effect_status not in {EffectStatus.PENDING, EffectStatus.UNKNOWN}:
+                    continue
+                if receipt.effect_status is EffectStatus.PENDING:
+                    attempted_at = datetime.fromisoformat(receipt.attempted_at)
+                    if attempted_at.tzinfo is None:
+                        attempted_at = attempted_at.replace(tzinfo=UTC)
+                    if attempted_at >= started_at:
+                        continue
+                observation = observe_local_file_write(receipt)
+                if observation is None:
+                    continue
+                try:
+                    ReceiptStore(self.missions).settle(
+                        mission.mission_id, receipt.receipt_id, EffectStatus.CONFIRMED,
+                        observed_result=observation,
+                        verification_method="supervisor local file SHA-256 observation",
+                        verification_status=VerificationStatus.PASS,
+                        idempotency_key=f"recovery:file-sha256:{receipt.receipt_id}",
+                        actor_id="mission-supervisor",
+                    )
+                except MissionStoreError:
+                    # A concurrent observer may have settled the same receipt.
+                    current = ReceiptStore(self.missions).get(mission.mission_id, receipt.receipt_id)
+                    if current is None or current.effect_status not in {EffectStatus.CONFIRMED, EffectStatus.FAILED}:
+                        raise
+            mission = self.missions.get(mission.mission_id)
             unresolved = []
             for payload in mission.receipts.values():
                 receipt = load_contract(payload)

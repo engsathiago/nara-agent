@@ -35,6 +35,7 @@ def _intent_signature(receipt: Receipt) -> tuple[Any, ...]:
         receipt.idempotency_key,
         receipt.attempt,
         receipt.adapter_version,
+        receipt.expected_effect,
     )
 
 

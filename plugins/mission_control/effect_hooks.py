@@ -20,6 +20,27 @@ from plugins.mission_control.store import MissionStore, MissionStoreError
 LARGE_RESULT_BYTES = 16 * 1024
 
 
+def _expected_file_effect(tool_name: str, args: dict[str, Any], task_id: str) -> dict[str, str]:
+    """Bind a host file overwrite to the receipt before dispatching the tool."""
+    if tool_name != "write_file" or not isinstance(args.get("path"), str) or not isinstance(args.get("content"), str):
+        return {}
+    from tools.file_tools_paths import (
+        _resolve_path_for_task, _terminal_env_type_for_task, _uses_container_paths,
+    )
+
+    if _terminal_env_type_for_task(task_id) != "local" or _uses_container_paths(task_id):
+        return {}
+
+    try:
+        resolved = _resolve_path_for_task(args["path"], task_id)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(resolved, Path):
+        return {}  # Remote and container paths require their own destination observer.
+    return {"kind": "local_file_sha256_v1", "path": str(resolved),
+            "sha256": hashlib.sha256(args["content"].encode("utf-8")).hexdigest()}
+
+
 def _receipt_id(mission_id: str, task_id: str, session_id: str, turn_id: str, tool_call_id: str) -> str:
     digest = hashlib.sha256(f"v2\0{mission_id}\0{task_id}\0{session_id}\0{turn_id}\0{tool_call_id}".encode()).hexdigest()
     return f"tool:{digest}"
@@ -99,6 +120,7 @@ def pre_tool_call(
         target=_target(args),
         idempotency_key=f"tool-call:{receipt_id}",
         adapter_version="runtime-hook-v2",
+        expected_effect=_expected_file_effect(tool_name, args, task_id),
     ))
     ExperienceLedger.open_default().record(
         event_id=f"tool-start:{receipt_id}",
