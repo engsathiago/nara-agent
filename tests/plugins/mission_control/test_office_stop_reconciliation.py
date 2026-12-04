@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from nara_cli import kanban_db, kanban_db_connect, kanban_db_dispatch
-from nara_cli.kanban_operator import stop_active_task
+from nara_cli.kanban_operator import reassign_queued_task, stop_active_task, task_assignment
 from nara_cli.plugins import get_plugin_manager
 from plugins.mission_control.contracts import LeaseStatus, Mission, MissionStatus
 from plugins.mission_control.kanban_stop_reconciliation import reconcile_operator_stops
@@ -22,6 +22,9 @@ def test_delayed_stop_reaper_releases_only_after_process_exit(tmp_path, monkeypa
     home.mkdir()
     (home / "config.yaml").write_text("{}\n")
     monkeypatch.setenv("NARA_HOME", str(home))
+    profile = home / "profiles" / "successor"
+    profile.mkdir(parents=True)
+    (profile / "config.yaml").write_text("{}\n")
     board = "stop-reconcile"
     kanban_db.create_board(board)
     with kanban_db_connect.connect_closing(board=board) as conn:
@@ -53,6 +56,14 @@ def test_delayed_stop_reaper_releases_only_after_process_exit(tmp_path, monkeypa
             result = stop_active_task(board, task_id, expected_run_id=run_id)
         assert result is not None and result["terminated"] is False
         assert child.poll() is None
+        assert not reassign_queued_task(board, task_id, "successor", expected_assignee=None)
+        assert task_assignment(board, task_id)["reassignable"] is False
+        with kanban_db_connect.connect_closing(board=board) as conn:
+            assert not kanban_db.unblock_task(conn, task_id)
+            kanban_db_dispatch.dispatch_once(conn, board=board)
+        assert task_assignment(board, task_id) == {
+            "status": "blocked", "assignee": None, "reassignable": False,
+        }
         assert reconcile_operator_stops(board=board, store=store) == 0
         assert reconcile_operator_stops(board=board, dry_run=True, store=store) == 0
         assert leases.get(mission_id, lease_id).status is LeaseStatus.ACTIVE
@@ -71,11 +82,18 @@ def test_delayed_stop_reaper_releases_only_after_process_exit(tmp_path, monkeypa
             manager._hooks["on_kanban_dispatch_tick"] = previous_hooks
         child.wait(timeout=10)
         assert leases.get(mission_id, lease_id).status is LeaseStatus.CANCELLED
+        assert task_assignment(board, task_id)["reassignable"] is True
+        assert reassign_queued_task(board, task_id, "successor", expected_assignee=None)
+        assert task_assignment(board, task_id) == {
+            "status": "blocked", "assignee": "successor", "reassignable": True,
+        }
         assert reconcile_operator_stops(board=board, store=store) == 0
         with kanban_db_connect.connect_closing(board=board) as conn:
             events = [event for event in kanban_db.list_events(conn, task_id)
                       if event.kind == "operator_stop_lease_reconciled"]
             assert len(events) == 1 and events[0].run_id == run_id
+            assert kanban_db.unblock_task(conn, task_id)
+            assert kanban_db.get_task(conn, task_id).status == "ready"
     finally:
         if child.poll() is None:
             child.kill()
