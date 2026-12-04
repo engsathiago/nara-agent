@@ -316,6 +316,14 @@ de tentativa do runtime é positivo. O Office mostra a contagem da tarefa e,
 quando a sessão do worker foi admitida de forma inequívoca, a contagem desse
 worker. O evento prova entrada em outra tentativa da API, não sucesso do
 envio ao provider nem todas as formas de recuperação.
+Uma regressão de 04/12 reproduziu uma resposta medida que terminou por limite
+de saída seguida por falha na tentativa de continuação: o ledger antes marcava
+zero uso. O runtime agora registra os tokens da resposta recebida na rota de
+origem antes de tentar a recuperação. O teste controlado confirmou persistência
+após falha, soma sem duplicação na sessão retomada e custo desconhecido quando
+o provider não envia métricas. O estudo pareado anterior não recebeu backfill;
+seus recibos de transporte continuam sendo a fonte do consumo observado.
+Detalhes: `research/NARA_FAILED_TURN_USAGE_2026-12-04.md`.
 Um gate integrado reabriu o perfil e comparou hooks, recibos, artefato,
 intervenção, árvore CLI, API autenticada do Office e diagnóstico de retenção.
 Ele corrigiu a projeção de recibo `confirmed` e passou a distinguir custo
