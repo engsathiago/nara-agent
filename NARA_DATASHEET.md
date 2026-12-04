@@ -2833,6 +2833,13 @@ Um novo painel estruturado local em 03/12 completou dois casos com a equipe
 real, mas empatou a qualidade direta (1,0/1,0 e 0,0/0,0) usando mais tempo e
 tokens; o segundo par devolveu JSON em Markdown, inválido no contrato estrito.
 Recibo e limites: `research/NARA_DYNAMIC_TEAM_STRUCTURED_V3_2026-12-03.md`.
+Um painel v4 pré-registrado tentou comparar a Nara direta com dois filhos sob
+o mesmo teto agregado de saída e prazo, usando Qwen 3.5 4B local. Os dois
+primeiros pares esgotaram suas reservas de saída antes de gerar uma resposta
+avaliável; os quatro pares restantes não foram executados. O proxy mediu seis
+chamadas, enquanto o ledger da Nara registrou zero nesse caminho de falha.
+A qualidade e a vantagem de equipe permanecem sem nota. Recibo:
+`research/NARA_TEAM_BUDGET_V4_STOPPED_2026-12-04.md`.
 
 O detector acústico “Ei, Nara” ainda exige dados humanos PT-BR e medição no
 hardware real. Essas provas locais e as lacunas de execução descritas nas
