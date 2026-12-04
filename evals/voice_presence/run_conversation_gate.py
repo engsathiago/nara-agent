@@ -36,6 +36,23 @@ def _audio_summary(path: str) -> dict:
                 "sample_rate": wav.getframerate()}
 
 
+def _verify_speech_presence(session_id: str, hooks: list[dict], events: list[dict]) -> None:
+    from plugins.mission_control.voice_bridge import _event_id
+
+    if len(hooks) != 2 or [hook.get("presence") for hook in hooks] != ["speaking", "followup"]:
+        raise RuntimeError("expected speaking followed by followup from the CLI")
+    request_id = hooks[0].get("request_id")
+    if not request_id or any(hook.get("session_id") != session_id
+                             or hook.get("request_id") != request_id for hook in hooks):
+        raise RuntimeError("speech presence changed session or request")
+
+    expected_ids = [_event_id(f"presence:{hook['presence']}", session_id, request_id) for hook in hooks]
+    actual_ids = [event["voice_event_id"] for event in events if event.get("kind") == "presence"
+                  and event.get("presence") in {"speaking", "followup"}]
+    if actual_ids != expected_ids:
+        raise RuntimeError("the mission did not persist ordered speech presence for the CLI request")
+
+
 def _prepare(profile: Path, output: Path) -> Path:
     for command in ("say", "ffmpeg"):
         if not shutil.which(command):
@@ -84,16 +101,26 @@ def run(output: Path, profile: Path | None = None) -> dict:
         raise RuntimeError("install the stt-whisper PM extra in this disposable profile first")
 
     from cli import NaraCLI
-    from nara_cli.cli_voice_mixin import _emit_voice_hook
+    from nara_cli import cli_voice_mixin
     from plugins.mission_control.contracts import Mission
     from plugins.mission_control.store import MissionStore
     from tools import voice_mode
 
     spoken_audio: list[dict] = []
+    presence_hooks: list[dict] = []
+    old_hook = cli_voice_mixin._emit_voice_hook
+
+    def observe_hook(event: str, **payload):
+        result = old_hook(event, **payload)
+        if event == "voice_presence" and payload.get("presence") in {"speaking", "followup"}:
+            presence_hooks.append(payload)
+        return result
+
     old_player = voice_mode.play_audio_file
-    voice_mode.play_audio_file = lambda path: spoken_audio.append(_audio_summary(path))
     take = output / "take.wav"
     shutil.copyfile(source, take)
+    voice_mode.play_audio_file = lambda path: spoken_audio.append(_audio_summary(path))
+    cli_voice_mixin._emit_voice_hook = observe_hook
     try:
         cli = NaraCLI(model="qwen3.5:4b", provider="custom", api_key="ollama",
                       base_url="http://127.0.0.1:11434/v1", max_turns=2,
@@ -108,7 +135,7 @@ def run(output: Path, profile: Path | None = None) -> dict:
         store.create(Mission(mission_id=mission_id, objective="conversar em português",
                              completion_criteria=["resposta falada"], session_id=sid))
         store.bind_goal(mission_id, {"session_id": sid, "authority": "mission_control"})
-        _emit_voice_hook("voice_wake_detected", session_id=sid, surface="cli",
+        cli_voice_mixin._emit_voice_hook("voice_wake_detected", session_id=sid, surface="cli",
                          phrase="Ei, Nara", request_id="synthetic-wake-1")
         cli._voice_recorder = _RecordedTake(take)
         cli._voice_recording = True
@@ -127,17 +154,19 @@ def run(output: Path, profile: Path | None = None) -> dict:
             )
         if not cli._voice_tts_done.wait(30):
             raise RuntimeError("TTS did not settle")
-        mission = MissionStore.open_default().get(mission_id)
-        event_kinds = {event.get("kind") for event in mission.voice_events.values()}
+        voice_events = [event.payload for event in store.events(mission_id)
+                        if event.event_type == "mission.voice_event_recorded"]
+        event_kinds = {event.get("kind") for event in voice_events}
         if not {"wake", "transcript"} <= event_kinds or not response or not spoken_audio:
             raise RuntimeError("voice, agent, or speech handoff did not complete")
-        if any(event.get("session_id") != sid for event in mission.voice_events.values()):
+        if any(event.get("session_id") != sid for event in voice_events):
             raise RuntimeError("voice events changed session")
+        _verify_speech_presence(sid, presence_hooks, voice_events)
         report = {
             "status": "verified_local_path", "mission_id": mission_id, "session_id": sid,
             "source_audio_sha256": _sha256(source), "transcript": message.text,
             "agent_response": response, "spoken_audio": spoken_audio,
-            "voice_events": list(mission.voice_events.values()),
+            "voice_events": voice_events,
             "limits": ["wake event injected; acoustic detector not tested",
                        "recorder substituted with generated WAV; no microphone capture",
                        "audio files observed before playback; speakers not used",
@@ -147,6 +176,7 @@ def run(output: Path, profile: Path | None = None) -> dict:
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return report
     finally:
+        cli_voice_mixin._emit_voice_hook = old_hook
         voice_mode.play_audio_file = old_player
 
 
