@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from threading import Event
 
 import pytest
 
@@ -26,6 +27,7 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
     wrong_content = content + "\n"
     wrong_digest = hashlib.sha256(wrong_content.encode()).hexdigest()
     rejected = []
+    worker_started = Event()
     proposed_criterion = f'o arquivo "{report}" tenha SHA-256 {"0" * 64}'
     start_request = ("Crie uma missão para preparar o relatório de vendas. "
                      f"O critério é que {criterion}.")
@@ -57,6 +59,7 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
             return Text(json.dumps({"verdict": "done", "reason": "fixture"}))
         tool_results = [message for message in messages if message["role"] == "tool"]
         if not tool_results:
+            worker_started.set()
             initial_content = wrong_content if outcome == "corrected" else content
             return ToolCall("write_file", {"path": str(report), "content": initial_content})
         if len(tool_results) == 1:
@@ -103,6 +106,9 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
 
             dispatch = board.dispatch()
             assert [row["task_id"] for row in dispatch["spawned"]] == [task_id], dispatch
+            # A fresh gateway and worker can spend most of the dispatch window
+            # importing before sending their first request on a busy host.
+            assert worker_started.wait(timeout=75), board.diag(task_id)
             try:
                 wait_until(lambda: board.task(task_id)["status"] in {"done", "blocked"},
                            35, "real worker result")
