@@ -5,7 +5,7 @@ global e o dispatcher aplica as cotas de concorrência, a pressão de memória,
 os bloqueios do quadro e a reivindicação transacional. Essa execução abrange
 os cartões prontos mesmo quando nenhuma conversa é reaberta.
 
-## Lacuna observada
+## Comportamento reproduzido antes da checagem
 
 O dispatcher seleciona e reivindica o cartão em `nara_cli/kanban_db_dispatch.py`.
 O hook `kanban_task_claimed` roda depois do commit do cartão. Em
@@ -25,10 +25,16 @@ e que o cartão de missão permaneça na fila nas três situações seguintes.
 - Missão cancelada.
 - Missão em execução com recibo pendente de uma tentativa anterior.
 
-A falha esperada se restringe ao lançamento indevido do cartão da missão.
-Use a opção `--runxfail` do runner para observar as três violações diretamente.
+A checagem anterior à reivindicação usa a chave de criação `mission:` do
+cartão e exige uma decisão explícita do Mission Control. A decisão confere
+o quadro, o vínculo, o estado da missão e os recibos pendentes ou incertos.
+Sem resposta válida, inclusive com indisponibilidade do armazenamento, o
+cartão permanece na fila. Cartões comuns seguem pelo dispatcher usual.
+O teste também cobre vínculo ausente, falha de armazenamento e um cartão
+de missão ativa elegível. Os cartões elegíveis chegam uma vez à fronteira
+de lançamento em dois ticks de processos distintos.
 
-## Contrato necessário
+## Contrato necessário para revogação e orçamento
 
 - Identificar a missão e o perfil responsável por metadados persistidos na
   admissão do cartão. Um cartão com posse conhecida e vínculo pendente deve
@@ -51,5 +57,6 @@ Use a opção `--runxfail` do runner para observar as três violações diretame
   missão. Testar reinício antes da reivindicação, entre a reivindicação e a
   ativação, e revogação concorrente, com uma única ativação autorizada.
 
-O teste documenta o comportamento atual. A regra de admissão ainda não está
-ligada ao dispatcher.
+A checagem atual reflete uma leitura antes da reivindicação. O teste cobre
+estados estáveis. A autorização durável com reserva de orçamento e proteção
+contra mudança concorrente de estado segue em aberto.
