@@ -60,3 +60,20 @@ de lançamento em dois ticks de processos distintos.
 A checagem atual reflete uma leitura antes da reivindicação. O teste cobre
 estados estáveis. A autorização durável com reserva de orçamento e proteção
 contra mudança concorrente de estado segue em aberto.
+
+## Evidência de consumo disponível
+
+O Experience Ledger recebe o hook de resposta da requisição primária. Cada
+identidade de requisição gera uma entrada por missão e sessão, mesmo quando
+várias respostas chegam no mesmo turno. O ledger mantém o total de tokens de
+entrada normalizado pelo runtime, incluindo cache, e registra custo desconhecido
+quando o hook não fornece preço. Os registros históricos podem incluir entradas
+por turno. Chamadas auxiliares e tentativas sem resposta observada exigem
+evidência adicional para contabilizar o custo total.
+
+A reserva monetária dos workers delegados usa tetos por requisição informados
+explicitamente para rotas específicas e os persiste no SessionDB antes do
+transporte. Os workers do Kanban ainda precisam de uma autorização vinculada à
+reivindicação e validada pelo gateway do perfil que ativa a sessão. Uma reserva
+por sessão só pode compor o orçamento da missão quando a autoridade da missão
+debita esse limite antes da ativação.
