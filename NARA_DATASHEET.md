@@ -189,8 +189,10 @@ o hook agora propõe a mesma ferramenta antes da inferência. O runtime aplica o
 vetos, grant e validação do dispatcher; o resultado da missão entra no contexto
 da resposta do modelo. Um gate `prompt.submit` com modelo HTTP controlado
 confirmou um único registro após repetir o mesmo input. Vinte e seis testes
-focados cobriram replay, veto e limites. A latência e a resposta com Ollama real
-após essa mudança ainda não foram medidas. Contrato:
+focados cobriram replay, veto e limites. Um ensaio local posterior com
+`qwen3.5:4b` registrou a missão antes da primeira inferência e terminou a
+resposta visível em 33,3 s com uma chamada; esse ensaio não chegou ao cartão.
+Contrato:
 `docs/NARA_CHAT_MISSION_START.md`.
 Para uma tarefa de relatório escrita na sintaxe explícita com caminho POSIX
 absoluto e conteúdo literal entre aspas, a mesma admissão antecipada chama
@@ -200,6 +202,14 @@ por função e replay sem duplicação. Trinta e um testes focados passaram. A
 frase exploratória sem aspas continua no fluxo mediado pelo modelo; o worker
 e a escrita do arquivo não foram exercitados nesse gate. Contrato:
 `docs/NARA_CHAT_MISSION_START.md`.
+Nesse ensaio com Qwen, o `goal_judge` auxiliar reteve o recibo do primeiro
+turno mesmo após entregar a resposta visível; expirou em 60 s e iniciou retry.
+O ensaio foi interrompido aos 140,28 s, sem segundo pedido. O gateway local
+agora limita a fase do provider do avaliador a 8 s e só aplica veredito obtido
+nesse prazo. Um gate com provedor controlado confirmou que o segundo pedido
+entra e que um veredito tardio não altera o estado. Oito segundos podem ser
+insuficientes para modelos locais lentos; o caminho Qwen após a correção ainda
+não foi medido. Recibo: `research/NARA_LOCAL_GOAL_JUDGE_LATENCY_2026-12-04.md`.
 Um gate posterior fechou o primeiro caso verificável de ponta a ponta: pedido
 direto em português com um cartão e critério explícito de caminho absoluto e
 SHA-256. O gateway/dispatcher executou o worker real em subprocesso, o
