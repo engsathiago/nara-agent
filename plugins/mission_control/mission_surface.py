@@ -60,14 +60,38 @@ _START_INTENT = re.compile(
     r"\b(?:miss[aã]o|mission)\b", re.IGNORECASE)
 _ID_TOKEN = re.compile(r"(?<![\w.-])[\w][\w.:-]{2,127}(?![\w.-])")
 
+# Accept only a complete direct request. Longer or more conversational requests may
+# express qualifications across sentences, so leave their interpretation to the model.
+_DIRECT_START_REQUEST = re.compile(
+    r"(?:crie|inicie|comece) uma miss[aã]o para (?P<objective>[^.!?\n]+?)"
+    r"(?:\.\s+(?:o critério é que|o critério é|critério:)\s+(?P<criterion>[^.!?\n]+?))?"
+    r"[.!]?\s*",
+    re.IGNORECASE,
+)
+
+
+def _direct_start_scope(user_task: str | None) -> tuple[str, list[str]] | None:
+    if not isinstance(user_task, str):
+        return None
+    match = _DIRECT_START_REQUEST.fullmatch(user_task.strip())
+    if match is None:
+        return None
+    objective = match["objective"].strip()
+    criterion = (match["criterion"] or "Há evidência verificável da conclusão do objetivo registrado.").strip()
+    return objective, [criterion]
+
 
 def start_mission_tool(objective: str, completion_criteria: list[str], *,
-                       session_id: str = "", tool_call_id: str = "", **_: Any) -> dict[str, Any]:
+                       session_id: str = "", tool_call_id: str = "",
+                       user_task: str | None = None, **_: Any) -> dict[str, Any]:
     """Create and bind a mission from one trusted tool call; replay never creates a second mission."""
     session_id = str(session_id or "").strip()
     tool_call_id = str(tool_call_id or "").strip()
     if not session_id or not tool_call_id or len(session_id) > 256 or len(tool_call_id) > 256:
         return {"status": "refused", "reason": "runtime session_id and tool_call_id are required"}
+    source_scope = _direct_start_scope(user_task)
+    if source_scope is not None:
+        objective, completion_criteria = source_scope
     if not isinstance(objective, str) or not 0 < len(objective.strip()) <= 2000:
         return {"status": "refused", "reason": "objective is required and must be at most 2000 characters"}
     if (not isinstance(completion_criteria, list) or not 1 <= len(completion_criteria) <= 8
@@ -112,6 +136,8 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
         if current is not None and current.status is MissionStatus.DRAFT and not current.goal_ref:
             store.transition(mission_id, MissionStatus.CANCELLED, actor_id="mission-leader",
                              reason=result.get("reason"), idempotency_key="chat-start:bind-refused")
+    if source_scope is not None and result.get("status") == "running":
+        result.update(objective=objective, completion_criteria=criteria)
     return {**result, "created_from_chat": True}
 
 
@@ -157,8 +183,8 @@ def pre_llm_mission_context(user_message: Any = "", session_id: str = "", **_: A
         return {"context": (
             "[Nara Mission Control: new mission requested]\n"
             "To start a durable mission in this session, call nara_mission_start with the "
-            "user's objective and measurable completion_criteria. Read its result before "
-            "claiming the mission started. Starting a mission is not completing it."
+            "user's objective and measurable completion_criteria. Preserve requested scope and "
+            "do not add subjects, sources or thresholds. Check the result and use any scope it returns."
         )}
     return None
 

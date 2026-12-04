@@ -271,3 +271,48 @@ def test_continuation_context_does_not_offer_foreign_or_terminal_mission(tmp_pat
 
     assert pre_llm_mission_context("Retome a missão foreign-42", session_id="caller-session") is None
     assert pre_llm_mission_context("Retome a missão finished-42", session_id="caller-session") is None
+
+
+def test_chat_start_uses_user_scope_instead_of_model_expansion(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from evals.mission_gateway_turn_gate.run import _model_server
+    from nara_cli.goals import load_goal
+    from run_agent import AIAgent
+
+    def reply(body):
+        if any(row.get("role") == "tool" for row in body.get("messages", [])):
+            return {"role": "assistant", "content": "Missão iniciada."}
+        return {
+            "role": "assistant", "content": None, "tool_calls": [{
+                "id": "start-1", "type": "function", "function": {
+                    "name": "tool_call", "arguments": json.dumps({"calls": [{
+                        "name": "nara_mission_start", "arguments": {
+                            "objective": "Preparar relatório de competências da Nara",
+                            "completion_criteria": ["Listar cinco competências da Nara"],
+                        },
+                    }]}),
+                },
+            }],
+        }
+
+    requests = [
+        ("vague", "Crie uma missão para preparar um relatório verificável.",
+         "preparar um relatório verificável",
+         "Há evidência verificável da conclusão do objetivo registrado."),
+        ("explicit", "Crie uma missão para preparar o relatório de vendas. "
+         "O critério é que os totais batam com a planilha.",
+         "preparar o relatório de vendas", "os totais batam com a planilha"),
+    ]
+    with _model_server(reply) as (base_url, _):
+        for session_id, request, objective, criterion in requests:
+            agent = AIAgent(provider="custom", base_url=base_url, api_key="fixture",
+                            model="fixture-model", quiet_mode=True, max_iterations=3,
+                            skip_context_files=True, skip_memory=True, save_trajectories=False,
+                            enabled_toolsets=["mission_control"], session_id=session_id)
+            agent.run_conversation(request)
+            missions = [m for m in MissionStore.open_default().list() if m.session_id == session_id]
+            assert len(missions) == 1
+            assert missions[0].status is MissionStatus.RUNNING
+            assert missions[0].objective == objective
+            assert missions[0].completion_criteria == [criterion]
+            assert load_goal(session_id).goal == objective
