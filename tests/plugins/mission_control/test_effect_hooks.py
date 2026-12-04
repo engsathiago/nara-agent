@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 
 from plugins.mission_control import effect_hooks
 from plugins.mission_control.competence import CompetenceRegistry
@@ -139,6 +140,65 @@ def test_cancelled_runtime_effect_stays_unknown(tmp_path, monkeypatch):
     gap = CompetenceRegistry(tmp_path / "competence.db").gaps()[0]
     assert gap["category"] == "tool.terminal"
     assert gap["state"] == "open"
+
+
+def test_computer_click_with_unverifiable_effect_stays_unknown(tmp_path, monkeypatch):
+    store = _linked_store(tmp_path)
+    ledger = ExperienceLedger(tmp_path / "ledger.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    monkeypatch.setattr(ExperienceLedger, "open_default", classmethod(lambda cls: ledger))
+    fields = {"tool_name": "computer_use", "task_id": "task-1", "session_id": "worker-1",
+              "turn_id": "turn-1", "tool_call_id": "click-1"}
+    effect_hooks.pre_tool_call(args={"action": "click", "element": 1}, **fields)
+    effect_hooks.post_tool_call(
+        result=json.dumps({"ok": True, "action": "click", "effect": "unverifiable",
+                           "verdict": {"decision": "verify_fresh_state"}}),
+        status="ok", **fields)
+
+    receipt = next(iter(store.get("mission-1").receipts.values()))
+    assert receipt["effect_status"] == "unknown"
+    assert receipt["observed_result"]["status"] == "ok"
+    assert receipt["observed_result"]["tool_effect"] == "unverifiable"
+    assert receipt["error"] == "tool effect requires independent verification"
+    assert ledger.events("mission-1")[-1]["status"] == "unknown"
+    gap = CompetenceRegistry(tmp_path / "competence.db").gaps()[0]
+    assert gap["category"] == "tool.computer_use"
+    assert gap["title"] == "Verify uncertain computer_use effect"
+
+
+def test_model_tool_dispatch_keeps_unverified_desktop_receipt_unknown(tmp_path, monkeypatch):
+    from model_tools import handle_function_call
+    from nara_cli import lifecycle, plugins
+    from tools.registry import registry
+
+    store = _linked_store(tmp_path)
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    monkeypatch.setattr(ExperienceLedger, "open_default",
+                        classmethod(lambda cls: ExperienceLedger(tmp_path / "ledger.db")))
+
+    def pre_dispatch(name, args, **ids):
+        effect_hooks.pre_tool_call(tool_name=name, args=args, **ids)
+        return None, None
+
+    def invoke(name, **kwargs):
+        if name == "post_tool_call":
+            effect_hooks.post_tool_call(**kwargs)
+        return []
+
+    response = json.dumps({"ok": True, "action": "click", "effect": "unverifiable"})
+    monkeypatch.setattr(plugins, "_dispatch_pre_tool_call_hooks", pre_dispatch)
+    monkeypatch.setattr(lifecycle, "has_hook", lambda name: name == "post_tool_call")
+    monkeypatch.setattr(lifecycle, "invoke_hook", invoke)
+    monkeypatch.setattr(registry, "dispatch", lambda *_args, **_kwargs: response)
+
+    actual = handle_function_call(
+        "computer_use", {"action": "click", "element": 1}, task_id="task-1",
+        session_id="worker-1", tool_call_id="click-2", turn_id="turn-2",
+        skip_tool_request_middleware=True, skip_tool_execution_middleware=True)
+
+    assert actual == response
+    receipt = next(iter(store.get("mission-1").receipts.values()))
+    assert receipt["effect_status"] == "unknown"
 
 
 def test_effect_receipt_redacts_secret_targets(tmp_path, monkeypatch):

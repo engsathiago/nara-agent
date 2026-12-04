@@ -1624,6 +1624,11 @@ independente do efeito. Isso fecha a prova local determinística das três
 superfícies, enquanto planejamento por LLM, aplicativos arbitrários,
 execução remota e retomada da missão após queda do processo seguem abertos.
 Recibo: `research/NARA_GATE5_MULTISURFACE_PASS_2026-12-04.md`.
+O hook de recibos da missão passou a distinguir chamada de ferramenta bem
+sucedida de efeito de desktop ainda incerto. Um `computer_use` com
+`effect=unverifiable` registra `unknown` até verificação independente, mesmo
+quando a chamada retornou `ok`; o teste atravessa o dispatch real com backend
+controlado. Recibo: `research/NARA_DESKTOP_EFFECT_RECEIPT_2026-12-04.md`.
 
 ### 7.16 Voz e palavra de ativação
 
