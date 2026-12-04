@@ -8,6 +8,7 @@ from typing import Any
 
 from nara_cli.goals import load_goal
 from plugins.mission_control.contracts import Mission, MissionStatus, TERMINAL_MISSION_STATUSES
+from plugins.mission_control.file_completion import explicit_file_contract
 from plugins.mission_control.goal_bridge import bind_mission_goal
 from plugins.mission_control.store import MissionStore, MissionStoreError
 
@@ -64,7 +65,7 @@ _ID_TOKEN = re.compile(r"(?<![\w.-])[\w][\w.:-]{2,127}(?![\w.-])")
 # express qualifications across sentences, so leave their interpretation to the model.
 _DIRECT_START_REQUEST = re.compile(
     r"(?:crie|inicie|comece) uma miss[aã]o para (?P<objective>[^.!?\n]+?)"
-    r"(?:\.\s+(?:o critério é que|o critério é|critério:)\s+(?P<criterion>[^.!?\n]+?))?"
+    r"(?:\.\s+(?:o critério é que|o critério é|critério:)\s+(?P<criterion>(?:\"[^\"\r\n]+\"|[^\".!?\n])+?))?"
     r"[.!]?\s*",
     re.IGNORECASE,
 )
@@ -100,13 +101,16 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
         return {"status": "refused", "reason": "one to eight nonempty completion criteria are required"}
     objective = objective.strip()
     criteria = [item.strip() for item in completion_criteria]
+    file_contract = explicit_file_contract(criteria[0]) if source_scope is not None else None
+    constraints = {"local_file_completion": file_contract} if file_contract else {}
     identity = hashlib.sha256(f"{session_id}\0{tool_call_id}".encode()).hexdigest()[:24]
     mission_id = f"chat-{identity}"
     store = MissionStore.open_default()
     existing = store.get(mission_id)
     if existing is not None:
         if (existing.session_id != session_id or existing.objective != objective
-                or existing.completion_criteria != criteria):
+                or existing.completion_criteria != criteria
+                or existing.constraints.get("local_file_completion") != file_contract):
             return {"status": "refused", "reason": "tool call already started a different mission",
                     "mission_id": mission_id}
         if existing.status in TERMINAL_MISSION_STATUSES:
@@ -121,14 +125,16 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
                     "mission_id": active.mission_id}
         try:
             store.create(Mission(mission_id=mission_id, objective=objective,
-                                 completion_criteria=criteria, session_id=session_id),
+                                 completion_criteria=criteria, session_id=session_id,
+                                 constraints=constraints),
                          actor_id="mission-leader", idempotency_key=f"chat-start:{tool_call_id}")
         except MissionStoreError:
             # Two invocations of the same call may race. Only the exact stored
             # request may continue; a conflict never creates a second mission.
             existing = store.get(mission_id)
             if (existing is None or existing.session_id != session_id or existing.objective != objective
-                    or existing.completion_criteria != criteria):
+                    or existing.completion_criteria != criteria
+                    or existing.constraints.get("local_file_completion") != file_contract):
                 raise
     result = resume_mission_tool(mission_id, session_id=session_id)
     if result.get("status") == "refused":

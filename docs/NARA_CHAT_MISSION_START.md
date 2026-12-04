@@ -23,3 +23,24 @@ conclusão do objetivo registrado. A forma “O critério é que …” em uma s
 preserva o texto fornecido. Pedidos em outros formatos continuam dependendo
 da interpretação do modelo. O teste de regressão força uma ampliação indevida
 com modelo controlado e confere o objetivo e o critério registrados.
+
+## Concluir uma missão com critério de arquivo
+
+Para uma missão com um único cartão, declare o caminho absoluto e o SHA-256
+esperado no pedido original. Use o formato abaixo e substitua os dois valores
+pelos dados do arquivo esperado.
+
+> Crie uma missão para preparar o relatório. O critério é que o arquivo
+> "/caminho/relatorio.md" tenha SHA-256 <64 dígitos hexadecimais>.
+
+Envie o pedido em uma linha e adicione a tarefa à missão no chat. Quando o
+worker concluir o cartão após gravar o arquivo com `write_file`, o verificador
+relê o destino. O Mission Control registra a confirmação e um artefato JSON
+com o caminho, o hash e os IDs do cartão e do recibo. O artefato registra a
+observação, e o conteúdo do arquivo continua no destino. A missão só passa para
+`completed` se o arquivo corresponder ao hash que o usuário forneceu.
+
+Use um destino persistente. O Kanban pode remover o workspace temporário do
+worker ao concluir o cartão. A verificação exige um caminho sem links
+simbólicos. Arquivo ausente, bytes divergentes ou critérios em texto livre
+mantêm a missão aberta para verificação.
