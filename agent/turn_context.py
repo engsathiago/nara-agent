@@ -727,6 +727,21 @@ def _reset_per_turn_agent_state(agent: Any) -> None:
             scrubber.reset()
 
 
+def current_tool_user_task(agent: Any, messages: list[dict[str, Any]] | None) -> str | None:
+    """Return the current user's text without transient context injected for the model."""
+    from agent.context_compressor import user_originated_turn_view
+
+    index = getattr(agent, "_persist_user_message_idx", None)
+    if not messages or not isinstance(index, int) or not 0 <= index < len(messages):
+        return None
+    view = user_originated_turn_view(messages[index])
+    if view is None:
+        return None
+    clean_text = getattr(agent, "_persist_user_message_override", None)
+    text = clean_text if clean_text is not None else view.get("content")
+    return text if isinstance(text, str) else None
+
+
 def _stage_turn_user_message(
     agent: Any, user_message: Any, persist_user_message: Any,
     persist_user_timestamp: Optional[float], persist_user_platform_id: Optional[str],

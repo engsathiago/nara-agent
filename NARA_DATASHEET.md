@@ -176,7 +176,14 @@ verificação independente no mesmo perfil; execução entre perfis e síntese
 autônoma continuam pendentes. Uma dica de contexto orienta pedidos explícitos
 de tarefa na missão ativa, sem mutação de estado. No ensaio com Ollama local,
 o turno de tarefa concluiu, mas a criação anterior desviou objetivo e critérios
-marcados como exatos; a fidelidade do pedido permanece bloqueada nesse ensaio.
+marcados como exatos. Para pedidos diretos `Crie/Inicie/Comece uma missão para X`,
+o runtime agora entrega o texto original do turno à ferramenta e grava o escopo
+do usuário em vez de aceitar expansões do modelo. O pedido vago anteriormente
+bloqueado passou com `qwen3.5:4b` local e concordância entre HTTP, Mission Store,
+goal, CLI e dashboard. O modelo precisou corrigir duas chamadas inválidas; o
+caso explícito preservou objetivo e critério, mas o ensaio atingiu o limite de
+tempo antes da resposta final. Outros formatos e a conclusão autônoma da missão
+seguem abertos. Recibo: `research/NARA_CHAT_SCOPE_FIDELITY_2026-12-04.md`.
 Contrato:
 `docs/NARA_CHAT_MISSION_TASK.md`.
 A Nara Office do dashboard agora oferece **Retomar** e **Cancelar** pela API
