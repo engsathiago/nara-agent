@@ -47,11 +47,13 @@ def test_plugin_registers_real_mission_cli():
     assert set(context.hooks) == {
         "kanban_task_completed", "kanban_task_blocked", "pre_tool_call", "post_tool_call",
         "kanban_task_claimed", "on_kanban_worker_exited", "on_kanban_worker_stale_claim",
+        "on_kanban_dispatch_tick",
         "post_llm_call", "pre_api_request", "subagent_execution",
         "voice_wake_detected", "voice_transcript", "voice_presence", "pre_llm_call",
         "on_gateway_housekeeping",
     }
     assert callable(context.hooks["on_gateway_housekeeping"])
+    assert callable(context.hooks["on_kanban_dispatch_tick"])
     assert set(context.tools) == {
         "nara_mission_start", "nara_mission_task_add", "nara_mission_resume", "nara_native_skill_verify", "nara_competence_status", "nara_gap_record", "nara_evolution_status",
         "nara_learning_ingest", "nara_learning_fetch", "nara_learning_claim_propose", "nara_learning_frame_extract",
