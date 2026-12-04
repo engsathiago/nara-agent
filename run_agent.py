@@ -1265,6 +1265,13 @@ class AIAgent(
 
     def _toolguard_controlled_halt_response(self, decision: ToolGuardrailDecision) -> str:
         # Shown to the user as the reply, so no decision codes; the code stays in result["guardrail"].
+        if decision.code == "tool_search_no_progress_halt":
+            return (
+                f"I stopped after {decision.count} tool searches found no new tools. "
+                "Send `continue` and I'll try a different approach. "
+                "To allow more searches, increase `tool_loop_guardrails.loop_caps.max_tool_search_stalls` "
+                "or set it to `0` to disable this limit."
+            )
         return (
             f"I stopped retrying because I kept running {decision.tool_name or 'the same tool'} "
             f"{decision.count} times without making progress. The last result above shows what "

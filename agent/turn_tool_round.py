@@ -46,6 +46,16 @@ class ToolRoundVerdict:
     result: Optional[dict[str, Any]] = None
 
 
+def _apply_tool_search_halt(agent, tool_calls) -> None:
+    if agent._tool_guardrail_halt_decision is not None:
+        return
+    if {call.function.name for call in tool_calls} != {"tool_search"}:
+        return
+    decision = agent._tool_guardrails.tool_search_round_halt()
+    if decision is not None:
+        agent._set_tool_guardrail_halt(decision)
+
+
 def run_tool_round(
     agent: Any, *, assistant_message: Any, finish_reason: Any, messages: Any,
     conversation_history: Any, api_call_count: Any, effective_task_id: Any, user_message: Any,
@@ -180,6 +190,8 @@ def run_tool_round(
         final_response = ""
         failed = True
         return _verdict("break")
+
+    _apply_tool_search_halt(agent, assistant_message.tool_calls)
 
     if agent._tool_guardrail_halt_decision is not None:
         decision = agent._tool_guardrail_halt_decision
