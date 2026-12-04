@@ -137,6 +137,14 @@ produto novo antes de serem anunciadas como prontas:
   efeito, dois receipts confirmados, artefato recuperável e missão concluída com zero critérios
   pendentes.
 
+Na manutenção do gateway, o Mission Control recupera o vínculo de uma tarefa
+cuja criação já foi gravada no Kanban antes da queda do processo. A busca usa
+o quadro e a chave de idempotência guardados no pedido da missão. O teste
+com `SIGKILL` reabre o perfil em outro processo, executa duas manutenções e
+confirma um único vínculo à tarefa existente. Quando a queda antecede a
+criação no Kanban, o pedido continua pendente. O ensaio cobre o vínculo da
+tarefa já admitida à fila, com a retomada de um turno interrompido em aberto.
+
 WP-00 a WP-05 estão `operational` no perfil local suportado. A líder está ligada ao goal da
 sessão, ao Capability Router, ao cron canônico, ao supervisor, aos leases reais do Kanban e ao
 Experience Ledger. A aceitação manual `nara-local-acceptance-20261123` percorreu sete eventos

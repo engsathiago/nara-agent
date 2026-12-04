@@ -68,3 +68,36 @@ def test_killed_task_creation_replays_one_canonical_task(tmp_path, monkeypatch, 
     assert [event.event_type for event in events].count("mission.task_requested") == 1
     assert [event.event_type for event in events].count("mission.task_linked") == 1
     assert MissionStore.open_default().verify_projection("mission-1")
+
+
+@pytest.mark.platforms("posix")
+@pytest.mark.parametrize("stage", ["after_request", "after_create"])
+def test_gateway_housekeeping_links_only_the_existing_kanban_task(tmp_path, monkeypatch, stage):
+    from nara_cli.kanban_db_connect import connect_closing
+
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id="mission-1", objective="Build report", completion_criteria=["report exists"]))
+    store.transition("mission-1", "planned")
+    store.transition("mission-1", "running")
+    command = [sys.executable, "-m", "tests.plugins.mission_control.mission_task_crash_worker"]
+    killed = subprocess.run([*command, stage], capture_output=True, text=True, timeout=30, check=False)
+    assert killed.returncode == -signal.SIGKILL, killed.stderr
+    assert store.get("mission-1").task_requests["research"]["status"] == "requested"
+
+    restarted = subprocess.run([*command, "housekeeping"], capture_output=True, text=True,
+                               timeout=30, check=False)
+    assert restarted.returncode == 0, restarted.stderr
+    with connect_closing() as conn:
+        rows = conn.execute("SELECT id, status FROM tasks").fetchall()
+    mission = store.get("mission-1")
+    links = [event for event in store.events("mission-1") if event.event_type == "mission.task_linked"]
+    if stage == "after_request":
+        assert not rows and not links
+        assert mission.task_requests["research"]["status"] == "requested"
+    else:
+        assert len(rows) == len(links) == 1
+        task = rows[0]
+        assert mission.task_requests["research"]["task_id"] == task["id"]
+        assert mission.task_states[task["id"]] == task["status"]
+    assert store.verify_projection("mission-1")

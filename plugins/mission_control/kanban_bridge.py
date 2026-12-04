@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
-from plugins.mission_control.store import MissionNotFoundError, MissionStore, MissionStoreError
+from plugins.mission_control.contracts import MissionStatus
+from plugins.mission_control.store import IdempotencyConflictError, MissionNotFoundError, MissionStore, MissionStoreError
 
 
 DispatchTool = Callable[[str, dict[str, Any]], str]
@@ -68,6 +69,38 @@ def create_mission_task(
         mission_id, request_key, str(result["task_id"]), str(result.get("status") or "unknown"),
     )
     return result
+
+
+def reconcile_created_tasks(store: MissionStore) -> list[str]:
+    """Link a durable Kanban insert whose caller died before recording the link."""
+    from nara_cli.kanban_provenance import task_by_creation_key
+
+    linked = []
+    for mission in store.list():
+        if mission.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
+            continue
+        for request_key, request in mission.task_requests.items():
+            if request.get("task_id"):
+                continue
+            spec = request.get("spec", {})
+            board = spec.get("board")
+            key = f"mission:{mission.mission_id}:task:{request_key}"
+            if not isinstance(board, str) or spec.get("idempotency_key") != key:
+                continue
+            task = task_by_creation_key(board, key)
+            if task is None:
+                continue
+            task_id, status = task
+            try:
+                store.link_task(mission.mission_id, request_key, task_id, status)
+            except IdempotencyConflictError:
+                # The original caller may have linked the same task with an older status.
+                current = store.get(mission.mission_id)
+                if current.task_requests[request_key].get("task_id") != task_id:
+                    raise
+            else:
+                linked.append(task_id)
+    return linked
 
 
 def sync_task_status(

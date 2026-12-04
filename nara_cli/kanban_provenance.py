@@ -1,8 +1,8 @@
 """Published, read-only Kanban provenance for in-process plugins.
 
 The board and run DB remain owned by Kanban. Plugins can ask for the current
-board at task creation, or resolve the session admitted for a specific run;
-neither operation creates or mutates a board.
+board at task creation, find a task by its exact creation key, or resolve
+the session admitted for a specific run. These operations do not mutate a board.
 """
 
 from __future__ import annotations
@@ -18,6 +18,24 @@ from nara_cli import kanban_db
 def current_board() -> str:
     """Return the active board slug so a caller can freeze it in durable intent."""
     return kanban_db.get_current_board()
+
+
+def task_by_creation_key(board: str, key: str) -> tuple[str, str] | None:
+    """Return the ID and status of one exact non-archived task on the named board."""
+    if not board or not key:
+        return None
+    try:
+        path = Path(kanban_db.kanban_db_path(board=board))
+        if not path.is_file():
+            return None
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            tasks = db.execute(
+                "SELECT id, status FROM tasks WHERE idempotency_key = ? AND status != 'archived' LIMIT 2",
+                (key,),
+            ).fetchall()
+    except (OSError, ValueError, sqlite3.Error):
+        return None
+    return tasks[0] if len(tasks) == 1 else None
 
 
 def admitted_run_session(board: str, task_id: str, run_id: int, profile: str) -> str | None:
