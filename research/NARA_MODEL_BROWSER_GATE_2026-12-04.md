@@ -28,7 +28,12 @@ independente confirmou o efeito. Ele acrescentou um emoji inexistente ao
 título da página na resposta final, portanto o texto final não é uma cópia
 literal confiável da página. O modelo local concluiu que dependências do
 navegador faltavam; a mesma bancada acabara de funcionar com o modelo cloud.
-Esse diagnóstico do modelo local não estabelece uma falha de instalação.
+Os resultados `browser_exec` salvos no `state.db` temporário mostram, nas
+duas tentativas do modelo local, `NameError: name 'browser' is not defined` e
+`ModuleNotFoundError: No module named 'browser'` no código que ele próprio
+gerou. Esse diagnóstico final do modelo local não estabelece uma falha de
+instalação do navegador; a falha observada foi o uso de uma API inexistente
+pelo modelo neste ensaio.
 
 A credencial Ollama Cloud autorizada foi lida de um arquivo local somente em
 memória e não foi gravada em código nem nos resultados. O modelo solicitado
