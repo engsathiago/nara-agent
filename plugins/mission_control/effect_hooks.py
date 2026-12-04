@@ -47,6 +47,26 @@ def _result_bytes(result: Any) -> bytes:
     return json.dumps(result, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
 
 
+def _computer_effect(result: Any) -> str | None:
+    """Read the driver's effect verdict separately from tool-call success."""
+    try:
+        payload = json.loads(result) if isinstance(result, str) else result
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    effect = payload.get("effect")
+    if effect is None and isinstance(payload.get("meta"), dict):
+        effect = payload["meta"].get("effect")
+    if payload.get("ok") is False:
+        if isinstance(effect, str) and effect.lower() in {"unverifiable", "unknown", "suspected_noop"}:
+            return effect.lower()
+        return "failed"
+    if isinstance(effect, str):
+        return effect.lower()
+    return None
+
+
 def pre_tool_call(
     tool_name: str = "",
     args: dict[str, Any] | None = None,
@@ -156,10 +176,14 @@ def post_tool_call(
         artifact_ids.append(artifact.artifact_id)
         observed_result["result_offloaded"] = True
     normalized = status.lower()
-    if normalized == "ok":
-        effect_status = EffectStatus.CONFIRMED
-    elif normalized == "cancelled" or "timeout" in (error_type or "").lower():
+    reported_effect = _computer_effect(result) if tool_name == "computer_use" else None
+    if reported_effect is not None:
+        observed_result["tool_effect"] = reported_effect
+    if (normalized == "cancelled" or "timeout" in (error_type or "").lower()
+            or reported_effect in {"unverifiable", "unknown", "suspected_noop"}):
         effect_status = EffectStatus.UNKNOWN
+    elif normalized == "ok" and reported_effect != "failed":
+        effect_status = EffectStatus.CONFIRMED
     else:
         effect_status = EffectStatus.FAILED
     try:
@@ -169,7 +193,8 @@ def post_tool_call(
             effect_status,
             observed_result=observed_result,
             artifact_ids=artifact_ids,
-            error=error_message,
+            error=error_message or ("tool effect requires independent verification"
+                                    if effect_status is EffectStatus.UNKNOWN and reported_effect else None),
             idempotency_key=f"tool-settle:{receipt_id}:{effect_status.value}",
         )
     except MissionStoreError:
@@ -207,7 +232,8 @@ def post_tool_call(
     if effect_status is not EffectStatus.CONFIRMED:
         CompetenceRegistry(Path(missions.path).parent / "competence.db").record_gap(
             f"tool.{tool_name or 'unknown'}",
-            f"Recover failed {tool_name or 'tool'} execution",
+            (f"Verify uncertain {tool_name or 'tool'} effect" if effect_status is EffectStatus.UNKNOWN
+             else f"Recover failed {tool_name or 'tool'} execution"),
             (
                 f"effect_status={effect_status.value}; error_type={error_type or 'unknown'}; "
                 f"result_sha256={observed_result['result_sha256']}"
