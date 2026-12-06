@@ -20,6 +20,8 @@ provides_hooks:
   - on_kanban_worker_stale_claim
   - on_kanban_dispatch_tick
   - post_api_request
+  - pre_api_request
+  - model_fallback_activated
   - voice_wake_detected
   - voice_transcript
   - pre_llm_call
