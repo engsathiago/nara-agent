@@ -223,6 +223,20 @@ class RuntimeSessionStore(RuntimeSessionCompressionMixin, RuntimeSessionLifecycl
     # The process's async-delegation ledger belongs to the adopted execution, never a reserved child.
     binds_delegation_ledger = True
 
+    def open_request_cost_budget(self, mission_id, limit_microusd, contracts):
+        self._apply('mission.request_cost.open', {'mission_id': mission_id,
+                    'limit_microusd': limit_microusd, 'contracts': contracts})
+
+    def reserve_request_cost(self, mission_id, contract_id, ceiling_microusd):
+        return self._apply('mission.request_cost.reserve', {'mission_id': mission_id,
+                    'contract_id': contract_id, 'ceiling_microusd': ceiling_microusd})['request_id']
+
+    def observe_request_cost_response(self, request_id, status_code):
+        self._apply('mission.request_cost.response', {'request_id': request_id, 'status_code': status_code})
+
+    def request_cost_budget(self, mission_id):
+        return self._apply('mission.request_cost.summary', {'mission_id': mission_id})
+
     def __init__(self, rpc, scope, outbox_dir, adopted=None, *, max_bytes=4 * 1024 * 1024):
         self.rpc = rpc
         self.scope = dict(scope)

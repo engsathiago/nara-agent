@@ -1,0 +1,149 @@
+"""A capped chat mission reaches a real Kanban worker without exceeding its HTTP ceiling."""
+
+from contextlib import closing
+import json
+import os
+import signal
+
+import pytest
+
+from nara_cli import kanban_db
+from nara_cli.kanban_db_connect import connect
+from plugins.mission_control.contracts import Mission
+from plugins.mission_control.store import MissionStore
+from tests.e2e.core.kanban._helpers import Board, wait_until
+from tests.fakes.fake_llm_provider import FakeLLMServer, Hang, Text, ToolCall
+
+
+@pytest.mark.live_system_guard_bypass
+def test_two_kanban_workers_share_one_mission_cost_cap(tmp_path, monkeypatch):
+    def reply(record):
+        messages = record['body']['messages']
+        if messages[-1]['role'] == 'tool':
+            return Text('Done')
+        return ToolCall('kanban_complete', {'summary': 'Task done'})
+
+    with FakeLLMServer(reply) as server:
+        extra = ('kanban:\n'
+                 '  dispatch_in_gateway: false\n'
+                 '  max_spawn: 2\n'
+                 'mission_control:\n'
+                 '  max_worker_cost_usd: 0.02\n'
+                 '  request_cost_contracts:\n'
+                 '    - contract_id: fixed-cent\n'
+                 '      provider: custom\n'
+                 f'      base_url: {json.dumps(server.base_url)}\n'
+                 '      model: fake-model\n'
+                 '      max_request_cost_usd: 0.01\n')
+        board = Board(tmp_path, server.base_url, extra_config=extra)
+        monkeypatch.setenv('NARA_HOME', str(board.nara_home))
+        monkeypatch.setenv('NARA_KANBAN_HOME', str(board.nara_home))
+        store = MissionStore.open_default()
+        store.create(Mission(mission_id='shared-cap', objective='Finish two cards',
+                             completion_criteria=['both cards done'], budget={'budget_usd': .02}))
+        store.transition('shared-cap', 'planned')
+        store.transition('shared-cap', 'running')
+        task_ids = []
+        for index in range(2):
+            key = f'mission:shared-cap:task:card-{index}'
+            with closing(connect()) as conn:
+                task_id = kanban_db.create_task(conn, title=f'Card {index}', assignee='default',
+                    workspace_kind='dir', workspace_path=str(tmp_path), idempotency_key=key)
+            store.request_task('shared-cap', f'card-{index}', {'board': 'default', 'idempotency_key': key})
+            store.link_task('shared-cap', f'card-{index}', task_id, 'ready')
+            task_ids.append(task_id)
+        try:
+            dispatched = board.dispatch()
+            assert {row['task_id'] for row in dispatched['spawned']} == set(task_ids), dispatched
+            wait_until(lambda: all(board.runs(tid) for tid in task_ids), 30, 'both runs')
+            wait_until(lambda: len(server.requests) == 2, 30, 'two admitted HTTP requests')
+            from nara_state import SessionDB
+            db = SessionDB(db_path=board.nara_home / 'state.db')
+            try:
+                def both_workers_opened():
+                    with db._read_ctx() as conn:
+                        return conn.execute('SELECT COUNT(*) FROM mission_request_workers WHERE mission_id=?',
+                                            ('shared-cap',)).fetchone()[0] == 2
+                wait_until(both_workers_opened, 30, 'two worker budgets')
+                with db._read_ctx() as conn:
+                    mission = conn.execute('SELECT * FROM mission_request_budgets WHERE mission_id=?',
+                                           ('shared-cap',)).fetchone()
+                    reservations = conn.execute('SELECT * FROM mission_request_reservations '
+                                                'WHERE mission_id=?', ('shared-cap',)).fetchall()
+                    workers = conn.execute('SELECT * FROM mission_request_workers WHERE mission_id=?',
+                                           ('shared-cap',)).fetchall()
+                assert mission is not None
+                assert mission['reserved_microusd'] <= mission['limit_microusd'] == 20000
+                assert len(reservations) == len(server.requests) == 2
+                assert len(workers) == 2
+                assert sum(row['reserved_microusd'] for row in workers) == mission['reserved_microusd']
+                assert all(row['reserved_microusd'] <= row['limit_microusd'] for row in workers)
+            finally:
+                db.close()
+        finally:
+            board.kill_workers()
+
+
+@pytest.mark.live_system_guard_bypass
+@pytest.mark.platforms('posix')
+def test_killed_worker_keeps_ambiguous_request_ceiling(tmp_path, monkeypatch):
+    with FakeLLMServer(lambda _: Hang(seconds=8)) as server:
+        extra = ('kanban:\n  dispatch_in_gateway: false\n'
+                 'mission_control:\n  max_worker_cost_usd: 0.01\n'
+                 '  request_cost_contracts:\n'
+                 '    - contract_id: fixed-cent\n      provider: custom\n'
+                 f'      base_url: {json.dumps(server.base_url)}\n'
+                 '      model: fake-model\n      max_request_cost_usd: 0.01\n')
+        board = Board(tmp_path, server.base_url, extra_config=extra)
+        monkeypatch.setenv('NARA_HOME', str(board.nara_home))
+        monkeypatch.setenv('NARA_KANBAN_HOME', str(board.nara_home))
+        store = MissionStore.open_default()
+        store.create(Mission(mission_id='kill-cap', objective='Complete card',
+                             completion_criteria=['card done'], budget={'budget_usd': .01}))
+        store.transition('kill-cap', 'planned')
+        store.transition('kill-cap', 'running')
+        key = 'mission:kill-cap:task:card'
+        with closing(connect()) as conn:
+            task_id = kanban_db.create_task(conn, title='Card', assignee='default',
+                workspace_kind='dir', workspace_path=str(tmp_path), idempotency_key=key)
+        store.request_task('kill-cap', 'card', {'board': 'default', 'idempotency_key': key})
+        store.link_task('kill-cap', 'card', task_id, 'ready')
+        try:
+            assert [row['task_id'] for row in board.dispatch()['spawned']] == [task_id]
+            wait_until(lambda: len(server.requests) == 1, 30, 'first paid request')
+            os.kill(int(board.task(task_id)['worker_pid']), signal.SIGKILL)
+            for _ in range(3):
+                board.dispatch()
+                if len(board.runs(task_id)) >= 2:
+                    break
+            assert len(board.runs(task_id)) >= 2, board.diag(task_id)
+            from nara_state import SessionDB
+            db = SessionDB(db_path=board.nara_home / 'state.db')
+            try:
+                def successor_opened():
+                    with db._read_ctx() as conn:
+                        return conn.execute('SELECT COUNT(*) FROM mission_request_workers WHERE mission_id=?',
+                                            ('kill-cap',)).fetchone()[0] == 2
+                wait_until(successor_opened, 30, 'replacement worker opened its budget')
+                wait_until(lambda: bool(board.events(task_id, 'worker_result')), 30,
+                           'replacement worker exhausted the retained mission budget')
+                assert len(server.requests) == 1, 'restart must not spend the ambiguous ceiling twice'
+                with db._read_ctx() as conn:
+                    budget = conn.execute('SELECT * FROM mission_request_budgets WHERE mission_id=?',
+                                          ('kill-cap',)).fetchone()
+                    reservations = conn.execute('SELECT * FROM mission_request_reservations '
+                                                'WHERE mission_id=?', ('kill-cap',)).fetchall()
+                assert budget['reserved_microusd'] == budget['limit_microusd'] == 10000
+                assert len(reservations) == 1 and reservations[0]['response_status'] is None
+                db.close()
+                reopened = SessionDB(db_path=board.nara_home / 'state.db')
+                try:
+                    with reopened._read_ctx() as conn:
+                        assert conn.execute('SELECT reserved_microusd FROM mission_request_budgets '
+                                            'WHERE mission_id=?', ('kill-cap',)).fetchone()[0] == 10000
+                finally:
+                    reopened.close()
+            finally:
+                db.close()
+        finally:
+            board.kill_workers()

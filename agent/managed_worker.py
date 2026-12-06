@@ -348,6 +348,10 @@ def execute(frame, channel):
     # Store construction binds the delegation ledger before tool discovery.
     from gateway.session_policy import restore_policy, policy_scope, register_worker_hooks
     policy = restore_policy(frame['policy'])
+    from agent.request_cost_budget import managed_worker_cost_guard
+    budget_guard = contextlib.ExitStack()
+    if (json.loads(policy.kanban_json or 'null') or {}).get('request_cost_budget') is not None:
+        budget_guard.enter_context(managed_worker_cost_guard())
     register_worker_hooks(policy)
     discover_profile_mcp(policy)
     from run_agent import AIAgent
@@ -399,17 +403,19 @@ def execute(frame, channel):
             before = (getattr(agent, 'session_prompt_tokens', 0) or 0,
                       getattr(agent, 'session_completion_tokens', 0) or 0)
             # Most failed results name no provider or model; the owner's error card needs the agent's.
-            result = {'provider': getattr(agent, 'provider', None), 'model': getattr(agent, 'model', None),
-                      **run_worker_turns(agent, frame, history)}
-            result['_turn_input_tokens'] = max(0, (getattr(agent, 'session_prompt_tokens', 0) or 0) - before[0])
-            result['_turn_output_tokens'] = max(0, (getattr(agent, 'session_completion_tokens', 0) or 0) - before[1])
-            retire_agent(agent)
-            agent = None
-            # The auto-title thread bills through this store from a daemon thread; a title landing
-            # after execution.finish is a stale_generation write that fails the close-time flush.
-            from agent.title_generator import wait_for_title_upgrades
-            wait_for_title_upgrades()
-            store.flush_token_counts()
+            from agent.request_cost_budget import cost_budget_scope
+            with cost_budget_scope(getattr(agent, '_request_cost_budget', None)):
+                result = {'provider': getattr(agent, 'provider', None), 'model': getattr(agent, 'model', None),
+                          **run_worker_turns(agent, frame, history)}
+                result['_turn_input_tokens'] = max(0, (getattr(agent, 'session_prompt_tokens', 0) or 0) - before[0])
+                result['_turn_output_tokens'] = max(0, (getattr(agent, 'session_completion_tokens', 0) or 0) - before[1])
+                retire_agent(agent)
+                agent = None
+                # The auto-title thread bills through this store from a daemon thread; a title landing
+                # after execution.finish is a stale_generation write that fails the close-time flush.
+                from agent.title_generator import wait_for_title_upgrades
+                wait_for_title_upgrades()
+                store.flush_token_counts()
             if result.get('final_response') is None and (result.get('interrupted') or result.get('failed')):
                 result['final_response'] = ''
             channel.send('result', result=result_frame(result))
@@ -420,12 +426,17 @@ def execute(frame, channel):
     finally:
         unregister_gateway_notify(frame['route'])
         if agent is not None:
-            retire_agent(agent)
+            from agent.request_cost_budget import cost_budget_scope
+            with cost_budget_scope(getattr(agent, '_request_cost_budget', None)):
+                retire_agent(agent)
         try:
             store.close()
         finally:
-            with contextlib.suppress(Exception):  # a failing socket close never replaces the turn's outcome
-                rpc.close()
+            try:
+                with contextlib.suppress(Exception):  # a failing socket close never replaces the turn's outcome
+                    rpc.close()
+            finally:
+                budget_guard.close()
 
 
 def _construct_agent(frame, factory, policy, **kwargs):
@@ -433,7 +444,24 @@ def _construct_agent(frame, factory, policy, **kwargs):
     still books the one-shot exit mapping (quota wall 75, re-login 78) before the crash."""
     try:
         from gateway.session_worker_construct import worker_route
-        return factory(**{**kwargs, **worker_route(policy, kwargs)})
+        context = json.loads(policy.kanban_json or 'null') or {}
+        claimed = context.get('request_cost_budget')
+        if claimed is not None:
+            # A route switch cannot inherit the fixed-cost contract of the
+            # original endpoint, even when credential resolution fails early.
+            kwargs['fallback_model'] = []
+        route = {**kwargs, **worker_route(policy, kwargs)}
+        if claimed is None:
+            return factory(**route)
+        from agent.request_cost_budget import RequestCostBudget, cost_budget_scope
+        budget = RequestCostBudget(route['session_db'], claimed['mission_id'], claimed['limit_usd'],
+                                   claimed['contracts'])
+        budget.validate_client(route.get('provider'), route.get('base_url'),
+                               route.get('api_mode') or 'chat_completions', route.get('model'))
+        with cost_budget_scope(budget):
+            agent = factory(**route)
+        agent._request_cost_budget = budget
+        return agent
     except Exception as exc:
         from gateway.session_kanban import record_start_failure
         record_start_failure(frame, exc)

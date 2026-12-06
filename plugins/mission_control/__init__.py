@@ -208,6 +208,8 @@ def register(ctx) -> None:
     ctx.register_hook("post_tool_call", post_tool_call)
     ctx.register_hook("subagent_execution", observe_delegate_worker)
     ctx.register_hook("pre_kanban_dispatch", admit_kanban_dispatch)
+    from plugins.mission_control.request_budget import mission_budget_for_task
+    ctx.register_hook("kanban_mission_budget", mission_budget_for_task)
     ctx.register_hook("kanban_task_claimed", claim_from_kanban)
     ctx.register_hook("on_kanban_worker_exited", release_from_kanban)
     ctx.register_hook("on_kanban_worker_stale_claim", expire_from_kanban)

@@ -8,7 +8,7 @@ import httpx
 from openai import APIConnectionError, APITimeoutError, OpenAI
 import pytest
 
-from agent.request_cost_budget import RequestCostBudget, RequestCostBudgetError, cost_budget_scope, guard_primary_client, install_budget_http_client
+from agent.request_cost_budget import RequestCostBudget, RequestCostBudgetError, cost_budget_scope, guard_primary_client, install_budget_http_client, managed_worker_cost_guard
 from nara_state import SessionDB
 from tests.fakes.fake_llm_provider import Error, FakeLLMServer, Hang, Raw, Text
 
@@ -88,6 +88,7 @@ def test_sdk_retry_consumes_each_request_and_budget_denial_is_not_retryable(tmp_
 
 def test_streaming_and_auxiliary_gate_and_changed_wire_route(tmp_path):
     from agent.auxiliary_client import _relay_sync_completion, _relay_sync_stream, _relay_async_completion
+    from agent.agent_runtime_helpers import _build_switched_client
     with FakeLLMServer(aux=lambda _: Text("streamed")) as server, FakeLLMServer() as other:
         db = SessionDB(db_path=tmp_path / "state.db")
         try:
@@ -105,10 +106,35 @@ def test_streaming_and_auxiliary_gate_and_changed_wire_route(tmp_path):
                 client.base_url = other.base_url
                 with pytest.raises(APIConnectionError):
                     invoke(client)
+                changed = SimpleNamespace(provider="anthropic", api_mode="anthropic_messages",
+                                          _request_cost_budget=budget)
+                with pytest.raises(RequestCostBudgetError, match="primary route"):
+                    _build_switched_client(changed, "anthropic", "fixture", other.base_url,
+                                           "anthropic_messages", "anthropic")
             assert len(server.requests) == 1 and not other.requests
             assert budget.summary()["reserved_ceiling_usd"] == .01
         finally:
             db.close()
+
+
+def test_managed_worker_denies_auxiliary_and_unowned_primary_in_bare_threads():
+    from agent.agent_init import _build_client
+    from agent.auxiliary_client import _relay_sync_completion
+
+    with FakeLLMServer(aux=lambda _: Text("escaped")) as server, \
+            OpenAI(base_url=server.base_url, api_key="fixture", max_retries=0) as client:
+        kwargs = {"model": "budget-model", "messages": [{"role": "user", "content": "title"}]}
+        unowned = SimpleNamespace(provider="custom", api_mode="chat_completions", model="budget-model")
+        # ThreadPoolExecutor does not inherit the parent ContextVar. Both SDK
+        # seams still fail before any paid wire attempt in a managed worker.
+        with managed_worker_cost_guard(), ThreadPoolExecutor(max_workers=2) as pool:
+            auxiliary = pool.submit(_relay_sync_completion, client, kwargs)
+            primary = pool.submit(_build_client, unowned, "fixture", server.base_url, None)
+            with pytest.raises(RequestCostBudgetError, match="auxiliary"):
+                auxiliary.result()
+            with pytest.raises(RequestCostBudgetError, match="primary inference"):
+                primary.result()
+        assert not server.requests
 
 
 def test_redirect_cannot_reuse_the_source_contract(tmp_path):

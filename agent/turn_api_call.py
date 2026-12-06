@@ -76,6 +76,8 @@ def perform_api_call(
     interrupted: Any,
 ) -> ApiCallVerdict:
     """Issue the request (see ``_should_stream`` for the streaming decision)."""
+    from agent.request_cost_budget import require_contracted_primary_route
+    require_contracted_primary_route(agent)
     response = None
 
     def _verdict(action: str) -> ApiCallVerdict:

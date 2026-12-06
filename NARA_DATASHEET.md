@@ -2963,6 +2963,20 @@ posição de queda foi exercitada. Sites arbitrários e a mesma recuperação co
 LLM real continuam abertos. Recibo e limites:
 `research/NARA_BROWSER_KANBAN_CRASH_GATE_2026-12-06.md`.
 
+Para missões com teto monetário, o Kanban agora admite somente uma rota
+`custom` de Chat Completions cujo custo máximo por requisição inteira foi
+declarado pelo operador. O gateway reserva esse máximo de forma atômica nos
+contadores da missão e do worker antes de cada POST; perda de resposta não
+reembolsa a reserva. Dois workers concorrentes respeitaram um teto compartilhado,
+e uma queda após o envio manteve a reserva até a nova tentativa, sem segundo
+POST. A prova usa servidor HTTP local com custo fixo simulado, não uma fatura
+externa. As chamadas da líder antes do worker ainda não entram nesse teto;
+modelos cobrados por token e `goal_mode` seguem indisponíveis no worker de
+missão com `budget_usd`. Chamadas auxiliares de inferência interna são negadas
+no processo desse worker, inclusive em threads sem contexto. Comandos e HTTP
+arbitrários de ferramentas não passam pelo ledger monetário.
+Contrato e limites: `docs/NARA_MISSION_REQUEST_COST_CONTRACTS.md`.
+
 O detector acústico “Ei, Nara” ainda exige dados humanos PT-BR e medição no
 hardware real. Essas provas locais e as lacunas de execução descritas nas
 respectivas seções precedem uma declaração global de pronto. Instalação e

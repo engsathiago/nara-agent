@@ -2148,11 +2148,11 @@ def _resolve_switch_destination(agent, new_model, new_provider, base_url, api_mo
 
 def _build_switched_client(agent, new_provider, api_key, base_url, api_mode, new_norm) -> None:
     """Build the client for the switched-to destination (MoA facade / native Anthropic / OpenAI wire)."""
+    from agent.request_cost_budget import require_contracted_primary_route
+    require_contracted_primary_route(agent)
     if new_norm == "moa":
         from agent.moa_loop import bind_moa_runtime
-        # MoA speaks only chat.completions via the MoAClient facade; the aggregator's real transport
-        # is applied inside the fan-out. The binder pins api_mode so the loop never dispatches
-        # client.responses.create against the facade (same pins as agent_init / fallback).
+        # The binder pins chat_completions for the MoA facade (also on init/fallback).
         bind_moa_runtime(agent, agent.model, api_key)
         return
     if new_provider == "bedrock" and api_mode in ("anthropic_messages", "bedrock_converse"):

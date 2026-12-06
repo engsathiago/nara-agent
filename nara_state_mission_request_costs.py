@@ -1,0 +1,130 @@
+"""Owner-verified mission and worker request ceilings for managed Kanban turns."""
+
+from decimal import ROUND_FLOOR
+import json
+import time
+import uuid
+
+from agent.request_cost_budget import RequestCostBudgetError, _amount, _contracts
+from nara_state_runtime import RuntimeStoreError
+
+
+def _policy_budget(conn, session_id):
+    from nara_state_local import POLICY_PREFIX
+    from nara_state_local_lineage import local_physical_target
+
+    session = conn.execute('SELECT chat_id FROM sessions WHERE id=?', (session_id,)).fetchone()
+    if session is None or not session['chat_id']:
+        raise RuntimeStoreError('budget_unavailable')
+    logical_id = session['chat_id']
+    row = conn.execute('SELECT value FROM state_meta WHERE key=?', (POLICY_PREFIX + logical_id,)).fetchone()
+    if row is None or local_physical_target(conn, logical_id) != session_id:
+        raise RuntimeStoreError('budget_unavailable')
+    receipt = json.loads(row[0])
+    policy = receipt['policy']
+    if receipt['session_id'] != logical_id or policy['source'] != 'kanban':
+        raise RuntimeStoreError('budget_unavailable')
+    context = json.loads(policy['kanban_json'])
+    budget = context.get('request_cost_budget')
+    if not isinstance(budget, dict) or set(budget) != {'mission_id', 'limit_usd', 'worker_limit_usd', 'contracts'}:
+        raise RuntimeStoreError('budget_unavailable')
+    try:
+        mission_id = budget['mission_id']
+        if not isinstance(mission_id, str) or not mission_id:
+            raise RequestCostBudgetError('invalid mission id')
+        return (mission_id, _amount(budget['limit_usd'], ROUND_FLOOR),
+                _amount(budget['worker_limit_usd'], ROUND_FLOOR), _contracts(budget['contracts']))
+    except (RequestCostBudgetError, KeyError, TypeError) as exc:
+        raise RuntimeStoreError('budget_unavailable') from exc
+
+
+def _open(db, conn, session_id, payload):
+    mission_id, limit, worker_limit, contracts = _policy_budget(conn, session_id)
+    if (set(payload) != {'mission_id', 'limit_microusd', 'contracts'}
+            or payload['mission_id'] != mission_id or payload['limit_microusd'] != limit
+            or payload['contracts'] != contracts):
+        raise RuntimeStoreError('budget_unavailable')
+    encoded = json.dumps(contracts, sort_keys=True, separators=(',', ':'))
+    conn.execute('INSERT OR IGNORE INTO mission_request_budgets '
+                 '(mission_id,limit_microusd,contracts_json) VALUES(?,?,?)', (mission_id, limit, encoded))
+    row = conn.execute('SELECT limit_microusd,contracts_json FROM mission_request_budgets WHERE mission_id=?',
+                       (mission_id,)).fetchone()
+    if tuple(row) != (limit, encoded):
+        raise RuntimeStoreError('budget_unavailable')
+    conn.execute('INSERT OR IGNORE INTO mission_request_workers '
+                 '(worker_session_id,mission_id,limit_microusd) VALUES(?,?,?)',
+                 (session_id, mission_id, worker_limit))
+    worker = conn.execute('SELECT mission_id,limit_microusd FROM mission_request_workers WHERE worker_session_id=?',
+                          (session_id,)).fetchone()
+    if tuple(worker) != (mission_id, worker_limit):
+        raise RuntimeStoreError('budget_unavailable')
+    return {'mission_id': mission_id, 'worker_session_id': session_id}
+
+
+def _reserve(db, conn, session_id, payload):
+    mission_id, _limit, _worker_limit, contracts = _policy_budget(conn, session_id)
+    if set(payload) != {'mission_id', 'contract_id', 'ceiling_microusd'} or payload['mission_id'] != mission_id:
+        raise RuntimeStoreError('budget_unavailable')
+    ceiling = payload['ceiling_microusd']
+    if type(ceiling) is not int or not any(
+        row['contract_id'] == payload['contract_id'] and row['ceiling_microusd'] == ceiling
+        for row in contracts
+    ):
+        raise RuntimeStoreError('budget_unavailable')
+    if conn.execute('UPDATE mission_request_budgets SET reserved_microusd=reserved_microusd+? '
+                    'WHERE mission_id=? AND reserved_microusd<=limit_microusd-?',
+                    (ceiling, mission_id, ceiling)).rowcount != 1:
+        raise RuntimeStoreError('request_budget_exhausted')
+    if conn.execute('UPDATE mission_request_workers SET reserved_microusd=reserved_microusd+? '
+                    'WHERE worker_session_id=? AND mission_id=? AND reserved_microusd<=limit_microusd-?',
+                    (ceiling, session_id, mission_id, ceiling)).rowcount != 1:
+        raise RuntimeStoreError('request_budget_exhausted')
+    request_id = uuid.uuid4().hex
+    conn.execute('INSERT INTO mission_request_reservations '
+                 '(request_id,mission_id,worker_session_id,contract_id,ceiling_microusd,admitted_at) '
+                 'VALUES(?,?,?,?,?,?)',
+                 (request_id, mission_id, session_id, payload['contract_id'], ceiling, time.time()))
+    return {'request_id': request_id}
+
+
+def _response(db, conn, session_id, payload):
+    mission_id, *_ = _policy_budget(conn, session_id)
+    if (set(payload) != {'request_id', 'status_code'} or not isinstance(payload['request_id'], str)
+            or type(payload['status_code']) is not int or not 100 <= payload['status_code'] <= 599):
+        raise RuntimeStoreError('invalid_params')
+    row = conn.execute('SELECT response_status FROM mission_request_reservations '
+                       'WHERE request_id=? AND mission_id=? AND worker_session_id=?',
+                       (payload['request_id'], mission_id, session_id)).fetchone()
+    if row is None or (row['response_status'] is not None and row['response_status'] != payload['status_code']):
+        raise RuntimeStoreError('permission_denied')
+    conn.execute('UPDATE mission_request_reservations SET response_status=? WHERE request_id=?',
+                 (payload['status_code'], payload['request_id']))
+    return {'value': None}
+
+
+def _summary(db, conn, session_id, payload):
+    mission_id, *_ = _policy_budget(conn, session_id)
+    if set(payload) != {'mission_id'} or payload['mission_id'] != mission_id:
+        raise RuntimeStoreError('budget_unavailable')
+    mission = conn.execute('SELECT limit_microusd,reserved_microusd FROM mission_request_budgets '
+                           'WHERE mission_id=?', (mission_id,)).fetchone()
+    worker = conn.execute('SELECT limit_microusd,reserved_microusd FROM mission_request_workers '
+                          'WHERE worker_session_id=? AND mission_id=?', (session_id, mission_id)).fetchone()
+    if mission is None or worker is None:
+        raise RuntimeStoreError('budget_unavailable')
+    reservations = [dict(row) for row in conn.execute(
+        'SELECT request_id,contract_id,ceiling_microusd,admitted_at,response_status '
+        'FROM mission_request_reservations WHERE worker_session_id=? ORDER BY admitted_at,request_id',
+        (session_id,)).fetchall()]
+    return {'limit_microusd': worker['limit_microusd'], 'reserved_microusd': worker['reserved_microusd'],
+            'worker_session_id': session_id,
+            'mission_limit_microusd': mission['limit_microusd'],
+            'mission_reserved_microusd': mission['reserved_microusd'], 'reservations': reservations}
+
+
+MISSION_REQUEST_COST_HANDLERS = {
+    'mission.request_cost.open': _open,
+    'mission.request_cost.reserve': _reserve,
+    'mission.request_cost.response': _response,
+    'mission.request_cost.summary': _summary,
+}
