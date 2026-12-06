@@ -369,6 +369,12 @@ de tentativa do runtime é positivo. O Office mostra a contagem da tarefa e,
 quando a sessão do worker foi admitida de forma inequívoca, a contagem desse
 worker. O evento prova entrada em outra tentativa da API, não sucesso do
 envio ao provider nem todas as formas de recuperação.
+O hook `api_request_error` registra separadamente `llm.request.failed` por
+tentativa e o Office mostra a contagem da tarefa e da sessão do worker
+inequivocamente admitida. O registro não inclui prompt, resposta ou mensagem
+bruta de erro; tokens, custo e confirmação de envio permanecem desconhecidos.
+Uma repetição do mesmo evento não duplica a contagem. Isso torna falhas
+observáveis sem tratar a tentativa como uma resposta faturada.
 Uma regressão de 04/12 reproduziu uma resposta medida que terminou por limite
 de saída seguida por falha na tentativa de continuação: o ledger antes marcava
 zero uso. O runtime agora registra os tokens da resposta recebida na rota de

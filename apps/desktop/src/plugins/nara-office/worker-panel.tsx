@@ -89,6 +89,12 @@ function TaskTurnLog({ activity, artifacts, assignment, connection, profile, res
   </details>)}</>
 }
 
+function FailedApiAttempts({ count }: { count?: null | number }) {
+  const t = useOfficeText()
+
+  return count == null ? null : <p>{t('apiFailedAttempts', count)}</p>
+}
+
 function WorkerEvidence({ evidence, assignment, connection, profile, rest }: {
   evidence: WorkerDetail['worker_evidence']; assignment: OfficeAssignment
   connection: null | string; profile: string; rest: OfficeRest
@@ -106,6 +112,7 @@ function WorkerEvidence({ evidence, assignment, connection, profile, rest }: {
         <p>{t('workerCostLabel')}: {evidence.usage?.cost_usd == null ? t('unknownValue') : `$${evidence.usage.cost_usd.toFixed(4)}`}
           {(evidence.usage?.unknown_cost_calls ?? 0) > 0 && ` · ${t('unknownCostCalls', evidence.usage!.unknown_cost_calls)}`}</p>
         <p>{t('apiRetryAttempts', evidence.api_retry_attempts)}</p>
+        <FailedApiAttempts count={evidence.api_failed_attempts} />
       </section>
       <section><h3>{t('workerLogs')}</h3>
         {evidence.activity.length === 0 ? <p>{t('noActivity')}</p> :
@@ -182,6 +189,7 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
               {data.usage.unknown_cost_calls > 0 && ` · ${t('unknownCostCalls', data.usage.unknown_cost_calls)}`}</p>
             <p>{t('apiRetryAttempts', data.api_retry_attempts)}</p>
           </>}
+          <FailedApiAttempts count={data.api_failed_attempts} />
         </section>
         <section><h3>{t('taskLogs')}</h3>
           {!data.ledger_available ? <p>{t('activityUnavailable')}</p> : data.activity.length === 0 ? <p>{t('noActivity')}</p> :

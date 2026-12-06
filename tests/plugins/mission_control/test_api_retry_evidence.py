@@ -54,16 +54,23 @@ def test_started_api_retries_survive_reopen_and_reach_office_detail(tmp_path, mo
             retry_count=retry_count, api_call_count=1, api_request_id="turn-one:api:1",
             api_start_time=1.0, effective_task_id="task-one", turn_id="turn-one",
         )
-    ApiRequestHooksMixin._invoke_api_request_error_hook(
-        agent, task_id="task-one", turn_id="turn-one", api_request_id="turn-one:api:1",
-        api_call_count=1, api_start_time=1.0, api_kwargs={}, error_type="ProviderError",
-        error_message="private", retry_count=2, max_retries=3, retryable=True,
-    )
+    for failed_retry in (1, 2, 2):
+        ApiRequestHooksMixin._invoke_api_request_error_hook(
+            agent, task_id="task-one", turn_id="turn-one", api_request_id="turn-one:api:1",
+            api_call_count=1, api_start_time=1.0, api_kwargs={}, error_type="ProviderError",
+            error_message="private", retry_count=failed_retry, max_retries=3, retryable=True,
+        )
     record_api_retry(session_id="other", task_id="missing-task", api_request_id="other:api:1", retry_count=1)
 
     persisted = ExperienceLedger(ledger_path).events("retry-mission")
-    assert [row["payload"]["attempt_number"] for row in persisted] == [2, 3]
-    assert all(row["kind"] == "llm.retry.started" and row["status"] == "started" for row in persisted)
+    retries = [row for row in persisted if row["kind"] == "llm.retry.started"]
+    failures = [row for row in persisted if row["kind"] == "llm.request.failed"]
+    assert [row["payload"]["attempt_number"] for row in retries] == [2, 3]
+    assert len(failures) == 2
+    assert sorted(row["payload"]["attempt_number"] for row in failures) == [2, 3]
+    assert all(row["status"] == "failed" and row["cost_usd"] is None for row in failures)
+    assert all(row["input_tokens"] is None and row["output_tokens"] is None for row in failures)
+    assert all(row["payload"]["delivery"] == "unknown" for row in failures)
     assert all("private" not in str(row) for row in persisted)
 
     client = TestClient(web_server.app, raise_server_exceptions=False)
@@ -71,6 +78,8 @@ def test_started_api_retries_survive_reopen_and_reach_office_detail(tmp_path, mo
     response = client.get("/api/plugins/mission-control/missions/retry-mission/workers/lease-one")
     assert response.status_code == 200, response.text
     assert response.json()["api_retry_attempts"] == 2
+    assert response.json()["api_failed_attempts"] == 2
+    assert response.json()["usage"]["llm_calls"] == 0
     assert response.json()["worker_evidence"] is None  # no admitted session
     assert "private" not in response.text
 
@@ -84,3 +93,4 @@ def test_retry_projection_is_scoped_to_admitted_session(tmp_path):
 
     assert ledger.office_task_evidence("mission", "task")["api_retry_attempts"] == 2
     assert ledger.office_task_evidence("mission", "task", session_id="session-one")["api_retry_attempts"] == 1
+    assert ledger.office_task_evidence("mission", "task")["api_failed_attempts"] == 0

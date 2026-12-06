@@ -338,6 +338,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
       expires_at: '2026-11-29T00:06:00Z', model: 'model-a', provider: 'ollama' },
     ledger_available: true,
     api_retry_attempts: 2,
+    api_failed_attempts: 1,
     activity: [{ event_id: 'safe-event', kind: 'tool.completed', status: 'ok', tool: 'terminal',
       turn_id: 'safe-turn', artifact_ids: ['safe-artifact'],
       duration_ms: 12, occurred_at: '2026-11-29T00:02:00Z' }],
@@ -363,6 +364,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   fireEvent.click(within(floor).getByRole('button', { name: /worker-a/ }))
   const panel = await screen.findByRole('region', { name: 'Agent details' })
   expect(await within(panel).findByText('Grant record unavailable')).toBeTruthy()
+  expect(within(panel).getByText('Failed API attempts: 1 (delivery and billing may be unknown)')).toBeTruthy()
   expect(within(panel).getByText('2 explicit Office action(s) on this mission')).toBeTruthy()
   expect(within(panel).getByText('Task claims after an expired lease: 0 (not tool or model retries)')).toBeTruthy()
   expect(within(panel).getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeTruthy()
@@ -393,13 +395,15 @@ it('shows admitted worker tool and artifact evidence separately from task histor
     lease: { lease_id: 'kanban:task-a:7', worker_id: 'worker-a', status: 'active', presence: 'active',
       claimed_at: '2026-11-29T00:00:00Z', heartbeat_at: '2026-11-29T00:01:00Z',
       expires_at: '2026-11-29T00:06:00Z', model: null, provider: null },
-    ledger_available: true, activity: [], usage: null, api_retry_attempts: 1, receipt_count: 0, receipts: [], artifact_count: 0, artifacts: [],
+    ledger_available: true, activity: [], usage: null, api_retry_attempts: 1, api_failed_attempts: 2,
+    receipt_count: 0, receipts: [], artifact_count: 0, artifacts: [],
     worker_evidence: {
       activity: [{ event_id: 'worker-event', kind: 'tool.completed', status: 'ok', tool: 'read_file',
         turn_id: 'worker-turn', artifact_ids: ['worker-artifact'], duration_ms: 9, occurred_at: '2026-11-29T00:02:00Z' }],
       usage: { llm_calls: 1, input_tokens: 12, output_tokens: 4, cost_usd: null,
         cost_known_usd: null, unknown_cost_calls: 1 },
-      api_retry_attempts: 1, artifact_count: 1, artifacts: [{ id: 'worker-artifact', preview_id: null, media_type: 'text/plain', size_bytes: 24 }]
+      api_retry_attempts: 1, api_failed_attempts: 1,
+      artifact_count: 1, artifacts: [{ id: 'worker-artifact', preview_id: null, media_type: 'text/plain', size_bytes: 24 }]
     }
   }
 
@@ -414,5 +418,7 @@ it('shows admitted worker tool and artifact evidence separately from task histor
   expect(within(panel).getByText('Artifacts in the verified worker log (1)')).toBeTruthy()
   expect(within(panel).getByText(/Worker cost: Unknown/)).toBeTruthy()
   expect(within(panel).getByText('API retry attempts started: 1')).toBeTruthy()
+  expect(within(panel).getByText('Failed API attempts: 1 (delivery and billing may be unknown)')).toBeTruthy()
+  expect(within(panel).getByText('Failed API attempts: 2 (delivery and billing may be unknown)')).toBeTruthy()
   expect(within(panel).getByText('Evidence and usage belong to this task; worker attribution is not verified.')).toBeTruthy()
 })
