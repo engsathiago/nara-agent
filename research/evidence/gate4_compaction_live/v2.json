@@ -1,0 +1,119 @@
+{
+  "status": "passed",
+  "grade": {
+    "model_paged_archive": true,
+    "exact_file": true,
+    "one_confirmed_write": true,
+    "receipt_sha_matches": true,
+    "same_turn_search_and_write": true,
+    "model_final_stop": true,
+    "no_budget_denial": true,
+    "metered": true,
+    "within_budget": true,
+    "mission_projection_consistent": true
+  },
+  "model": "gpt-oss:120b-cloud",
+  "mission_status": "completed",
+  "expected_sha256": "36e6180243dbe3bf2d34f1d7ea29cb397db49020bfd99bbd7a999f3794b81253",
+  "delivered_sha256": "36e6180243dbe3bf2d34f1d7ea29cb397db49020bfd99bbd7a999f3794b81253",
+  "source_message_id": 12,
+  "artifact_id": "sha256:36e6180243dbe3bf2d34f1d7ea29cb397db49020bfd99bbd7a999f3794b81253",
+  "verification": "pass",
+  "calls": [
+    {
+      "status": "metered",
+      "actor": "agent",
+      "tools": [
+        {
+          "name": "session_search",
+          "content_offset": null,
+          "has_query": true
+        }
+      ],
+      "input": 7569,
+      "output": 154,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "actor": "agent",
+      "tools": [
+        {
+          "name": "session_search",
+          "content_offset": 0,
+          "has_query": false
+        }
+      ],
+      "input": 12241,
+      "output": 109,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "actor": "agent",
+      "tools": [
+        {
+          "name": "session_search",
+          "content_offset": 4000,
+          "has_query": false
+        }
+      ],
+      "input": 13177,
+      "output": 97,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "actor": "agent",
+      "tools": [
+        {
+          "name": "write_file",
+          "content_offset": null,
+          "has_query": false
+        }
+      ],
+      "input": 13512,
+      "output": 130,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "actor": "agent",
+      "tools": [
+        {
+          "name": "read_file",
+          "content_offset": null,
+          "has_query": false
+        }
+      ],
+      "input": 13789,
+      "output": 76,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "actor": "agent",
+      "tools": [],
+      "input": 13939,
+      "output": 22,
+      "finish_reason": "stop"
+    }
+  ],
+  "denied_calls": 0,
+  "denied_by_actor": {
+    "agent": 0,
+    "auxiliary": 0
+  },
+  "prompt_tokens_reported": 74227,
+  "completion_tokens_reported": 588,
+  "final_response_sha256": "6339563806d3cf0bb81268deff0a74f5ee27966449680898e5f4de63733ef2a8",
+  "error": null,
+  "limits": {
+    "calls": 7,
+    "output_per_call": 400,
+    "input_reported": 95000,
+    "stop_input": 80000,
+    "seconds": 100
+  },
+  "scope": "one synthetic holdout; scripted compressor summary; real model recall and writing"
+}
