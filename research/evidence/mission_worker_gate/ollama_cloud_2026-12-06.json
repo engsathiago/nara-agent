@@ -1,0 +1,112 @@
+{
+  "status": "passed",
+  "mission_id": "chat-3fcdc3ca4632a7c1748cfdfe",
+  "task_id": "t_4c2e4fda",
+  "run_id": 1,
+  "owner_pid": 92832,
+  "worker_pid": 93027,
+  "file_sha256": "bc689d8f592584ce7e9397db704f7aafb02a2484f8f977ae32e324e3fe72ad93",
+  "write_receipt": "tool:9f1182432d90c807e105bd2bc406911c2cf7fba38927abd9fabf07fec9452bb5",
+  "artifact_id": "sha256:94a24630a470381a5dfef62704651d01203046f3fff47f7281e6283630b14034",
+  "verification": "pass",
+  "mission_status": "completed",
+  "kanban_goal_mode": true,
+  "worker_exit": 0,
+  "verification_id": "chat-file:tool:9f1182432d90c807e105bd2bc406911c2cf7fba38927abd9fabf07fec9452bb5",
+  "verifier": "chat-file-verifier",
+  "write_receipts": 1,
+  "write_effect_statuses": [
+    "confirmed"
+  ],
+  "expected_file_exists": true,
+  "model": "gpt-oss:120b-cloud",
+  "phases": [
+    "gateway_ready",
+    "viewer_controls_chat_automation",
+    "chat_1_terminal",
+    "chat_2_terminal",
+    "mission_card_linked",
+    "dispatcher_spawned",
+    "worker_completed",
+    "worker_exit_0"
+  ],
+  "duration_seconds": 12.4,
+  "forwarded_requests": [
+    {
+      "kind": "chat",
+      "status": 200,
+      "worker_judge": false,
+      "usage": {
+        "prompt_tokens": 4407,
+        "completion_tokens": 187
+      }
+    },
+    {
+      "kind": "chat",
+      "status": 200,
+      "worker_judge": false,
+      "usage": {
+        "prompt_tokens": 4761,
+        "completion_tokens": 153
+      }
+    },
+    {
+      "kind": "worker",
+      "status": 200,
+      "worker_judge": false,
+      "usage": {
+        "prompt_tokens": 10312,
+        "completion_tokens": 72
+      }
+    },
+    {
+      "kind": "worker",
+      "status": 200,
+      "worker_judge": false,
+      "usage": {
+        "prompt_tokens": 10469,
+        "completion_tokens": 94
+      }
+    },
+    {
+      "kind": "worker",
+      "status": 200,
+      "worker_judge": true,
+      "usage": {
+        "prompt_tokens": 945,
+        "completion_tokens": 53
+      }
+    },
+    {
+      "kind": "worker",
+      "status": 200,
+      "worker_judge": false,
+      "usage": {
+        "prompt_tokens": 10594,
+        "completion_tokens": 12
+      }
+    }
+  ],
+  "denied_requests": {
+    "chat_quota": 2,
+    "unrelated": 1
+  },
+  "token_usage": {
+    "prompt_tokens": 41488,
+    "completion_tokens": 571,
+    "reported_calls": 6
+  },
+  "token_input_accounting": "usage reported after each completed response; stop forwarding at 50000",
+  "input_limit_exceeded": false,
+  "limits": {
+    "llm_calls": {
+      "chat": 2,
+      "worker": 5
+    },
+    "completion_tokens_per_call": 400,
+    "forwarded_request_bytes": 350000,
+    "deadline_seconds": 100,
+    "reported_input_tokens": 60000,
+    "reserve_stop_input_tokens": 50000
+  }
+}
