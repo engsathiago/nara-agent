@@ -781,6 +781,15 @@ serialização antes de pontuar; apenas essa normalização foi corrigida, com
 recibo preservado e sem alterar painel, oráculo ou candidata. Recibos:
 `research/NARA_ZIP_NATIVE_V9_PREREGISTRATION_2026-12-04.md` e
 `research/NARA_ZIP_NATIVE_V9_OUTCOME_2026-12-04.md`.
+O painel ZIP v10 foi congelado com professora Cloud `gpt-oss:120b-cloud` e
+executor local Qwen 4B para ambos os braços. Uma chamada gerou candidata
+inativa dentro do teto (2.881 tokens de entrada, 503 de saída), mas o recibo
+reportou `gpt-oss:120b`, diferente da identidade exata exigida no pré-registro.
+A candidata foi descartada antes de prática, transferência ou canário; não
+há ganho medido nem skill ativa. O estudo passou a guardar separadamente
+modelo solicitado, enviado e reportado. Recibos:
+`research/NARA_ZIP_V10_CLOUD_TEACHER_PREREGISTRATION_2026-12-06.md` e
+`research/NARA_ZIP_V10_CLOUD_TEACHER_RESULT_2026-12-06.md`.
 Falhas e timeouts de avaliadores agora preservam recibos sem nota e diagnósticos
 locais limitados, inclusive os logs declarados pelo supervisor Docker. O ciclo
 de estudo e o artefato da missão carregam a referência por hash após a remoção

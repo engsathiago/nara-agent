@@ -14,7 +14,7 @@ from tests.plugins.mission_control.test_learning_media_procedure import _command
 from tests.plugins.mission_control.test_plugin import _Context
 
 
-def _model(payload, calls, before_return=lambda: None):
+def _model(payload, calls, before_return=lambda: None, route=None):
     def complete_structured(**kwargs):
         calls.append(kwargs)
         before_return()
@@ -22,6 +22,7 @@ def _model(payload, calls, before_return=lambda: None):
             text=json.dumps(payload), parsed=payload, content_type="json",
             provider="fixture", model="study-test", agent_id="",
             usage=PluginLlmUsage(input_tokens=30, output_tokens=20, total_tokens=50),
+            audit={"model_route": route} if route else {},
         )
     return SimpleNamespace(complete_structured=complete_structured)
 
@@ -30,6 +31,19 @@ def _valid():
     return {"name": "Inspect repository", "steps": [
         {"instruction": "inspect the pinned commit", "source_span_id": "s0001"},
     ], "decline_reason": ""}
+
+
+def test_study_receipt_preserves_distinct_model_route(tmp_path, monkeypatch, capsys):
+    _, token, parser, _, source, _, _, _ = _setup(tmp_path, monkeypatch)
+    route = {"requested_model": "gpt-oss:120b-cloud", "wire_model": "gpt-oss:120b-cloud",
+             "reported_model": "gpt-oss:120b"}
+    try:
+        code, result = _study(parser, source, _model(_valid(), [], route=route), capsys)
+        assert code == 0
+        assert result["model_route"] == route
+        assert result["model"] == "study-test"
+    finally:
+        reset_nara_home_override(token)
 
 
 def _study(parser, source, llm, capsys):

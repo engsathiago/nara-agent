@@ -1,0 +1,49 @@
+{
+  "panel_sha256": "d277ff8912341aa6552853de96cfec7f9ab8b69f0cfede060af56b76994c2899",
+  "frozen_sha256": "d92e50f23ee43f05e77c1178ff765e29fea7a37896e8e620e6442cc0c77785e9",
+  "first_attempt": {
+    "status": "harness_import_failure_before_inference",
+    "calls": 0,
+    "tokens": 0,
+    "usage_sha256": "e0e9e4f97225a87f4aa70541cf6098e138f689620db6206b788e6514bb1f3663"
+  },
+  "cloud_attempt": {
+    "status": "rejected_before_evaluation",
+    "reason": "reported_model_did_not_equal_preregistered_teacher",
+    "requested_model": "gpt-oss:120b-cloud",
+    "wire_model": "gpt-oss:120b-cloud",
+    "reported_model": "gpt-oss:120b",
+    "provider": "custom",
+    "candidate_id": "8108356cc5839905d973",
+    "generation_receipt_sha256": "5b249bb4772aed03c1574804d09005f8edfac82e794c26812c5b345c1825f913",
+    "usage_sha256": "693db8f0d03304dae49d518e061a7cebf0774c1c5a082e3f7739a3bf60a5ded5",
+    "usage": {
+      "calls": [
+        {
+          "status": "metered",
+          "input": 2881,
+          "output": 503,
+          "finish_reason": "stop"
+        }
+      ],
+      "denied": 0,
+      "child_exit": 0,
+      "timeout": null,
+      "prompt_tokens": 2881,
+      "completion_tokens": 503,
+      "limits": {
+        "calls": 2,
+        "output_per_call": 1024,
+        "stop_input_reported": 15000,
+        "max_input_reported": 22000,
+        "seconds": 90
+      },
+      "accounting": "input tokens reported after each response; no pre-send token reservation"
+    },
+    "cost_usd": null
+  },
+  "practice": "not_run",
+  "transfer": "not_run",
+  "canary": "not_run",
+  "promoted": false
+}

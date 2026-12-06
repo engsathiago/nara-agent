@@ -102,6 +102,8 @@ def study_media(lab: Any, llm: Any, source_id: str, objective: str,
         )
         receipt.update(provider=result.provider, model=result.model,
                        usage=asdict(result.usage), response=result.text, parsed=result.parsed)
+        if result.audit.get("model_route"):
+            receipt["model_route"] = result.audit["model_route"]
         stage = "validation"
         proposal = resolve_proposal(result.parsed, spans)
         if proposal["steps"]:
