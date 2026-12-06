@@ -266,6 +266,12 @@ class ExperienceLedger:
                       AND kind = 'llm.retry.started'""",
                 args,
             ).fetchone()[0]
+            failures = conn.execute(
+                f"""SELECT COUNT(*) FROM experience_events
+                    WHERE mission_id = ? AND task_id = ? {session_clause}
+                      AND kind = 'llm.request.failed'""",
+                args,
+            ).fetchone()[0]
         activity = []
         for row in rows:
             tool = row["tool"]
@@ -289,7 +295,7 @@ class ExperienceLedger:
         unknown_cost_calls = calls - totals["cost_known"]
         if calls and known_cost is None:
             unknown_cost_calls = max(1, unknown_cost_calls)
-        return {"activity": activity, "api_retry_attempts": retries, "usage": {
+        return {"activity": activity, "api_retry_attempts": retries, "api_failed_attempts": failures, "usage": {
             "llm_calls": calls,
             "input_tokens": totals["input_tokens"] if calls and totals["input_known"] == calls else None,
             "output_tokens": totals["output_tokens"] if calls and totals["output_known"] == calls else None,
@@ -448,4 +454,36 @@ def record_api_retry(
         session_id=session_id, turn_id=turn_id or None, agent_id=session_id,
         model=model or None, provider=provider or None, status="started",
         payload={"attempt_number": retry_count + 1},
+    )
+
+
+def record_api_failure(
+    session_id: str = "", task_id: str = "", turn_id: str = "", api_request_id: str = "",
+    retry_count: int | None = None, api_call_count: int | None = None,
+    model: str = "", provider: str = "", api_duration: float | None = None,
+    status_code: int | None = None, retryable: bool | None = None, **_: Any,
+) -> None:
+    """Record a failed runtime attempt without claiming delivery, usage, or billing."""
+    if not session_id or not api_request_id:
+        return
+    missions = MissionStore.open_default()
+    mission = missions.mission_for_task(task_id) if task_id else mission_for_session(missions, session_id)
+    if mission is None:
+        return
+    attempt = retry_count if type(retry_count) is int and retry_count >= 0 else api_call_count
+    identity = hashlib.sha256(
+        f"{mission.mission_id}\0{session_id}\0{api_request_id}\0{attempt}".encode()
+    ).hexdigest()
+    ExperienceLedger.open_default().record(
+        event_id=f"llm-failed:{identity}", kind="llm.request.failed",
+        mission_id=mission.mission_id, task_id=task_id or None,
+        session_id=session_id, turn_id=turn_id or None, agent_id=session_id,
+        model=model or None, provider=provider or None,
+        duration_ms=round(api_duration * 1000) if type(api_duration) in (int, float)
+        and math.isfinite(api_duration) and api_duration >= 0 else None,
+        status="failed",
+        payload={"attempt_number": attempt + 1 if type(attempt) is int and attempt >= 0 else None,
+                 "status_code": status_code if type(status_code) is int and 100 <= status_code <= 599 else None,
+                 "retryable": retryable if type(retryable) is bool else None,
+                 "delivery": "unknown", "usage": "unknown", "billing": "unknown"},
     )

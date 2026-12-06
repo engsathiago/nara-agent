@@ -22,6 +22,7 @@ provides_hooks:
   - on_kanban_dispatch_tick
   - post_api_request
   - pre_api_request
+  - api_request_error
   - model_fallback_activated
   - voice_wake_detected
   - voice_transcript
