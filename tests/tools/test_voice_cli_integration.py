@@ -458,6 +458,8 @@ class TestVoiceBargeCaptureSubmit:
         cli._voice_barge_capture.set()
         cli._voice_barge_phase = "playback"
         cli._voice_last_tts_text = "네, 방금도 제 답변이 그대로 다시 입력됐어요."
+        from tools.tts_streaming import take_speech_interrupted
+        take_speech_interrupted()  # isolate the process-global interruption note
         wav = tmp_path / "barge.wav"
         wav.write_bytes(b"RIFF")
         restarted = threading.Event()
@@ -474,6 +476,7 @@ class TestVoiceBargeCaptureSubmit:
         cli._voice_submit_barge_utterance(str(wav))
 
         assert cli._pending_input.empty()  # not queued as a user turn
+        assert not take_speech_interrupted()  # echo must not annotate a later turn
         assert not cli._voice_barge_capture.is_set()
         assert restarted.wait(2.0)  # mic handed back instead of self-triggering another turn
 
@@ -484,6 +487,8 @@ class TestVoiceBargeCaptureSubmit:
         cli._voice_barge_capture.set()
         cli._voice_barge_phase = "playback"
         cli._voice_last_tts_text = "The weather today is sunny with a light breeze."
+        from tools.tts_streaming import take_speech_interrupted
+        take_speech_interrupted()
         wav = tmp_path / "barge.wav"
         wav.write_bytes(b"RIFF")
 
@@ -499,6 +504,7 @@ class TestVoiceBargeCaptureSubmit:
 
         queued = cli._pending_input.get_nowait()
         assert str(queued) == "actually can you check my calendar for tomorrow"
+        assert take_speech_interrupted()
 
     def test_generation_phase_transcript_not_echo_checked(self, tmp_path, monkeypatch):
         """Generation-phase barges (no TTS playing) are never treated as
@@ -574,6 +580,53 @@ class TestVoiceFullDuplexListener:
         assert isinstance(queued, _VoiceInputMessage)
         assert str(queued) == "actually wait"
         assert not cli._voice_barge_capture.is_set()
+
+    def test_playback_trip_cancels_live_agent_and_old_audio(self, monkeypatch, tmp_path):
+        """An early streamed sentence may play before the LLM finishes its turn."""
+        wav = tmp_path / "barge.wav"
+        wav.write_bytes(b"RIFF")
+        playback_stopped = threading.Event()
+
+        def fake_listen(should_stop, is_playing=None, on_trigger=None, **_kw):
+            assert not should_stop()
+            on_trigger("playback")
+            return str(wav)
+
+        cli = self._cli(monkeypatch, listen=fake_listen, _agent_running=True)
+        interrupted = threading.Event()
+        cli.agent = SimpleNamespace(interrupt=lambda: interrupted.set())
+        cli._voice_agent_thread = SimpleNamespace(is_alive=lambda: True)
+        cli._voice_tts_stop = threading.Event()
+        monkeypatch.setattr("tools.voice_mode.stop_playback", lambda: playback_stopped.set())
+        monkeypatch.setattr("tools.voice_mode.transcribe_recording", lambda path, model=None: {
+            "success": True, "transcript": "na verdade, faça diferente"})
+
+        cli._voice_full_duplex_listener()
+
+        assert interrupted.is_set()
+        assert cli._voice_tts_stop.is_set()
+        assert playback_stopped.is_set()
+        assert str(cli._pending_input.get_nowait()) == "na verdade, faça diferente"
+
+    def test_playback_after_agent_finished_does_not_poison_next_turn(self, monkeypatch, tmp_path):
+        wav = tmp_path / "barge.wav"
+        wav.write_bytes(b"RIFF")
+
+        def fake_listen(should_stop, is_playing=None, on_trigger=None, **_kw):
+            on_trigger("playback")
+            return str(wav)
+
+        cli = self._cli(monkeypatch, listen=fake_listen, _agent_running=True)
+        interrupted = threading.Event()
+        cli.agent = SimpleNamespace(interrupt=lambda: interrupted.set())
+        cli._voice_agent_thread = SimpleNamespace(is_alive=lambda: False)
+        monkeypatch.setattr("tools.voice_mode.transcribe_recording", lambda path, model=None: {
+            "success": True, "transcript": "outro assunto"})
+
+        cli._voice_full_duplex_listener()
+
+        assert not interrupted.is_set()
+        assert str(cli._pending_input.get_nowait()) == "outro assunto"
 
 
     def test_listener_arms_at_submit_and_survives_into_playback(self, monkeypatch):

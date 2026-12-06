@@ -240,7 +240,8 @@ class CLIVoiceMixin:
                 self._voice_invalidate()
                 _emit_voice_hook(
                     "voice_transcript", session_id=getattr(self, "session_id", "") or "",
-                    transcript=transcript, surface="cli", barge_in=False)
+                    transcript=transcript, surface="cli", barge_in=False,
+                    request_id=f"voice:{time.time_ns()}")
                 self._pending_input.put(_VoiceInputMessage(transcript))
                 submitted = True
             elif result.get("success"):
@@ -429,8 +430,6 @@ class CLIVoiceMixin:
                 _pipe_stop = getattr(self, "_voice_tts_stop", None)
                 if phase == "playback":
                     logger.debug("TTS CUT: full-duplex listener tripped during playback")
-                    from tools.tts_streaming import mark_speech_interrupted
-                    mark_speech_interrupted()
                     if _pipe_stop is not None:
                         _pipe_stop.set()
                     stop_playback()
@@ -441,12 +440,21 @@ class CLIVoiceMixin:
                         "interrupting agent turn")
                     if _pipe_stop is not None:
                         _pipe_stop.set()  # never let the stale reply speak
-                    try:
-                        if self.agent is not None and getattr(self, "_agent_running", False):
-                            _cprint(f"\n{_DIM}{t('cli.voice.interjection')}{_RST}")
-                            self.agent.interrupt()
-                    except Exception as e:
-                        logger.debug("voice interjection interrupt failed: %s", e)
+                # Playback can overlap live token generation. Stop that agent too, or it
+                # may keep executing tools and append a stale answer after the cut.
+                try:
+                    agent_thread = getattr(self, "_voice_agent_thread", None)
+                    still_running = (agent_thread.is_alive() if agent_thread is not None
+                                     else getattr(self, "_agent_running", False))
+                    if self.agent is not None and still_running:
+                        _cprint(f"\n{_DIM}{t('cli.voice.interjection')}{_RST}")
+                        self.agent.interrupt()
+                except Exception as e:
+                    logger.debug("voice interjection interrupt failed: %s", e)
+                _emit_voice_hook(
+                    "voice_presence", session_id=getattr(self, "session_id", "") or "",
+                    presence="listening", surface="cli", request_id=f"barge:{time.time_ns()}",
+                )
 
             wav_path = full_duplex_listen(
                 _should_stop, is_playing=is_audio_output_active, on_trigger=_on_trigger,
@@ -484,9 +492,12 @@ class CLIVoiceMixin:
                             "Dropping playback-phase barge transcript as TTS echo: %r", transcript)
                         _cprint(f"\n{_DIM}{t('cli.voice.echo_ignored')}{_RST}")
                         return
+                    from tools.tts_streaming import mark_speech_interrupted
+                    mark_speech_interrupted()
                 _emit_voice_hook(
                     "voice_transcript", session_id=getattr(self, "session_id", "") or "",
-                    transcript=transcript, surface="cli", barge_in=True)
+                    transcript=transcript, surface="cli", barge_in=True,
+                    request_id=f"voice:{time.time_ns()}")
                 self._pending_input.put(_VoiceInputMessage(transcript))
                 submitted = True
             elif not result.get("success"):

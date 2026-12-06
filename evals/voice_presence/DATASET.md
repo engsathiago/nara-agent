@@ -143,3 +143,24 @@ embeddings do provedor, ajusta um classificador e exporta
 duas vozes sintéticas reservadas. O `report.json` inclui o SHA-256 do modelo
 e as decisões por frase. O resultado é experimental. A promoção depende do
 benchmark com vozes humanas e áudio ambiente descrito acima.
+
+## Interrupção de fala na mesma missão (ensaio opt-in)
+
+Em macOS com `say`/Luciana, FFmpeg e Ollama com `qwen3.5:4b` instalado, use um
+`NARA_HOME` descartável. No checkout de desenvolvimento, instale o extra local
+de STT com o PM do próprio checkout antes do ensaio:
+
+```sh
+export NARA_HOME=/tmp/nara-voice-barge-profile
+scripts/run-in-nara-env python -m pm.cli install --extra stt-whisper
+scripts/nara-python -m evals.voice_presence.run_barge_in_gate \
+  --profile "$NARA_HOME" --output /tmp/nara-voice-barge-run-01
+```
+
+Escolha um diretório de saída novo. O script gera dois WAVs, transcreve ambos
+com o STT local, passa as falas pelo agente e pelo TTS real, e substitui apenas
+as entradas/saídas dos dispositivos: dispara a interrupção quando o primeiro
+áudio começa, cancela o turno e a reprodução, e submete a correção na mesma
+sessão e missão. `result.json` registra hashes, transcrições, identificadores,
+ordem dos eventos e estado interrompido. O ensaio não usa microfone ou
+alto-falantes; não mede detecção acústica, eco ou latência de hardware.

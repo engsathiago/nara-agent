@@ -37,7 +37,8 @@ TMPDIR do macOS (`/var/folders/.../T`). Não houve arquivo, leitura, artefato
 nem missão concluída. O recibo integral e negativo está em
 `research/evidence/NARA_PROVIDER_FAILOVER_CLOUD_SECOND_NEGATIVE_2026-12-06.json`.
 
-O harness passou a criar o perfil de ensaio em `/tmp` quando disponível. O
+O harness passou a criar o perfil de ensaio em um diretório temporário curto
+resolvido pelo próprio harness quando disponível. O
 teste roteirizado exercita esse caminho e passa. **Não houve terceira chamada
 Cloud**: a correção do caminho não está validada com o modelo remoto. Portanto,
 o gate de missão completa sob fallback Cloud continua aberto, embora o

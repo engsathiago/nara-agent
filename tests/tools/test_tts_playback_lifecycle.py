@@ -53,3 +53,23 @@ def test_no_audio_does_not_report_speaking(monkeypatch):
             on_playback_end=lambda: events.append("end"),
         )
     assert events == []
+
+
+def test_cancelled_tempfile_stream_never_restarts_output(monkeypatch):
+    """A barge can arrive after PCM is buffered but before the player starts."""
+    from tools.tts_tool_speaker import _play_via_tempfile
+
+    stop = threading.Event()
+    events = []
+    fake_vm = MagicMock()
+    fake_vm.play_audio_file.side_effect = lambda _path: events.append("play")
+    monkeypatch.setitem(sys.modules, "tools.voice_mode", fake_vm)
+
+    def chunks():
+        yield b"\0\0" * 100
+        stop.set()
+        yield b"\0\0" * 100
+
+    _play_via_tempfile(chunks(), stop, on_playback_start=lambda: events.append("start"))
+
+    assert events == []
