@@ -2,7 +2,8 @@
 
 The board and run DB remain owned by Kanban. Plugins can ask for the current
 board at task creation, find a task by its exact creation key, or resolve
-the session admitted for a specific run. These operations do not mutate a board.
+the session admitted for a specific run. They can also identify the card owned
+by the current worker. These operations do not mutate a board.
 """
 
 from __future__ import annotations
@@ -13,6 +14,13 @@ from pathlib import Path
 import sqlite3
 
 from nara_cli import kanban_db
+
+
+def owned_task_id() -> str:
+    """Return this worker's owned card ID, or an empty string outside its scope."""
+    from agent.delegation_context import owned_kanban_task
+
+    return owned_kanban_task()
 
 
 def current_board() -> str:

@@ -29,3 +29,19 @@ def test_killed_gate_recovers_confirmed_worker_effects_without_reexecution(tmp_p
     assert report['worker_attempt_count'] == 1
     assert report['confirmed_effect_count'] == 3
     assert report['verification_status'] == 'pass'
+
+
+@pytest.mark.platforms('posix')
+def test_worker_retries_same_mission_after_file_write_before_receipt_settlement(tmp_path):
+    from evals.mission_worker_gate.mid_write import run_mid_write_recovery
+
+    report = run_mid_write_recovery(tmp_path / 'mid-write-gate')
+    assert report['crash_point'] == 'after_write_file_before_receipt_settlement'
+    assert report['restarted_gateway_instance_id'] != report['original_gateway_instance_id']
+    assert report['completed_run_id'] != report['crashed_run_id']
+    assert report['worker_attempt_count'] == 2
+    assert report['write_effect_count'] == 1
+    assert report['reconciled_write_receipt_id'].startswith('tool:')
+    assert report['confirmed_effect_count'] == 3
+    assert report['mission_status'] == 'completed'
+    assert report['verification_status'] == 'pass'
