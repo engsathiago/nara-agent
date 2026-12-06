@@ -31,6 +31,17 @@ const state = (row: MissionRow): OfficeState => ({
 })
 
 it.each([
+  ['en', 'Worker request cap: US$0.025. Leader and tool costs are outside this cap.'],
+  ['pt-br', 'Teto das requisições dos agentes: US$ 0,025. Custos da líder e das ferramentas ficam fora desse teto.']
+])('shows declared worker cap with its coverage in %s', async (locale, label) => {
+  const row = { ...mission('running', 1), worker_budget_usd: .025 }
+  const rest: OfficeRest = async () => state(row) as never
+
+  mount(rest, locale)
+  expect(await screen.findByText(label)).toBeTruthy()
+})
+
+it.each([
   ['en', 'Failed tool calls', 'File writing'],
   ['pt-br', 'Chamadas de ferramenta com falha', 'Gravação de arquivo']
 ])('shows recorded failed tool calls in %s', async (locale, label, toolLabel) => {

@@ -192,6 +192,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
           {data.missions.map(mission => <article className="office-mission" key={mission.mission_id}>
             <div className="office-mission-head"><div><small>{mission.mission_id}</small><h2>{mission.objective}</h2></div><span className="office-status">{statusText(mission.status)}</span></div>
             <div className="office-meta"><span>{t('tasks', mission.tasks.length)}</span><span>{mission.artifact_count} {t('artifacts')}</span></div>
+            {mission.worker_budget_usd != null && <p className="office-worker-budget">{t('workerBudget', mission.worker_budget_usd)}</p>}
             <MissionTasks busy={busyId !== null} desks={floor.desks} mission={mission}
               onReassign={(taskId, targetProfile, expectedAssignee) => void reassign(mission, taskId, targetProfile, expectedAssignee)}
               onSelect={setSelected} profiles={data.operator_profiles ?? []} statusText={statusText} />
