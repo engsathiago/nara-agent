@@ -47,6 +47,11 @@ julgador `auto`, fallback sem contrato ou contrato ausente continuam com
 `budget_unavailable`. A Nara não
 substitui esse limite por uma estimativa pós-resposta.
 
+O comando `nara_mission_start` também aceita `budget_usd` explícito no chat e
+persiste esse limite na missão antes de admitir cartões. Repetir a chamada com
+outro limite é recusado. As chamadas da líder antes da criação ainda não são
+reservadas no ledger; o teto continua limitado aos workers admitidos.
+
 No processo de um worker com orçamento, a inferência auxiliar Chat Completions
 com rota explicitamente contratada passa pela mesma reserva atômica do owner.
 Qualquer rota sem contrato é recusada antes do envio, inclusive em threads sem

@@ -229,7 +229,7 @@ def register(ctx) -> None:
             payload.get("objective", ""), payload.get("completion_criteria", []),
             session_id=context.get("session_id") or "",
             tool_call_id=context.get("tool_call_id") or "",
-            user_task=context.get("user_task"))
+            user_task=context.get("user_task"), budget_usd=payload.get("budget_usd"))
         return json.dumps(result, ensure_ascii=False, sort_keys=True)
 
     ctx.register_tool(

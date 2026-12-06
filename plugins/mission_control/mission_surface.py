@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 from typing import Any
 
@@ -42,6 +43,8 @@ MISSION_START_SCHEMA = {
             "objective": {"type": "string", "minLength": 1, "maxLength": 2000},
             "completion_criteria": {"type": "array", "minItems": 1, "maxItems": 8,
                                     "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+            "budget_usd": {"type": "number", "minimum": 0, "maximum": 1000000000,
+                           "description": "Optional USD mission cap explicitly supplied by the user; never infer one."},
         },
         "required": ["objective", "completion_criteria"],
         "additionalProperties": False,
@@ -85,7 +88,8 @@ def _direct_start_scope(user_task: str | None, *, require_criterion: bool = Fals
 
 def start_mission_tool(objective: str, completion_criteria: list[str], *,
                        session_id: str = "", tool_call_id: str = "",
-                       user_task: str | None = None, **_: Any) -> dict[str, Any]:
+                       user_task: str | None = None, budget_usd: float | None = None,
+                       **_: Any) -> dict[str, Any]:
     """Create and bind a mission from one trusted tool call; replay never creates a second mission."""
     session_id = str(session_id or "").strip()
     tool_call_id = str(tool_call_id or "").strip()
@@ -100,6 +104,10 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
             or any(not isinstance(item, str) or not 0 < len(item.strip()) <= 500
                    for item in completion_criteria)):
         return {"status": "refused", "reason": "one to eight nonempty completion criteria are required"}
+    if budget_usd is not None and (type(budget_usd) not in (int, float)
+                                   or not math.isfinite(budget_usd) or not 0 <= budget_usd <= 1000000000):
+        return {"status": "refused", "reason": "budget_usd must be a finite nonnegative number"}
+    budget = {"budget_usd": budget_usd} if budget_usd is not None else {}
     objective = objective.strip()
     criteria = [item.strip() for item in completion_criteria]
     file_contract = explicit_file_contract(criteria[0]) if source_scope is not None else None
@@ -111,7 +119,8 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
     if existing is not None:
         if (existing.session_id != session_id or existing.objective != objective
                 or existing.completion_criteria != criteria
-                or existing.constraints.get("local_file_completion") != file_contract):
+                or existing.constraints.get("local_file_completion") != file_contract
+                or existing.budget != budget):
             return {"status": "refused", "reason": "tool call already started a different mission",
                     "mission_id": mission_id}
         if existing.status in TERMINAL_MISSION_STATUSES:
@@ -127,7 +136,7 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
         try:
             store.create(Mission(mission_id=mission_id, objective=objective,
                                  completion_criteria=criteria, session_id=session_id,
-                                 constraints=constraints),
+                                 constraints=constraints, budget=budget),
                          actor_id="mission-leader", idempotency_key=f"chat-start:{tool_call_id}")
         except MissionStoreError:
             # Two invocations of the same call may race. Only the exact stored
@@ -135,7 +144,8 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
             existing = store.get(mission_id)
             if (existing is None or existing.session_id != session_id or existing.objective != objective
                     or existing.completion_criteria != criteria
-                    or existing.constraints.get("local_file_completion") != file_contract):
+                    or existing.constraints.get("local_file_completion") != file_contract
+                    or existing.budget != budget):
                 raise
     result = resume_mission_tool(mission_id, session_id=session_id)
     if result.get("status") == "refused":
@@ -145,7 +155,7 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
                              reason=result.get("reason"), idempotency_key="chat-start:bind-refused")
     if source_scope is not None and result.get("status") == "running":
         result.update(objective=objective, completion_criteria=criteria)
-    return {**result, "created_from_chat": True}
+    return {**result, "created_from_chat": True, **budget}
 
 
 def pre_llm_mission_context(user_message: Any = "", session_id: str = "", *, has_durable_input: bool = False,

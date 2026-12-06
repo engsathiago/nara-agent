@@ -2999,7 +2999,9 @@ reembolsa a reserva. Dois workers concorrentes respeitaram um teto compartilhado
 e uma queda após o envio manteve a reserva até a nova tentativa, sem segundo
 POST. A prova usa servidor HTTP local com custo fixo simulado, não uma fatura
 externa. As chamadas da líder antes do worker ainda não entram nesse teto;
-modelos cobrados por token seguem indisponíveis no worker de missão com
+o início de missão no chat agora pode persistir um `budget_usd` explícito e
+rejeita repetição com teto alterado; um worker Kanban real consome esse teto.
+Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar
 `custom` Chat Completions; essa chamada reserva no mesmo teto do worker e da
 missão. Rotas auxiliares sem contrato e threads sem contexto são negadas.
