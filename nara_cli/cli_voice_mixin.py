@@ -430,8 +430,6 @@ class CLIVoiceMixin:
                 _pipe_stop = getattr(self, "_voice_tts_stop", None)
                 if phase == "playback":
                     logger.debug("TTS CUT: full-duplex listener tripped during playback")
-                    from tools.tts_streaming import mark_speech_interrupted
-                    mark_speech_interrupted()
                     if _pipe_stop is not None:
                         _pipe_stop.set()
                     stop_playback()
@@ -494,6 +492,8 @@ class CLIVoiceMixin:
                             "Dropping playback-phase barge transcript as TTS echo: %r", transcript)
                         _cprint(f"\n{_DIM}{t('cli.voice.echo_ignored')}{_RST}")
                         return
+                    from tools.tts_streaming import mark_speech_interrupted
+                    mark_speech_interrupted()
                 _emit_voice_hook(
                     "voice_transcript", session_id=getattr(self, "session_id", "") or "",
                     transcript=transcript, surface="cli", barge_in=True,

@@ -458,6 +458,8 @@ class TestVoiceBargeCaptureSubmit:
         cli._voice_barge_capture.set()
         cli._voice_barge_phase = "playback"
         cli._voice_last_tts_text = "네, 방금도 제 답변이 그대로 다시 입력됐어요."
+        from tools.tts_streaming import take_speech_interrupted
+        take_speech_interrupted()  # isolate the process-global interruption note
         wav = tmp_path / "barge.wav"
         wav.write_bytes(b"RIFF")
         restarted = threading.Event()
@@ -474,6 +476,7 @@ class TestVoiceBargeCaptureSubmit:
         cli._voice_submit_barge_utterance(str(wav))
 
         assert cli._pending_input.empty()  # not queued as a user turn
+        assert not take_speech_interrupted()  # echo must not annotate a later turn
         assert not cli._voice_barge_capture.is_set()
         assert restarted.wait(2.0)  # mic handed back instead of self-triggering another turn
 
@@ -484,6 +487,8 @@ class TestVoiceBargeCaptureSubmit:
         cli._voice_barge_capture.set()
         cli._voice_barge_phase = "playback"
         cli._voice_last_tts_text = "The weather today is sunny with a light breeze."
+        from tools.tts_streaming import take_speech_interrupted
+        take_speech_interrupted()
         wav = tmp_path / "barge.wav"
         wav.write_bytes(b"RIFF")
 
@@ -499,6 +504,7 @@ class TestVoiceBargeCaptureSubmit:
 
         queued = cli._pending_input.get_nowait()
         assert str(queued) == "actually can you check my calendar for tomorrow"
+        assert take_speech_interrupted()
 
     def test_generation_phase_transcript_not_echo_checked(self, tmp_path, monkeypatch):
         """Generation-phase barges (no TTS playing) are never treated as
