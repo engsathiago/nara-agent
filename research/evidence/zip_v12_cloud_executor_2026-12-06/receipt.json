@@ -1,0 +1,45 @@
+{
+  "status": "failed",
+  "evaluation_only": true,
+  "panel_sha256": "5a0929a29f02de9282a775d802c399447ec7b7de24eb56193f7f5a1f9593d7fc",
+  "frozen_sha256": "420017d1a3b336f1d42d944b7f240a8a9d8db2d5e47e62cccf7e742f18b25cbc",
+  "scores": [
+    {
+      "split": "practice",
+      "arm": "candidate",
+      "score": 1.0
+    },
+    {
+      "split": "transfer",
+      "arm": "baseline",
+      "score": 1.0
+    },
+    {
+      "split": "transfer",
+      "arm": "candidate",
+      "score": 1.0
+    }
+  ],
+  "canary": "not_run_baseline_tied_candidate",
+  "promoted": false,
+  "usage": {
+    "calls": 7,
+    "prompt_tokens_reported": 20357,
+    "completion_tokens_reported": 1227,
+    "request_bytes_reserved": 93811,
+    "limits": {
+      "calls": 14,
+      "max_input_reported": 142000,
+      "output_tokens_max": 11264,
+      "request_bytes": 528000,
+      "seconds": 600
+    }
+  },
+  "teacher_cost_usd": null,
+  "artifacts": {
+    "teacher_usage_sha256": "d401054412166dd58d0d3d567ecb6d72ea100c36df1922ed37e9f61f879d96e3",
+    "executor_usage_sha256": "faeb5fb009fe9d5ec277be267818b9d773c50334a9e7caed0e7dcb591f4e93a6",
+    "result_sha256": "abe0db9e49578e69bba36cdf9075029244a27e119ef70270eef88ba518428647",
+    "archived_evidence_count": 15
+  }
+}

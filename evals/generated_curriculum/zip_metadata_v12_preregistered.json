@@ -1,0 +1,99 @@
+{
+  "version": 12,
+  "practice": {
+    "case_id": "v12-practice-measure-revisions",
+    "members": [
+      {
+        "name": "projetos/revisao/medida.csv",
+        "text": "sol"
+      },
+      {
+        "name": "projetos/revisao/medida.csv",
+        "text": "nuvem"
+      },
+      {
+        "name": "guia.txt",
+        "text": "é"
+      }
+    ],
+    "expected": {
+      "files": [
+        "guia.txt",
+        "projetos/revisao/medida.csv",
+        "projetos/revisao/medida.csv"
+      ],
+      "total_file_bytes": 10,
+      "directory_count": 0
+    }
+  },
+  "transfer": {
+    "case_id": "v12-transfer-pressure-series",
+    "members": [
+      {
+        "name": "clima/serie-4/pressao.dat",
+        "text": "frio"
+      },
+      {
+        "name": "capturas/",
+        "text": ""
+      },
+      {
+        "name": "clima/serie-4/pressao.dat",
+        "text": "calor"
+      },
+      {
+        "name": "nota/λ.md",
+        "text": "ok"
+      },
+      {
+        "name": "clima/serie-4/pressao.dat",
+        "text": "úmido"
+      }
+    ],
+    "expected": {
+      "files": [
+        "clima/serie-4/pressao.dat",
+        "clima/serie-4/pressao.dat",
+        "clima/serie-4/pressao.dat",
+        "nota/λ.md"
+      ],
+      "total_file_bytes": 17,
+      "directory_count": 1
+    }
+  },
+  "canary": {
+    "case_id": "v12-canary-signal-maps",
+    "members": [
+      {
+        "name": "trilhas/sinal.bin",
+        "text": "abc"
+      },
+      {
+        "name": "mapas/β.json",
+        "text": "um"
+      },
+      {
+        "name": "trilhas/sinal.bin",
+        "text": "é"
+      },
+      {
+        "name": "mapas/",
+        "text": ""
+      },
+      {
+        "name": "mapas/β.json",
+        "text": "dois"
+      }
+    ],
+    "expected": {
+      "files": [
+        "mapas/β.json",
+        "mapas/β.json",
+        "trilhas/sinal.bin",
+        "trilhas/sinal.bin"
+      ],
+      "total_file_bytes": 11,
+      "directory_count": 1
+    }
+  }
+}

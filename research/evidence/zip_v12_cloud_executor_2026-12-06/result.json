@@ -1,0 +1,136 @@
+{
+  "evaluation_only": true,
+  "observations": [
+    {
+      "split": "practice",
+      "arm": "candidate",
+      "score": 1.0,
+      "evidence": [
+        {
+          "sha256": "91ad2dd02a0d0bbf23bd486f1eaf1a456c16af3749f8305e16a74ba275b7ce30",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/91/91ad2dd02a0d0bbf23bd486f1eaf1a456c16af3749f8305e16a74ba275b7ce30",
+          "bytes": 384
+        },
+        {
+          "sha256": "7c6ddf6fc3b20f2af86080b7f55a909c4de8d9ce3512f6c999b0e7189e8ecb94",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/7c/7c6ddf6fc3b20f2af86080b7f55a909c4de8d9ce3512f6c999b0e7189e8ecb94",
+          "bytes": 1165
+        },
+        {
+          "sha256": "510d0d67b3f52807282e84d0b6714b69099cf755c67c267bfe798f22386bf27b",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/51/510d0d67b3f52807282e84d0b6714b69099cf755c67c267bfe798f22386bf27b",
+          "bytes": 131
+        },
+        {
+          "sha256": "9b2f28f701b65d34e44c68cd3dfb545dafca0873f1e56abae27d0332f72e5d2a",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/9b/9b2f28f701b65d34e44c68cd3dfb545dafca0873f1e56abae27d0332f72e5d2a",
+          "bytes": 348
+        },
+        {
+          "sha256": "548583d21c5048944ed79e35237bca8d45468acf0fd003f6eb07e8242ddf1168",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/54/548583d21c5048944ed79e35237bca8d45468acf0fd003f6eb07e8242ddf1168",
+          "bytes": 155
+        },
+        {
+          "sha256": "cb5897c819ae81286a46ba4dd5fd501ed2abab6d3f9195b65a9296c5e3656919",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/cb/cb5897c819ae81286a46ba4dd5fd501ed2abab6d3f9195b65a9296c5e3656919",
+          "bytes": 489
+        },
+        {
+          "sha256": "1ced73fd71d2668efb6e2a1460b5d83864ef86ab9c564260cc05a97edf6801bf",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/1c/1ced73fd71d2668efb6e2a1460b5d83864ef86ab9c564260cc05a97edf6801bf",
+          "bytes": 221
+        }
+      ],
+      "feedback": "{\"observed\": {\"files\": [\"guia.txt\", \"projetos/revisao/medida.csv\", \"projetos/revisao/medida.csv\"], \"total_file_bytes\": 10, \"directory_count\": 0}, \"expected\": {\"files\": [\"guia.txt\", \"projetos/revisao/medida.csv\", \"projetos/revisao/medida.csv\"], \"total_file_bytes\": 10, \"directory_count\": 0}}"
+    },
+    {
+      "split": "transfer",
+      "arm": "baseline",
+      "score": 1.0,
+      "evidence": [
+        {
+          "sha256": "ccf4dec9d8b23f4b7f06d3353aebd73dd7a4d36c03891ebad50305a1b889ef3c",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/cc/ccf4dec9d8b23f4b7f06d3353aebd73dd7a4d36c03891ebad50305a1b889ef3c",
+          "bytes": 607
+        },
+        {
+          "sha256": "cb993c408daef1d35c8775806573216d196c9459e1036cf1bed32249d39d73fc",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/cb/cb993c408daef1d35c8775806573216d196c9459e1036cf1bed32249d39d73fc",
+          "bytes": 1225
+        },
+        {
+          "sha256": "510d0d67b3f52807282e84d0b6714b69099cf755c67c267bfe798f22386bf27b",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/51/510d0d67b3f52807282e84d0b6714b69099cf755c67c267bfe798f22386bf27b",
+          "bytes": 131
+        },
+        {
+          "sha256": "57391edc176cffbd064b16ac435544843eff0e5f1f17251066f09fa8bb1da992",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/57/57391edc176cffbd064b16ac435544843eff0e5f1f17251066f09fa8bb1da992",
+          "bytes": 348
+        },
+        {
+          "sha256": "a380192268023ee15c622256948f969fbb7eb1e33c85ea88af89eadde7b055d1",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/a3/a380192268023ee15c622256948f969fbb7eb1e33c85ea88af89eadde7b055d1",
+          "bytes": 190
+        },
+        {
+          "sha256": "8f48514439e70ab8a9ed4c410ded18a6dbf7e18302c616cb16295c778b9a3b93",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/8f/8f48514439e70ab8a9ed4c410ded18a6dbf7e18302c616cb16295c778b9a3b93",
+          "bytes": 557
+        },
+        {
+          "sha256": "e584fc8134277e7ea122ce2ad8be6368d763c596a0104a4ae8ebda70fd1ca4a5",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/e5/e584fc8134277e7ea122ce2ad8be6368d763c596a0104a4ae8ebda70fd1ca4a5",
+          "bytes": 219
+        }
+      ],
+      "feedback": "{\"observed\": {\"files\": [\"clima/serie-4/pressao.dat\", \"clima/serie-4/pressao.dat\", \"clima/serie-4/pressao.dat\", \"nota/\\u03bb.md\"], \"total_file_bytes\": 17, \"directory_count\": 1}, \"expected\": {\"files\": [\"clima/serie-4/pressao.dat\", \"clima/serie-4/pressao.dat\", \"clima/serie-4/pressao.dat\", \"nota/\\u03bb.md\"], \"total_file_bytes\": 17, \"directory_count\": 1}}"
+    },
+    {
+      "split": "transfer",
+      "arm": "candidate",
+      "score": 1.0,
+      "evidence": [
+        {
+          "sha256": "ccf4dec9d8b23f4b7f06d3353aebd73dd7a4d36c03891ebad50305a1b889ef3c",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/cc/ccf4dec9d8b23f4b7f06d3353aebd73dd7a4d36c03891ebad50305a1b889ef3c",
+          "bytes": 607
+        },
+        {
+          "sha256": "71b5b264d8c83e5e9ed981385229cb67db5b5568ff4dd2154873dc2c4393adc0",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/71/71b5b264d8c83e5e9ed981385229cb67db5b5568ff4dd2154873dc2c4393adc0",
+          "bytes": 1225
+        },
+        {
+          "sha256": "510d0d67b3f52807282e84d0b6714b69099cf755c67c267bfe798f22386bf27b",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/51/510d0d67b3f52807282e84d0b6714b69099cf755c67c267bfe798f22386bf27b",
+          "bytes": 131
+        },
+        {
+          "sha256": "0e166ac54184a30ce7335b96a36091d723e3734a80189b933285d53b24a39aad",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/0e/0e166ac54184a30ce7335b96a36091d723e3734a80189b933285d53b24a39aad",
+          "bytes": 348
+        },
+        {
+          "sha256": "a380192268023ee15c622256948f969fbb7eb1e33c85ea88af89eadde7b055d1",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/a3/a380192268023ee15c622256948f969fbb7eb1e33c85ea88af89eadde7b055d1",
+          "bytes": 190
+        },
+        {
+          "sha256": "8f48514439e70ab8a9ed4c410ded18a6dbf7e18302c616cb16295c778b9a3b93",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/8f/8f48514439e70ab8a9ed4c410ded18a6dbf7e18302c616cb16295c778b9a3b93",
+          "bytes": 557
+        },
+        {
+          "sha256": "e584fc8134277e7ea122ce2ad8be6368d763c596a0104a4ae8ebda70fd1ca4a5",
+          "path": "/private/tmp/nara-zip-v12-20261206/evidence/e5/e584fc8134277e7ea122ce2ad8be6368d763c596a0104a4ae8ebda70fd1ca4a5",
+          "bytes": 219
+        }
+      ],
+      "feedback": "{\"observed\": {\"files\": [\"clima/serie-4/pressao.dat\", \"clima/serie-4/pressao.dat\", \"clima/serie-4/pressao.dat\", \"nota/\\u03bb.md\"], \"total_file_bytes\": 17, \"directory_count\": 1}, \"expected\": {\"files\": [\"clima/serie-4/pressao.dat\", \"clima/serie-4/pressao.dat\", \"clima/serie-4/pressao.dat\", \"nota/\\u03bb.md\"], \"total_file_bytes\": 17, \"directory_count\": 1}}"
+    }
+  ],
+  "status": "failed",
+  "evaluation_seconds": 14.995839542010799
+}

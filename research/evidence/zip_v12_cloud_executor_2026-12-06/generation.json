@@ -1,0 +1,84 @@
+{
+  "candidate": {
+    "candidate_id": "02328f88e06c383f0688",
+    "created_at": "2026-12-06T20:48:38.510167+00:00",
+    "description": "Unverified media procedure from file:///private/tmp/nara-zip-v12-20261206/reference.txt; use only after reserved transfer evaluation.",
+    "evidence_artifact_ids": [
+      "sha256:14b643a9323c8d73a9d5f0b8b420256d5915fc639a15ea43b708dd6b9162e97f",
+      "sha256:99353c99bc4323443bb0595de42eec9e43879d9fe669d8113fef4e504937156c"
+    ],
+    "mission_id": "media:source:14b643a9323c8d73a9d5f0b8b420256d5915fc639a15ea43b708dd6b9162e97f",
+    "name": "Generate manifest of ZIP members using ZipFile.infolist without extracting files",
+    "source_event_count": 0,
+    "status": "candidate",
+    "steps": [
+      "Open the ZIP archive with ZipFile('path/to/archive.zip') as zip_obj.",
+      "Call zip_obj.infolist() to obtain a list of ZipInfo objects representing each member in the archive.",
+      "Iterate over the returned ZipInfo list in order; for each info, append info.filename to a files list (preserving order and duplicates).",
+      "For each ZipInfo, add info.file_size to a running total to compute total_file_bytes (uncompressed size).",
+      "For each ZipInfo, call info.is_dir() to determine if the entry is a directory; increment a directory_count when True.",
+      "After processing all members, sort the files list lexicographically while keeping duplicate names in their original positions (or retain original order if literal sorting is required).",
+      "Construct a JSON manifest with keys: \"files\" (the sorted list), \"total_file_bytes\" (the summed size), and \"directory_count\" (the counted directories)."
+    ],
+    "version": 1
+  },
+  "evidence": {
+    "path": "/private/tmp/nara-zip-v12-20261206/profile/plugin-data/mission-control/learning-fabric/sources/52/5252d84f9ef4dd9ca6387f2cc758490e9ccb2b03ac377bdc76befac2c9da6f30",
+    "sha256": "5252d84f9ef4dd9ca6387f2cc758490e9ccb2b03ac377bdc76befac2c9da6f30"
+  },
+  "kind": "media_study_result",
+  "model": "gpt-oss:120b",
+  "model_route": {
+    "reported_model": "gpt-oss:120b",
+    "requested_model": "gpt-oss:120b-cloud",
+    "wire_model": "gpt-oss:120b-cloud"
+  },
+  "parsed": {
+    "decline_reason": "",
+    "name": "Generate manifest of ZIP members using ZipFile.infolist without extracting files",
+    "steps": [
+      {
+        "instruction": "Open the ZIP archive with ZipFile('path/to/archive.zip') as zip_obj.",
+        "source_span_id": "s0000"
+      },
+      {
+        "instruction": "Call zip_obj.infolist() to obtain a list of ZipInfo objects representing each member in the archive.",
+        "source_span_id": "s0003"
+      },
+      {
+        "instruction": "Iterate over the returned ZipInfo list in order; for each info, append info.filename to a files list (preserving order and duplicates).",
+        "source_span_id": "s0003"
+      },
+      {
+        "instruction": "For each ZipInfo, add info.file_size to a running total to compute total_file_bytes (uncompressed size).",
+        "source_span_id": "s0050"
+      },
+      {
+        "instruction": "For each ZipInfo, call info.is_dir() to determine if the entry is a directory; increment a directory_count when True.",
+        "source_span_id": "s0011"
+      },
+      {
+        "instruction": "After processing all members, sort the files list lexicographically while keeping duplicate names in their original positions (or retain original order if literal sorting is required).",
+        "source_span_id": "s0003"
+      },
+      {
+        "instruction": "Construct a JSON manifest with keys: \"files\" (the sorted list), \"total_file_bytes\" (the summed size), and \"directory_count\" (the counted directories).",
+        "source_span_id": "s0003"
+      }
+    ]
+  },
+  "provider": "custom",
+  "request_sha256": "dd6c6d1186e1f9af71c0a940cfab1116219dd1c305e63bc3dceea376eef35f5f",
+  "response": "{\n  \"name\": \"Generate manifest of ZIP members using ZipFile.infolist without extracting files\",\n  \"steps\": [\n    {\n      \"instruction\": \"Open the ZIP archive with ZipFile('path/to/archive.zip') as zip_obj.\",\n      \"source_span_id\": \"s0000\"\n    },\n    {\n      \"instruction\": \"Call zip_obj.infolist() to obtain a list of ZipInfo objects representing each member in the archive.\",\n      \"source_span_id\": \"s0003\"\n    },\n    {\n      \"instruction\": \"Iterate over the returned ZipInfo list in order; for each info, append info.filename to a files list (preserving order and duplicates).\",\n      \"source_span_id\": \"s0003\"\n    },\n    {\n      \"instruction\": \"For each ZipInfo, add info.file_size to a running total to compute total_file_bytes (uncompressed size).\",\n      \"source_span_id\": \"s0050\"\n    },\n    {\n      \"instruction\": \"For each ZipInfo, call info.is_dir() to determine if the entry is a directory; increment a directory_count when True.\",\n      \"source_span_id\": \"s0011\"\n    },\n    {\n      \"instruction\": \"After processing all members, sort the files list lexicographically while keeping duplicate names in their original positions (or retain original order if literal sorting is required).\",\n      \"source_span_id\": \"s0003\"\n    },\n    {\n      \"instruction\": \"Construct a JSON manifest with keys: \\\"files\\\" (the sorted list), \\\"total_file_bytes\\\" (the summed size), and \\\"directory_count\\\" (the counted directories).\",\n      \"source_span_id\": \"s0003\"\n    }\n  ],\n  \"decline_reason\": \"\"\n}",
+  "schema_version": 2,
+  "source_id": "source:14b643a9323c8d73a9d5f0b8b420256d5915fc639a15ea43b708dd6b9162e97f",
+  "status": "candidate",
+  "usage": {
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0,
+    "cost_usd": null,
+    "input_tokens": 2881,
+    "output_tokens": 472,
+    "total_tokens": 3353
+  }
+}

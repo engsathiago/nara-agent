@@ -1,0 +1,91 @@
+{
+  "calls": [
+    {
+      "status": "metered",
+      "wire_model": "gpt-oss:120b-cloud",
+      "request_bytes": 13508,
+      "wire_temperature": 0.0,
+      "stream": false,
+      "input": 2815,
+      "output": 211,
+      "finish_reason": "tool_calls",
+      "reported_model": "gpt-oss:120b",
+      "elapsed_seconds": 3.2386003339197487
+    },
+    {
+      "status": "metered",
+      "wire_model": "gpt-oss:120b-cloud",
+      "request_bytes": 14657,
+      "wire_temperature": 0.0,
+      "stream": false,
+      "input": 3102,
+      "output": 38,
+      "finish_reason": "stop",
+      "reported_model": "gpt-oss:120b",
+      "elapsed_seconds": 4.153451125021093
+    },
+    {
+      "status": "metered",
+      "wire_model": "gpt-oss:120b-cloud",
+      "request_bytes": 12610,
+      "wire_temperature": 0.0,
+      "stream": false,
+      "input": 2628,
+      "output": 226,
+      "finish_reason": "tool_calls",
+      "reported_model": "gpt-oss:120b",
+      "elapsed_seconds": 7.858200041926466
+    },
+    {
+      "status": "metered",
+      "wire_model": "gpt-oss:120b-cloud",
+      "request_bytes": 13960,
+      "wire_temperature": 0.0,
+      "stream": false,
+      "input": 2968,
+      "output": 34,
+      "finish_reason": "stop",
+      "reported_model": "gpt-oss:120b",
+      "elapsed_seconds": 8.69290383392945
+    },
+    {
+      "status": "metered",
+      "wire_model": "gpt-oss:120b-cloud",
+      "request_bytes": 13508,
+      "wire_temperature": 0.0,
+      "stream": false,
+      "input": 2813,
+      "output": 223,
+      "finish_reason": "tool_calls",
+      "reported_model": "gpt-oss:120b",
+      "elapsed_seconds": 12.75507891702
+    },
+    {
+      "status": "metered",
+      "wire_model": "gpt-oss:120b-cloud",
+      "request_bytes": 14830,
+      "wire_temperature": 0.0,
+      "stream": false,
+      "input": 3150,
+      "output": 23,
+      "finish_reason": "stop",
+      "reported_model": "gpt-oss:120b",
+      "elapsed_seconds": 13.591564874979667
+    }
+  ],
+  "denied": 0,
+  "prompt_tokens": 17476,
+  "completion_tokens": 755,
+  "request_bytes": 83073,
+  "limits": {
+    "calls": 12,
+    "output_per_call": 768,
+    "request_bytes": 64000,
+    "total_request_bytes": 400000,
+    "stop_input_reported": 100000,
+    "max_input_reported": 120000,
+    "seconds": 510,
+    "upstream_seconds": 60
+  },
+  "accounting": "request bytes reserved before send; exact input tokens reported after response"
+}

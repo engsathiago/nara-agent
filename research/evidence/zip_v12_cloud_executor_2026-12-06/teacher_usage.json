@@ -1,0 +1,33 @@
+{
+  "calls": [
+    {
+      "status": "metered",
+      "wire_model": "gpt-oss:120b-cloud",
+      "request_bytes": 10738,
+      "wire_temperature": 0.0,
+      "stream": false,
+      "input": 2881,
+      "output": 472,
+      "finish_reason": "stop",
+      "reported_model": "gpt-oss:120b",
+      "elapsed_seconds": 3.5550048749428242
+    }
+  ],
+  "denied": 0,
+  "prompt_tokens": 2881,
+  "completion_tokens": 472,
+  "request_bytes": 10738,
+  "limits": {
+    "calls": 2,
+    "output_per_call": 1024,
+    "request_bytes": 64000,
+    "total_request_bytes": 128000,
+    "stop_input_reported": 15000,
+    "max_input_reported": 22000,
+    "seconds": 90,
+    "upstream_seconds": 60
+  },
+  "accounting": "request bytes reserved before send; exact input tokens reported after response",
+  "child_exit": 0,
+  "timeout": null
+}

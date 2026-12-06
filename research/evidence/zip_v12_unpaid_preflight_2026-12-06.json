@@ -1,0 +1,61 @@
+{
+  "unpaid_scripted": true,
+  "score": 1.0,
+  "model_calls": 2,
+  "wire_models": [
+    "gpt-oss:120b-cloud",
+    "gpt-oss:120b-cloud"
+  ],
+  "temperatures": [
+    0.0,
+    0.0
+  ],
+  "streaming": [
+    false,
+    false
+  ],
+  "meter": {
+    "calls": [
+      {
+        "status": "metered",
+        "wire_model": "gpt-oss:120b-cloud",
+        "request_bytes": 12610,
+        "wire_temperature": 0.0,
+        "stream": false,
+        "input": 10,
+        "output": 5,
+        "finish_reason": "tool_calls",
+        "reported_model": "gpt-oss:120b-cloud",
+        "elapsed_seconds": 1.6678056250093505
+      },
+      {
+        "status": "metered",
+        "wire_model": "gpt-oss:120b-cloud",
+        "request_bytes": 13462,
+        "wire_temperature": 0.0,
+        "stream": false,
+        "input": 10,
+        "output": 5,
+        "finish_reason": "stop",
+        "reported_model": "gpt-oss:120b-cloud",
+        "elapsed_seconds": 1.999948582961224
+      }
+    ],
+    "denied": 0,
+    "prompt_tokens": 20,
+    "completion_tokens": 10,
+    "request_bytes": 26072,
+    "limits": {
+      "calls": 12,
+      "output_per_call": 768,
+      "request_bytes": 64000,
+      "total_request_bytes": 400000,
+      "stop_input_reported": 100000,
+      "max_input_reported": 120000,
+      "seconds": 510,
+      "upstream_seconds": 60
+    },
+    "accounting": "request bytes reserved before send; exact input tokens reported after response"
+  },
+  "evaluator_sha256": "c668520916921741dad1a4fadbe18f8bb95fdfb031e75fd147307c4240d74797"
+}

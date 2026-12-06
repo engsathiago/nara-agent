@@ -799,6 +799,16 @@ inicializaram rapidamente. Transferência e canário não rodaram, sem ganho
 medido ou skill ativa. Recibos:
 `research/NARA_ZIP_V11_CLOUD_ROUTE_PREREGISTRATION_2026-12-06.md` e
 `research/NARA_ZIP_V11_CLOUD_ROUTE_RESULT_2026-12-06.md`.
+O v12 congelou um painel novo e trocou o executor pelo mesmo modelo Cloud
+da professora, com rota e temperatura idênticas nos braços baseline e
+candidata. O preflight sem inferência paga pontuou 1/1 em tarefa de
+desenvolvimento pelo Docker e proxy. Na execução única, a candidata fez 1/1
+na prática; transferência baseline 1/1 e candidata 1/1, ganho zero. O
+canário não rodou e nenhuma skill foi promovida. O proxy registrou 7
+chamadas Cloud, 20.357 tokens de entrada e 1.227 de saída, sem custo em
+dinheiro reportado. Recibos:
+`research/NARA_ZIP_V12_CLOUD_EXECUTOR_PREREGISTRATION_2026-12-06.md` e
+`research/NARA_ZIP_V12_CLOUD_EXECUTOR_RESULT_2026-12-06.md`.
 Falhas e timeouts de avaliadores agora preservam recibos sem nota e diagnósticos
 locais limitados, inclusive os logs declarados pelo supervisor Docker. O ciclo
 de estudo e o artefato da missão carregam a referência por hash após a remoção
