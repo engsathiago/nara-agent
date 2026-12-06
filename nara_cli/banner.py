@@ -236,9 +236,11 @@ def format_banner_version_label() -> str:
         return base
     upstream, local = state["upstream"], state["local"]
     ahead = int(state.get("ahead") or 0)
+    # The hash above comes from origin/main of this Nara checkout, not the
+    # source project's fixed provenance commit.
     if ahead <= 0 or upstream == local:
-        return f"{base} · upstream {upstream}"
-    return f"{base} · upstream {upstream} · local {local} (+{ahead} carried {_plural(ahead, 'commit')})"
+        return f"{base} · origin/main {upstream}"
+    return f"{base} · origin/main {upstream} · local {local} (+{ahead} carried {_plural(ahead, 'commit')})"
 
 
 # === Non-blocking update check ===

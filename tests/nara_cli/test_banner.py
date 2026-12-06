@@ -81,3 +81,21 @@ def test_baked_banner_uses_live_identity(monkeypatch):
 
     monkeypatch.setattr(version_info, "get_code_identity", lambda: {"short_sha": "a1b2c3d4"})
     assert banner._baked_banner_state() == {"upstream": "a1b2c3d4", "local": "a1b2c3d4", "ahead": 0}
+
+
+def test_main_banner_names_nara_origin_instead_of_source_provenance(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from nara_cli import config, steward, update_channel
+
+    monkeypatch.setattr(config, "get_project_root", lambda: tmp_path)
+    monkeypatch.setattr(config, "load_config", dict)
+    monkeypatch.setattr(steward, "read_install_stamp", lambda _root: {})
+    monkeypatch.setattr(update_channel, "resolve_update_channel", lambda _config, _root: "main")
+    monkeypatch.setattr(banner, "get_version_info", lambda: SimpleNamespace(derived_version="test"))
+    monkeypatch.setattr(banner, "get_git_banner_state", lambda: {
+        "upstream": "a9aa53b2", "local": "a9aa53b2", "ahead": 0,
+    })
+
+    label = banner.format_banner_version_label()
+    assert "origin/main a9aa53b2" in label
+    assert "upstream a9aa53b2" not in label
