@@ -1,0 +1,46 @@
+{
+  "version": 10,
+  "practice": {
+    "case_id": "v10-practice-ledger-duplicates",
+    "members": [
+      {"name": "turnos/controle/leituras.tsv", "text": "A"},
+      {"name": "turnos/controle/leituras.tsv", "text": "céu"},
+      {"name": "nota.txt", "text": "som"}
+    ],
+    "expected": {
+      "files": ["nota.txt", "turnos/controle/leituras.tsv", "turnos/controle/leituras.tsv"],
+      "total_file_bytes": 8,
+      "directory_count": 0
+    }
+  },
+  "transfer": {
+    "case_id": "v10-transfer-height-records",
+    "members": [
+      {"name": "atlas/pontos/altura.bin", "text": "zero"},
+      {"name": "pasta/", "text": ""},
+      {"name": "atlas/pontos/altura.bin", "text": "é"},
+      {"name": "outro.dat", "text": "🌊"},
+      {"name": "atlas/pontos/altura.bin", "text": "fim"}
+    ],
+    "expected": {
+      "files": ["atlas/pontos/altura.bin", "atlas/pontos/altura.bin", "atlas/pontos/altura.bin", "outro.dat"],
+      "total_file_bytes": 13,
+      "directory_count": 1
+    }
+  },
+  "canary": {
+    "case_id": "v10-canary-temporal-log",
+    "members": [
+      {"name": "cronologia/boletins/item.log", "text": "um"},
+      {"name": "cronologia/boletins/item.log", "text": "dois"},
+      {"name": "notas/registro.txt", "text": "oi"},
+      {"name": "notas/", "text": ""},
+      {"name": "notas/registro.txt", "text": "α"}
+    ],
+    "expected": {
+      "files": ["cronologia/boletins/item.log", "cronologia/boletins/item.log", "notas/registro.txt", "notas/registro.txt"],
+      "total_file_bytes": 10,
+      "directory_count": 1
+    }
+  }
+}
