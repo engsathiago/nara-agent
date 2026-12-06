@@ -2,6 +2,7 @@
 
 O ensaio anterior de fallback Cloud terminou sem arquivo porque `write_file`
 recebeu `Permission denied` no diretório temporário do macOS. O harness atual
+<!-- no-tmp: ok — descrição do diretório usado no reteste reproduzível -->
 usa um workspace descartável sob `/tmp` quando disponível. Esta mudança já
 passou no teste vertical roteirizado; falta a execução com o modelo Cloud.
 

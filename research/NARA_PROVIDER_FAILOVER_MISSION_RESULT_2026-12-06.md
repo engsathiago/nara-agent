@@ -39,9 +39,24 @@ nem missão concluída. O recibo integral e negativo está em
 
 O harness passou a criar o perfil de ensaio em um diretório temporário curto
 resolvido pelo próprio harness quando disponível. O
-teste roteirizado exercita esse caminho e passa. **Não houve terceira chamada
-Cloud**: a correção do caminho não está validada com o modelo remoto. Portanto,
-o gate de missão completa sob fallback Cloud continua aberto, embora o
-fallback de transporte, a atribuição da rota e a prova vertical roteirizada
-estejam validados. O teste cobre uma rota e um arquivo simples; não demonstra
-ranking geral de modelos, restart nem qualidade estatística.
+teste roteirizado exercita esse caminho e passa.
+
+## Reteste Cloud com workspace corrigido
+
+O [novo pré-registro](NARA_PROVIDER_FAILOVER_CLOUD_RETEST_PREREGISTRATION_2026-12-06.md)
+foi gravado no commit `96a8e7d30b` antes de uma execução adicional. O
+[recibo](evidence/NARA_PROVIDER_FAILOVER_CLOUD_RETEST_2026-12-06.json)
+(SHA-256 `08bae530c8ac54c914606e23e2ee352756f05355373d02ddd4748969e5a17b04`)
+registra `passed` em todos os dez critérios. Houve um POST ao primário e um
+evento `llm.route.changed` com motivo `auth`. O secundário
+`gpt-oss:120b-cloud` respondeu três vezes, com 9.377 tokens de entrada e 201
+de saída reportados, nenhuma chamada negada pelo proxy e nenhum excesso dos
+limites pré-registrados. `write_file` e `read_file` tiveram recibos confirmados;
+os bytes do arquivo e o artefato CAS compartilharam o SHA-256
+`2da79e4b63c9f14ea8ae650186ccdd4aeb70bffddcc183d41f98bb06d21ef9e5`.
+O verificador retornou `pass`, a missão terminou `completed` e sua projeção
+permaneceu consistente.
+
+Esse reteste fecha a prova de **uma missão simples com fallback Cloud real**.
+Não mede custo monetário, seleção geral do melhor modelo, restart nem
+qualidade estatística; esses gates continuam abertos.
