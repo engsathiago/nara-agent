@@ -50,7 +50,7 @@ def test_plugin_registers_real_mission_cli():
         "on_kanban_dispatch_tick",
         "post_api_request", "pre_api_request", "subagent_execution",
         "voice_wake_detected", "voice_transcript", "voice_presence", "pre_llm_call",
-        "on_gateway_housekeeping",
+        "on_gateway_housekeeping", "model_fallback_activated",
     }
     assert callable(context.hooks["on_gateway_housekeeping"])
     assert callable(context.hooks["on_kanban_dispatch_tick"])
