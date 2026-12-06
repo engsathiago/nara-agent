@@ -51,6 +51,11 @@ O comando `nara_mission_start` também aceita `budget_usd` explícito no chat e
 persiste esse limite na missão antes de admitir cartões. Repetir a chamada com
 outro limite é recusado. As chamadas da líder antes da criação ainda não são
 reservadas no ledger; o teto continua limitado aos workers admitidos.
+O pedido direto `Crie uma missão para OBJETIVO. O critério é que CRITÉRIO.
+Orçamento máximo: US$ 0,02.` é admitido antes da primeira inferência quando a
+entrada tem um identificador durável. O valor literal é preservado na missão;
+um replay que tente alterar o teto é recusado. Essa admissão antecipada não
+reserva as chamadas da líder: o teto monetário total ainda não está garantido.
 O Nara Office mostra o teto declarado com esse escopo nas interfaces Web e
 Desktop. O valor exibido não é uma soma de gastos nem uma fatura verificada.
 

@@ -70,12 +70,13 @@ _ID_TOKEN = re.compile(r"(?<![\w.-])[\w][\w.:-]{2,127}(?![\w.-])")
 _DIRECT_START_REQUEST = re.compile(
     r"(?:crie|inicie|comece) uma miss[aã]o para (?P<objective>[^.!?\n]+?)"
     r"(?:\.\s+(?:o critério é que|o critério é|critério:)\s+(?P<criterion>(?:\"[^\"\r\n]+\"|[^\".!?\n])+?))?"
+    r"(?:\.\s+orçamento máximo:\s*US\$\s*(?P<budget>\d{1,10}(?:,\d{1,6})?))?"
     r"[.!]?\s*",
     re.IGNORECASE,
 )
 
 
-def _direct_start_scope(user_task: str | None, *, require_criterion: bool = False) -> tuple[str, list[str]] | None:
+def _direct_start_scope(user_task: str | None, *, require_criterion: bool = False) -> tuple[str, list[str], float | None] | None:
     if not isinstance(user_task, str):
         return None
     match = _DIRECT_START_REQUEST.fullmatch(user_task.strip())
@@ -83,7 +84,8 @@ def _direct_start_scope(user_task: str | None, *, require_criterion: bool = Fals
         return None
     objective = match["objective"].strip()
     criterion = (match["criterion"] or "Há evidência verificável da conclusão do objetivo registrado.").strip()
-    return objective, [criterion]
+    budget = float(match["budget"].replace(",", ".")) if match["budget"] is not None else None
+    return objective, [criterion], budget
 
 
 def start_mission_tool(objective: str, completion_criteria: list[str], *,
@@ -97,7 +99,11 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
         return {"status": "refused", "reason": "runtime session_id and tool_call_id are required"}
     source_scope = _direct_start_scope(user_task)
     if source_scope is not None:
-        objective, completion_criteria = source_scope
+        objective, completion_criteria, source_budget = source_scope
+        if source_budget is not None:
+            if budget_usd is not None and budget_usd != source_budget:
+                return {"status": "refused", "reason": "budget_usd differs from the user request"}
+            budget_usd = source_budget
     if not isinstance(objective, str) or not 0 < len(objective.strip()) <= 2000:
         return {"status": "refused", "reason": "objective is required and must be at most 2000 characters"}
     if (not isinstance(completion_criteria, list) or not 1 <= len(completion_criteria) <= 8
@@ -165,10 +171,11 @@ def pre_llm_mission_context(user_message: Any = "", session_id: str = "", *, has
     if not session_id or not _MISSION_WORD.search(text):
         return None
     if has_durable_input and not parent_session_id and (scope := _direct_start_scope(text, require_criterion=True)):
-        objective, criteria = scope
-        return {"tool_call": {"name": MISSION_START_SCHEMA["name"], "arguments": {
-            "objective": objective, "completion_criteria": criteria,
-        }}}
+        objective, criteria, budget = scope
+        arguments = {"objective": objective, "completion_criteria": criteria}
+        if budget is not None:
+            arguments["budget_usd"] = budget
+        return {"tool_call": {"name": MISSION_START_SCHEMA["name"], "arguments": arguments}}
     if _TASK_WORD.search(text) and _TASK_ACTION.search(text):
         store = MissionStore.open_default()
         missions = store.list()

@@ -95,6 +95,28 @@ def test_chat_start_persists_explicit_budget_and_replay_cannot_change_it(tmp_pat
     assert store.get(first["mission_id"]).budget == {"budget_usd": .03}
 
 
+def test_direct_start_preserves_explicit_budget_and_rejects_changed_replay(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from plugins.mission_control.mission_surface import start_mission_tool
+
+    request = ("Crie uma missão para preparar relatório. "
+               "O critério é que o arquivo exista. Orçamento máximo: US$ 0,02.")
+    hint = pre_llm_mission_context(request, session_id="budget-direct", has_durable_input=True)
+    assert hint == {"tool_call": {"name": "nara_mission_start", "arguments": {
+        "objective": "preparar relatório", "completion_criteria": ["o arquivo exista"],
+        "budget_usd": .02,
+    }}}
+    args = hint["tool_call"]["arguments"]
+    first = start_mission_tool(**args, session_id="budget-direct", tool_call_id="same-input", user_task=request)
+    assert first["status"] == "running"
+    mission = MissionStore.open_default().get(first["mission_id"])
+    assert mission.budget == {"budget_usd": .02}
+    changed = start_mission_tool(**{**args, "budget_usd": .03}, session_id="budget-direct",
+                                 tool_call_id="same-input", user_task=request)
+    assert changed["status"] == "refused"
+    assert MissionStore.open_default().get(first["mission_id"]).budget == {"budget_usd": .02}
+
+
 @pytest.mark.parametrize("bad", [-1, float("nan"), float("inf"), True, "0.03", 1000000001])
 def test_chat_start_refuses_invalid_budget(tmp_path, monkeypatch, bad):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
@@ -389,7 +411,8 @@ def test_explicit_file_start_admits_before_model_without_rewriting_scope(tmp_pat
     output = tmp_path / "relatorio.md"
     digest = hashlib.sha256(b"Total: 42.\n").hexdigest()
     criterion = f'o arquivo "{output}" tenha SHA-256 {digest}'
-    request = f"Crie uma missão para preparar o relatório de vendas. O critério é que {criterion}."
+    request = (f"Crie uma missão para preparar o relatório de vendas. "
+               f"O critério é que {criterion}. Orçamento máximo: US$ 0,02.")
     session_id = "direct-file-start"
 
     def reply(_body):
@@ -414,6 +437,7 @@ def test_explicit_file_start_admits_before_model_without_rewriting_scope(tmp_pat
     assert mission.status is MissionStatus.RUNNING
     assert mission.objective == "preparar o relatório de vendas"
     assert mission.completion_criteria == [criterion]
+    assert mission.budget == {"budget_usd": .02}
     assert mission.constraints["local_file_completion"]["sha256"] == digest
     assert mission.goal_ref["session_id"] == session_id
     assert load_goal(session_id).goal == mission.objective
