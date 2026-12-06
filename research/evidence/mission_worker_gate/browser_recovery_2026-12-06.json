@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "crash_point": "after_browser_post_before_receipt_settlement",
+  "crash_signal": "SIGKILL",
+  "mission_id": "chat-be23e9331391bc7697e5372f",
+  "task_id": "t_30d2f78d",
+  "mission_status": "completed",
+  "crashed_run_id": 1,
+  "completed_run_id": 2,
+  "worker_attempt_count": 2,
+  "independent_submissions": 1,
+  "dispatch_held_while_unresolved": true,
+  "reconciled_browser_receipt_id": "tool:36b9827b3dc03b245139f5b2f87d8e3fd075deea3e506c79adca51841f83160f",
+  "artifact_id": "sha256:e5e7c78770e956a7641c98cb7ac6b271fdec6f24d70d5fd8059fe5ebf4f3642f",
+  "verification_status": "pass",
+  "original_owner_pid": 12433,
+  "restarted_owner_pid": 12586
+}

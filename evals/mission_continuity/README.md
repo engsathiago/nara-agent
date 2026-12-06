@@ -88,3 +88,9 @@ This gate proves one owned browser effect across a killed model process. It
 does not kill the gateway, resume the interrupted LLM turn, reconcile arbitrary
 sites automatically, or cover the complete three-surface mission after a crash.
 
+For the canonical chat → Kanban → managed worker path with a real controlled
+Chromium submission, gateway restart, destination reconciliation and one
+replacement worker, run the browser gate in
+`evals/mission_worker_gate/README.md`. That gate scripts model choices and
+therefore does not replace this model-led selection experiment.
+

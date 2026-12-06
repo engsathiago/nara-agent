@@ -286,8 +286,8 @@ def post_tool_call(
         )
 
 
-def pre_llm_recovered_file_context(task_id: str = "", session_id: str = "", **_: Any) -> dict[str, str] | None:
-    """Give a resumed worker the predecessor's independently observed write."""
+def pre_llm_recovered_effect_context(task_id: str = "", session_id: str = "", **_: Any) -> dict[str, str] | None:
+    """Give a resumed worker independently observed effects of its predecessor."""
     from nara_cli.kanban_provenance import owned_task_id
 
     if not task_id or not session_id or task_id != owned_task_id():
@@ -296,19 +296,33 @@ def pre_llm_recovered_file_context(task_id: str = "", session_id: str = "", **_:
     if mission is None:
         return None
     destinations = []
+    browser_receipts = []
     for receipt in mission.receipts.values():
         expected = receipt.get("expected_effect") or {}
-        if (receipt["task_id"] == task_id and receipt["agent_id"] != session_id
-                and receipt["tool"] == "write_file" and receipt["effect_status"] == EffectStatus.CONFIRMED
-                and receipt.get("verification_status") == VerificationStatus.PASS
+        if (receipt["task_id"] != task_id or receipt["agent_id"] == session_id
+                or receipt["effect_status"] != EffectStatus.CONFIRMED
+                or receipt.get("verification_status") != VerificationStatus.PASS):
+            continue
+        if (receipt["tool"] == "write_file"
                 and receipt.get("verification_method") == LOCAL_FILE_RECOVERY_METHOD
                 and expected.get("kind") == "local_file_sha256_v1"):
             destinations.append(f'Recovered write_file destination: {json.dumps(expected["path"])}\n'
                                 f'Observed SHA-256: {expected["sha256"]}')
-    if destinations:
-        return {"context": "\n".join([
+        elif (receipt["tool"] == "browser_exec" and receipt.get("verification_method")
+              and receipt.get("destination_operation_id")):
+            browser_receipts.append(json.dumps(receipt["receipt_id"]))
+    if destinations or browser_receipts:
+        parts = [
             "Mission Control recovered these write_file effects from a prior attempt. "
             "Read back the existing files and continue from the verified progress. "
             "If the bytes match the observed digest, preserve the files and skip rewriting them.",
             *destinations,
-        ])}
+        ] if destinations else []
+        if browser_receipts:
+            parts.extend([
+                "Mission Control independently verified a browser effect from a prior attempt. "
+                "Read the destination state before continuing; do not submit it again. "
+                "If the destination disagrees, stop and request reconciliation.",
+                *(f"Recovered browser_exec receipt: {receipt_id}" for receipt_id in browser_receipts),
+            ])
+        return {"context": "\n".join(parts)}

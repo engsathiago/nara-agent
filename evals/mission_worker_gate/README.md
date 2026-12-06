@@ -19,6 +19,16 @@ python -m pm.build_env --source . --out .venv --group dev --group test
 .venv/bin/python -m evals.mission_worker_gate.run --output /tmp/nara-worker-gate
 .venv/bin/python -m evals.mission_worker_gate.run --crash-recovery-output /tmp/nara-worker-crash-gate
 .venv/bin/python -m evals.mission_worker_gate.run --mid-write-recovery-output /tmp/nara-worker-mid-write-gate
+.venv/bin/python -m evals.mission_worker_gate.run --mid-browser-recovery-output /tmp/nara-worker-mid-browser-gate
+```
+
+Para executar apenas o teste de browser pelo runner hermético, passe um binário
+Chromium fora do diretório real `~/.nara`, que os testes protegem contra acesso
+(no macOS, o Chrome instalado em `/Applications` serve):
+
+```sh
+NARA_E2E_BROWSER=/caminho/para/chromium \
+  scripts/run_tests.sh tests/evals/mission_worker_gate/test_run.py -k browser_task
 ```
 
 O segundo teste do mesmo arquivo encerra com `SIGKILL` o processo do gate e
@@ -39,6 +49,23 @@ que o arquivo preservou a identidade até a entrega, que o diário registra
 uma única escrita e que o verificador independente conclui a missão.
 O ensaio usa uma cadência reduzida de manutenção para testar esse ponto de
 queda de forma local e reproduzível.
+
+O quarto ensaio usa o Chromium instalado pela Nara e uma página HTTP sob
+controle da fixture. O chat cria a missão e o cartão canônico; o primeiro
+worker envia o formulário uma vez e é encerrado com `SIGKILL` após o browser
+retornar, antes de assentar o recibo. O gateway reiniciado deixa a missão
+`needs_input`. Um observador independente lê `/state` pelo browser da Nara e
+confere o contador do servidor antes de confirmar o recibo original. O
+dispatcher recupera a tentativa interrompida e reatribui o mesmo cartão. O
+segundo worker recebe somente o identificador do efeito previamente
+verificado, lê o destino e termina sem novo POST. O gate exige duas tentativas,
+um envio, recibos confirmados, artefato e verificação independente.
+
+O modelo HTTP da fixture escolhe as chamadas de ferramenta; o navegador,
+gateway, Kanban, worker, Mission Control, reinício e destino HTTP são reais.
+O ensaio não mede a decisão de um LLM real nem reconciliação automática de
+sites arbitrários. Efeitos de browser sem observação independente continuam
+pendentes e bloqueiam o retry.
 
 Use um diretório de saída novo. `result.json` registra o resultado e as
 identidades observadas. Os logs e os bancos isolados ficam na mesma saída.

@@ -2953,6 +2953,16 @@ orçamento; a continuação autônoma do chat e uma queda real durante esse ensa
 não foram medidas. Recibo e limites:
 `research/NARA_MISSION_WORKER_OLLAMA_CLOUD_2026-12-06.md`.
 
+Outro ensaio local do WP-05 usou Chromium real e um destino HTTP controlado:
+o worker Kanban fez um POST, caiu com `SIGKILL` antes de assentar o recibo,
+e o gateway reiniciado deixou a missão `needs_input`. Após leitura do destino
+por browser e conferência independente do contador, o recibo foi confirmado;
+um segundo run do mesmo cartão leu o estado, terminou sem outro POST e recebeu
+verificação `pass`. As escolhas do modelo foram determinísticas e apenas uma
+posição de queda foi exercitada. Sites arbitrários e a mesma recuperação com
+LLM real continuam abertos. Recibo e limites:
+`research/NARA_BROWSER_KANBAN_CRASH_GATE_2026-12-06.md`.
+
 O detector acústico “Ei, Nara” ainda exige dados humanos PT-BR e medição no
 hardware real. Essas provas locais e as lacunas de execução descritas nas
 respectivas seções precedem uma declaração global de pronto. Instalação e
