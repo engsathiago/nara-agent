@@ -4,12 +4,39 @@ from decimal import ROUND_FLOOR
 import json
 import time
 import uuid
+from pathlib import Path
 
 from agent.request_cost_budget import RequestCostBudgetError, _amount, _contracts
 from nara_state_runtime import RuntimeStoreError
 
 
-def _policy_budget(conn, session_id):
+def _leader_policy_budget(conn, logical_id, policy, mission_id, *, allow_terminal=False):
+    """Resolve a chat leader from its bound mission and frozen launch policy."""
+    from plugins.mission_control.contracts import TERMINAL_MISSION_STATUSES
+    from plugins.mission_control.store import MissionStore
+
+    if not isinstance(mission_id, str) or not mission_id:
+        raise RuntimeStoreError('budget_unavailable')
+    database = conn.execute('PRAGMA database_list').fetchone()[2]
+    path = Path(database).resolve().parent / 'plugin-data' / 'mission-control' / 'missions.db'
+    if not path.is_file():
+        raise RuntimeStoreError('budget_unavailable')
+    mission = MissionStore(path).get(mission_id)
+    if (mission is None or (not allow_terminal and mission.status in TERMINAL_MISSION_STATUSES)
+            or mission.session_id != logical_id
+            or mission.goal_ref.get('session_id') != logical_id
+            or mission.budget.get('budget_usd') is None):
+        raise RuntimeStoreError('budget_unavailable')
+    try:
+        config = json.loads(policy['config_json'])
+        contracts = _contracts((config.get('mission_control') or {}).get('request_cost_contracts'))
+        limit = _amount(mission.budget['budget_usd'], ROUND_FLOOR)
+    except (KeyError, TypeError, ValueError, RequestCostBudgetError) as exc:
+        raise RuntimeStoreError('budget_unavailable') from exc
+    return mission_id, limit, limit, contracts
+
+
+def _policy_budget(conn, session_id, mission_id=None, *, allow_terminal=False):
     from nara_state_local import POLICY_PREFIX
     from nara_state_local_lineage import local_physical_target
 
@@ -22,8 +49,13 @@ def _policy_budget(conn, session_id):
         raise RuntimeStoreError('budget_unavailable')
     receipt = json.loads(row[0])
     policy = receipt['policy']
-    if receipt['session_id'] != logical_id or policy['source'] != 'kanban':
+    if receipt['session_id'] != logical_id:
         raise RuntimeStoreError('budget_unavailable')
+    if policy['source'] != 'kanban':
+        if policy['source'] not in {'cli', 'tui', 'gui', 'acp', 'tool', 'oneshot'}:
+            raise RuntimeStoreError('budget_unavailable')
+        return _leader_policy_budget(conn, logical_id, policy, mission_id,
+                                     allow_terminal=allow_terminal)
     context = json.loads(policy['kanban_json'])
     budget = context.get('request_cost_budget')
     if not isinstance(budget, dict) or set(budget) != {'mission_id', 'limit_usd', 'worker_limit_usd', 'contracts'}:
@@ -39,7 +71,7 @@ def _policy_budget(conn, session_id):
 
 
 def _open(db, conn, session_id, payload):
-    mission_id, limit, worker_limit, contracts = _policy_budget(conn, session_id)
+    mission_id, limit, worker_limit, contracts = _policy_budget(conn, session_id, payload.get('mission_id'))
     if (set(payload) != {'mission_id', 'limit_microusd', 'contracts'}
             or payload['mission_id'] != mission_id or payload['limit_microusd'] != limit
             or payload['contracts'] != contracts):
@@ -62,7 +94,7 @@ def _open(db, conn, session_id, payload):
 
 
 def _reserve(db, conn, session_id, payload):
-    mission_id, _limit, _worker_limit, contracts = _policy_budget(conn, session_id)
+    mission_id, _limit, _worker_limit, contracts = _policy_budget(conn, session_id, payload.get('mission_id'))
     if set(payload) != {'mission_id', 'contract_id', 'ceiling_microusd'} or payload['mission_id'] != mission_id:
         raise RuntimeStoreError('budget_unavailable')
     ceiling = payload['ceiling_microusd']
@@ -88,7 +120,11 @@ def _reserve(db, conn, session_id, payload):
 
 
 def _response(db, conn, session_id, payload):
-    mission_id, *_ = _policy_budget(conn, session_id)
+    request = conn.execute('SELECT mission_id FROM mission_request_reservations '
+                           'WHERE request_id=? AND worker_session_id=?',
+                           (payload.get('request_id'), session_id)).fetchone()
+    mission_id, *_ = _policy_budget(conn, session_id, request['mission_id'] if request else None,
+                                   allow_terminal=True)
     if (set(payload) != {'request_id', 'status_code'} or not isinstance(payload['request_id'], str)
             or type(payload['status_code']) is not int or not 100 <= payload['status_code'] <= 599):
         raise RuntimeStoreError('invalid_params')
@@ -103,7 +139,7 @@ def _response(db, conn, session_id, payload):
 
 
 def _summary(db, conn, session_id, payload):
-    mission_id, *_ = _policy_budget(conn, session_id)
+    mission_id, *_ = _policy_budget(conn, session_id, payload.get('mission_id'), allow_terminal=True)
     if set(payload) != {'mission_id'} or payload['mission_id'] != mission_id:
         raise RuntimeStoreError('budget_unavailable')
     mission = conn.execute('SELECT limit_microusd,reserved_microusd FROM mission_request_budgets '

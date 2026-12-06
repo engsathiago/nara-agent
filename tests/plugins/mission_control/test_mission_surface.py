@@ -402,6 +402,55 @@ def test_chat_model_passes_explicit_budget_to_mission_store(tmp_path, monkeypatc
     assert mission.status is MissionStatus.RUNNING
 
 
+def test_model_started_mission_binds_budget_before_followup_post(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from evals.mission_gateway_turn_gate.run import _model_server
+    from nara_state import SessionDB
+    from run_agent import AIAgent
+
+    def reply(body):
+        if any(row.get("role") == "tool" for row in body.get("messages", [])):
+            return {"role": "assistant", "content": "Missão iniciada."}
+        return {"role": "assistant", "content": None, "tool_calls": [{
+            "id": "budget-start", "type": "function", "function": {
+                "name": "tool_call", "arguments": json.dumps({"calls": [{
+                    "name": "nara_mission_start", "arguments": {
+                        "objective": "Preparar relatório", "completion_criteria": ["Arquivo verificado"],
+                        "budget_usd": .02,
+                    },
+                }]})},
+        }]}
+
+    with _model_server(reply) as (base_url, calls):
+        (tmp_path / "config.yaml").write_text(json.dumps({
+            "model": {"provider": "custom", "default": "fixture-model", "base_url": base_url,
+                      "context_length": 65536},
+            "auxiliary": {"title_generation": {"enabled": False}},
+            "mission_control": {"request_cost_contracts": [
+                {"contract_id": "primary", "provider": "custom", "base_url": base_url,
+                 "model": "fixture-model", "max_request_cost_usd": .01},
+            ]},
+        }), encoding="utf-8")
+        db = SessionDB(tmp_path / "state.db")
+        db.create_session("budget-followup", "cli")
+        try:
+            agent = AIAgent(provider="custom", base_url=base_url, api_key="fixture",
+                            model="fixture-model", quiet_mode=True, max_iterations=3,
+                            skip_context_files=True, skip_memory=True, save_trajectories=False,
+                            enabled_toolsets=["mission_control"], session_id="budget-followup",
+                            session_db=db)
+            agent.run_conversation("Crie uma missão de relatório com teto de US$0,02.")
+            mission, = MissionStore.open_default().list()
+            with db._read_ctx() as conn:
+                budget = conn.execute("SELECT limit_microusd,reserved_microusd "
+                                      "FROM mission_request_budgets WHERE mission_id=?",
+                                      (mission.mission_id,)).fetchone()
+            assert len([call for call in calls if call.get("messages") and call.get("tools")]) == 2
+            assert tuple(budget) == (20000, 10000)
+        finally:
+            db.close()
+
+
 def test_explicit_file_start_admits_before_model_without_rewriting_scope(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
     from evals.mission_gateway_turn_gate.run import _model_server

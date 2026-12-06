@@ -3005,14 +3005,19 @@ contadores da missão e do worker antes de cada POST; perda de resposta não
 reembolsa a reserva. Dois workers concorrentes respeitaram um teto compartilhado,
 e uma queda após o envio manteve a reserva até a nova tentativa, sem segundo
 POST. A prova usa servidor HTTP local com custo fixo simulado, não uma fatura
-externa. As chamadas da líder antes do worker ainda não entram nesse teto;
+externa. A líder agora reserva chamadas da rota principal e do avaliador de
+objetivo no mesmo contador da missão após o vínculo; um pedido direto com
+objetivo, critério e teto explícito reserva antes da primeira inferência.
+A primeira chamada que interpreta um pedido mediado pelo modelo ainda antecede
+a criação da missão e não entra no teto;
 o início de missão no chat agora pode persistir um `budget_usd` explícito e
 rejeita repetição com teto alterado; um worker Kanban real consome esse teto.
 Um pedido direto com objetivo, critério e `Orçamento máximo: US$ ...` em entrada
 durável registra esse teto antes da primeira inferência, com replay idempotente;
-isso não reserva o custo da própria líder.
-O Office Web e Desktop mostram o teto declarado dos workers e avisam que custos
-da líder e de ferramentas ainda não estão cobertos; não exibem esse valor como
+isso agora reserva a primeira chamada da líder quando há contrato de custo
+máximo por requisição para a rota usada.
+O Office Web e Desktop mostram o teto contratado da missão e avisam que chamadas
+anteriores à criação e custos de ferramentas ainda não estão cobertos; não exibem esse valor como
 gasto efetivo.
 Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar

@@ -61,7 +61,8 @@ class RequestCostBudget:
     def __init__(self, store, session_id, limit, contracts):
         from nara_state import SessionDB
         from agent.runtime_session_store import RuntimeSessionStore
-        if not isinstance(store, (SessionDB, RuntimeSessionStore)):
+        from agent.local_mission_budget import LocalMissionBudgetStore
+        if not isinstance(store, (SessionDB, RuntimeSessionStore, LocalMissionBudgetStore)):
             raise RequestCostBudgetError("worker request-cost reservation requires a SessionDB or owner-backed store")
         self.store, self.session_id = store, session_id
         self.contracts = _contracts(contracts)
@@ -148,8 +149,82 @@ def current_cost_budget(agent=None):
 
 def require_contracted_primary_route(agent):
     budget = current_cost_budget(agent)
+    if getattr(agent, "_request_cost_budget_unbound", False):
+        raise RequestCostBudgetError("mission request-cost transport is not bound")
     if budget is not None and (agent.provider != "custom" or agent.api_mode != "chat_completions"):
         raise RequestCostBudgetError("worker primary route has no whole-request cost contract")
+
+
+def activate_mission_budget_claim(agent, claim):
+    """Bind a mission cost claim to a managed leader before the next model POST."""
+    from agent.runtime_session_store import RuntimeSessionStore
+    from nara_state import SessionDB
+    from agent.local_mission_budget import LocalMissionBudgetStore
+    from nara_cli.config import load_config_readonly
+
+    if (not isinstance(claim, dict) or set(claim) != {"mission_id", "limit_usd"}
+            or not isinstance(claim["mission_id"], str) or not claim["mission_id"]):
+        raise RequestCostBudgetError("invalid pre-inference cost claim")
+    store = getattr(agent, "_session_db", None)
+    if isinstance(store, SessionDB):
+        store = LocalMissionBudgetStore(store, agent.session_id)
+    elif not isinstance(store, RuntimeSessionStore):
+        return  # An ephemeral agent has no durable budget authority.
+    existing = getattr(agent, "_request_cost_budget", None)
+    if existing is not None:
+        if existing.session_id != claim["mission_id"] or existing.limit != _amount(claim["limit_usd"], ROUND_FLOOR):
+            raise RequestCostBudgetError("mission request-cost claim changed")
+        if getattr(agent, "_request_cost_budget_unbound", False):
+            if not agent._replace_primary_openai_client(reason="mission_leader_budget_retry"):
+                raise RequestCostBudgetError("mission request-cost transport unavailable")
+            agent._close_cached_request_openai_client(reason="mission_leader_budget_retry")
+            agent._request_cost_budget_unbound = False
+        _CURRENT.set(existing)
+        return
+    agent._request_cost_budget_unbound = True
+    setting = load_config_readonly().get("mission_control") or {}
+    budget = RequestCostBudget(store, claim["mission_id"], claim["limit_usd"],
+                               setting.get("request_cost_contracts"))
+    budget.validate_client(agent.provider, agent.base_url, agent.api_mode, agent.model)
+    agent._request_cost_budget = budget
+    if not agent._replace_primary_openai_client(reason="mission_leader_budget"):
+        raise RequestCostBudgetError("mission request-cost transport unavailable")
+    agent._close_cached_request_openai_client(reason="mission_leader_budget")
+    agent._request_cost_budget_unbound = False
+    _CURRENT.set(budget)
+
+
+def activate_pre_llm_tool_budget(agent, raw_result):
+    """Bind a trusted pre-inference tool's claim before its first model POST."""
+    if not isinstance(raw_result, str):
+        return
+    try:
+        result = json.loads(raw_result)
+    except (ValueError, UnicodeError):
+        return
+    claim = result.get("_nara_request_cost_budget_v1") if isinstance(result, dict) else None
+    if claim is not None:
+        activate_mission_budget_claim(agent, claim)
+
+
+def existing_leader_budget(db, session_id):
+    """Reopen a leader's shared mission cap for post-turn auxiliary work."""
+    from agent.local_mission_budget import LocalMissionBudgetStore
+
+    with db._read_ctx() as conn:
+        row = conn.execute(
+            "SELECT w.mission_id,b.limit_microusd,b.contracts_json "
+            "FROM mission_request_workers w JOIN mission_request_budgets b USING(mission_id) "
+            "WHERE w.worker_session_id=?", (session_id,)).fetchone()
+    if row is None:
+        return None
+    contracts = json.loads(row["contracts_json"])
+    source = [{"contract_id": item["contract_id"], "provider": item["provider"],
+               "base_url": item["endpoint"].removesuffix("/chat/completions"),
+               "model": item["model"], "max_request_cost_usd": item["ceiling_microusd"] / 1000000}
+              for item in contracts]
+    return RequestCostBudget(LocalMissionBudgetStore(db, session_id), row["mission_id"],
+                             row["limit_microusd"] / 1000000, source)
 
 
 def guard_auxiliary_client(client, model):

@@ -327,14 +327,18 @@ class GatewayGoalsMixin:
             _active_deleg = count_active_delegations(getattr(session_entry, "session_id", None))
 
         evidence = {"background_processes": _bg_procs, "active_delegations": _active_deleg}
-        if getattr(source, "platform", None) == Platform.LOCAL:
-            decision = await self._evaluate_local_goal(mgr, final_response or "", **evidence)
-            if decision is None:
-                return
-        else:
-            decision = await self._run_in_executor_with_context(
-                partial(mgr.evaluate_after_turn, final_response or "", **evidence),
-            )
+        from agent.request_cost_budget import cost_budget_scope, existing_leader_budget
+        from gateway.run import _gateway_session_db_inner
+        budget = await asyncio.to_thread(existing_leader_budget, _gateway_session_db_inner(self), mgr.session_id)
+        with cost_budget_scope(budget):
+            if getattr(source, "platform", None) == Platform.LOCAL:
+                decision = await self._evaluate_local_goal(mgr, final_response or "", **evidence)
+                if decision is None:
+                    return
+            else:
+                decision = await self._run_in_executor_with_context(
+                    partial(mgr.evaluate_after_turn, final_response or "", **evidence),
+                )
         msg = decision.get("message") or ""
         # Deferred until the visible final response is delivered, else "✓ Goal achieved" precedes it.
         if msg and source is not None:

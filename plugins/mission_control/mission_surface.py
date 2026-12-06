@@ -161,6 +161,10 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
                              reason=result.get("reason"), idempotency_key="chat-start:bind-refused")
     if source_scope is not None and result.get("status") == "running":
         result.update(objective=objective, completion_criteria=criteria)
+    if budget and result.get("status") == "running":
+        result["_nara_request_cost_budget_v1"] = {
+            "mission_id": mission_id, "limit_usd": budget_usd,
+        }
     return {**result, "created_from_chat": True, **budget}
 
 

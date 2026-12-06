@@ -991,12 +991,22 @@ def _collect_pre_llm_call_context(
                 except Exception as _spill_exc:
                     logger.warning("hook context spill failed: %s", _spill_exc)
             _ctx_parts.append(_piece)
+        from agent.turn_context_budget import admit_pre_llm_budget
+        admit_pre_llm_budget(agent, _pre_results, blocks)
         if proposals and blocks == [] and user_row is not None and isinstance(original_user_message, str):
             from agent.turn_context_plugin_tools import run_pre_llm_tool
 
-            result = run_pre_llm_tool(
-                agent, proposals[0], user_message=original_user_message, turn_id=turn_id,
-                task_id=effective_task_id, user_row=user_row)
+            try:
+                result = run_pre_llm_tool(
+                    agent, proposals[0], user_message=original_user_message, turn_id=turn_id,
+                    task_id=effective_task_id, user_row=user_row)
+            except Exception as exc:
+                from agent.request_cost_budget import request_cost_error
+                if request_cost_error(exc) is None:
+                    raise
+                if blocks is not None:
+                    blocks.append(f"Mission cost admission unavailable: {exc}")
+                result = ""
             if result:
                 _ctx_parts.append(result)
         return "\n\n".join(_ctx_parts)
