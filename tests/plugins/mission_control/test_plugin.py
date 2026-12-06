@@ -3,6 +3,10 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+import pytest
+
+from nara_cli import lifecycle, plugins
+from nara_state_runtime import RuntimeStoreError
 from plugins import mission_control
 from plugins.mission_control import cli
 from plugins.mission_control.contracts import Mission, Receipt
@@ -68,6 +72,31 @@ def test_plugin_registers_real_mission_cli():
         "nara_policy_stage", "nara_policy_promote", "nara_policy_rollback",
         "nara_privacy_status", "nara_privacy_configure", "nara_privacy_export",
     }
+
+
+def test_capped_mission_budget_reaches_real_hook_registry_and_missing_claim_fails_closed(tmp_path, monkeypatch):
+    from gateway.session_kanban import _require_mission_budget_bound
+
+    home = tmp_path / "profile"
+    home.mkdir()
+    (home / "config.yaml").write_text("{}\n")
+    monkeypatch.setenv("NARA_HOME", str(home))
+    plugins.discover_plugins(force=True)
+    assert lifecycle.has_hook("kanban_mission_budget")
+
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id="capped", objective="Complete one card",
+                         completion_criteria=["done"], budget={"budget_usd": 0.02}))
+    store.transition("capped", "planned")
+    store.transition("capped", "running")
+    store.request_task("capped", "card", {"board": "default"})
+    store.link_task("capped", "card", "task-capped", "running")
+    assert lifecycle.invoke_hook("kanban_mission_budget", task_id="task-capped", board="default") == [
+        {"mission_id": "capped", "limit_usd": 0.02}
+    ]
+    with pytest.raises(RuntimeStoreError, match="budget_unavailable"):
+        _require_mission_budget_bound("task-capped", None)
+    _require_mission_budget_bound("task-capped", {"mission_id": "capped", "limit_usd": 0.02})
 
 
 def test_gateway_housekeeping_flags_only_preexisting_pending_effects(tmp_path, monkeypatch):
