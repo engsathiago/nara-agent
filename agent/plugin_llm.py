@@ -568,6 +568,14 @@ class PluginLlm:
         usage = _extract_usage(response)
         eff_task = kw["task"] or ""
         audit: dict[str, Any] = {"plugin_id": self._plugin_id, "purpose": purpose or "", "profile": kw["profile_override"] or ""}
+        route_info = kw.get("_route_info") or {}
+        response_model = getattr(response, "model", None)
+        if route_info:
+            audit["model_route"] = {
+                "requested_model": kw["model_override"] or _main_config_value("_read_main_model", "default"),
+                "wire_model": route_info.get("model") or "",
+                "reported_model": response_model.strip() if isinstance(response_model, str) else "",
+            }
         fields: dict[str, Any] = dict(text=text, provider=real_provider, model=real_model, agent_id=agent_id or "default", usage=usage)
         fmt = f"plugin_llm.{name} plugin=%s provider=%s model=%s task=%s purpose=%s "
         log_args = [self._plugin_id, real_provider, real_model, eff_task, purpose or ""]
@@ -609,7 +617,9 @@ class PluginLlm:
             return self._sync_caller(**kw)
         from agent.auxiliary_client import call_llm
         call_kw, route_info = self._host_kwargs(kw)
-        return self._attributed(kw, call_llm(**call_kw), route_info)
+        response = call_llm(**call_kw)
+        kw["_route_info"] = dict(route_info or {})
+        return self._attributed(kw, response, route_info)
 
     async def _invoke_async(self, kw: dict[str, Any]) -> tuple[str, str, Any]:
         """Async sibling of :meth:`_invoke_sync` (``async_call_llm`` / ``async_caller``)."""
@@ -617,7 +627,9 @@ class PluginLlm:
             return await self._async_caller(**kw)
         from agent.auxiliary_client import async_call_llm
         call_kw, route_info = self._host_kwargs(kw)
-        return self._attributed(kw, await async_call_llm(**call_kw), route_info)
+        response = await async_call_llm(**call_kw)
+        kw["_route_info"] = dict(route_info or {})
+        return self._attributed(kw, response, route_info)
 
 
 def make_plugin_llm_for_test(*, plugin_id: str, policy: _TrustPolicy, sync_caller: Optional[Callable[..., Any]] = None,

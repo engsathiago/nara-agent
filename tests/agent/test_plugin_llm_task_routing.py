@@ -336,6 +336,27 @@ class TestForwardsToCallLlm:
         assert seen["task"] == "classifier"
         assert (result.provider, result.model) == ("aux-provider", "aux-model")
 
+    def test_sync_route_preserves_requested_wire_and_reported_model(self, monkeypatch):
+        _set_registry(monkeypatch, [{"key": "classifier", "plugin": "my-plugin"}])
+        _set_builtins(monkeypatch, [])
+        monkeypatch.setattr("agent.auxiliary_client._read_main_model", lambda: "gpt-oss:120b-cloud")
+
+        def fake_call_llm(**kwargs: Any):
+            kwargs["route_info"].update(provider="custom", model="gpt-oss:120b-cloud")
+            response = _fake_response()
+            response.model = "gpt-oss:120b"
+            return response
+
+        monkeypatch.setattr("agent.auxiliary_client.call_llm", fake_call_llm)
+        llm = make_plugin_llm_for_test(plugin_id="my-plugin", policy=_policy())
+        result = llm.complete([{"role": "user", "content": "hi"}], task="classifier")
+        assert result.model == "gpt-oss:120b"
+        assert result.audit["model_route"] == {
+            "requested_model": "gpt-oss:120b-cloud",
+            "wire_model": "gpt-oss:120b-cloud",
+            "reported_model": "gpt-oss:120b",
+        }
+
     def test_sync_default_forwards_task_none(self, monkeypatch):
         _set_registry(monkeypatch, [])
         _set_builtins(monkeypatch, [])
