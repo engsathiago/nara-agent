@@ -51,6 +51,8 @@ O comando `nara_mission_start` também aceita `budget_usd` explícito no chat e
 persiste esse limite na missão antes de admitir cartões. Repetir a chamada com
 outro limite é recusado. As chamadas da líder antes da criação ainda não são
 reservadas no ledger; o teto continua limitado aos workers admitidos.
+O Nara Office mostra o teto declarado com esse escopo nas interfaces Web e
+Desktop. O valor exibido não é uma soma de gastos nem uma fatura verificada.
 
 No processo de um worker com orçamento, a inferência auxiliar Chat Completions
 com rota explicitamente contratada passa pela mesma reserva atômica do owner.

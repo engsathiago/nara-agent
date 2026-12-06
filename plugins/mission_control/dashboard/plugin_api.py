@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 import hashlib
+import math
 import re
 from pathlib import Path
 from sqlite3 import Error as SQLiteError
@@ -59,6 +60,9 @@ def _lease_presence(lease: dict[str, Any], observed_at: datetime) -> str:
 
 
 def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
+    declared_budget = mission.budget.get("budget_usd")
+    worker_budget_usd = (declared_budget if type(declared_budget) in (int, float)
+                         and math.isfinite(declared_budget) and declared_budget >= 0 else None)
     leases = list(mission.leases.values())
     receipt_counts = _counts(item.get("effect_status") for item in mission.receipts.values())
     unresolved_effects = [{
@@ -94,6 +98,7 @@ def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
     return {
         "mission_id": mission.mission_id, "objective": mission.objective,
         "status": mission.status.value, "version": mission.version,
+        "worker_budget_usd": worker_budget_usd,
         "updated_at": mission.updated_at,
         "tasks": tasks,
         "workers": [{

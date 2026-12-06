@@ -5,6 +5,7 @@ export interface MissionRow {
   objective: string
   status: string
   version: number
+  worker_budget_usd?: number | null
   updated_at: string
   tasks: Array<{ task_id: string; status: string; title?: null | string; parents?: string[];
     assignment?: { status: string; assignee: null | string; current_run_id?: null | number; reassignable: boolean } }>

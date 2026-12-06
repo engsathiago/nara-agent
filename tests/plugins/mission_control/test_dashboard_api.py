@@ -23,7 +23,8 @@ from plugins.mission_control.workers import WorkerLeaseService
 def test_office_state_projects_canonical_stores_without_fake_workers(tmp_path, monkeypatch):
     missions = MissionStore(tmp_path / "missions.db")
     missions.create(Mission(
-        mission_id="mission-office", objective="Show real state", completion_criteria=["visible"]))
+        mission_id="mission-office", objective="Show real state", completion_criteria=["visible"],
+        budget={"budget_usd": .03}))
     missions.request_task("mission-office", "request", {"title": "real task", "parents": ["task-before"]})
     missions.link_task("mission-office", "request", "task-real", "todo")
     competence = CompetenceRegistry(tmp_path / "competence.db")
@@ -49,6 +50,7 @@ def test_office_state_projects_canonical_stores_without_fake_workers(tmp_path, m
     assert state["authority"] == "mission_control"
     assert state["summary"]["missions"] == 1
     assert state["summary"]["workers"] == 0
+    assert state["missions"][0]["worker_budget_usd"] == .03
     assert state["missions"][0]["tasks"] == [{
         "task_id": "task-real", "status": "todo", "title": "real task", "parents": ["task-before"]}]
     assert state["gaps"][0]["title"] == "Connect office"
@@ -71,6 +73,7 @@ def test_office_keeps_missions_when_activity_ledger_is_unavailable(tmp_path, mon
     monkeypatch.setattr(ExperienceLedger, "recent_tool_activity", unavailable)
     state = plugin_api.office_state()
     assert state["missions"][0]["mission_id"] == "mission-office"
+    assert state["missions"][0]["worker_budget_usd"] is None
     assert state["activity"] == []
     assert state["activity_available"] is False
     assert state["tool_failures_available"] is False
