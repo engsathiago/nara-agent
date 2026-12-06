@@ -101,6 +101,8 @@ def test_scan_skips_tests_lockfiles_ci_and_translations(tmp_path):
         "package-lock.json": '"resolved": "/tmp"\n',
         "node_modules/x/index.js": "'/tmp'\n",
         "evals/e.py": '"/tmp"\n',
+        "research/evidence/captured.log.txt": "Docker args: /tmp:rw\n",
+        "research/analysis.md": "Do not use /tmp for scratch data.\n",
         "vendor.rs": 'let p = "/tmp";\n',
     }
     for rel, text in files.items():
@@ -108,7 +110,8 @@ def test_scan_skips_tests_lockfiles_ci_and_translations(tmp_path):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
     hits = mod.scan(root=tmp_path)
-    assert sorted(hits) == ["app/src/a.ts", "skills/x/SKILL.md", "tools/a.py", "website/docs/guide.md"]
+    assert sorted(hits) == ["app/src/a.ts", "research/analysis.md", "skills/x/SKILL.md",
+                            "tools/a.py", "website/docs/guide.md"]
     assert all(len(v) == 1 for v in hits.values())
 
 def test_baseline_entries_are_burned_down_not_grown(tmp_path, monkeypatch, capsys):

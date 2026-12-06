@@ -34,7 +34,9 @@ Scope: every first-party ``.py .sh .ts .tsx .js .mjs .cjs .md .mdx .txt .yaml .y
 file except tests (``tests/``, ``tests-js/``, ``__tests__/``, ``e2e/``, ``test_*.py``,
 ``*.test.ts`` ...), ``evals/``, CI workflows (``.github/`` runs on Linux runners), container
 build files (``Dockerfile*``, ``docker/``), generated lockfiles and the translated docs mirror
-(``website/i18n/``, regenerated from the English source).
+(``website/i18n/``, regenerated from the English source). Raw captured logs and
+receipts under ``research/evidence/`` are also excluded; their bytes are evidence,
+not instructions to Nara or its users.
 
 Run: python scripts/check_no_tmp_literals.py [--all] [--print-baseline] [paths...]
   --all              ignore ``_BASELINE`` and report every hit (burn-down view)
@@ -71,7 +73,10 @@ SKIP_DIRS = {
 # Pruned only directly under the repo root.
 ROOT_SKIP_DIRS = {".github"}
 # Pruned as repo-relative paths.
-SKIP_REL_DIRS = {Path("website/i18n"), Path("website/build"), Path("website/node_modules")}
+SKIP_REL_DIRS = {
+    Path("website/i18n"), Path("website/build"), Path("website/node_modules"),
+    Path("research/evidence"),
+}
 
 SKIP_FILE_NAMES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock", "poetry.lock"}
 SKIP_FILE_PATTERNS = (
