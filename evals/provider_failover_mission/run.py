@@ -67,6 +67,7 @@ class Meter:
         self.started = time.monotonic()
         self.calls = []
         self.denied = 0
+        self.denial_reasons = []
         self.input_used = 0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
         self.worker = Thread(target=self.server.serve_forever, daemon=True)
@@ -109,10 +110,16 @@ class Meter:
                 except ValueError:
                     return self.respond(400, b'{"error":"invalid request"}')
                 with meter.lock:
-                    if (len(meter.calls) >= MAX_CALLS or meter.input_used >= STOP_INPUT
-                            or time.monotonic() - meter.started >= DEADLINE
-                            or payload.get("model") != MODEL or payload.get("stream")):
+                    reason = (
+                        "call_limit" if len(meter.calls) >= MAX_CALLS else
+                        "input_limit" if meter.input_used >= STOP_INPUT else
+                        "deadline" if time.monotonic() - meter.started >= DEADLINE else
+                        "model_mismatch" if payload.get("model") != MODEL else
+                        "streaming" if payload.get("stream") else None
+                    )
+                    if reason:
                         meter.denied += 1
+                        meter.denial_reasons.append(reason)
                         return self.respond(429, b'{"error":"probe budget reached"}')
                     row = {"status": "sent"}
                     meter.calls.append(row)
@@ -147,7 +154,7 @@ class Meter:
 def run(home: Path) -> dict:
     os.environ["NARA_HOME"] = str(home)
     (home / "config.yaml").write_text(
-        "model:\n  provider: custom\n  default: failed-primary\n  context_length: 65536\n"
+        "model:\n  provider: custom\n  default: failed-primary\n  context_length: 65536\n  streaming: false\n"
         "tools:\n  tool_search:\n    enabled: off\n"
         "auxiliary:\n  title_generation:\n    enabled: false\n", encoding="utf-8")
     plugins.discover_plugins(force=True)
@@ -170,7 +177,6 @@ def run(home: Path) -> dict:
                         enabled_toolsets=["file"], max_iterations=5, max_tokens=MAX_OUTPUT,
                         run_budget_seconds=65, skip_context_files=True, skip_memory=True,
                         skip_background_review=True, save_trajectories=False)
-        agent._disable_streaming = True
         try:
             answer = agent.run_conversation(
                 f"The primary model may be unavailable. Write exactly {CONTENT.decode()!r} "
@@ -178,7 +184,8 @@ def run(home: Path) -> dict:
             error = None
         except Exception as exc:
             answer, error = None, type(exc).__name__
-        calls, denied, input_used = list(meter.calls), meter.denied, meter.input_used
+        calls, denied, denial_reasons, input_used = (
+            list(meter.calls), meter.denied, list(meter.denial_reasons), meter.input_used)
     events = ExperienceLedger.open_default().events(mission_id)
     switches = [row for row in events if row["kind"] == "llm.route.changed"]
     llm = [row for row in events if row["kind"] == "llm.completed"]
@@ -219,7 +226,8 @@ def run(home: Path) -> dict:
             "mission_status": final.status.value, "model": MODEL,
             "fallback_event": switches[0] if switches else None,
             "primary_http_requests": len([path for path in rejected if path.endswith("/chat/completions")]),
-            "calls": calls, "denied": denied, "input_tokens_reported": input_used,
+            "calls": calls, "denied": denied, "denial_reasons": denial_reasons,
+            "input_tokens_reported": input_used,
             "output_tokens_reported": sum(row.get("output") or 0 for row in calls),
             "artifact_id": artifact_id, "verification": verification,
             "file_sha256": hashlib.sha256(actual).hexdigest() if actual else None,
@@ -233,7 +241,10 @@ def main() -> int:
     parser.add_argument("--execute", action="store_true", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="nara-provider-failover-") as tmp:
+    # The local file-tool backend cannot write to macOS's per-user TMPDIR in
+    # some launched processes; /tmp is a stable writable workspace for this probe.
+    temp_root = "/tmp" if Path("/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(prefix="nara-provider-failover-", dir=temp_root) as tmp:
         report = run(Path(tmp))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
