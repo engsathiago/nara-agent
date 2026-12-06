@@ -34,7 +34,8 @@ def test_two_children_read_only_their_grants(tmp_path, monkeypatch):
             if self.path == "/api/show":
                 self.send_response(200)
                 self.end_headers()
-                self.wfile.write(b'{"model_info":{"general.architecture":"fixture"}}')
+                self.wfile.write(b'{"model_info":{"general.architecture":"fixture"},'
+                                 b'"modelfile":"FROM fixture", "details":{"format":"gguf"}}')
                 return
             assert self.path == "/api/chat"
             assert "tools" not in payload and "Authorization" not in self.headers
@@ -156,6 +157,17 @@ def test_remote_model_metadata_refused(monkeypatch):
         "remote_host": "fixture", "model_info": {"general.architecture": "fixture"}})
     with pytest.raises(ValueError, match="installed local model"):
         reader._verify_model("local-looking-alias")
+
+
+@pytest.mark.parametrize('model', ['gpt-oss:120b-cloud', 'glm-5.4:cloud', 'unmarked-alias'])
+def test_cloud_or_unproven_stub_cannot_enter_local_scoped_worker(monkeypatch, model):
+    # Current Ollama Cloud /api/show can omit remote_host and remote_model while
+    # still reporting a full model_info architecture; it has no local Modelfile.
+    monkeypatch.setattr(reader, '_post', lambda *args: {
+        'model_info': {'general.architecture': 'gptoss'},
+        'details': {'format': ''}, 'capabilities': ['completion', 'tools']})
+    with pytest.raises(ValueError, match='installed local model'):
+        reader._verify_model(model)
 
 
 def test_summary_requires_an_observed_read(tmp_path, monkeypatch):

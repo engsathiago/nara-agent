@@ -130,10 +130,9 @@ def _post(path, payload, timeout, max_bytes, *, port=None):
 
 
 def _verify_model(model, *, port=None):
+    from nara_cli.models_local import ollama_model_remote
     info = _post("/api/show", {"model": model}, 5, 2 ** 20, **({"port": port} if port is not None else {}))
-    metadata = info.get("model_info")
-    if (info.get("remote_model") or info.get("remote_host") or not isinstance(metadata, dict)
-            or not metadata.get("general.architecture")):
+    if ollama_model_remote(model, info) is not False:
         raise ValueError("Scoped worker requires installed local model metadata")
 
 

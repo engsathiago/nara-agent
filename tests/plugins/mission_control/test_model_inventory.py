@@ -17,7 +17,8 @@ from tests.plugins.mission_control.test_worker_outcomes import outcome_profile a
 
 @contextmanager
 def catalog_server(*, forward=None):
-    state = {'auth': [], 'models': ['small', 'large', 'child-model'], 'requests': [], 'status': 200, 'remote': False}
+    state = {'auth': [], 'models': ['small', 'large', 'child-model'], 'requests': [],
+             'status': 200, 'remote': False, 'cloud_stub': False}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -45,7 +46,10 @@ def catalog_server(*, forward=None):
             if self.path == '/api/show':
                 return self.send_json(200, {'capabilities': ['completion', 'tools'],
                     'model_info': {'general.architecture': 'fixture', 'fixture.context_length': 64000},
-                    'parameters': 'num_ctx 32000', **({'remote_host': 'fixture-cloud'} if state['remote'] else {})})
+                    'parameters': 'num_ctx 32000',
+                    **({'modelfile': 'FROM fixture', 'details': {'format': 'gguf'}}
+                       if not state['cloud_stub'] else {}),
+                    **({'remote_host': 'fixture-cloud'} if state['remote'] else {})})
             request = urllib.request.Request(forward + '/chat/completions', data=body,
                                              headers={'Content-Type': 'application/json', 'Authorization': 'Bearer fixture-key'})
             with urllib.request.urlopen(request, timeout=10) as response:
@@ -123,6 +127,26 @@ def test_cloud_stub_is_listed_but_not_installed(inventory_profile):
     state['remote'] = True
     _, _, bound = prepare(profile, 'cloud-stub')
     assert all(row['listed'] and row['installed'] is False for row in bound['model_inventory']['routes'])
+
+
+@pytest.mark.parametrize('model, expected_remote', [
+    ('gpt-oss:120b-cloud', True), ('glm-5.4:cloud', True), ('unknown-alias', None),
+])
+def test_cloud_stub_without_remote_fields_is_excluded_from_local_routes(model, expected_remote):
+    from plugins.mission_control.model_inventory import inventory_pool
+    from plugins.mission_control.specialists import ModelCandidate
+
+    with catalog_server() as (url, state):
+        state['models'] = [model]
+        state['cloud_stub'] = True
+        route = {'provider': 'custom', 'model': model, 'base_url': url, 'catalog': 'ollama'}
+        snapshot = snapshot_configured_routes([route])
+    row = snapshot['routes'][0]
+    assert row['listed'] is True and row['metadata']['remote'] is expected_remote
+    assert row['installed'] is (False if expected_remote else None)
+    candidate = ModelCandidate('custom', model, True, False, False, 64000)
+    accepted, _ = inventory_pool([candidate], {('custom', model): route}, snapshot, local_only=True)
+    assert accepted == []
 
 
 def test_connection_refused_and_alias_are_not_misreported():

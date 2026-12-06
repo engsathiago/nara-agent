@@ -722,6 +722,23 @@ def fetch_ollama_cloud_models(
     return stale["models"] if stale is not None else merged
 
 
+def ollama_model_remote(model: str, data: dict) -> bool | None:
+    """Classify locality from native metadata; unknown must not enter local-only routes."""
+    if data.get('remote_model') or data.get('remote_host'):
+        return True
+    tag = model.rsplit(':', 1)[-1].lower()
+    if tag == 'cloud' or tag.endswith('-cloud'):
+        return True
+    details = data.get('details')
+    model_info = data.get('model_info')
+    if (isinstance(data.get('modelfile'), str) and data['modelfile'].strip()
+            and isinstance(details, dict) and isinstance(details.get('format'), str)
+            and details['format'].strip() and isinstance(model_info, dict)
+            and model_info.get('general.architecture')):
+        return False
+    return None
+
+
 def probe_ollama_model_metadata(base_url: str, model: str, *, timeout=2.0, headers=None) -> dict:
     """Read declared native capabilities without loading a model or performing inference."""
     from nara_cli.models import _urlopen_model_catalog_request
@@ -736,9 +753,9 @@ def probe_ollama_model_metadata(base_url: str, model: str, *, timeout=2.0, heade
             return {'status': 'unknown'}
         capabilities = data.get('capabilities')
         valid = isinstance(capabilities, list) and all(isinstance(item, str) for item in capabilities)
-        remote = bool(data.get('remote_model') or data.get('remote_host'))
+        remote = ollama_model_remote(model, data)
         return {'status': 'observed', 'remote': remote,
-            'local_architecture': isinstance(data.get('model_info'), dict) and bool(data['model_info'].get('general.architecture')),
+            'local_architecture': remote is False,
             'capabilities': {'supports_tools': 'tools' in capabilities if valid else None,
                              'supports_vision': 'vision' in capabilities if valid else None,
                              'supports_reasoning': 'thinking' in capabilities if valid else None,

@@ -40,7 +40,8 @@ def inventory_pool(candidates, routes, snapshot, *, local_only=False):
     accepted = []
     for candidate in candidates:
         row = indexed[(candidate.provider, candidate.model)]
-        if row['eligible'] and not (local_only and row.get('metadata', {}).get('remote')):
+        if row['eligible'] and (not local_only or
+                (row.get('installed') is True and row.get('metadata', {}).get('remote') is False)):
             declared = row.get('metadata', {}).get('capabilities') or {}
             overrides = {key: value for key, value in declared.items() if value is not None}
             accepted.append(replace(candidate, **overrides))
