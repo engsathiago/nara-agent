@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -40,7 +41,7 @@ base.PANEL_HASH = PANEL_HASH
 base.ARCHIVE_HASHES = ARCHIVE_HASHES
 base.MODEL = TEACHER
 base.MODEL_HASH = "ac7f7a1e778577c4418f6a25e46e0b45dced6746c75422d4b343aa1495a022ed"
-base.REMAINING_SECONDS = 510
+base.REMAINING_SECONDS = 600
 base.OBJECTIVE = (
     "Study how to inspect individual ZIP member records without extraction. Write a JSON manifest "
     "with exactly files (sorted literal regular-member names, retaining duplicate names), "
@@ -65,7 +66,6 @@ class Meter:
         self.request_bytes_used = 0
         self.invalid = False
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self.handler())
-        self.server.daemon_threads = True
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
 
     @property
@@ -200,6 +200,58 @@ def _verify_teacher_receipt(study: dict, calls: list[dict]) -> None:
         raise ValueError("Cloud teacher route identity does not match preregistration")
 
 
+def _verify_teacher_generation(root: Path) -> tuple[dict, dict]:
+    """Reject altered or unmetered teaching evidence before any evaluation HTTP."""
+    candidate = base._read(root / "candidate.json")
+    base._require_hash(root / "cloud_usage.json", candidate["teacher_usage_sha256"])
+    base._require_hash(root / "generation.stdout", candidate["candidate_receipt_sha256"])
+    teacher = base._read(root / "cloud_usage.json")
+    study = base._read(root / "generation.stdout")
+    calls = teacher.get("calls")
+    if not isinstance(calls, list) or not 1 <= len(calls) <= TEACHER_BUDGET["calls"]:
+        raise ValueError("Cloud teacher call count differs from preregistration")
+    _verify_teacher_receipt(study, calls)
+    reported_usage = study.get("usage") or {}
+    if (candidate["candidate_id"] != study["candidate"]["candidate_id"]
+            or study.get("provider") != "custom"
+            or teacher.get("limits") != TEACHER_BUDGET
+            or teacher.get("child_exit") != 0 or teacher.get("timeout") is not None
+            or teacher.get("denied") != 0
+            or any(row.get("status") != "metered" or row.get("finish_reason") != "stop"
+                   or row.get("wire_temperature") != 0.0 or row.get("stream") is not False
+                   or type(row.get("input")) is not int or row["input"] < 0
+                   or type(row.get("output")) is not int
+                   or not 0 <= row["output"] <= TEACHER_BUDGET["output_per_call"]
+                   or type(row.get("request_bytes")) is not int
+                   or not 0 < row["request_bytes"] <= TEACHER_BUDGET["request_bytes"]
+                   or type(row.get("elapsed_seconds")) not in (int, float)
+                   or not math.isfinite(row["elapsed_seconds"])
+                   or not 0 <= row["elapsed_seconds"] <= TEACHER_BUDGET["seconds"]
+                   for row in calls)
+            or teacher.get("prompt_tokens") != sum(row["input"] for row in calls)
+            or teacher.get("completion_tokens") != sum(row["output"] for row in calls)
+            or teacher.get("request_bytes") != sum(row["request_bytes"] for row in calls)
+            or reported_usage.get("input_tokens") != teacher["prompt_tokens"]
+            or reported_usage.get("output_tokens") != teacher["completion_tokens"]
+            or reported_usage.get("total_tokens") != (teacher["prompt_tokens"]
+                                                      + teacher["completion_tokens"])
+            or teacher["prompt_tokens"] > TEACHER_BUDGET["max_input_reported"]
+            or teacher["request_bytes"] > TEACHER_BUDGET["total_request_bytes"]):
+        raise ValueError("Cloud teacher usage or candidate differs from preregistration")
+    return teacher, candidate
+
+
+def _evaluation_total_budget(frozen: dict, candidate: dict) -> float:
+    """Feed v9's subtractive deadline without exceeding either v12 wall budget."""
+    prep = frozen["prepare_seconds"]
+    generation = candidate["generation_seconds"]
+    if any(type(value) not in (int, float) or not math.isfinite(value) or value < 0
+           for value in (prep, generation)):
+        raise ValueError("invalid preparation or generation duration")
+    return min(TEACHER_BUDGET["seconds"] + EXECUTOR_BUDGET["seconds"],
+               prep + generation + EXECUTOR_BUDGET["seconds"])
+
+
 def prepare_inputs(root: Path) -> None:
     """Freeze new cases and evaluator bytes with a runtime-only metered endpoint."""
     base.prepare_inputs(root)
@@ -254,8 +306,8 @@ def generate(root: Path, frozen_digest: str):
                     timeout_error = type(exc).__name__
         finally:
             config_path.write_bytes(original_config)
-        usage = {**meter.receipt(), "child_exit": child.returncode if child else None,
-                 "timeout": timeout_error}
+    usage = {**meter.receipt(), "child_exit": child.returncode if child else None,
+             "timeout": timeout_error}
     base._write(root / "cloud_usage.json", usage)
     if child is None or child.returncode or not meter.valid():
         raise ValueError("Cloud teacher failed or exceeded the preregistered budget")
@@ -274,32 +326,36 @@ def evaluate(root: Path, frozen_digest: str) -> None:
     if frozen.get("executor_route") != {"model": TEACHER, "temperature": 0.0, "streaming": False,
                                         "meter_endpoint_file": str(root / "meter_endpoint.txt")}:
         raise ValueError("executor route differs from frozen configuration")
-    teacher = base._read(root / "cloud_usage.json")
     if not (root / "candidate.json").is_file() or (root / "meter_endpoint.txt").exists():
         raise ValueError("candidate missing or evaluation already started")
+    teacher, candidate = _verify_teacher_generation(root)
+    base.REMAINING_SECONDS = _evaluation_total_budget(frozen, candidate)
     endpoint_file = root / "meter_endpoint.txt"
-    with Meter(EXECUTOR_BUDGET) as meter:
-        endpoint_file.write_text(meter.endpoint, encoding="ascii")
-        try:
-            base.evaluate(root, frozen_digest)
-        finally:
-            endpoint_file.unlink(missing_ok=True)
-            base._write(root / "executor_usage.json", meter.receipt())
-            base._write(root / "total_cloud_usage.json", {
-                "calls": len(teacher["calls"]) + len(meter.calls),
-                "prompt_tokens_reported": teacher["prompt_tokens"] + meter.input_used,
-                "completion_tokens_reported": teacher["completion_tokens"]
-                                              + sum(row.get("output") or 0 for row in meter.calls),
-                "request_bytes_reserved": teacher["request_bytes"] + meter.request_bytes_used,
-                "limits": {"calls": TEACHER_BUDGET["calls"] + EXECUTOR_BUDGET["calls"],
-                           "max_input_reported": TEACHER_BUDGET["max_input_reported"]
-                                                 + EXECUTOR_BUDGET["max_input_reported"],
-                           "output_tokens_max": (TEACHER_BUDGET["calls"] * TEACHER_BUDGET["output_per_call"]
-                                                 + EXECUTOR_BUDGET["calls"] * EXECUTOR_BUDGET["output_per_call"]),
-                           "request_bytes": TEACHER_BUDGET["total_request_bytes"]
-                                            + EXECUTOR_BUDGET["total_request_bytes"],
-                           "seconds": TEACHER_BUDGET["seconds"] + EXECUTOR_BUDGET["seconds"]},
-            })
+    meter = Meter(EXECUTOR_BUDGET)
+    try:
+        with meter:
+            endpoint_file.write_text(meter.endpoint, encoding="ascii")
+            try:
+                base.evaluate(root, frozen_digest)
+            finally:
+                endpoint_file.unlink(missing_ok=True)
+    finally:
+        base._write(root / "executor_usage.json", meter.receipt())
+        base._write(root / "total_cloud_usage.json", {
+            "calls": len(teacher["calls"]) + len(meter.calls),
+            "prompt_tokens_reported": teacher["prompt_tokens"] + meter.input_used,
+            "completion_tokens_reported": teacher["completion_tokens"]
+                                          + sum(row.get("output") or 0 for row in meter.calls),
+            "request_bytes_reserved": teacher["request_bytes"] + meter.request_bytes_used,
+            "limits": {"calls": TEACHER_BUDGET["calls"] + EXECUTOR_BUDGET["calls"],
+                       "max_input_reported": TEACHER_BUDGET["max_input_reported"]
+                                             + EXECUTOR_BUDGET["max_input_reported"],
+                       "output_tokens_max": (TEACHER_BUDGET["calls"] * TEACHER_BUDGET["output_per_call"]
+                                             + EXECUTOR_BUDGET["calls"] * EXECUTOR_BUDGET["output_per_call"]),
+                       "request_bytes": TEACHER_BUDGET["total_request_bytes"]
+                                        + EXECUTOR_BUDGET["total_request_bytes"],
+                       "seconds": TEACHER_BUDGET["seconds"] + EXECUTOR_BUDGET["seconds"]},
+        })
     if not meter.valid():
         report = base._read(root / "result.json")
         report["status"] = "invalid_cloud_meter"

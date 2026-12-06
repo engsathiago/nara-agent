@@ -55,6 +55,14 @@ do proxy. O sufixo `-cloud` é ID de chamada documentado pelo
 consistência do recibo, não a identidade criptográfica dos pesos remotos.
 O custo em dólares permanece desconhecido se o Ollama não o reportar;
 chamadas, bytes, tokens e tempo serão arquivados.
+O avaliador histórico subtrai `prepare_seconds` e `generation_seconds` do
+orçamento de 600 s. O runner v12 limita esse valor a
+`min(600, preparação + geração + 510)`, deixando no máximo 510 s para a
+avaliação e nunca excedendo 600 s desde o início. A conta é testada para
+uma geração curta e outra de 90 s.
+Antes de iniciar a avaliação, o runner verifica o hash do recibo de geração,
+o hash do medidor, os três nomes de modelo, os limites e a candidata; uma
+adulteração falha antes de abrir HTTP ou criar `evaluation.started`.
 
 ## Congelamento e preflight sem inferência paga
 
@@ -71,7 +79,7 @@ e `5d85f2ae9384cffee8364afaf7cbbe1e24afa26ae6dbdae6735db1e8a9f8b84a`.
 O perfil temporário `evaluation_only` tem `frozen.json` SHA-256
 `420017d1a3b336f1d42d944b7f240a8a9d8db2d5e47e62cccf7e742f18b25cbc`.
 O [runner](../evals/generated_curriculum/run_zip_v12.py) tem SHA-256
-`8163ea598108d4a643faf7d1d0e318f4fde76083255b7f1d33f9acc5eb7bdd97`.
+`3322d7e7bbbd5fae19d6779af99b0fd1690c353a87ccdaf5a8d51e6711a49ec7`.
 O avaliador usa o socket isolado Colima
 `/Users/fate/.colima/nara-eval/docker.sock`, imagem
 `python@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7`,
@@ -83,5 +91,5 @@ Docker pontuou uma tarefa **de desenvolvimento distinta do painel** com 1/1;
 suas duas chamadas passaram pelo medidor com modelo Cloud, temperatura 0.0,
 sem streaming, `tool_calls` e `stop`, e nenhum bloqueio. O
 [recibo](evidence/zip_v12_unpaid_preflight_2026-12-06.json) tem SHA-256
-`dc8d668ac5ee8f47c0d666a43bb669a434d70b7631d35e70c8753cbd0fdcc123`.
+`b4c0b2f84c91f35a6b115c56e82681706093550d2cd121824c7445953afcc24a`.
 Nenhum marcador `generation.started` ou `evaluation.started` foi criado.
