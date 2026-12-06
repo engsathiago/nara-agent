@@ -1,0 +1,13 @@
+{
+  "calls": 7,
+  "prompt_tokens_reported": 20357,
+  "completion_tokens_reported": 1227,
+  "request_bytes_reserved": 93811,
+  "limits": {
+    "calls": 14,
+    "max_input_reported": 142000,
+    "output_tokens_max": 11264,
+    "request_bytes": 528000,
+    "seconds": 600
+  }
+}

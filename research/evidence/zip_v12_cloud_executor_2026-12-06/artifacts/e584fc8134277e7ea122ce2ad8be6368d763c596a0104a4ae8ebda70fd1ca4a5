@@ -1,0 +1,2 @@
+/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/lib/python3.14/zipfile/__init__.py:1755: UserWarning: Duplicate name: 'clima/serie-4/pressao.dat'
+  return self._open_to_write(zinfo, force_zip64=force_zip64)
