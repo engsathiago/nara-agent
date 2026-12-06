@@ -139,13 +139,15 @@ def generate(root: Path, frozen_digest: str):
     frozen = base._verify(root, frozen_digest)
     if not _cloud_stub_available():
         raise ValueError("Cloud teacher is not available through local Ollama")
-    (root / "generation.started").touch(exist_ok=False)
     home = root / "profile"
     config_path = home / "config.yaml"
     original_config = config_path.read_bytes()
     config = json.loads(original_config)
-    env = {key: value for key, value in os.environ.items() if key in {"PATH", "LANG", "TZ"}}
+    env = {key: value for key, value in os.environ.items() if key in {"PATH", "LANG", "TZ", "PYTHONPATH"}}
     env["NARA_HOME"] = str(home)
+    subprocess.run([sys.executable, "-c", "import nara_yaml, nara_cli.main"],
+                   env=env, capture_output=True, timeout=10, check=True)
+    (root / "generation.started").touch(exist_ok=False)
     with Meter() as meter:
         child = None
         timeout_error = None

@@ -37,7 +37,13 @@ canário receberam SHA-256
 `c54b39bb7153d49b386b8c8da925f3586017a5b1602e3056e22dff7ae4fd0499`
 e `47148f94db52b79950d8b3305d8cb03957d51ec35ba0a6dcc4712047cc82a6fd`.
 O `frozen.json` do perfil descartável tem SHA-256
-`df60c5e9e8d24376fa2e5e611665c52098db19e1bc6b43ee3c8621ff23cec29c`.
+`d92e50f23ee43f05e77c1178ff765e29fea7a37896e8e620e6442cc0c77785e9`.
+Uma primeira inicialização do gerador falhou antes de qualquer chamada de
+modelo: o processo filho não herdava `PYTHONPATH` e não importou `ruamel`.
+O recibo local `cloud_usage.json` registrou zero chamadas e zero tokens.
+O runner agora verifica o import no filho antes de criar o marcador de
+geração; um perfil novo produziu o hash acima. Painel, fonte, oráculos,
+modelos e critérios não mudaram.
 
 **Ordem fixa e decisão:** gerar uma candidata em perfil temporário; exigir
 1/1 na prática; avaliar baseline e candidata, nessa ordem, na transferência;
@@ -62,6 +68,6 @@ capacidade de autoaprendizado.
 O runner está em
 [`run_zip_v10.py`](../evals/generated_curriculum/run_zip_v10.py).
 Seu SHA-256 antes da inferência é
-`d5ac8b6d92a9c0a882682ee0a7e5c853f3bee4db3e497c7cda42a529aa64af4a`.
+`42af7a8bd1c4dcd4afe383e12c52a3717ea1efc037cca742f25740c00e651195`.
 Preparação, geração e avaliação são fases separadas, cada uma com hash do
 congelamento conferido antes de inferir.
