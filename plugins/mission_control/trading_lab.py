@@ -99,7 +99,7 @@ class TradingLab:
         clean_universe = sorted({item.strip().upper() for item in universe if item.strip()})
         if not name.strip() or not clean_universe or benchmark.upper() not in clean_universe:
             raise ValueError("name, universe, and a benchmark inside the universe are required")
-        if mode not in MODES or starting_cash <= 0:
+        if mode not in MODES or not math.isfinite(starting_cash) or starting_cash <= 0:
             raise ValueError("invalid mode or starting cash")
         identity = lab_id or uuid.uuid4().hex
         now = utc_now()
@@ -108,6 +108,9 @@ class TradingLab:
             "max_position_notional": 3000.0,
             **(limits or {}),
         }
+        if any(not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0
+               for value in risk.values()):
+            raise ValueError("risk limits must be finite positive numbers")
         with transaction(self._connect(), immediate=True) as conn:
             conn.execute(
                 "INSERT INTO trading_labs VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)",
@@ -143,10 +146,13 @@ class TradingLab:
     def set_controls(
         self, lab_id: str, *, paused: bool | None = None, kill: bool | None = None,
     ) -> dict[str, Any]:
-        current = self.lab(lab_id)
-        paused_value = current["paused"] if paused is None else bool(paused)
-        killed_value = current["killed"] if kill is None else bool(kill)
         with transaction(self._connect(), immediate=True) as conn:
+            current = conn.execute(
+                "SELECT paused, killed FROM trading_labs WHERE lab_id = ?", (lab_id,)).fetchone()
+            if current is None:
+                raise KeyError(lab_id)
+            paused_value = current["paused"] if paused is None else bool(paused)
+            killed_value = current["killed"] if kill is None else bool(kill)
             conn.execute(
                 "UPDATE trading_labs SET paused = ?, killed = ?, updated_at = ? WHERE lab_id = ?",
                 (int(paused_value), int(killed_value), utc_now(), lab_id))
@@ -164,7 +170,7 @@ class TradingLab:
                     asset=str(item["asset"]).strip().upper(),
                     close=float(item["close"]),
                 )
-                if not row.timestamp or not row.asset or row.close <= 0:
+                if not row.timestamp or not row.asset or not math.isfinite(row.close) or row.close <= 0:
                     raise ValueError("dataset rows require timestamp, asset, and positive close")
                 rows.append(row)
         if len(rows) < 2:
@@ -194,7 +200,8 @@ class TradingLab:
         long_window: int = 3, fee_bps: float = 10.0, slippage_bps: float = 5.0,
     ) -> dict[str, Any]:
         lab = self.lab(lab_id)
-        if not 1 <= short_window < long_window or fee_bps < 0 or slippage_bps < 0:
+        if (not 1 <= short_window < long_window or not math.isfinite(fee_bps)
+                or not math.isfinite(slippage_bps) or fee_bps < 0 or slippage_bps < 0):
             raise ValueError("windows and execution costs are invalid")
         dataset = self.import_csv(dataset_path)
         grouped: dict[str, list[PriceRow]] = {}

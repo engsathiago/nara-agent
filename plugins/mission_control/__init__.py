@@ -113,6 +113,7 @@ def register(ctx) -> None:
         trading_init_tool,
         trading_status_tool,
     )
+    from plugins.mission_control.trading_cli import register_cli as register_trading_cli, trading_command
     from plugins.mission_control.delegate_workers import observe_delegate_worker
     from plugins.mission_control.workers import (
         claim_from_kanban,
@@ -200,6 +201,13 @@ def register(ctx) -> None:
         setup_fn=register_cli,
         handler_fn=handle_cli,
         description="Durable mission event log and reconstructed state.",
+    )
+    ctx.register_cli_command(
+        name="trading",
+        help="Inspect and operate optional Trading Labs",
+        setup_fn=register_trading_cli,
+        handler_fn=trading_command,
+        description="Research, backtest, and paper lab controls; live trading unavailable.",
     )
     ctx.register_hook("kanban_task_completed", on_completed)
     ctx.register_hook("kanban_task_blocked", on_blocked)

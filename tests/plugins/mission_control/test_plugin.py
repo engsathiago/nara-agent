@@ -17,6 +17,7 @@ from plugins.mission_control.store import MissionStore
 class _Context:
     def __init__(self):
         self.command = None
+        self.commands = {}
         self.hooks = {}
         self.tools = {}
         self.auxiliary_tasks = {}
@@ -28,7 +29,9 @@ class _Context:
         self.auxiliary_tasks[name] = kwargs
 
     def register_cli_command(self, **kwargs):
-        self.command = kwargs
+        self.commands[kwargs["name"]] = kwargs
+        if kwargs["name"] == "mission":
+            self.command = kwargs
 
     def register_hook(self, name, handler):
         self.hooks[name] = handler
@@ -45,9 +48,10 @@ def test_plugin_registers_real_mission_cli():
 
     mission_control.register(context)
 
-    assert context.command["name"] == "mission"
-    assert context.command["setup_fn"] is cli.register_cli
-    assert callable(context.command["handler_fn"])
+    assert context.commands["mission"]["setup_fn"] is cli.register_cli
+    assert callable(context.commands["mission"]["handler_fn"])
+    assert callable(context.commands["trading"]["setup_fn"])
+    assert callable(context.commands["trading"]["handler_fn"])
     assert set(context.hooks) == {
         "kanban_task_completed", "kanban_task_blocked", "pre_tool_call", "post_tool_call",
         "pre_kanban_dispatch", "kanban_mission_budget", "kanban_task_claimed", "on_kanban_worker_exited", "on_kanban_worker_stale_claim",
