@@ -1,0 +1,47 @@
+{
+  "diagnostics": [
+    {
+      "bytes": 3022,
+      "kind": "diagnostic_text",
+      "name": "stderr",
+      "path": "/private/tmp/nara-zip-v11-20261206/evidence/02/0280a261b5fabd48048535738129bd784ef0fd9736db5a2c0432fb5b2aed4b63",
+      "sha256": "0280a261b5fabd48048535738129bd784ef0fd9736db5a2c0432fb5b2aed4b63",
+      "truncated": false
+    },
+    {
+      "bytes": 0,
+      "kind": "diagnostic_text",
+      "name": "worker.stdout",
+      "path": "/private/tmp/nara-zip-v11-20261206/evidence/e3/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "truncated": false
+    },
+    {
+      "bytes": 1423,
+      "kind": "diagnostic_text",
+      "name": "worker.stderr",
+      "path": "/private/tmp/nara-zip-v11-20261206/evidence/c9/c97cdff6fe0bfe54da4d4234b5b77964b3e333727337d4904199ea51bc54de57",
+      "sha256": "c97cdff6fe0bfe54da4d4234b5b77964b3e333727337d4904199ea51bc54de57",
+      "truncated": false
+    },
+    {
+      "bytes": 3266,
+      "kind": "diagnostic_text",
+      "name": "profile/logs/agent.log",
+      "path": "/private/tmp/nara-zip-v11-20261206/evidence/c2/c214d04916e0c1657b72b21eed2fc2f83accac7a031f2ecaeab6de3668fe5e1d",
+      "sha256": "c214d04916e0c1657b72b21eed2fc2f83accac7a031f2ecaeab6de3668fe5e1d",
+      "truncated": false
+    }
+  ],
+  "diagnostics_rejected": null,
+  "evaluator_sha256": "9514ec7781445205144337d7a939d51af8c9e1cdf03e316530735c6e4e5cce30",
+  "failure_kind": "process_exit",
+  "kind": "evaluation_failure",
+  "reason": "evaluator exited 1: ^^^\n  File \"/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/lib/python3.14/subprocess.py\", line 2076, in _wait\n    raise TimeoutExpired(self.args, timeout)\nsubprocess.TimeoutExpired: Command '['/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/bin/python', '/private/tmp/nara-zip-v11-20261206/evidence/95/9514ec7781445205144337d7a939d51af8c9e1cdf03e316530735c6e4e5cce30', '--study-child', 'zip-study-1ca8e15f53b6473b86672bfe65976075']' timed out after 64.97351087501738 seconds\n",
+  "request_sha256": "7d185580a854674e043da2fccc5549e982d4a25a2a27c27eac25d74be7ebcf61",
+  "returncode": 1,
+  "schema_version": 1,
+  "score": null,
+  "status": "unscored",
+  "timeout_seconds": 75
+}

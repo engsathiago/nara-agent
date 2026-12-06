@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "/private/tmp/nara-zip-v11-20261206/evidence/95/9514ec7781445205144337d7a939d51af8c9e1cdf03e316530735c6e4e5cce30", line 644, in <module>
+    print(json.dumps(docker_main({'mode': 'transfer', 'model': 'qwen3.5:4b', 'base_url': 'http://127.0.0.1:11434/v1', 'provider': 'custom', 'runtime_root': '/private/tmp/nara-learning-cloud-v11', 'runtime_identity': {'commit': '711f6156a2b2c0b0ff5c888ba6b90043933564f4', 'dirty': True, 'python': '3.14.9'}, 'dependency_roots': ['/Users/fate/.nara/installs/63b5db33561cb759/environments/419e79d162984f98a3368055ec9a8a83/venv/lib/python3.14/site-packages', '/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/lib/python3.14/site-packages']})))
+                     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/nara-zip-v11-20261206/evidence/95/9514ec7781445205144337d7a939d51af8c9e1cdf03e316530735c6e4e5cce30", line 637, in docker_main
+    if _supervise([sys.executable, __file__, "--study-child", task], request, env, task):
+       ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/nara-zip-v11-20261206/evidence/95/9514ec7781445205144337d7a939d51af8c9e1cdf03e316530735c6e4e5cce30", line 576, in _supervise
+    proc.communicate(request, timeout=timeout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/lib/python3.14/subprocess.py", line 1221, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/lib/python3.14/subprocess.py", line 2179, in _communicate
+    self.wait(timeout=self._remaining_time(endtime))
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/lib/python3.14/subprocess.py", line 1279, in wait
+    return self._wait(timeout=timeout)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/lib/python3.14/subprocess.py", line 2076, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['/Users/fate/.nara/tools/python-3.14.9+20261021-darwin-arm64/bin/python', '/private/tmp/nara-zip-v11-20261206/evidence/95/9514ec7781445205144337d7a939d51af8c9e1cdf03e316530735c6e4e5cce30', '--study-child', 'zip-study-1ca8e15f53b6473b86672bfe65976075']' timed out after 64.97351087501738 seconds
