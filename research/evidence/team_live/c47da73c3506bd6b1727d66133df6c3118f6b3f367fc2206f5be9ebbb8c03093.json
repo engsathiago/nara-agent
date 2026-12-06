@@ -1,0 +1,181 @@
+{
+  "arms": [
+    {
+      "budget_valid": true,
+      "case": "delivery_clock",
+      "checks": {
+        "arrive_hhmm": true,
+        "depart_hhmm": true,
+        "pack_hhmm": true
+      },
+      "children": [],
+      "completed": true,
+      "elapsed_seconds": 6.128,
+      "final_response": "{\n\"pack_hhmm\": 1107,\n\"depart_hhmm\": 1115,\n\"arrive_hhmm\": 1152\n}",
+      "input_tokens_observed": 1631,
+      "monetary_cost": null,
+      "nara_ledger": {
+        "api_calls": 1,
+        "cost_observed": false,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 1631,
+        "output_tokens": 285
+      },
+      "ollama_calls": [
+        {
+          "elapsed_seconds": 1.0583954999456182,
+          "finish_reason": "stop",
+          "model": "gemma4:31b",
+          "output_cap": 1536,
+          "role": "leader",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 285,
+            "prompt_tokens": 1631,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_tokens": 1916
+          }
+        }
+      ],
+      "output_tokens_observed": 285,
+      "receipt_sha256": "615317fb893ca6384a3ccae6f392a0b4b6519b1fa0329e3c04370b69ab9a1b62",
+      "role": "direct",
+      "score": 3,
+      "status": "returned"
+    },
+    {
+      "budget_valid": false,
+      "case": "delivery_clock",
+      "checks": null,
+      "children": [
+        {
+          "error": "HTTP 429: {\"error\":\"arm request budget exhausted or invalid\"}",
+          "route": {
+            "backend": "nara-measured",
+            "label": "gemma4:31b: configured capabilities; no comparable category measurement",
+            "model": "gemma4:31b",
+            "provider": "custom",
+            "reasoning_effort": null,
+            "service_tier": "normal"
+          },
+          "status": "failed"
+        },
+        {
+          "error": "HTTP 429: {\"error\":\"arm request budget exhausted or invalid\"}",
+          "route": {
+            "backend": "nara-measured",
+            "label": "gemma4:31b: configured capabilities; no comparable category measurement",
+            "model": "gemma4:31b",
+            "provider": "custom",
+            "reasoning_effort": null,
+            "service_tier": "normal"
+          },
+          "status": "failed"
+        }
+      ],
+      "completed": false,
+      "elapsed_seconds": 11.699,
+      "final_response": null,
+      "input_tokens_observed": 3543,
+      "monetary_cost": null,
+      "nara_ledger": {
+        "api_calls": 2,
+        "cost_observed": false,
+        "estimated_cost_usd": 0.0,
+        "input_tokens": 3543,
+        "output_tokens": 768
+      },
+      "ollama_calls": [
+        {
+          "elapsed_seconds": 1.2795572920003906,
+          "finish_reason": "length",
+          "model": "gemma4:31b",
+          "output_cap": 384,
+          "role": "worker",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 384,
+            "prompt_tokens": 1773,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_tokens": 2157
+          }
+        },
+        {
+          "elapsed_seconds": 1.256520500057377,
+          "finish_reason": "length",
+          "model": "gemma4:31b",
+          "output_cap": 384,
+          "role": "worker",
+          "status": "metered",
+          "usage": {
+            "completion_tokens": 384,
+            "prompt_tokens": 1770,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "total_tokens": 2154
+          }
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        },
+        {
+          "role": "worker",
+          "status": "rejected"
+        }
+      ],
+      "output_tokens_observed": 768,
+      "receipt_sha256": "a2e1be7b81113d7daff2cc0e5565f006fbdcdadfc5c2dfa650a3a92e6ce6b55e",
+      "role": "team",
+      "score": null,
+      "status": "returned"
+    }
+  ],
+  "kind": "nara_team_cloud_pilot",
+  "preregistration_commit": "43bc21fbbb561b674a7b4c21a1836799c43d8c41",
+  "protocol": {
+    "combined_cap": 16384,
+    "deadline_seconds": 90,
+    "frozen": {
+      "grade.py": "5f5e925f6796e4255475fc4fed960fd196a513af613116f0e7a68a8c3c62c121",
+      "oracle.json": "bd93cb6ffe7864f3a4847a80bbb341554ac4b3ac3b9fb30325ee6f6eb63fe010",
+      "panel.json": "c5c4f3f8b9663c047fef2239388d4293108b0cbe3154feebef1ba72b8830c94a"
+    },
+    "model": "gemma4:31b",
+    "model_digests": {
+      "gemma4:31b": null
+    },
+    "output_cap": 1536,
+    "upstream": "https://ollama.com"
+  },
+  "quality_difference": null,
+  "raw_report_sha256": "9b7c8b8837d56f8260270004f52d1ea1ba6e83952bbdd0c22d4af83f78ded4ed",
+  "recorded_at": "2026-12-06T16:05:21-03:00",
+  "remaining_arms_unrun": [
+    "meter_reconciliation-team",
+    "meter_reconciliation-direct"
+  ],
+  "state": "stopped_first_invalid_team_arm",
+  "valid_pairs": 0
+}
