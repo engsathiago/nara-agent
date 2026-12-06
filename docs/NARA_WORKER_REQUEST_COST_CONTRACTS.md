@@ -71,13 +71,15 @@ são recusados, pois poderiam reenviar sem passar pelo hook. O retry suportado
 ocorre acima do hook. Esse modo não usa o pool HTTP compartilhado dos workers
 sem teto; a validação TLS configurada continua aplicada.
 
-Fallback é desativado nesse worker e inferências auxiliares pelo cliente comum
-são recusadas antes da rede. Revisão em segundo plano também fica desativada.
+Fallback sem rota contratada é recusado nesse worker. Inferências auxiliares
+Chat Completions com rota e teto declarados passam pela mesma reserva do owner;
+outros protocolos e clientes sem transporte medido são recusados antes da rede.
+Revisão em segundo plano também fica desativada.
 Compactação ou outra função que dependa de inferência auxiliar poderá falhar;
 não é prometida paridade funcional com um worker sem teto.
 
 O recibo `request_cost_budget` informa `worker_session_id`, `limit_usd`,
-`reserved_ceiling_usd`, `admitted_requests`, escopo `contracted_primary_requests`
+`reserved_ceiling_usd`, `admitted_requests`, escopo `contracted_worker_requests`
 e `external_invoice_verified: false`. Estimativas `cost_usd`/`cost_status`
 continuam separadas; não são usadas para liberar saldo.
 

@@ -137,6 +137,54 @@ def test_managed_worker_denies_auxiliary_and_unowned_primary_in_bare_threads():
         assert not server.requests
 
 
+def test_contracted_auxiliary_uses_same_owner_reservation_as_primary(tmp_path):
+    from agent.auxiliary_client import _create_openai_client
+    from agent.auxiliary_wire import prepare_chat_messages
+
+    with FakeLLMServer(aux=lambda _: Text("goal satisfied")) as server:
+        db = SessionDB(db_path=tmp_path / "state.db")
+        budget = RequestCostBudget(db, "goal-worker", .02, contract(server.base_url))
+        try:
+            with managed_worker_cost_guard(), cost_budget_scope(budget):
+                with _create_openai_client(api_key="fixture", base_url=server.base_url) as judge:
+                    kwargs = {"model": "budget-model", "messages": [{"role": "user", "content": "judge goal"}]}
+                    for _ in range(2):
+                        prepared = prepare_chat_messages(judge, kwargs)
+                        assert judge.chat.completions.create(**prepared).choices[0].message.content == "goal satisfied"
+                    with pytest.raises(RequestCostBudgetError):
+                        prepare_chat_messages(judge, {**kwargs, "model": "uncontracted"})
+                    with pytest.raises(APIConnectionError):
+                        judge.chat.completions.create(**prepare_chat_messages(judge, kwargs))
+            assert len(server.requests) == 2
+            assert budget.summary()["scope"] == "contracted_worker_requests"
+            assert budget.summary()["reserved_ceiling_usd"] == .02
+        finally:
+            db.close()
+
+
+def test_goal_judge_call_llm_reserves_before_real_http(tmp_path):
+    from agent.auxiliary_client import call_llm
+
+    with FakeLLMServer(aux=lambda _: Text('{"verdict":"pass"}')) as server:
+        db = SessionDB(db_path=tmp_path / "state.db")
+        budget = RequestCostBudget(db, "goal-call", .01, contract(server.base_url))
+        kwargs = {"task": "goal_judge", "provider": "custom", "model": "budget-model",
+                  "base_url": server.base_url, "api_key": "fixture",
+                  "messages": [{"role": "user", "content": "Is goal done?"}]}
+        try:
+            with managed_worker_cost_guard(), cost_budget_scope(budget):
+                result = call_llm(**kwargs)
+                assert result.choices[0].message.content == '{"verdict":"pass"}'
+                with pytest.raises(Exception) as caught:
+                    call_llm(**kwargs)
+                from agent.request_cost_budget import request_cost_error
+                assert request_cost_error(caught.value) is not None
+            assert len(server.requests) == 1
+            assert budget.summary()["reserved_ceiling_usd"] == .01
+        finally:
+            db.close()
+
+
 def test_redirect_cannot_reuse_the_source_contract(tmp_path):
     seen = []
     def transport(request):

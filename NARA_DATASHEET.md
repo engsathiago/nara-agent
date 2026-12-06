@@ -2999,9 +2999,11 @@ reembolsa a reserva. Dois workers concorrentes respeitaram um teto compartilhado
 e uma queda após o envio manteve a reserva até a nova tentativa, sem segundo
 POST. A prova usa servidor HTTP local com custo fixo simulado, não uma fatura
 externa. As chamadas da líder antes do worker ainda não entram nesse teto;
-modelos cobrados por token e `goal_mode` seguem indisponíveis no worker de
-missão com `budget_usd`. Chamadas auxiliares de inferência interna são negadas
-no processo desse worker, inclusive em threads sem contexto. Comandos e HTTP
+modelos cobrados por token seguem indisponíveis no worker de missão com
+`budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar
+`custom` Chat Completions; essa chamada reserva no mesmo teto do worker e da
+missão. Rotas auxiliares sem contrato e threads sem contexto são negadas.
+Comandos e HTTP
 arbitrários de ferramentas não passam pelo ledger monetário.
 Contrato e limites: `docs/NARA_MISSION_REQUEST_COST_CONTRACTS.md`.
 

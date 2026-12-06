@@ -11,8 +11,83 @@ from nara_cli import kanban_db
 from nara_cli.kanban_db_connect import connect
 from plugins.mission_control.contracts import Mission
 from plugins.mission_control.store import MissionStore
+from plugins.mission_control.request_budget import goal_judge_contract
+from agent.request_cost_budget import _amount, _contracts
+from decimal import ROUND_FLOOR
 from tests.e2e.core.kanban._helpers import Board, wait_until
 from tests.fakes.fake_llm_provider import FakeLLMServer, Hang, Text, ToolCall
+
+
+def test_goal_judge_needs_an_explicit_covered_route():
+    rows = _contracts([{"contract_id": "primary", "provider": "custom",
+                        "base_url": "http://127.0.0.1:11434/v1", "model": "primary",
+                        "max_request_cost_usd": .01},
+                       {"contract_id": "judge", "provider": "custom",
+                        "base_url": "http://127.0.0.1:11434/v1", "model": "judge",
+                        "max_request_cost_usd": .01}])
+    cap = _amount(.02, ROUND_FLOOR)
+    assert goal_judge_contract({"auxiliary": {"goal_judge": {
+        "provider": "custom", "model": "judge", "base_url": "http://127.0.0.1:11434/v1"}}}, rows, cap, cap)
+    assert not goal_judge_contract({"auxiliary": {"goal_judge": {
+        "provider": "auto", "model": "judge", "base_url": "http://127.0.0.1:11434/v1"}}}, rows, cap, cap)
+    assert not goal_judge_contract({"auxiliary": {"goal_judge": {
+        "provider": "custom", "model": "missing", "base_url": "http://127.0.0.1:11434/v1"}}}, rows, cap, cap)
+
+
+@pytest.mark.live_system_guard_bypass
+def test_capped_goal_mode_worker_reserves_judge_and_primary_in_one_mission(tmp_path, monkeypatch):
+    def reply(record):
+        if record['body']['model'] == 'judge-model':
+            return Text('{"outcome":"Complete card","verification":"Kanban receipt"}')
+        return Text('Card completed')
+
+    with FakeLLMServer(reply) as server:
+        extra = ('kanban:\n  dispatch_in_gateway: false\n'
+                 'mission_control:\n  max_worker_cost_usd: 0.05\n'
+                 '  request_cost_contracts:\n'
+                 '    - contract_id: primary\n      provider: custom\n'
+                 f'      base_url: {json.dumps(server.base_url)}\n'
+                 '      model: fake-model\n      max_request_cost_usd: 0.01\n'
+                 '    - contract_id: judge\n      provider: custom\n'
+                 f'      base_url: {json.dumps(server.base_url)}\n'
+                 '      model: judge-model\n      max_request_cost_usd: 0.01\n'
+                 'auxiliary:\n  goal_judge:\n    provider: custom\n'
+                 f'    base_url: {json.dumps(server.base_url)}\n'
+                 '    model: judge-model\n')
+        board = Board(tmp_path, server.base_url, extra_config=extra)
+        monkeypatch.setenv('NARA_HOME', str(board.nara_home))
+        monkeypatch.setenv('NARA_KANBAN_HOME', str(board.nara_home))
+        store = MissionStore.open_default()
+        store.create(Mission(mission_id='goal-cap', objective='Complete card',
+                             completion_criteria=['card done'], budget={'budget_usd': .05}))
+        store.transition('goal-cap', 'planned')
+        store.transition('goal-cap', 'running')
+        key = 'mission:goal-cap:task:card'
+        with closing(connect()) as conn:
+            task_id = kanban_db.create_task(conn, title='Complete card', assignee='default',
+                workspace_kind='dir', workspace_path=str(tmp_path), idempotency_key=key,
+                goal_mode=True, goal_max_turns=1)
+        store.request_task('goal-cap', 'card', {'board': 'default', 'idempotency_key': key})
+        store.link_task('goal-cap', 'card', task_id, 'ready')
+        try:
+            assert [row['task_id'] for row in board.dispatch()['spawned']] == [task_id]
+            wait_until(lambda: any(row['body']['model'] == 'judge-model' for row in server.requests),
+                       30, 'contracted goal judge request')
+            assert {row['body']['model'] for row in server.requests} == {'judge-model', 'fake-model'}
+            from nara_state import SessionDB
+            db = SessionDB(db_path=board.nara_home / 'state.db')
+            try:
+                with db._read_ctx() as conn:
+                    mission = conn.execute('SELECT * FROM mission_request_budgets WHERE mission_id=?',
+                                           ('goal-cap',)).fetchone()
+                    reservations = conn.execute('SELECT * FROM mission_request_reservations WHERE mission_id=?',
+                                                ('goal-cap',)).fetchall()
+                assert 0 < mission['reserved_microusd'] <= mission['limit_microusd'] == 50000
+                assert len(reservations) >= 2
+            finally:
+                db.close()
+        finally:
+            board.kill_workers()
 
 
 @pytest.mark.live_system_guard_bypass

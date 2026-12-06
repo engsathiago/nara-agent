@@ -91,11 +91,12 @@ def build_kanban_policy(connection, params, config):
             # repeats this validation when a worker asks for a reservation.
             mission_cap = _amount(budget_claim['limit_usd'], ROUND_FLOOR)
             worker_cap = _amount(worker_limit, ROUND_FLOOR)
-            if task.goal_mode or policy.provider != 'custom' or not any(
+            from plugins.mission_control.request_budget import goal_judge_contract
+            if policy.provider != 'custom' or not any(
                 row['endpoint'] == _endpoint(policy.base_url) and row['model'] == policy.model
                 and row['ceiling_microusd'] <= mission_cap and row['ceiling_microusd'] <= worker_cap
                 for row in rows
-            ):
+            ) or (task.goal_mode and not goal_judge_contract(config, rows, mission_cap, worker_cap)):
                 raise RequestCostBudgetError('mission route has no whole-request cost contract')
             budget_claim = {'mission_id': budget_claim['mission_id'], 'limit_usd': budget_claim['limit_usd'],
                             'worker_limit_usd': worker_limit, 'contracts': contracts}
