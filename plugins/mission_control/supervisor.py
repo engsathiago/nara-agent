@@ -9,7 +9,7 @@ from typing import Any
 
 from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.contracts import EffectStatus, MissionStatus, VerificationStatus, load_contract, utc_now
-from plugins.mission_control.effect_observers import observe_local_file_write
+from plugins.mission_control.effect_observers import LOCAL_FILE_RECOVERY_METHOD, observe_local_file_write
 from plugins.mission_control.receipts import ReceiptStore
 from plugins.mission_control.store import MissionNotFoundError, MissionStore, MissionStoreError, MissionVersionConflictError
 
@@ -47,7 +47,7 @@ class MissionSupervisor:
                     ReceiptStore(self.missions).settle(
                         mission.mission_id, receipt.receipt_id, EffectStatus.CONFIRMED,
                         observed_result=observation,
-                        verification_method="supervisor local file SHA-256 observation",
+                        verification_method=LOCAL_FILE_RECOVERY_METHOD,
                         verification_status=VerificationStatus.PASS,
                         idempotency_key=f"recovery:file-sha256:{receipt.receipt_id}",
                         actor_id="mission-supervisor",

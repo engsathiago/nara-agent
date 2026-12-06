@@ -73,13 +73,13 @@ def _reply(request):
 
 
 @contextmanager
-def _owner(home, output):
+def _owner(home, output, *, command=None, logfile='owner.log'):
     from nara_cli.gateway_runtime import discover_gateway_endpoint
 
-    log_path = output / 'owner.log'
+    log_path = output / logfile
     with log_path.open('w', encoding='utf-8') as log:
         with subprocess.Popen(
-            [sys.executable, '-m', 'gateway.run'], stdin=subprocess.DEVNULL,
+            command or [sys.executable, '-m', 'gateway.run'], stdin=subprocess.DEVNULL,
             stdout=log, stderr=subprocess.STDOUT,
         ) as process:
             try:
@@ -119,7 +119,7 @@ async def _chat(endpoint, home):
         return session_id
 
 
-def _dispatch(conn, task_id, owner_pid):
+def _dispatch(conn, task_id, owner_pid, *, prior_run=None):
     from nara_cli import kanban_db as kb
     from nara_cli.kanban_db_dispatch import (
         _classify_worker_exit, _terminate_reclaimed_worker, _worker_log_exit_code, dispatch_once, reap_worker_zombies,
@@ -127,7 +127,8 @@ def _dispatch(conn, task_id, owner_pid):
 
     tick = dispatch_once(conn, max_spawn=1)
     _require(len(tick.spawned) == 1 and tick.spawned[0][0] == task_id, f'dispatch did not spawn the linked task: {tick}')
-    spawned = [event for event in kb.list_events(conn, task_id) if event.kind == 'spawned']
+    spawned = [event for event in kb.list_events(conn, task_id)
+               if event.kind == 'spawned' and event.run_id != prior_run]
     _require(len(spawned) == 1, 'dispatch did not retain one spawned process identity')
     submitter_pid = spawned[0].payload['pid']
     deadline = time.monotonic() + 60
@@ -136,7 +137,8 @@ def _dispatch(conn, task_id, owner_pid):
     poll = threading.Event()
     while time.monotonic() < deadline:
         events = kb.list_events(conn, task_id)
-        result = next((event for event in events if event.kind == 'worker_result'), None)
+        result = next((event for event in events
+                       if event.kind == 'worker_result' and event.run_id == spawned[0].run_id), None)
         if result and not kb._pid_alive(submitter_pid):
             break
         if not kb._pid_alive(submitter_pid):
@@ -173,7 +175,7 @@ def _dispatch(conn, task_id, owner_pid):
     return owner, worker, submitter_pid, run, attachments[0]
 
 
-def _verify(store, mission_id, task_id, attachment, worker_session):
+def _verify(store, mission_id, task_id, attachment, worker_session, *, reconciled_write=None):
     from plugins.mission_control.artifacts import ArtifactStore
     from plugins.mission_control.contracts import Verification
     from plugins.mission_control.verification import VerificationService
@@ -182,6 +184,11 @@ def _verify(store, mission_id, task_id, attachment, worker_session):
     mission = store.get(mission_id)
     receipts = {item['tool']: item for item in mission.receipts.values()
                 if item['task_id'] == task_id and item['agent_id'] == worker_session}
+    if reconciled_write:
+        original = mission.receipts[reconciled_write]
+        _require('write_file' not in receipts and original['task_id'] == task_id
+                 and original['tool'] == 'write_file', 'recovery replayed the write')
+        receipts['write_file'] = original
     _require(all(receipts.get(tool, {}).get('effect_status') == 'confirmed'
                  for tool in ('write_file', 'read_file', 'kanban_complete')),
              f'mission did not observe confirmed worker tool receipts: {list(receipts)}')
@@ -225,7 +232,7 @@ def _worker_admission(home, owner, chat_session):
     return rows[0][1]
 
 
-def _exercise(output, *, crash_after_worker=False):
+def _exercise(output, *, crash_after_worker=False, mid_write=False):
     from nara_cli.config_defaults import DEFAULT_CONFIG
     from nara_cli.kanban_db_connect import connect_closing
     from nara_cli.plugins import discover_plugins
@@ -241,6 +248,9 @@ def _exercise(output, *, crash_after_worker=False):
         (home / 'models_dev_cache.json').write_text(json.dumps({'offline': {'id': 'offline', 'models': {}}}), encoding='utf-8')
         (home / '.env').write_text('OPENAI_API_KEY=loopback-only\n', encoding='utf-8')
         discover_plugins()
+        if mid_write:
+            from evals.mission_worker_gate.mid_write import arm_write_crash
+            arm_write_crash(output)
         with _owner(home, output) as (owner_pid, endpoint):
             chat_session = asyncio.run(_chat(endpoint, home))
             store = MissionStore.open_default()
@@ -252,6 +262,10 @@ def _exercise(output, *, crash_after_worker=False):
                      and len(mission.task_requests) == 1, 'chat did not durably link one task to its running mission')
             task_id = next(iter(mission.task_states))
             with connect_closing() as conn:
+                if mid_write:
+                    from evals.mission_worker_gate.mid_write import checkpoint_write
+                    checkpoint_write(conn, output, store, mission.mission_id, task_id,
+                                     chat_session, owner_pid, endpoint.instance_id)
                 owner, worker, submitter_pid, run, attachment = _dispatch(conn, task_id, owner_pid)
             receipt = _worker_admission(home, owner, chat_session)
             current = store.get(mission.mission_id)
@@ -386,14 +400,13 @@ def run(output: Path) -> dict:
     return json.loads(result_path.read_text(encoding='utf-8'))
 
 
-def run_crash_recovery(output: Path) -> dict:
-    """Kill the owner and gate after settled effects; recover in a new interpreter."""
-    output = output.resolve()
-    env = _isolated_profile(output)
+def _kill_at_checkpoint(output, env, child_mode, *, kill_detached=None):
+    """Start a gate and kill it after its durable checkpoint."""
+
     log_path = output / 'crashed-gate.log'
     with log_path.open('w', encoding='utf-8') as log:
         process = subprocess.Popen(
-            [sys.executable, '-m', 'evals.mission_worker_gate.run', '--crash-child-output', str(output)],
+            [sys.executable, '-m', 'evals.mission_worker_gate.run', child_mode, str(output)],
             cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=log,
             stderr=subprocess.STDOUT, start_new_session=True,
         )
@@ -405,19 +418,32 @@ def run_crash_recovery(output: Path) -> dict:
                 threading.Event().wait(0.1)
             _require((output / 'checkpoint.json').exists(), 'gate did not reach the crash checkpoint')
         finally:
+            if kill_detached:
+                kill_detached(output)
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGKILL)
             process.wait(timeout=10)
     _require(process.returncode == -signal.SIGKILL, 'gate was not killed at its checkpoint')
+
+
+def _run_restart(output, env, resume_mode):
     with (output / 'restarted-gate.log').open('w', encoding='utf-8') as log:
         restarted = subprocess.run(
-            [sys.executable, '-m', 'evals.mission_worker_gate.run', '--resume-output', str(output)],
+            [sys.executable, '-m', 'evals.mission_worker_gate.run', resume_mode, str(output)],
             cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=log,
-            stderr=subprocess.STDOUT, check=False, timeout=60,
+            stderr=subprocess.STDOUT, check=False, timeout=100,
         )
     _require(restarted.returncode == 0,
              f'restarted gate failed: {(output / "restarted-gate.log").read_text(encoding="utf-8")[-2500:]}')
     return json.loads((output / 'result.json').read_text(encoding='utf-8'))
+
+
+def run_crash_recovery(output: Path) -> dict:
+    """Kill the owner and gate after settled effects; recover in a new interpreter."""
+    output = output.resolve()
+    env = _isolated_profile(output)
+    _kill_at_checkpoint(output, env, '--crash-child-output')
+    return _run_restart(output, env, '--resume-output')
 
 
 def main() -> int:
@@ -425,20 +451,31 @@ def main() -> int:
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument('--output', type=Path)
     modes.add_argument('--crash-recovery-output', type=Path)
+    modes.add_argument('--mid-write-recovery-output', type=Path)
+    modes.add_argument('--mid-write-child-output', type=Path, help=argparse.SUPPRESS)
+    modes.add_argument('--mid-write-resume-output', type=Path, help=argparse.SUPPRESS)
     modes.add_argument('--child-output', type=Path, help=argparse.SUPPRESS)
     modes.add_argument('--crash-child-output', type=Path, help=argparse.SUPPRESS)
     modes.add_argument('--resume-output', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    child_output = args.child_output or args.crash_child_output or args.resume_output
+    child_output = (args.child_output or args.crash_child_output or args.resume_output
+                    or args.mid_write_child_output or args.mid_write_resume_output)
     if child_output:
         expected_home = child_output / 'state' / 'profiles' / PROFILE
         _require(Path(os.environ['NARA_HOME']) == expected_home and expected_home.is_dir(), 'invalid isolated profile')
-        if args.resume_output:
+        if args.mid_write_resume_output:
+            from evals.mission_worker_gate.mid_write import resume_write
+            result = resume_write(child_output, expected_home)
+        elif args.resume_output:
             with _owner(expected_home, child_output) as (owner_pid, endpoint):
                 result = _resume(child_output, owner_pid, endpoint.instance_id)
         else:
-            result = _exercise(child_output, crash_after_worker=bool(args.crash_child_output))
+            result = _exercise(child_output, crash_after_worker=bool(args.crash_child_output),
+                               mid_write=bool(args.mid_write_child_output))
         (child_output / 'result.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+    elif args.mid_write_recovery_output:
+        from evals.mission_worker_gate.mid_write import run_mid_write_recovery
+        result = run_mid_write_recovery(args.mid_write_recovery_output)
     else:
         result = run_crash_recovery(args.crash_recovery_output) if args.crash_recovery_output else run(args.output)
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))

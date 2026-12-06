@@ -10,7 +10,8 @@ from typing import Any
 
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.competence import CompetenceRegistry
-from plugins.mission_control.contracts import EffectStatus, Receipt
+from plugins.mission_control.contracts import EffectStatus, Receipt, VerificationStatus
+from plugins.mission_control.effect_observers import LOCAL_FILE_RECOVERY_METHOD
 from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.policy import PolicyEngine
 from plugins.mission_control.privacy import redact_sensitive
@@ -283,3 +284,31 @@ def post_tool_call(
             source_task_id=task_id,
             evidence_artifact_ids=artifact_ids,
         )
+
+
+def pre_llm_recovered_file_context(task_id: str = "", session_id: str = "", **_: Any) -> dict[str, str] | None:
+    """Give a resumed worker the predecessor's independently observed write."""
+    from nara_cli.kanban_provenance import owned_task_id
+
+    if not task_id or not session_id or task_id != owned_task_id():
+        return None
+    mission = MissionStore.open_default().mission_for_task(task_id)
+    if mission is None:
+        return None
+    destinations = []
+    for receipt in mission.receipts.values():
+        expected = receipt.get("expected_effect") or {}
+        if (receipt["task_id"] == task_id and receipt["agent_id"] != session_id
+                and receipt["tool"] == "write_file" and receipt["effect_status"] == EffectStatus.CONFIRMED
+                and receipt.get("verification_status") == VerificationStatus.PASS
+                and receipt.get("verification_method") == LOCAL_FILE_RECOVERY_METHOD
+                and expected.get("kind") == "local_file_sha256_v1"):
+            destinations.append(f'Recovered write_file destination: {json.dumps(expected["path"])}\n'
+                                f'Observed SHA-256: {expected["sha256"]}')
+    if destinations:
+        return {"context": "\n".join([
+            "Mission Control recovered these write_file effects from a prior attempt. "
+            "Read back the existing files and continue from the verified progress. "
+            "If the bytes match the observed digest, preserve the files and skip rewriting them.",
+            *destinations,
+        ])}

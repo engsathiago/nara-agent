@@ -10,6 +10,9 @@ from pathlib import Path
 from plugins.mission_control.contracts import Receipt
 
 
+LOCAL_FILE_RECOVERY_METHOD = "supervisor local file SHA-256 observation"
+
+
 def _open_without_symlinks(path: Path) -> int:
     """Open every directory relative to a pinned parent descriptor."""
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
