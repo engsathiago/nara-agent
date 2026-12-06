@@ -31,9 +31,9 @@ const state = (row: MissionRow): OfficeState => ({
 })
 
 it.each([
-  ['en', 'Worker request cap: US$0.025. Leader and tool costs are outside this cap.'],
-  ['pt-br', 'Teto das requisições dos agentes: US$ 0,025. Custos da líder e das ferramentas ficam fora desse teto.']
-])('shows declared worker cap with its coverage in %s', async (locale, label) => {
+  ['en', 'Contracted mission request cap: US$0.025. The bound leader and workers share this cap; calls before mission creation and tool costs are excluded.'],
+  ['pt-br', 'Teto contratado das requisições da missão: US$ 0,025. Líder vinculada e workers compartilham esse teto; chamadas anteriores à missão e custos de ferramentas ficam fora.']
+])('shows the contracted mission cap with its coverage in %s', async (locale, label) => {
   const row = { ...mission('running', 1), worker_budget_usd: .025 }
   const rest: OfficeRest = async () => state(row) as never
 

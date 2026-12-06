@@ -5,7 +5,23 @@ from pathlib import Path
 from agent.request_cost_budget import RequestCostBudgetError, _contracts, _endpoint, _amount
 from decimal import ROUND_FLOOR
 
+from plugins.mission_control.contracts import TERMINAL_MISSION_STATUSES
 from plugins.mission_control.store import MissionStore
+
+
+def leader_budget_for_session(*, session_id: str = "", parent_session_id: str = "", **_) -> dict | None:
+    """Offer the existing mission's cost claim on every later leader turn."""
+    if not session_id or parent_session_id:
+        return None
+    matches = [mission for mission in MissionStore.open_default().list()
+               if mission.status not in TERMINAL_MISSION_STATUSES
+               and mission.goal_ref.get("session_id") == session_id
+               and mission.budget.get("budget_usd") is not None]
+    if len(matches) != 1:
+        return None
+    mission = matches[0]
+    return {"request_cost_budget": {"mission_id": mission.mission_id,
+                                    "limit_usd": mission.budget["budget_usd"]}}
 
 
 def mission_budget_for_task(*, task_id: str, **_) -> dict | None:

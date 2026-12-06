@@ -43,6 +43,7 @@ class TurnFacadeMixin:
         from agent import relay_runtime
         from agent.aux_accounting import reset_accounting_context, set_accounting_context
         from agent.auxiliary_client import scoped_runtime_main
+        from agent.request_cost_budget import cost_budget_scope
         from agent.conversation_loop import run_conversation
         from agent.portal_tags import (
             reset_affinity_scope, reset_conversation_context, set_affinity_scope,
@@ -141,7 +142,8 @@ class TurnFacadeMixin:
 
             # Keep the ContextVar scope local (agent tokens may be observed from another thread).
             # A host that owns this thread (Nara Console) may cancel the turn cross-thread.
-            with bind_subagent_parent(self), scoped_runtime_main({}), track_in_interrupt_scope(self):
+            with bind_subagent_parent(self), scoped_runtime_main({}), track_in_interrupt_scope(self), \
+                    cost_budget_scope(getattr(self, "_request_cost_budget", None)):
                 try:
                     if lease is not None:
                         lease.start()

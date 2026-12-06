@@ -52,6 +52,8 @@ def run_pre_llm_tool(
         tool_call_id=f"pre-llm:{digest}", user_task=user_message,
         enabled_toolsets=enabled, disabled_toolsets=disabled, enabled_tools=list(visible),
     )
+    from agent.request_cost_budget import activate_pre_llm_tool_budget
+    activate_pre_llm_tool_budget(agent, result)
     return (f"[Nara executed {name} for this turn before inference.]\n"
             f"{result}\n"
             "Use this result to reply to the user. Do not repeat the tool call.")

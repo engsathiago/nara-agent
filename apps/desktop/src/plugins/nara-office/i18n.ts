@@ -4,7 +4,7 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
   en: {
     nav: 'Nara Office', title: 'Nara Office', subtitle: 'Live missions from the active gateway',
     missions: 'Missions', active: 'Active', workers: 'Workers', artifacts: 'Artifacts',
-    workerBudget: (amount: number) => `Worker request cap: US$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}. Leader and tool costs are outside this cap.`,
+    workerBudget: (amount: number) => `Contracted mission request cap: US$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}. The bound leader and workers share this cap; calls before mission creation and tool costs are excluded.`,
     failedToolCalls: 'Failed tool calls', noFailedToolCalls: 'No failed tool calls recorded.',
     failuresUnavailable: 'Failed tool call history is temporarily unavailable.',
     liveOffice: 'Live office', floorSource: 'Mission Control state', leadZone: 'Coordination', workZone: 'Execution',
@@ -79,7 +79,7 @@ export const OFFICE_LOCALES: PluginLocaleBundles = {
   'pt-br': {
     nav: 'Nara Office', title: 'Nara Office', subtitle: 'Missões reais do gateway ativo',
     missions: 'Missões', active: 'Ativas', workers: 'Agentes', artifacts: 'Artefatos',
-    workerBudget: (amount: number) => `Teto das requisições dos agentes: US$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}. Custos da líder e das ferramentas ficam fora desse teto.`,
+    workerBudget: (amount: number) => `Teto contratado das requisições da missão: US$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}. Líder vinculada e workers compartilham esse teto; chamadas anteriores à missão e custos de ferramentas ficam fora.`,
     failedToolCalls: 'Chamadas de ferramenta com falha', noFailedToolCalls: 'Nenhuma falha de ferramenta registrada.',
     failuresUnavailable: 'O histórico de falhas de ferramentas está temporariamente indisponível.',
     liveOffice: 'Escritório ao vivo', floorSource: 'Estado do Mission Control', leadZone: 'Coordenação', workZone: 'Execução',

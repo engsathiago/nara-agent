@@ -230,6 +230,8 @@ def register(ctx) -> None:
     ctx.register_hook("voice_transcript", on_voice_transcript)
     ctx.register_hook("voice_presence", record_presence)
     ctx.register_hook("pre_llm_call", pre_llm_specialist_context)
+    from plugins.mission_control.request_budget import leader_budget_for_session
+    ctx.register_hook("pre_llm_call", leader_budget_for_session)
     ctx.register_hook("pre_llm_call", pre_llm_mission_context)
     ctx.register_hook("pre_llm_call", pre_llm_recovered_effect_context)
     def handle_mission_start(args=None, **context):

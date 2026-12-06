@@ -49,15 +49,22 @@ substitui esse limite por uma estimativa pós-resposta.
 
 O comando `nara_mission_start` também aceita `budget_usd` explícito no chat e
 persiste esse limite na missão antes de admitir cartões. Repetir a chamada com
-outro limite é recusado. As chamadas da líder antes da criação ainda não são
-reservadas no ledger; o teto continua limitado aos workers admitidos.
+outro limite é recusado. A sessão da líder vinculada à missão usa o mesmo
+contador `mission_request_budgets` dos workers. O contrato `custom` de custo
+máximo por requisição precisa cobrir o modelo principal da líder; o avaliador
+`auxiliary.goal_judge`, quando usado, precisa de rota contratada própria ou da
+mesma rota contratada. Uma rota sem contrato é recusada antes do POST.
 O pedido direto `Crie uma missão para OBJETIVO. O critério é que CRITÉRIO.
 Orçamento máximo: US$ 0,02.` é admitido antes da primeira inferência quando a
 entrada tem um identificador durável. O valor literal é preservado na missão;
-um replay que tente alterar o teto é recusado. Essa admissão antecipada não
-reserva as chamadas da líder: o teto monetário total ainda não está garantido.
-O Nara Office mostra o teto declarado com esse escopo nas interfaces Web e
-Desktop. O valor exibido não é uma soma de gastos nem uma fatura verificada.
+um replay que tente alterar o teto é recusado. Nesse formato direto, a missão
+nasce antes da primeira inferência, e a primeira chamada da líder já reserva
+no ledger compartilhado. Na criação mediada pelo modelo, a chamada que decide
+criar a missão ocorre antes de existir um `mission_id` e ainda fica fora do
+ledger; as chamadas seguintes no mesmo turno são reservadas após a ferramenta
+retornar. A líder reabre o mesmo teto em turnos seguintes e o avaliador de
+objetivo do gateway também o consome. O Nara Office ainda exibe apenas o teto
+declarado, sem soma de gastos ou fatura verificada.
 
 No processo de um worker com orçamento, a inferência auxiliar Chat Completions
 com rota explicitamente contratada passa pela mesma reserva atômica do owner.
@@ -67,7 +74,8 @@ dispensa modelo.
 Subagentes na mesma rota contratada precisam passar pela reserva do owner;
 rotas secundárias sem contrato falham fechadas.
 
-Esse bloqueio cobre os clientes de inferência internos da Nara. Ferramentas
+Esse bloqueio cobre os clientes de inferência internos da Nara que recebem o
+vínculo de orçamento. Ferramentas
 capazes de executar comandos ou HTTP arbitrário podem acessar serviços pagos
 por fora desses clientes; suas cobranças não entram neste ledger. Portanto,
 `budget_usd` ainda não é um teto financeiro total para a missão.
@@ -87,7 +95,9 @@ ensaio mata o worker após o primeiro POST, reabre o banco, inicia o sucessor
 e confirma que a reserva ambígua de US$ 0,01 impede reenvio. A suite focada
 está em `tests/plugins/mission_control/test_mission_request_budget.py`.
 
-Ainda faltam reserva da líder antes de criar a missão, contabilização de
+A chamada da líder antes de uma criação mediada pelo modelo ainda precisa de
+uma reserva provisória que seja transferida atomicamente à missão criada.
+Também faltam contabilização de
 modelos com preço por token e faturamento real, e contratos para outros
 protocolos auxiliares.
 Por isso o Gate 3 global continua aberto.
