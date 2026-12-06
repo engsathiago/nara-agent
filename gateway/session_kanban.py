@@ -59,11 +59,41 @@ def build_kanban_policy(connection, params, config):
     if policy.model is None:
         from gateway.run import _resolve_gateway_model
         policy = replace(policy, model=_resolve_gateway_model(policy.config()))
+    from nara_cli import lifecycle
+    from agent.request_cost_budget import RequestCostBudgetError, _amount, _contracts, _endpoint
+    from decimal import ROUND_FLOOR
+    try:
+        budget_claims = [value for value in lifecycle.invoke_hook(
+            'kanban_mission_budget', task_id=task.id, board=board) if value is not None]
+        if len(budget_claims) > 1:
+            raise RequestCostBudgetError('ambiguous mission budget')
+        budget_claim = budget_claims[0] if budget_claims else None
+        if budget_claim is not None:
+            setting = config.get('mission_control') or {}
+            contracts = setting.get('request_cost_contracts')
+            rows = _contracts(contracts)
+            worker_limit = setting.get('max_worker_cost_usd', budget_claim['limit_usd'])
+            # Parse both numbers before freezing the policy. The owner persistence path
+            # repeats this validation when a worker asks for a reservation.
+            mission_cap = _amount(budget_claim['limit_usd'], ROUND_FLOOR)
+            worker_cap = _amount(worker_limit, ROUND_FLOOR)
+            if task.goal_mode or policy.provider != 'custom' or not any(
+                row['endpoint'] == _endpoint(policy.base_url) and row['model'] == policy.model
+                and row['ceiling_microusd'] <= mission_cap and row['ceiling_microusd'] <= worker_cap
+                for row in rows
+            ):
+                raise RequestCostBudgetError('mission route has no whole-request cost contract')
+            budget_claim = {'mission_id': budget_claim['mission_id'], 'limit_usd': budget_claim['limit_usd'],
+                            'worker_limit_usd': worker_limit, 'contracts': contracts}
+    except (RequestCostBudgetError, KeyError, TypeError, ValueError) as exc:
+        raise RuntimeStoreError('budget_unavailable') from exc
     context = dict(params, workspace=cwd, branch=task.branch_name, tenant=task.tenant,
         profile=task.assignee, workspaces_root=str(kb.workspaces_root(board=board).resolve()),
         skills=skills, goal_mode=task.goal_mode, goal_max_turns=task.goal_max_turns,
         goal_text='\n\n'.join(p for p in (task.title, task.body) if p), context=context,
         max_runtime_seconds=task.max_runtime_seconds, accept_hooks=True)
+    if budget_claim is not None:
+        context['request_cost_budget'] = budget_claim
     context['db'] = str(path)
     request = json.loads(policy.request_json)
     request.update(source='kanban', board=board, task_id=task.id, run_id=task.current_run_id)

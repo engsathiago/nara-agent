@@ -20,6 +20,10 @@ def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> boo
     ):
         return False
     if mission.budget.get("budget_usd") is not None:
-        # The Kanban owner cannot attach an enforced transport budget yet.
-        return "budget_unavailable"
+        from plugins.mission_control.request_budget import configured_contract
+
+        if not configured_contract(board=board, task_id=task_id,
+                                   mission_budget={"mission_id": mission.mission_id,
+                                                   "limit_usd": mission.budget["budget_usd"]}):
+            return "budget_unavailable"
     return True

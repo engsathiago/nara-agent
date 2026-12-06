@@ -605,6 +605,32 @@ CREATE TABLE IF NOT EXISTS session_request_reservations (
 );
 CREATE INDEX IF NOT EXISTS idx_request_cost_session ON session_request_reservations(session_id);
 
+-- A mission's fixed whole-request ceiling is shared across all Kanban worker
+-- sessions. Worker rows impose a second cap; both counters move in one owner
+-- transaction before an HTTP request can leave the process.
+CREATE TABLE IF NOT EXISTS mission_request_budgets (
+    mission_id TEXT PRIMARY KEY,
+    limit_microusd INTEGER NOT NULL CHECK (limit_microusd >= 0),
+    reserved_microusd INTEGER NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0),
+    contracts_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mission_request_workers (
+    worker_session_id TEXT PRIMARY KEY,
+    mission_id TEXT NOT NULL REFERENCES mission_request_budgets(mission_id),
+    limit_microusd INTEGER NOT NULL CHECK (limit_microusd >= 0),
+    reserved_microusd INTEGER NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0)
+);
+CREATE TABLE IF NOT EXISTS mission_request_reservations (
+    request_id TEXT PRIMARY KEY,
+    mission_id TEXT NOT NULL REFERENCES mission_request_budgets(mission_id),
+    worker_session_id TEXT NOT NULL REFERENCES mission_request_workers(worker_session_id),
+    contract_id TEXT NOT NULL,
+    ceiling_microusd INTEGER NOT NULL CHECK (ceiling_microusd >= 0),
+    admitted_at REAL NOT NULL,
+    response_status INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_mission_request_worker ON mission_request_reservations(worker_session_id);
+
 CREATE TABLE IF NOT EXISTS runtime_epoch (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
     epoch INTEGER NOT NULL CHECK (epoch > 0),

@@ -929,9 +929,11 @@ def mutate_worker_execution(db, *, epoch, execution_id, session_id, generation,
                                              worker_tail_role, worker_tool_names)
     from nara_state_worker_compression import WORKER_COMPRESSION_HANDLERS
     from nara_state_worker_lifecycle import WORKER_LIFECYCLE_HANDLERS
+    from nara_state_mission_request_costs import MISSION_REQUEST_COST_HANDLERS
     handlers = {
         **WORKER_LIFECYCLE_HANDLERS,
         **WORKER_COMPRESSION_HANDLERS,
+        **MISSION_REQUEST_COST_HANDLERS,
         'session.context': worker_context,
         'session.prompt': worker_prompt,
         'session.sidecars': worker_sidecars,

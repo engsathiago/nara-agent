@@ -4,11 +4,14 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 import json
+import threading
 import httpx
 from urllib.parse import urlsplit
 
 _CURRENT = ContextVar("request_cost_budget", default=None)
 _MICRO = Decimal(1000000)
+_MANAGED_GUARD_LOCK = threading.Lock()
+_MANAGED_GUARD_COUNT = 0
 
 
 class RequestCostBudgetError(ValueError):
@@ -57,12 +60,19 @@ def _contracts(rows):
 class RequestCostBudget:
     def __init__(self, store, session_id, limit, contracts):
         from nara_state import SessionDB
-        if not isinstance(store, SessionDB):
-            raise RequestCostBudgetError("worker request-cost reservation requires a local SessionDB")
+        from agent.runtime_session_store import RuntimeSessionStore
+        if not isinstance(store, (SessionDB, RuntimeSessionStore)):
+            raise RequestCostBudgetError("worker request-cost reservation requires a SessionDB or owner-backed store")
         self.store, self.session_id = store, session_id
         self.contracts = _contracts(contracts)
         self.limit = _amount(limit, ROUND_FLOOR)
-        store.open_request_cost_budget(session_id, self.limit, self.contracts)
+        if isinstance(store, SessionDB):
+            store.open_request_cost_budget(session_id, self.limit, self.contracts)
+        else:
+            try:
+                store.open_request_cost_budget(session_id, self.limit, self.contracts)
+            except Exception as exc:
+                raise RequestCostBudgetError("worker request-cost budget unavailable") from exc
 
     def validate_client(self, provider, base_url, api_mode, model):
         if provider != "custom" or api_mode != "chat_completions" or not any(
@@ -86,7 +96,7 @@ class RequestCostBudget:
         try:
             request.extensions["nara_request_cost_reservation"] = self.store.reserve_request_cost(
                 self.session_id, contract["contract_id"], contract["ceiling_microusd"])
-        except ValueError as exc:
+        except Exception as exc:
             raise RequestCostBudgetError(str(exc)) from exc
 
     def response(self, response):
@@ -96,7 +106,7 @@ class RequestCostBudget:
 
     def summary(self):
         row = self.store.request_cost_budget(self.session_id)
-        return {"scope": "contracted_primary_requests", "worker_session_id": self.session_id, "limit_usd": row["limit_microusd"] / 1000000,
+        return {"scope": "contracted_primary_requests", "worker_session_id": row.get("worker_session_id", self.session_id), "limit_usd": row["limit_microusd"] / 1000000,
                 "reserved_ceiling_usd": row["reserved_microusd"] / 1000000,
                 "admitted_requests": len(row["reservations"]), "external_invoice_verified": False}
 
@@ -110,13 +120,40 @@ def cost_budget_scope(budget):
         _CURRENT.reset(token)
 
 
+@contextmanager
+def managed_worker_cost_guard():
+    """Deny uncontracted LLM calls process-wide, including bare background threads."""
+    global _MANAGED_GUARD_COUNT
+    with _MANAGED_GUARD_LOCK:
+        _MANAGED_GUARD_COUNT += 1
+    try:
+        yield
+    finally:
+        with _MANAGED_GUARD_LOCK:
+            _MANAGED_GUARD_COUNT -= 1
+
+
+def _managed_guard_active():
+    with _MANAGED_GUARD_LOCK:
+        return _MANAGED_GUARD_COUNT > 0
+
+
 def current_cost_budget(agent=None):
     explicit = getattr(agent, "_request_cost_budget", None)
-    return explicit if isinstance(explicit, RequestCostBudget) else _CURRENT.get()
+    budget = explicit if isinstance(explicit, RequestCostBudget) else _CURRENT.get()
+    if budget is None and _managed_guard_active():
+        raise RequestCostBudgetError("primary inference has no managed worker request-cost contract")
+    return budget
+
+
+def require_contracted_primary_route(agent):
+    budget = current_cost_budget(agent)
+    if budget is not None and (agent.provider != "custom" or agent.api_mode != "chat_completions"):
+        raise RequestCostBudgetError("worker primary route has no whole-request cost contract")
 
 
 def deny_uncontracted_auxiliary():
-    if _CURRENT.get() is not None:
+    if _CURRENT.get() is not None or _managed_guard_active():
         raise RequestCostBudgetError("auxiliary inference has no worker request-cost contract")
 
 

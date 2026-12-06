@@ -927,8 +927,8 @@ def _init_openai_client(agent, api_key, base_url, fallback_model, _provider_time
 
 
 def _build_client(agent, api_key, base_url, fallback_model):
-    # LLM client per wire mode (raw_codex=True: the main agent needs direct
-    # responses.stream()). One provider/model timeout up front so every path applies it.
+    from agent.request_cost_budget import require_contracted_primary_route
+    require_contracted_primary_route(agent)
     agent._anthropic_client = None
     agent._is_anthropic_oauth = False
     _provider_timeout = get_provider_request_timeout(agent.provider, agent.model)
