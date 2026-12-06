@@ -471,10 +471,19 @@ apesar de a ferramenta registrada aceitá-la. Após a correção, um processo
 compactou 36 trocas em três ciclos, outro retomou o `AIAgent`, buscou o dado
 arquivado na página 2, escreveu o arquivo e vinculou turno, recibo e artefato
 verificado antes de concluir a missão. O modelo foi roteirizado e o teste
-registrou o artefato pela API do Mission Control; ainda faltam decisão do LLM
+registrou o artefato pela API do Mission Control; ainda faltavam decisão do LLM
 real nessa rota, qualidade em tarefas variadas e associação automática de
 entregas sem a orquestração da fixture. Recibo:
 `research/NARA_COMPACTED_MISSION_MEMORY_GATE_2026-12-04.md`.
+Em 06/12, um caso novo e pré-registrado com `gpt-oss:120b-cloud` comprovou a
+decisão do modelo: busca, paginação em offset 4000, escrita do código arquivado,
+leitura do arquivo e resposta final. O arquivo, o recibo, o artefato e a missão
+passaram na verificação independente após reinício de processo. O primeiro
+caso ficou parcial por teto de chamadas; o segundo consumiu seis chamadas,
+74.227 tokens de entrada e 588 de saída informados pelo Ollama. O resumo do
+compressor foi roteirizado e o runner associou o artefato, portanto qualidade
+geral, resumo gerado pelo LLM e associação automática seguem abertos. Recibos
+e limites: `research/NARA_GATE4_REAL_COMPACTION_2026-12-06.md`.
 
 A ferramenta `nara_memory_correct` agora preserva o escopo do fato original ao propor
 correção. Um teste de regressão reproduziu a falha em `project:nara`; após o ajuste,

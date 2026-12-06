@@ -1,0 +1,87 @@
+{
+  "status": "passed",
+  "grade": {
+    "model_paged_archive": true,
+    "exact_file": true,
+    "one_confirmed_write": true,
+    "receipt_sha_matches": true,
+    "same_turn_search_and_write": true,
+    "metered": true,
+    "within_budget": true,
+    "mission_projection_consistent": true
+  },
+  "model": "gpt-oss:120b-cloud",
+  "mission_status": "completed",
+  "expected_sha256": "08a00967956f88350deaf815e15914fe501c55770376f03e6f771b6829da9d78",
+  "delivered_sha256": "08a00967956f88350deaf815e15914fe501c55770376f03e6f771b6829da9d78",
+  "source_message_id": 12,
+  "artifact_id": "sha256:08a00967956f88350deaf815e15914fe501c55770376f03e6f771b6829da9d78",
+  "verification": "pass",
+  "calls": [
+    {
+      "status": "metered",
+      "tools": [
+        {
+          "name": "session_search",
+          "content_offset": null,
+          "has_query": true
+        }
+      ],
+      "input": 7566,
+      "output": 295,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "tools": [
+        {
+          "name": "session_search",
+          "content_offset": 0,
+          "has_query": false
+        }
+      ],
+      "input": 12408,
+      "output": 251,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "tools": [
+        {
+          "name": "session_search",
+          "content_offset": 4000,
+          "has_query": false
+        }
+      ],
+      "input": 13484,
+      "output": 241,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "tools": [
+        {
+          "name": "write_file",
+          "content_offset": null,
+          "has_query": false
+        }
+      ],
+      "input": 13962,
+      "output": 176,
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "denied_calls": 3,
+  "prompt_tokens_reported": 47420,
+  "completion_tokens_reported": 963,
+  "final_response_sha256": "be679e916b6e33fdede896cf57de4a8b99b7c68127a8092e8b99bcff44c455a5",
+  "error": null,
+  "limits": {
+    "calls": 7,
+    "output_per_call": 400,
+    "input_reported": 55000,
+    "stop_input": 47000,
+    "seconds": 100
+  },
+  "scope": "one synthetic holdout; scripted compressor summary; real model recall and writing"
+}
