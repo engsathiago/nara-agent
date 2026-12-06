@@ -164,6 +164,24 @@ def test_refresh_tick_sqlite_lock_keeps_the_turn():
     assert lease.stop.is_set() is False
 
 
+def test_refresh_tick_after_expiry_reports_missed_deadline_without_attempting_write(caplog):
+    db = _Db()
+
+    def record_write(*args, **kwargs):
+        db.events.append(("unexpected_write",))
+        return True
+
+    db.refresh_session_turn_lease = record_write
+    lease, calls = _active_lease(db)
+    lease._authority_deadline = time.time() - 1
+
+    assert lease.refresh_tick() is False
+    assert len(calls) == 1
+    assert db.events == []
+    assert "renewal ran too late to safely write" in caplog.text
+    assert "SQLite lock" not in caplog.text
+
+
 class _MovingClock:
     """Wall clock that runs at real speed from a chosen instant, so the store's expiry stamps and
     the lease's deadline arithmetic see the same time while real lock waits elapse."""
