@@ -3007,6 +3007,9 @@ POST. A prova usa servidor HTTP local com custo fixo simulado, não uma fatura
 externa. As chamadas da líder antes do worker ainda não entram nesse teto;
 o início de missão no chat agora pode persistir um `budget_usd` explícito e
 rejeita repetição com teto alterado; um worker Kanban real consome esse teto.
+Um pedido direto com objetivo, critério e `Orçamento máximo: US$ ...` em entrada
+durável registra esse teto antes da primeira inferência, com replay idempotente;
+isso não reserva o custo da própria líder.
 O Office Web e Desktop mostram o teto declarado dos workers e avisam que custos
 da líder e de ferramentas ainda não estão cobertos; não exibem esse valor como
 gasto efetivo.
