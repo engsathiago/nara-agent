@@ -3021,6 +3021,13 @@ Comandos e HTTP
 arbitrários de ferramentas não passam pelo ledger monetário.
 Contrato e limites: `docs/NARA_MISSION_REQUEST_COST_CONTRACTS.md`.
 
+Um reteste com Ollama Cloud concluiu uma missão simples após HTTP 401 do
+primário: `gpt-oss:120b-cloud` escreveu e releu o arquivo, os recibos e o
+artefato passaram na verificação independente, e o estado final foi
+`completed`. A prova cobre uma rota e um arquivo; custo monetário, seleção
+geral de modelo e retomada após queda seguem abertos. Recibo e protocolo:
+`research/NARA_PROVIDER_FAILOVER_MISSION_RESULT_2026-12-06.md`.
+
 O detector acústico “Ei, Nara” ainda exige dados humanos PT-BR e medição no
 hardware real. Essas provas locais e as lacunas de execução descritas nas
 respectivas seções precedem uma declaração global de pronto. Instalação e

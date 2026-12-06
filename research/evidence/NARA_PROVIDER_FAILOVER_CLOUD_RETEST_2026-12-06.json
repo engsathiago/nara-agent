@@ -1,0 +1,81 @@
+{
+  "status": "passed",
+  "grade": {
+    "primary_http_failed": true,
+    "fallback_event": true,
+    "fallback_model_used": true,
+    "turn_completed": true,
+    "exact_file": true,
+    "one_write": true,
+    "readback": true,
+    "metered": true,
+    "within_limits": true,
+    "projection_consistent": true
+  },
+  "mission_status": "completed",
+  "model": "gpt-oss:120b-cloud",
+  "fallback_event": {
+    "event_id": "llm-fallback:fd1c7dcb060ac1463dd9d823e405b24f8fa955d30bdee95341cb1333ac51ae28",
+    "mission_id": "route-live-mission",
+    "task_id": "route-live-task",
+    "session_id": "route-live-session",
+    "turn_id": "route-live-session:route-live-task:b75f7bc4",
+    "agent_id": "route-live-session",
+    "kind": "llm.route.changed",
+    "status": "active",
+    "tool": null,
+    "model": "gpt-oss:120b-cloud",
+    "provider": "custom",
+    "duration_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "cost_usd": null,
+    "payload_json": "{\"failed_api_request_id\": \"route-live-session:route-live-task:b75f7bc4:api:1\", \"from_model\": \"failed-primary\", \"from_provider\": \"custom\", \"reason\": \"auth\", \"to_model\": \"gpt-oss:120b-cloud\", \"to_provider\": \"custom\"}",
+    "occurred_at": "2026-12-06T22:24:04.073582+00:00",
+    "payload": {
+      "failed_api_request_id": "route-live-session:route-live-task:b75f7bc4:api:1",
+      "from_model": "failed-primary",
+      "from_provider": "custom",
+      "reason": "auth",
+      "to_model": "gpt-oss:120b-cloud",
+      "to_provider": "custom"
+    }
+  },
+  "primary_http_requests": 1,
+  "calls": [
+    {
+      "status": "metered",
+      "input": 2933,
+      "output": 136,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "input": 3164,
+      "output": 55,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "input": 3280,
+      "output": 10,
+      "finish_reason": "stop"
+    }
+  ],
+  "denied": 0,
+  "denial_reasons": [],
+  "input_tokens_reported": 9377,
+  "output_tokens_reported": 201,
+  "artifact_id": "sha256:2da79e4b63c9f14ea8ae650186ccdd4aeb70bffddcc183d41f98bb06d21ef9e5",
+  "verification": "pass",
+  "file_sha256": "2da79e4b63c9f14ea8ae650186ccdd4aeb70bffddcc183d41f98bb06d21ef9e5",
+  "error": null,
+  "limits": {
+    "calls": 5,
+    "output_per_call": 320,
+    "input_reported": 60000,
+    "stop_input": 50000,
+    "seconds": 70
+  },
+  "scope": "one model and file task; no kill/restart or general provider ranking"
+}
