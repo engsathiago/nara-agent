@@ -62,6 +62,30 @@ async def test_owner_reserves_bound_leader_before_model_and_refuses_foreign_sess
             rows = conn.execute("SELECT contract_id FROM mission_request_reservations WHERE mission_id=?",
                                 (mission_id,)).fetchall()
         assert len(rows) == 2 and {row[0] for row in rows} == {"primary"}
+
+        from agent.request_cost_budget import existing_leader_budget
+        from nara_cli.goals import GoalManager
+        from plugins.mission_control.contracts import MissionStatus
+        from plugins.mission_control.store import MissionStore
+
+        MissionStore.open_default().transition(mission_id, MissionStatus.CANCELLED)
+        GoalManager(session_id=session_id).mark_done("First mission ended")
+        next_mission = start_mission_tool("Write another report", ["Second verified"],
+                                          session_id=session_id, tool_call_id="second-start",
+                                          budget_usd=.02)
+        assert next_mission["status"] == "running", next_mission
+        next_id = next_mission["mission_id"]
+        store._db._execute_write(lambda conn: _open(store._db, conn, session_id,
+                                                     {**open_payload, "mission_id": next_id}))
+        store._db._execute_write(lambda conn: _reserve(store._db, conn, session_id,
+                                                        {**request, "mission_id": next_id}))
+        assert existing_leader_budget(store._db, session_id).session_id == next_id
+        old = store._db._execute_write(lambda conn: _summary(store._db, conn, session_id,
+                                                              {"mission_id": mission_id}))
+        new = store._db._execute_write(lambda conn: _summary(store._db, conn, session_id,
+                                                              {"mission_id": next_id}))
+        assert (old["reserved_microusd"], len(old["reservations"])) == (20000, 2)
+        assert (new["reserved_microusd"], len(new["reservations"])) == (10000, 1)
     finally:
         await connection.close()
         store.close_all_db_handles()
@@ -143,5 +167,78 @@ def test_gateway_direct_mission_reserves_leader_before_first_post(
         assert len(calls) == expected_calls
         assert tuple(budget) == (int(float(cap.replace(",", ".")) * 1000000), expected_calls * 10000)
         assert [row[0] for row in reservations] == [10000] * expected_calls
+    finally:
+        db.close()
+
+
+@pytest.mark.live_system_guard_bypass
+@pytest.mark.platforms("posix")
+def test_gateway_reuses_one_chat_for_two_budgeted_missions(tmp_path, monkeypatch):
+    from evals.mission_gateway_turn_gate.run import _model_server
+    from evals.mission_worker_gate.run import _owner
+    from nara_cli.config_defaults import DEFAULT_CONFIG
+    from nara_cli.gateway_client import connect_gateway
+    from nara_cli.goals import GoalManager
+    from nara_state import SessionDB
+    from plugins.mission_control.contracts import MissionStatus
+    from plugins.mission_control.store import MissionStore
+
+    home = tmp_path / "profile"
+    home.mkdir()
+    monkeypatch.setenv("NARA_HOME", str(home))
+
+    async def chat(endpoint):
+        async with connect_gateway(endpoint) as client:
+            session = await client.rpc("session.create", request_id="serial", source="cli")
+            sid = session["session_id"]
+            for index in (1, 2):
+                text = (f"Crie uma missão para relatório {index}. "
+                        f"O critério é que arquivo {index} exista. Orçamento máximo: US$ 0,01.")
+                admitted = await client.rpc("prompt.submit", session_id=sid,
+                                            input_id=f"mission-{index}", text=text)
+
+                async def settled():
+                    receipt = await client.rpc("prompt.receipt", session_id=sid,
+                                               admission_id=admitted["admission_id"])
+                    return receipt["status"] == "terminal"
+
+                await async_wait_until(settled, timeout=30, interval=.1, what="sequential leader turn")
+                if index == 1:
+                    first, = MissionStore.open_default().list()
+                    MissionStore.open_default().transition(first.mission_id, MissionStatus.CANCELLED)
+                    GoalManager(session_id=sid).mark_done("First mission ended")
+            return sid
+
+    with _model_server(lambda _: {"role": "assistant", "content": "Missão registrada."}) as (url, calls):
+        config = {
+            "_config_version": DEFAULT_CONFIG["_config_version"],
+            "gateway": {"standalone": True},
+            "model": {"provider": "custom", "default": "fixture-model", "base_url": url,
+                      "context_length": 65536},
+            "platform_toolsets": {"cli": ["mission_control"]},
+            "auxiliary": {"title_generation": {"enabled": False}},
+            "agent": {"api_max_retries": 1},
+            "mission_control": {"request_cost_contracts": [{
+                "contract_id": "primary", "provider": "custom", "base_url": url,
+                "model": "fixture-model", "max_request_cost_usd": .01,
+            }]},
+        }
+        (home / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
+        (home / "models_dev_cache.json").write_text('{"offline": {"id": "offline", "models": {}}}',
+                                                      encoding="utf-8")
+        (home / ".env").write_text("OPENAI_API_KEY=loopback-only\n", encoding="utf-8")
+        with _owner(home, tmp_path) as (_, endpoint):
+            sid = asyncio.run(chat(endpoint))
+
+    missions = sorted(MissionStore.open_default().list(), key=lambda mission: mission.objective)
+    assert len(calls) == 2 and len(missions) == 2
+    assert all(mission.goal_ref["session_id"] == sid for mission in missions)
+    db = SessionDB(home / "state.db")
+    try:
+        with db._read_ctx() as conn:
+            rows = conn.execute("SELECT mission_id,reserved_microusd FROM mission_request_budgets "
+                                "ORDER BY mission_id").fetchall()
+        assert [(row[0], row[1]) for row in rows] == [
+            (mission.mission_id, 10000) for mission in sorted(missions, key=lambda item: item.mission_id)]
     finally:
         db.close()

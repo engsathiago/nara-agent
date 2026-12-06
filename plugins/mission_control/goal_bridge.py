@@ -15,9 +15,9 @@ def bind_mission_goal(store: MissionStore, mission_id: str, session_id: str) -> 
     if not session_id.strip():
         raise MissionStoreError("session_id is required to bind a mission goal")
     existing = load_goal(session_id)
-    if existing is not None and existing.status == "active" and existing.goal != mission.objective:
-        raise MissionStoreError("session already has a different active goal")
-    state = existing or GoalState(
+    if existing is not None and existing.status in {"active", "paused"} and existing.goal != mission.objective:
+        raise MissionStoreError("session already has a different unfinished goal")
+    state = existing if existing is not None and existing.status in {"active", "paused"} else GoalState(
         goal=mission.objective,
         created_at=time.time(),
         contract=GoalContract(

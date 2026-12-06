@@ -86,8 +86,8 @@ def _open(db, conn, session_id, payload):
     conn.execute('INSERT OR IGNORE INTO mission_request_workers '
                  '(worker_session_id,mission_id,limit_microusd) VALUES(?,?,?)',
                  (session_id, mission_id, worker_limit))
-    worker = conn.execute('SELECT mission_id,limit_microusd FROM mission_request_workers WHERE worker_session_id=?',
-                          (session_id,)).fetchone()
+    worker = conn.execute('SELECT mission_id,limit_microusd FROM mission_request_workers '
+                          'WHERE worker_session_id=? AND mission_id=?', (session_id, mission_id)).fetchone()
     if tuple(worker) != (mission_id, worker_limit):
         raise RuntimeStoreError('budget_unavailable')
     return {'mission_id': mission_id, 'worker_session_id': session_id}
@@ -150,8 +150,8 @@ def _summary(db, conn, session_id, payload):
         raise RuntimeStoreError('budget_unavailable')
     reservations = [dict(row) for row in conn.execute(
         'SELECT request_id,contract_id,ceiling_microusd,admitted_at,response_status '
-        'FROM mission_request_reservations WHERE worker_session_id=? ORDER BY admitted_at,request_id',
-        (session_id,)).fetchall()]
+        'FROM mission_request_reservations WHERE worker_session_id=? AND mission_id=? '
+        'ORDER BY admitted_at,request_id', (session_id, mission_id)).fetchall()]
     return {'limit_microusd': worker['limit_microusd'], 'reserved_microusd': worker['reserved_microusd'],
             'worker_session_id': session_id,
             'mission_limit_microusd': mission['limit_microusd'],

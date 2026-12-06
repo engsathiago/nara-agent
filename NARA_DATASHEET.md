@@ -3010,6 +3010,8 @@ objetivo no mesmo contador da missão após o vínculo; um pedido direto com
 objetivo, critério e teto explícito reserva antes da primeira inferência.
 A primeira chamada que interpreta um pedido mediado pelo modelo ainda antecede
 a criação da missão e não entra no teto;
+uma segunda missão com teto na mesma conversa agora recebe um contador próprio
+e preserva as reservas da anterior, inclusive após migração do banco legado;
 o início de missão no chat agora pode persistir um `budget_usd` explícito e
 rejeita repetição com teto alterado; um worker Kanban real consome esse teto.
 Um pedido direto com objetivo, critério e `Orçamento máximo: US$ ...` em entrada

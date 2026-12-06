@@ -66,6 +66,12 @@ retornar. A líder reabre o mesmo teto em turnos seguintes e o avaliador de
 objetivo do gateway também o consome. O Nara Office ainda exibe apenas o teto
 declarado, sem soma de gastos ou fatura verificada.
 
+Depois que uma missão e sua meta chegam a estado terminal, a mesma conversa
+pode iniciar outra missão com um novo teto. O ledger separa participantes e
+reservas pela dupla sessão/missão; a abertura do banco migra as reservas
+anteriores sem misturar os saldos. O cliente HTTP em cache troca para o novo
+contrato antes da primeira chamada da segunda missão.
+
 No processo de um worker com orçamento, a inferência auxiliar Chat Completions
 com rota explicitamente contratada passa pela mesma reserva atômica do owner.
 Qualquer rota sem contrato é recusada antes do envio, inclusive em threads sem

@@ -172,15 +172,23 @@ def activate_mission_budget_claim(agent, claim):
         return  # An ephemeral agent has no durable budget authority.
     existing = getattr(agent, "_request_cost_budget", None)
     if existing is not None:
-        if existing.session_id != claim["mission_id"] or existing.limit != _amount(claim["limit_usd"], ROUND_FLOOR):
+        if existing.session_id == claim["mission_id"]:
+            if existing.limit != _amount(claim["limit_usd"], ROUND_FLOOR):
+                raise RequestCostBudgetError("mission request-cost claim changed")
+            if getattr(agent, "_request_cost_budget_unbound", False):
+                if not agent._replace_primary_openai_client(reason="mission_leader_budget_retry"):
+                    raise RequestCostBudgetError("mission request-cost transport unavailable")
+                agent._close_cached_request_openai_client(reason="mission_leader_budget_retry")
+                agent._request_cost_budget_unbound = False
+            _CURRENT.set(existing)
+            return
+        from plugins.mission_control.contracts import TERMINAL_MISSION_STATUSES
+        from plugins.mission_control.store import MissionStore
+        prior = MissionStore.open_default().get(existing.session_id)
+        if prior is None or prior.status not in TERMINAL_MISSION_STATUSES:
             raise RequestCostBudgetError("mission request-cost claim changed")
-        if getattr(agent, "_request_cost_budget_unbound", False):
-            if not agent._replace_primary_openai_client(reason="mission_leader_budget_retry"):
-                raise RequestCostBudgetError("mission request-cost transport unavailable")
-            agent._close_cached_request_openai_client(reason="mission_leader_budget_retry")
-            agent._request_cost_budget_unbound = False
-        _CURRENT.set(existing)
-        return
+        agent._request_cost_budget = None
+        _CURRENT.set(None)
     agent._request_cost_budget_unbound = True
     setting = load_config_readonly().get("mission_control") or {}
     budget = RequestCostBudget(store, claim["mission_id"], claim["limit_usd"],
@@ -211,13 +219,21 @@ def existing_leader_budget(db, session_id):
     """Reopen a leader's shared mission cap for post-turn auxiliary work."""
     from agent.local_mission_budget import LocalMissionBudgetStore
 
+    from plugins.mission_control.contracts import TERMINAL_MISSION_STATUSES
+    from plugins.mission_control.store import MissionStore
+
     with db._read_ctx() as conn:
-        row = conn.execute(
+        rows = conn.execute(
             "SELECT w.mission_id,b.limit_microusd,b.contracts_json "
             "FROM mission_request_workers w JOIN mission_request_budgets b USING(mission_id) "
-            "WHERE w.worker_session_id=?", (session_id,)).fetchone()
-    if row is None:
+            "WHERE w.worker_session_id=?", (session_id,)).fetchall()
+    store = MissionStore(db.db_path.parent / "plugin-data" / "mission-control" / "missions.db")
+    active = [row for row in rows if (mission := store.get(row["mission_id"])) is not None
+              and mission.status not in TERMINAL_MISSION_STATUSES
+              and mission.session_id == session_id and mission.goal_ref.get("session_id") == session_id]
+    if len(active) != 1:
         return None
+    row = active[0]
     contracts = json.loads(row["contracts_json"])
     source = [{"contract_id": item["contract_id"], "provider": item["provider"],
                "base_url": item["endpoint"].removesuffix("/chat/completions"),
