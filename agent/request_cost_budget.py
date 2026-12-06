@@ -106,7 +106,7 @@ class RequestCostBudget:
 
     def summary(self):
         row = self.store.request_cost_budget(self.session_id)
-        return {"scope": "contracted_primary_requests", "worker_session_id": row.get("worker_session_id", self.session_id), "limit_usd": row["limit_microusd"] / 1000000,
+        return {"scope": "contracted_worker_requests", "worker_session_id": row.get("worker_session_id", self.session_id), "limit_usd": row["limit_microusd"] / 1000000,
                 "reserved_ceiling_usd": row["reserved_microusd"] / 1000000,
                 "admitted_requests": len(row["reservations"]), "external_invoice_verified": False}
 
@@ -152,9 +152,31 @@ def require_contracted_primary_route(agent):
         raise RequestCostBudgetError("worker primary route has no whole-request cost contract")
 
 
-def deny_uncontracted_auxiliary():
-    if _CURRENT.get() is not None or _managed_guard_active():
-        raise RequestCostBudgetError("auxiliary inference has no worker request-cost contract")
+def guard_auxiliary_client(client, model):
+    """Reserve an auxiliary Chat Completions request through the worker's owner.
+
+    Only the same exact route and metered HTTP transport used by primary calls
+    may execute in a capped worker. Unowned threads and adapter wires still
+    fail before a provider sees the request.
+    """
+    budget = _CURRENT.get()
+    if budget is None:
+        if _managed_guard_active():
+            raise RequestCostBudgetError("auxiliary inference has no worker request-cost contract")
+        return
+    from openai import OpenAI
+    if type(client) is not OpenAI or type(client._client) is not _BudgetHTTPClient:
+        raise RequestCostBudgetError("auxiliary inference has no metered worker client")
+    if getattr(client, "_nara_primary_cost_budget", None) is not None:
+        raise RequestCostBudgetError("auxiliary inference cannot reuse the primary client")
+    budget.validate_client("custom", client.base_url, "chat_completions", model)
+    existing = getattr(client, "_nara_auxiliary_cost_budget", None)
+    if existing is not None and existing is not budget:
+        raise RequestCostBudgetError("auxiliary client belongs to another worker budget")
+    if existing is None:
+        client._client.event_hooks["request"].append(budget.request)
+        client._client.event_hooks["response"].append(budget.response)
+        client._nara_auxiliary_cost_budget = budget
 
 
 def request_cost_error(error):
@@ -195,3 +217,4 @@ def guard_primary_client(agent, client):
     budget.validate_client(agent.provider, client.base_url, agent.api_mode, agent.model)
     client._client.event_hooks["request"].append(budget.request)
     client._client.event_hooks["response"].append(budget.response)
+    client._nara_primary_cost_budget = budget

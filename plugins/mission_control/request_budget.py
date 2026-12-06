@@ -15,6 +15,23 @@ def mission_budget_for_task(*, task_id: str, **_) -> dict | None:
     return {"mission_id": mission.mission_id, "limit_usd": mission.budget["budget_usd"]}
 
 
+def goal_judge_contract(config: dict, rows: list[dict], cap: int, worker_cap: int) -> bool:
+    """Goal-mode's judge needs its own explicit whole-request ceiling."""
+    auxiliary = config.get("auxiliary") or {}
+    judge = auxiliary.get("goal_judge") if isinstance(auxiliary, dict) else None
+    if (not isinstance(judge, dict) or judge.get("provider") != "custom"
+            or not isinstance(judge.get("model"), str) or not judge["model"]
+            or judge.get("api_mode") not in (None, "chat_completions")):
+        return False
+    try:
+        endpoint = _endpoint(judge.get("base_url"))
+    except RequestCostBudgetError:
+        return False
+    return any(row["endpoint"] == endpoint and row["model"] == judge["model"]
+               and row["ceiling_microusd"] <= cap and row["ceiling_microusd"] <= worker_cap
+               for row in rows)
+
+
 def configured_contract(*, board: str, task_id: str, mission_budget: dict) -> bool:
     """Admit only an explicitly attested fixed-cost custom route; owner rechecks it."""
     from gateway.run import _load_gateway_config
@@ -25,9 +42,7 @@ def configured_contract(*, board: str, task_id: str, mission_budget: dict) -> bo
     try:
         with connect_closing(board=board) as conn:
             task = kanban_db.get_task(conn, task_id)
-        if task is None or not task.assignee or task.goal_mode:
-            # Goal-mode's auxiliary judge has a separate route and cannot yet
-            # share this primary-only whole-request contract.
+        if task is None or not task.assignee:
             return False
         home = Path(resolve_profile_env(task.assignee))
         config = _load_gateway_config(home / "config.yaml")
@@ -47,6 +62,7 @@ def configured_contract(*, board: str, task_id: str, mission_budget: dict) -> bo
         endpoint = _endpoint(base_url)
     except (RequestCostBudgetError, KeyError, TypeError):
         return False
-    return any(row["endpoint"] == endpoint and row["model"] == name
-               and row["ceiling_microusd"] <= cap and row["ceiling_microusd"] <= worker_cap
-               for row in rows)
+    primary = any(row["endpoint"] == endpoint and row["model"] == name
+                  and row["ceiling_microusd"] <= cap and row["ceiling_microusd"] <= worker_cap
+                  for row in rows)
+    return primary and (not task.goal_mode or goal_judge_contract(config, rows, cap, worker_cap))

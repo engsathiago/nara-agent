@@ -193,16 +193,16 @@ def _create_openai_client(*, api_key: str, base_url: str, **kwargs: Any) -> Any:
     if _aux_probe_active():
         # Availability probe: resolved credentials/base_url are the answer.
         return _AuxProbeClientStub(api_key=api_key, base_url=base_url)
-    kwargs = {**_openai_http_client_kwargs(base_url), **kwargs}
+    from agent.request_cost_budget import _CURRENT, _BudgetHTTPClient, RequestCostBudgetError
+    if _CURRENT.get() is not None:
+        if "http_client" in kwargs:
+            raise RequestCostBudgetError("custom auxiliary HTTP client is unsupported under worker cost contract")
+        kwargs = {"http_client": _BudgetHTTPClient(verify=_resolve_aux_verify(base_url),
+                                                  timeout=kwargs.get("timeout")), **kwargs}
+    else:
+        kwargs = {**_openai_http_client_kwargs(base_url), **kwargs}
     _apply_required_codex_headers(kwargs, access_token=api_key, base_url=base_url)
-    # Nara owns aux retry/fallback policy; the SDK default (max_retries=2) would triple
-    # wall time on a hung endpoint before Nara sees one failure.
-    # Nara owns auxiliary retry + provider/model fallback policy (the same-provider transient retry in
-    # call_llm plus the except-chain fallback). The OpenAI SDK's own default (max_retries=2 → up to 3
-    # attempts) silently multiplies the effective wall time of every aux call by 3× on a slow/hung endpoint,
-    # so a 120s timeout can stall ~360s before Nara sees a single failure (issue #54465). Disable
-    # SDK-internal retries by default and let Nara control the budget; explicit callers can still override
-    # via kwargs.
+    # Nara owns auxiliary retry and fallback; disable the SDK's extra attempts.
     kwargs.setdefault("max_retries", 0)
     return OpenAI(api_key=api_key, base_url=base_url, **kwargs)
 

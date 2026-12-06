@@ -23,18 +23,35 @@ mission_control:
       base_url: https://provedor.example/v1
       model: meu-modelo
       max_request_cost_usd: 0.10
+    - contract_id: meu-julgador-preco-fixo
+      provider: custom
+      base_url: https://provedor.example/v1
+      model: meu-julgador
+      max_request_cost_usd: 0.10
+
+auxiliary:
+  goal_judge:
+    provider: custom
+    model: meu-julgador
+    base_url: https://provedor.example/v1
 ```
 
 `budget_usd` é definido na missão. Se `max_worker_cost_usd` for omitido, o
 worker herda o teto da missão. O endpoint e o nome do modelo devem corresponder
-exatamente ao contrato. Rotas com custo desconhecido, preço apenas por token,
-protocolo diferente de Chat Completions, `goal_mode` com julgador auxiliar,
-fallback ou contrato ausente continuam com `budget_unavailable`. A Nara não
+exatamente ao contrato. Para `goal_mode`, declare também um contrato separado
+em `mission_control.request_cost_contracts` com `model: meu-julgador`, endpoint
+idêntico ao de `auxiliary.goal_judge` e um `contract_id` distinto. A requisição
+do julgador consome o mesmo teto da missão e do worker. Rotas com custo
+desconhecido, preço apenas por token, protocolo diferente de Chat Completions,
+julgador `auto`, fallback sem contrato ou contrato ausente continuam com
+`budget_unavailable`. A Nara não
 substitui esse limite por uma estimativa pós-resposta.
 
-No processo de um worker com orçamento, qualquer inferência auxiliar sem
-contrato é recusada antes do envio, inclusive em threads sem o contexto da
-conversa. O título do cartão Kanban vem do próprio cartão e dispensa modelo.
+No processo de um worker com orçamento, a inferência auxiliar Chat Completions
+com rota explicitamente contratada passa pela mesma reserva atômica do owner.
+Qualquer rota sem contrato é recusada antes do envio, inclusive em threads sem
+o contexto da conversa. O título do cartão Kanban vem do próprio cartão e
+dispensa modelo.
 Subagentes na mesma rota contratada precisam passar pela reserva do owner;
 rotas secundárias sem contrato falham fechadas.
 
@@ -59,5 +76,6 @@ e confirma que a reserva ambígua de US$ 0,01 impede reenvio. A suite focada
 está em `tests/plugins/mission_control/test_mission_request_budget.py`.
 
 Ainda faltam reserva da líder antes de criar a missão, contabilização de
-modelos com preço por token e faturamento real, e contratos para auxiliares.
+modelos com preço por token e faturamento real, e contratos para outros
+protocolos auxiliares.
 Por isso o Gate 3 global continua aberto.
