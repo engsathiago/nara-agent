@@ -2919,6 +2919,31 @@ chamadas, enquanto o ledger da Nara registrou zero nesse caminho de falha.
 A qualidade e a vantagem de equipe permanecem sem nota. Recibo:
 `research/NARA_TEAM_BUDGET_V4_STOPPED_2026-12-04.md`.
 
+Em 06/12, um piloto com `gemma4:31b` na Ollama Cloud mediu dois pares válidos
+sob limites iguais de saída, entrada mais saída e prazo. A execução direta e a
+equipe acertaram 6/6 critérios; a equipe levou 8,780 s e 12.167 tokens,
+contra 6,081 s e 3.856 tokens da execução direta. O piloto não demonstrou
+ganho de equipe e não promoveu o roteamento para equipe. Pré-registro,
+resultados e limites: `research/NARA_TEAM_CLOUD_EXPANDED_PREREGISTRATION_2026-12-06.md`
+e `research/NARA_TEAM_CLOUD_EXPANDED_RESULT_2026-12-06.md`.
+
+O gate canônico chat → missão → Kanban → worker foi ampliado com uma queda após
+`write_file` e antes da confirmação do recibo. Na fixture determinística,
+o supervisor confirmou o arquivo por SHA-256 após reiniciar, o mesmo cartão
+foi retomado, houve uma única escrita e a missão terminou com verificação
+independente. `evals/mission_worker_gate/README.md` descreve o ensaio. Isso
+cobre esse ponto de queda local; outras operações e a recuperação de queda
+com LLM real ainda exigem prova.
+
+Um ensaio isolado com `gpt-oss:120b-cloud` percorreu chat → missão → cartão
+Kanban → worker → arquivo → verificação independente e terminou `completed`
+em 12,4 s, com uma escrita confirmada. Consumiu duas chamadas do chat e
+quatro do worker (41.488 tokens de entrada e 571 de saída informados pelo
+Ollama). O viewer controlou explicitamente a automação do chat para caber no
+orçamento; a continuação autônoma do chat e uma queda real durante esse ensaio
+não foram medidas. Recibo e limites:
+`research/NARA_MISSION_WORKER_OLLAMA_CLOUD_2026-12-06.md`.
+
 O detector acústico “Ei, Nara” ainda exige dados humanos PT-BR e medição no
 hardware real. Essas provas locais e as lacunas de execução descritas nas
 respectivas seções precedem uma declaração global de pronto. Instalação e
