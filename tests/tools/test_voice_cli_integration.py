@@ -575,6 +575,53 @@ class TestVoiceFullDuplexListener:
         assert str(queued) == "actually wait"
         assert not cli._voice_barge_capture.is_set()
 
+    def test_playback_trip_cancels_live_agent_and_old_audio(self, monkeypatch, tmp_path):
+        """An early streamed sentence may play before the LLM finishes its turn."""
+        wav = tmp_path / "barge.wav"
+        wav.write_bytes(b"RIFF")
+        playback_stopped = threading.Event()
+
+        def fake_listen(should_stop, is_playing=None, on_trigger=None, **_kw):
+            assert not should_stop()
+            on_trigger("playback")
+            return str(wav)
+
+        cli = self._cli(monkeypatch, listen=fake_listen, _agent_running=True)
+        interrupted = threading.Event()
+        cli.agent = SimpleNamespace(interrupt=lambda: interrupted.set())
+        cli._voice_agent_thread = SimpleNamespace(is_alive=lambda: True)
+        cli._voice_tts_stop = threading.Event()
+        monkeypatch.setattr("tools.voice_mode.stop_playback", lambda: playback_stopped.set())
+        monkeypatch.setattr("tools.voice_mode.transcribe_recording", lambda path, model=None: {
+            "success": True, "transcript": "na verdade, faça diferente"})
+
+        cli._voice_full_duplex_listener()
+
+        assert interrupted.is_set()
+        assert cli._voice_tts_stop.is_set()
+        assert playback_stopped.is_set()
+        assert str(cli._pending_input.get_nowait()) == "na verdade, faça diferente"
+
+    def test_playback_after_agent_finished_does_not_poison_next_turn(self, monkeypatch, tmp_path):
+        wav = tmp_path / "barge.wav"
+        wav.write_bytes(b"RIFF")
+
+        def fake_listen(should_stop, is_playing=None, on_trigger=None, **_kw):
+            on_trigger("playback")
+            return str(wav)
+
+        cli = self._cli(monkeypatch, listen=fake_listen, _agent_running=True)
+        interrupted = threading.Event()
+        cli.agent = SimpleNamespace(interrupt=lambda: interrupted.set())
+        cli._voice_agent_thread = SimpleNamespace(is_alive=lambda: False)
+        monkeypatch.setattr("tools.voice_mode.transcribe_recording", lambda path, model=None: {
+            "success": True, "transcript": "outro assunto"})
+
+        cli._voice_full_duplex_listener()
+
+        assert not interrupted.is_set()
+        assert str(cli._pending_input.get_nowait()) == "outro assunto"
+
 
     def test_listener_arms_at_submit_and_survives_into_playback(self, monkeypatch):
         """Lifecycle: should_stop is False during generation AND during

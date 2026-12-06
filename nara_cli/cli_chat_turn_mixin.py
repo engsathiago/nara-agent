@@ -111,6 +111,7 @@ class CLIChatTurnMixin:
             from gateway.warning_notifications import diagnostic_turn_muted
             turn.mute_notification_reply = diagnostic_turn_muted(
                 agent._pending_cli_user_message.get("display_metadata"), "cli", agent._notification_config)
+            agent_thread = None
             try:
                 self._reset_stream_state()
                 # Not part of _reset_stream_state: must persist across intermediate turn
@@ -123,6 +124,7 @@ class CLIChatTurnMixin:
                 self._prompt_duration = 0.0
                 # Daemon: closing the terminal tab (SIGHUP) must not be kept alive by it.
                 agent_thread = threading.Thread(target=self._chat_run_agent, args=(turn, message), daemon=True)
+                self._voice_agent_thread = agent_thread
                 agent_thread.start()
                 interrupt_msg = self._chat_monitor_agent_thread(turn, agent_thread)
                 self._chat_settle_turn(turn)
@@ -132,6 +134,8 @@ class CLIChatTurnMixin:
                 return None
             finally:
                 self._chat_release_turn_audio(turn)
+                if agent_thread is not None and getattr(self, "_voice_agent_thread", None) is agent_thread:
+                    self._voice_agent_thread = None
 
     def _chat_release_turn_audio(self, turn):
         """Every exit path: stop the thinking sound, send the TTS sentinel, cut TTS only if abnormal."""
@@ -287,7 +291,10 @@ class CLIChatTurnMixin:
                 target=stream_tts_to_speaker, args=(turn.text_queue, turn.stop_event, self._voice_tts_done),
                 kwargs={"display_callback": None if self.streaming_enabled else display_callback,
                         "on_playback_start": lambda: voice_presence("speaking"),
-                        "on_playback_end": lambda: voice_presence("followup")},
+                        # A barge capture owns the next utterance. Do not report that the
+                        # cancelled answer reached its ordinary follow-up state.
+                        "on_playback_end": lambda: voice_presence("followup")
+                        if not turn.stop_event.is_set() else None},
                 daemon=True,
             )
             turn.tts_thread.start()

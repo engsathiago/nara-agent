@@ -61,8 +61,12 @@ def _play_via_tempfile(
         # wave.open() on a file object does NOT close it; on Windows the open write
         # handle blocks the player and the unlink below (WinError 32).
         tmp.close()
+        if stop_evt.is_set():
+            return
         if os.path.getsize(tmp_path) > 44 and on_playback_start is not None:
             on_playback_start()
+        if stop_evt.is_set():
+            return
         from tools.voice_mode import play_audio_file
         play_audio_file(tmp_path)
     except Exception as exc:
