@@ -20,6 +20,9 @@ from evals.dynamic_team_live.team_budget_v4.grade import grade
 
 HERE = Path(__file__).resolve().parent
 DEADLINE = 40
+CLOUD_MODEL = "gemma4:31b"
+CLOUD_ENDPOINT = "https://ollama.com"
+PILOT_CASES = ("delivery_clock", "meter_reconciliation")
 MODEL = "qwen3.5:4b"
 FROZEN = {
     "panel.json": "c5c4f3f8b9663c047fef2239388d4293108b0cbe3154feebef1ba72b8830c94a",
@@ -33,6 +36,16 @@ def load_panel():
         if hashlib.sha256((HERE / filename).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Frozen benchmark file changed: {filename}")
     return json.loads((HERE / "panel.json").read_text()), json.loads((HERE / "oracle.json").read_text())
+
+
+def cloud_credentials(path):
+    from dotenv import dotenv_values
+
+    values = dotenv_values(path, interpolate=False)
+    key = values.get("OLLAMA_API_KEY") or values.get("OLLAMA_CLOUD_API_KEY")
+    if not key:
+        raise ValueError("Missing Ollama Cloud credential")
+    return key
 
 
 def direct_or_team(case, args, leader, db, session_id, endpoint):
@@ -111,6 +124,8 @@ def run_arm(case, expected, role, args, gateway, stop):
     command = [sys.executable, "-m", __spec__.name, "--live", "--endpoint", f"{gateway.endpoint}/{name}",
                "--legiao-root", str(args.legiao_root), "--output", str(folder),
                "--worker", role, "--case", case["id"]]
+    if args.cloud_pilot:
+        command.append("--cloud-pilot")
     started = time.monotonic()
     deadline = min(started + DEADLINE, stop)
     arm = gateway.activate(name, role == "team", deadline)
@@ -146,26 +161,48 @@ def run_arm(case, expected, role, args, gateway, stop):
     return receipt
 
 
+def operationally_valid(row):
+    return (row["budget_valid"] and row.get("completed") and row["status"] == "returned"
+            and all(call["finish_reason"] == "stop" for call in row["ollama_calls"]))
+
+
 def run_panel(args, panel, oracle):
     stop = time.monotonic() + 580
-    model_digest = installed_models(local_endpoint(args.endpoint), (MODEL,))
+    if args.cloud_pilot:
+        if args.endpoint != CLOUD_ENDPOINT or args.cloud_credentials is None:
+            raise ValueError("Cloud pilot requires the Ollama HTTPS endpoint and a credential file")
+        cloud_key = cloud_credentials(args.cloud_credentials)
+        panel = [case for case in panel if case["id"] in PILOT_CASES]
+        model_digest = {MODEL: None}
+    else:
+        cloud_key = None
+        model_digest = installed_models(local_endpoint(args.endpoint), (MODEL,))
     args.output.mkdir(parents=True)
     report = {"model_digests": model_digest, "deadline_seconds": DEADLINE, "output_cap": OUTPUT_CAP,
-              "combined_cap": COMBINED_CAP, "frozen": FROZEN, "cases": []}
-    with BudgetGateway(args.endpoint, MODEL) as gateway:
+              "combined_cap": COMBINED_CAP, "frozen": FROZEN, "cases": [],
+              "model": MODEL, "upstream": args.endpoint}
+    with BudgetGateway(args.endpoint, MODEL, cloud_key=cloud_key, output_cap=OUTPUT_CAP,
+                       combined_cap=COMBINED_CAP, worker_cap=384 if args.cloud_pilot else None) as gateway:
         for index, case in enumerate(panel):
             roles = ("direct", "team") if index % 2 == 0 else ("team", "direct")
             rows = {}
             for role in roles:
                 if stop - time.monotonic() < DEADLINE:
                     raise TimeoutError("Global deadline can no longer accommodate a full arm")
-                rows[role] = run_arm(case, oracle[case["id"]], role, args, gateway, stop)
+                row = run_arm(case, oracle[case["id"]], role, args, gateway, stop)
+                rows[role] = row
+                if args.cloud_pilot and not operationally_valid(row):
+                    break
             report["cases"].append({"id": case["id"], "order": roles, **rows})
             load_panel()
             _json(args.output / "report.json", report)
+            if args.cloud_pilot and not operationally_valid(row):
+                break
 
 
 def main():
+    global MODEL, DEADLINE, OUTPUT_CAP, COMBINED_CAP
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", required=True)
     parser.add_argument("--endpoint", required=True)
@@ -173,7 +210,11 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--worker", choices=["direct", "team"], help=argparse.SUPPRESS)
     parser.add_argument("--case", help=argparse.SUPPRESS)
+    parser.add_argument("--cloud-pilot", action="store_true")
+    parser.add_argument("--cloud-credentials", type=Path)
     args = parser.parse_args()
+    if args.cloud_pilot:
+        MODEL, DEADLINE, OUTPUT_CAP, COMBINED_CAP = CLOUD_MODEL, 90, 1536, 16384
     panel, oracle = load_panel()
     if args.worker:
         execute_worker(next(case for case in panel if case["id"] == args.case), args)
