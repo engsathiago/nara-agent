@@ -192,9 +192,9 @@ class DurableTurnLease:
             if agent._execution_thread_id is not None:
                 _set_interrupt(False, agent._execution_thread_id)
 
-    def _stop_on_exhausted_authority(self) -> bool:
-        """State.db stayed locked until no renewal can land before the row expires: stop now."""
-        logger.warning("Session turn lease refresh stayed locked through its lifetime: %s", self._current_session_id())
+    def _stop_on_exhausted_authority(self, reason: str) -> bool:
+        """Stop when a renewal cannot safely finish before the row expires."""
+        logger.warning("Session turn lease %s: %s", reason, self._current_session_id())
         self._interrupt_turn("Session turn lease could not be refreshed; stopping to protect the transcript.")
         return False
 
@@ -220,7 +220,7 @@ class DurableTurnLease:
         # margin covers one BEGIN IMMEDIATE that blocks in SQLite's busy handler past the patience.
         patience = self._authority_deadline - _REFRESH_EXPIRY_MARGIN_S - started
         if patience <= 0:
-            return self._stop_on_exhausted_authority()
+            return self._stop_on_exhausted_authority("renewal ran too late to safely write")
         try:
             if self.db.refresh_session_turn_lease(
                 self._current_session_id(), self.holder, ttl_seconds=LEASE_TTL_SECONDS,
@@ -243,7 +243,7 @@ class DurableTurnLease:
                 # The scheduler will not try again until one interval from now. If that attempt
                 # could not finish before the row expiry, stop before a successor can claim it.
                 if time.time() + self.refresh_interval + _REFRESH_EXPIRY_MARGIN_S >= self._authority_deadline:
-                    return self._stop_on_exhausted_authority()
+                    return self._stop_on_exhausted_authority("renewal hit a SQLite lock too close to expiry")
                 logger.warning(
                     "Session turn lease refresh hit a SQLite lock; will retry: %s",
                     self._current_session_id(),
