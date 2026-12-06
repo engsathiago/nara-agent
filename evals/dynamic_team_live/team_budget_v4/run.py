@@ -22,7 +22,11 @@ HERE = Path(__file__).resolve().parent
 DEADLINE = 40
 CLOUD_MODEL = "gemma4:31b"
 CLOUD_ENDPOINT = "https://ollama.com"
-PILOT_CASES = ("delivery_clock", "meter_reconciliation")
+PILOT_CASES = {
+    "initial": ("delivery_clock", "meter_reconciliation"),
+    "expanded": ("room_reassignment", "package_batches"),
+}
+CLOUD_WORKER_CAPS = {"initial": 384, "expanded": 1024}
 MODEL = "qwen3.5:4b"
 FROZEN = {
     "panel.json": "c5c4f3f8b9663c047fef2239388d4293108b0cbe3154feebef1ba72b8830c94a",
@@ -125,7 +129,7 @@ def run_arm(case, expected, role, args, gateway, stop):
                "--legiao-root", str(args.legiao_root), "--output", str(folder),
                "--worker", role, "--case", case["id"]]
     if args.cloud_pilot:
-        command.append("--cloud-pilot")
+        command.extend(["--cloud-pilot", "--cloud-cohort", args.cloud_cohort])
     started = time.monotonic()
     deadline = min(started + DEADLINE, stop)
     arm = gateway.activate(name, role == "team", deadline)
@@ -172,7 +176,7 @@ def run_panel(args, panel, oracle):
         if args.endpoint != CLOUD_ENDPOINT or args.cloud_credentials is None:
             raise ValueError("Cloud pilot requires the Ollama HTTPS endpoint and a credential file")
         cloud_key = cloud_credentials(args.cloud_credentials)
-        panel = [case for case in panel if case["id"] in PILOT_CASES]
+        panel = [case for case in panel if case["id"] in PILOT_CASES[args.cloud_cohort]]
         model_digest = {MODEL: None}
     else:
         cloud_key = None
@@ -180,11 +184,14 @@ def run_panel(args, panel, oracle):
     args.output.mkdir(parents=True)
     report = {"model_digests": model_digest, "deadline_seconds": DEADLINE, "output_cap": OUTPUT_CAP,
               "combined_cap": COMBINED_CAP, "frozen": FROZEN, "cases": [],
-              "model": MODEL, "upstream": args.endpoint}
+              "model": MODEL, "upstream": args.endpoint,
+              "cloud_cohort": args.cloud_cohort if args.cloud_pilot else None}
+    worker_cap = CLOUD_WORKER_CAPS[args.cloud_cohort] if args.cloud_pilot else None
+    starts_with_team = args.cloud_pilot and args.cloud_cohort == "expanded"
     with BudgetGateway(args.endpoint, MODEL, cloud_key=cloud_key, output_cap=OUTPUT_CAP,
-                       combined_cap=COMBINED_CAP, worker_cap=384 if args.cloud_pilot else None) as gateway:
+                       combined_cap=COMBINED_CAP, worker_cap=worker_cap) as gateway:
         for index, case in enumerate(panel):
-            roles = ("direct", "team") if index % 2 == 0 else ("team", "direct")
+            roles = ("direct", "team") if index % 2 == starts_with_team else ("team", "direct")
             rows = {}
             for role in roles:
                 if stop - time.monotonic() < DEADLINE:
@@ -212,9 +219,11 @@ def main():
     parser.add_argument("--case", help=argparse.SUPPRESS)
     parser.add_argument("--cloud-pilot", action="store_true")
     parser.add_argument("--cloud-credentials", type=Path)
+    parser.add_argument("--cloud-cohort", choices=PILOT_CASES, default="initial")
     args = parser.parse_args()
     if args.cloud_pilot:
-        MODEL, DEADLINE, OUTPUT_CAP, COMBINED_CAP = CLOUD_MODEL, 90, 1536, 16384
+        MODEL, DEADLINE, COMBINED_CAP = CLOUD_MODEL, 90, 16384
+        OUTPUT_CAP = 3072 if args.cloud_cohort == "expanded" else 1536
     panel, oracle = load_panel()
     if args.worker:
         execute_worker(next(case for case in panel if case["id"] == args.case), args)
