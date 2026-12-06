@@ -13,9 +13,14 @@ COMBINED_CAP = 8192
 
 
 class BudgetGateway:
-    def __init__(self, upstream, model):
+    def __init__(self, upstream, model, *, cloud_key=None, output_cap=OUTPUT_CAP,
+                 combined_cap=COMBINED_CAP, worker_cap=None):
         self.upstream = upstream
         self.model = model
+        self.cloud_key = cloud_key
+        self.output_cap = output_cap
+        self.combined_cap = combined_cap
+        self.worker_cap = worker_cap
         self.lock = Lock()
         self.arm = None
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
@@ -38,7 +43,7 @@ class BudgetGateway:
         slots = {"worker": 2, "leader": 1} if team else {"leader": 1}
         with self.lock:
             self.arm = {"name": name, "slots": slots, "deadline": deadline, "calls": [],
-                        "output_remaining": OUTPUT_CAP, "combined_used": 0, "invalid": False}
+                        "output_remaining": self.output_cap, "combined_used": 0, "invalid": False}
             return self.arm
 
     def reserve(self, name, role, payload):
@@ -55,7 +60,9 @@ class BudgetGateway:
                 return None
             arm["slots"][role] -= 1
             reserved_for_later = 64 * sum(arm["slots"].values())
-            cap = min(arm["output_remaining"] - reserved_for_later, COMBINED_CAP - arm["combined_used"])
+            cap = min(arm["output_remaining"] - reserved_for_later, self.combined_cap - arm["combined_used"])
+            if role == "worker" and self.worker_cap is not None:
+                cap = min(cap, self.worker_cap)
             if cap <= 0:
                 arm["invalid"] = True
                 return None
@@ -94,19 +101,24 @@ class BudgetGateway:
                 payload["max_tokens"] = cap
                 payload.pop("max_completion_tokens", None)
                 payload["think"] = False
+                headers = {"Content-Type": "application/json"}
+                if gateway.cloud_key:
+                    headers["Authorization"] = "Bearer " + gateway.cloud_key
                 request = Request(gateway.upstream + "/v1/chat/completions",
                                   json.dumps(payload).encode(),
-                                  {"Content-Type": "application/json"})
+                                  headers)
                 started = time.monotonic()
                 try:
                     opener = build_opener(ProxyHandler({}))
                     with opener.open(request, timeout=max(0.001, deadline - started)) as response:
                         data = response.read()
-                    usage = json.loads(data).get("usage") or {}
+                    result = json.loads(data)
+                    usage = result.get("usage") or {}
                 except (HTTPError, URLError, TimeoutError, ValueError) as exc:
                     with gateway.lock:
                         arm["invalid"] = True
-                        call.update(status=type(exc).__name__, elapsed_seconds=time.monotonic() - started)
+                        call.update(status=type(exc).__name__, http_status=getattr(exc, "code", None),
+                                    elapsed_seconds=time.monotonic() - started)
                     self.respond(502, b'{"error":"upstream failed or deadline expired"}')
                     return
                 with gateway.lock:
@@ -116,9 +128,11 @@ class BudgetGateway:
                     if valid:
                         arm["output_remaining"] += cap - used
                         arm["combined_used"] += prompt + used
-                    arm["invalid"] |= not valid or arm["combined_used"] > COMBINED_CAP
+                    arm["invalid"] |= not valid or arm["combined_used"] > gateway.combined_cap
                     call.update(status="metered" if valid else "unverified",
-                                usage=usage, elapsed_seconds=time.monotonic() - started)
+                                usage=usage, elapsed_seconds=time.monotonic() - started,
+                                model=result.get("model"),
+                                finish_reason=(result.get("choices") or [{}])[0].get("finish_reason"))
                     valid = valid and not arm["invalid"]
                 self.respond(200 if valid else 502, data if valid else
                              b'{"error":"upstream output usage could not be verified"}')
