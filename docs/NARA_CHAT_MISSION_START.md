@@ -13,6 +13,16 @@ mission show ID` e na Nara Office. Se a sessão já possui outra missão ativa,
 o pedido é recusado com o ID existente. `nara_mission_resume` continua uma
 missão existente pelo ID.
 
+Quando o usuário declarar um teto em dólares, `nara_mission_start` aceita
+`budget_usd` opcional e o grava no contrato da missão. A mesma chamada repetida
+precisa conservar o mesmo teto; um valor diferente é recusado. O orçamento
+segue `mission_control.request_cost_contracts` no perfil do worker: sem rota
+contratada, o cartão fica em `budget_unavailable`. O teto contabiliza as
+requisições dos workers admitidos, inclusive o julgador de metas contratado.
+As chamadas da agente principal anteriores à criação da missão e o HTTP
+arbitrário de ferramentas ainda ficam fora desse ledger. Assim, `budget_usd`
+não é garantia de custo total da conversa.
+
 Criar uma missão não cria automaticamente tarefas, não executa a solicitação
 nem comprova conclusão. Conclusão exige os receipts e verificações do Mission
 Control. Em uma entrada com ID estável e acesso ao Mission Control, a forma

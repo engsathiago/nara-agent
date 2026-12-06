@@ -75,6 +75,37 @@ def test_chat_start_uses_runtime_identity_and_replays_without_duplicate(tmp_path
     assert len(store.list()) == 1
 
 
+def test_chat_start_persists_explicit_budget_and_replay_cannot_change_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from nara_cli.plugins import discover_plugins
+    from tools.registry import registry
+
+    discover_plugins(force=True)
+    args = {"objective": "Build report", "completion_criteria": ["report exists"],
+            "budget_usd": .03}
+    context = {"session_id": "budget-chat", "tool_call_id": "start-1"}
+    first = json.loads(registry.dispatch("nara_mission_start", args, **context))
+    assert first["status"] == "running" and first["budget_usd"] == .03
+    store = MissionStore.open_default()
+    assert store.get(first["mission_id"]).budget == {"budget_usd": .03}
+    replay = json.loads(registry.dispatch("nara_mission_start", args, **context))
+    assert replay["mission_id"] == first["mission_id"] and replay["event_count"] == first["event_count"]
+    changed = json.loads(registry.dispatch("nara_mission_start", {**args, "budget_usd": .04}, **context))
+    assert changed["status"] == "refused" and changed["mission_id"] == first["mission_id"]
+    assert store.get(first["mission_id"]).budget == {"budget_usd": .03}
+
+
+@pytest.mark.parametrize("bad", [-1, float("nan"), float("inf"), True, "0.03", 1000000001])
+def test_chat_start_refuses_invalid_budget(tmp_path, monkeypatch, bad):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from plugins.mission_control.mission_surface import start_mission_tool
+
+    result = start_mission_tool("Build report", ["report exists"], session_id="invalid-budget",
+                                tool_call_id="start-1", budget_usd=bad)
+    assert result["status"] == "refused" and "budget_usd" in result["reason"]
+    assert MissionStore.open_default().list() == []
+
+
 def test_chat_start_requires_tool_identity_and_uses_production_dispatch(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
     from model_tools import handle_function_call
@@ -318,6 +349,35 @@ def test_chat_start_uses_user_scope_instead_of_model_expansion(tmp_path, monkeyp
             assert missions[0].objective == objective
             assert missions[0].completion_criteria == [criterion]
             assert load_goal(session_id).goal == objective
+
+
+def test_chat_model_passes_explicit_budget_to_mission_store(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from evals.mission_gateway_turn_gate.run import _model_server
+    from run_agent import AIAgent
+
+    def reply(body):
+        if any(row.get("role") == "tool" for row in body.get("messages", [])):
+            return {"role": "assistant", "content": "Missão iniciada com teto de US$0,02."}
+        return {"role": "assistant", "content": None, "tool_calls": [{
+            "id": "budget-start", "type": "function", "function": {
+                "name": "tool_call", "arguments": json.dumps({"calls": [{
+                    "name": "nara_mission_start", "arguments": {
+                        "objective": "Preparar relatório", "completion_criteria": ["Arquivo verificado"],
+                        "budget_usd": .02,
+                    },
+                }]})},
+        }]}
+
+    with _model_server(reply) as (base_url, _):
+        agent = AIAgent(provider="custom", base_url=base_url, api_key="fixture",
+                        model="fixture-model", quiet_mode=True, max_iterations=3,
+                        skip_context_files=True, skip_memory=True, save_trajectories=False,
+                        enabled_toolsets=["mission_control"], session_id="budget-chat-model")
+        agent.run_conversation("Crie uma missão para preparar relatório, com teto de US$0,02.")
+    mission, = MissionStore.open_default().list()
+    assert mission.budget == {"budget_usd": .02}
+    assert mission.status is MissionStatus.RUNNING
 
 
 def test_explicit_file_start_admits_before_model_without_rewriting_scope(tmp_path, monkeypatch):

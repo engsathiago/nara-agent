@@ -12,6 +12,7 @@ from nara_cli.kanban_db_connect import connect
 from plugins.mission_control.contracts import Mission
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.request_budget import goal_judge_contract
+from plugins.mission_control.mission_surface import start_mission_tool
 from agent.request_cost_budget import _amount, _contracts
 from decimal import ROUND_FLOOR
 from tests.e2e.core.kanban._helpers import Board, wait_until
@@ -32,6 +33,46 @@ def test_goal_judge_needs_an_explicit_covered_route():
         "provider": "auto", "model": "judge", "base_url": "http://127.0.0.1:11434/v1"}}}, rows, cap, cap)
     assert not goal_judge_contract({"auxiliary": {"goal_judge": {
         "provider": "custom", "model": "missing", "base_url": "http://127.0.0.1:11434/v1"}}}, rows, cap, cap)
+
+
+@pytest.mark.live_system_guard_bypass
+def test_chat_started_budget_reaches_a_real_kanban_worker(tmp_path, monkeypatch):
+    with FakeLLMServer(aux=lambda _: Text('Card completed')) as server:
+        extra = ('kanban:\n  dispatch_in_gateway: false\n'
+                 'mission_control:\n  max_worker_cost_usd: 0.01\n'
+                 '  request_cost_contracts:\n'
+                 '    - contract_id: primary\n      provider: custom\n'
+                 f'      base_url: {json.dumps(server.base_url)}\n'
+                 '      model: fake-model\n      max_request_cost_usd: 0.01\n')
+        board = Board(tmp_path, server.base_url, extra_config=extra)
+        monkeypatch.setenv('NARA_HOME', str(board.nara_home))
+        monkeypatch.setenv('NARA_KANBAN_HOME', str(board.nara_home))
+        started = start_mission_tool('Complete card', ['card done'], budget_usd=.01,
+                                     session_id='chat-budget', tool_call_id='start-1')
+        assert started['status'] == 'running' and started['budget_usd'] == .01
+        mission_id = started['mission_id']
+        store = MissionStore.open_default()
+        key = f'mission:{mission_id}:task:card'
+        with closing(connect()) as conn:
+            task_id = kanban_db.create_task(conn, title='Complete card', assignee='default',
+                workspace_kind='dir', workspace_path=str(tmp_path), idempotency_key=key)
+        store.request_task(mission_id, 'card', {'board': 'default', 'idempotency_key': key})
+        store.link_task(mission_id, 'card', task_id, 'ready')
+        try:
+            assert [row['task_id'] for row in board.dispatch()['spawned']] == [task_id]
+            wait_until(lambda: len(server.requests) == 1, 30, 'chat-budgeted worker request')
+            from nara_state import SessionDB
+            db = SessionDB(db_path=board.nara_home / 'state.db')
+            try:
+                with db._read_ctx() as conn:
+                    row = conn.execute('SELECT limit_microusd,reserved_microusd '
+                                       'FROM mission_request_budgets WHERE mission_id=?',
+                                       (mission_id,)).fetchone()
+                assert tuple(row) == (10000, 10000)
+            finally:
+                db.close()
+        finally:
+            board.kill_workers()
 
 
 @pytest.mark.live_system_guard_bypass
