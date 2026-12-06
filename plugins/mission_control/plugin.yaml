@@ -15,6 +15,7 @@ provides_hooks:
   - pre_tool_call
   - post_tool_call
   - pre_kanban_dispatch
+  - kanban_mission_budget
   - kanban_task_claimed
   - on_kanban_worker_exited
   - on_kanban_worker_stale_claim

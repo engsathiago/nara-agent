@@ -175,6 +175,9 @@ VALID_HOOKS: set[str] = {
     # Kwargs: board, task_id, creation_key. The dispatcher requires True
     # decisions; any veto or missing admission holds the card in its lane.
     "pre_kanban_dispatch",
+    # Owner policy asks Mission Control for a capped mission's durable budget before
+    # freezing the Kanban worker context. A missing answer is checked fail-closed.
+    "kanban_mission_budget",
     # Kanban worker/mutation/tick observers; returns ignored; fire sites short-circuit on
     # has_hook(). Kwargs: task_id, profile_name, board, assignee, run_id plus, per hook:
     # worker_spawned (DISPATCHER, after PID persisted, inside the dispatch lock — stay fast):
