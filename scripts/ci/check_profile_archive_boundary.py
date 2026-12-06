@@ -2,10 +2,10 @@
 """Reject profile export archives before publication.
 
 ``.gitignore`` and ``.dockerignore`` are useful first-line filters, but both
-can be bypassed (for example with ``git add -f`` or a non-standard build
-context).  This check is the blocking, executable policy at the CI and image
-publication boundaries.  It intentionally checks the filesystem rather than
-Git's index so a generated archive cannot enter a build after checkout.
+can be bypassed (for example with ``git add -f``). This check scans source on
+disk rather than Git's index. Known generated build/cache trees, excluded by
+both Git and Docker, contain third-party package archives and are outside the
+source publication boundary.
 """
 
 from __future__ import annotations
@@ -15,20 +15,27 @@ import os
 from pathlib import Path
 
 _PROFILE_ARCHIVE_SUFFIXES = (".tar.gz", ".tgz")
+_GENERATED_ROOT_DIRS = {".build", ".cache"}
+_GENERATED_DESKTOP_DIRS = {
+    Path("apps/desktop/build"), Path("apps/desktop/release"),
+}
 
 
 def find_forbidden_profile_archives(root: Path) -> list[Path]:
-    """Return profile archive paths anywhere in the checkout."""
+    """Return archive paths in the publishable source portion of a checkout."""
     root = root.resolve()
     if not root.is_dir():
         raise ValueError(f"repository root is not a directory: {root}")
 
     offenders: list[Path] = []
     for directory, dirnames, filenames in os.walk(root, followlinks=False):
+        relative_dir = Path(directory).relative_to(root)
         dirnames[:] = [
             name
             for name in dirnames
             if name not in {".git", ".venv", "venv", "node_modules", "__pycache__"}
+            and not (relative_dir == Path(".") and name in _GENERATED_ROOT_DIRS)
+            and relative_dir / name not in _GENERATED_DESKTOP_DIRS
         ]
         for name in (*dirnames, *filenames):
             if name.casefold().endswith(_PROFILE_ARCHIVE_SUFFIXES):

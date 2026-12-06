@@ -55,3 +55,27 @@ def test_nested_profile_archive_is_also_rejected(tmp_path):
 
     assert result.returncode == 1
     assert "fixtures/fixture.tar.gz" in result.stdout
+
+
+def test_generated_build_and_dependency_archives_are_outside_source_boundary(tmp_path):
+    # These paths are excluded by both .gitignore and .dockerignore; dependency
+    # archives inside them are not profile exports in the publishable source.
+    for relative in (
+        ".build/runtime/dateutil-zoneinfo.tar.gz",
+        ".cache/packager/7zip-darwin-arm64.tar.gz",
+        "apps/desktop/build/agent-payload/vendor.tar.gz",
+        "apps/desktop/release/Nara.app/Contents/vendor.tar.gz",
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"generated dependency")
+
+    clean = _run(tmp_path)
+    assert clean.returncode == 0, clean.stdout
+
+    source_archive = tmp_path / "apps/desktop/src/profile-export.tar.gz"
+    source_archive.parent.mkdir(parents=True, exist_ok=True)
+    source_archive.write_bytes(b"profile export")
+    rejected = _run(tmp_path)
+    assert rejected.returncode == 1
+    assert "apps/desktop/src/profile-export.tar.gz" in rejected.stdout
