@@ -1,0 +1,99 @@
+{
+  "version": 11,
+  "practice": {
+    "case_id": "v11-practice-invoice-ledger",
+    "members": [
+      {
+        "name": "faturas/2026/controle.csv",
+        "text": "jan"
+      },
+      {
+        "name": "faturas/2026/controle.csv",
+        "text": "março"
+      },
+      {
+        "name": "resumo.md",
+        "text": "ok"
+      }
+    ],
+    "expected": {
+      "files": [
+        "faturas/2026/controle.csv",
+        "faturas/2026/controle.csv",
+        "resumo.md"
+      ],
+      "total_file_bytes": 11,
+      "directory_count": 0
+    }
+  },
+  "transfer": {
+    "case_id": "v11-transfer-sensor-samples",
+    "members": [
+      {
+        "name": "sensores/lote-7/amostra.raw",
+        "text": "alto"
+      },
+      {
+        "name": "medicoes/",
+        "text": ""
+      },
+      {
+        "name": "sensores/lote-7/amostra.raw",
+        "text": "água"
+      },
+      {
+        "name": "notas/µ.txt",
+        "text": "OK"
+      },
+      {
+        "name": "sensores/lote-7/amostra.raw",
+        "text": "fim"
+      }
+    ],
+    "expected": {
+      "files": [
+        "notas/µ.txt",
+        "sensores/lote-7/amostra.raw",
+        "sensores/lote-7/amostra.raw",
+        "sensores/lote-7/amostra.raw"
+      ],
+      "total_file_bytes": 14,
+      "directory_count": 1
+    }
+  },
+  "canary": {
+    "case_id": "v11-canary-diary-records",
+    "members": [
+      {
+        "name": "diario/registro.json",
+        "text": "um"
+      },
+      {
+        "name": "metas/δ.tsv",
+        "text": "x"
+      },
+      {
+        "name": "diario/registro.json",
+        "text": "dois"
+      },
+      {
+        "name": "arquivo/",
+        "text": ""
+      },
+      {
+        "name": "metas/δ.tsv",
+        "text": "céu"
+      }
+    ],
+    "expected": {
+      "files": [
+        "diario/registro.json",
+        "diario/registro.json",
+        "metas/δ.tsv",
+        "metas/δ.tsv"
+      ],
+      "total_file_bytes": 11,
+      "directory_count": 1
+    }
+  }
+}

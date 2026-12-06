@@ -1,0 +1,17 @@
+{
+  "evaluation_only": true,
+  "observations": [
+    {
+      "split": "practice",
+      "arm": "candidate",
+      "score": null,
+      "failure": {
+        "path": "/private/tmp/nara-zip-v11-20261206/evidence/83/83e85d67436b2a35c0924cc31be3206d3e2b1458104b5a342336491b7f20ca9c",
+        "sha256": "83e85d67436b2a35c0924cc31be3206d3e2b1458104b5a342336491b7f20ca9c",
+        "bytes": 2295
+      }
+    }
+  ],
+  "status": "failed",
+  "evaluation_seconds": 65.19875000009779
+}

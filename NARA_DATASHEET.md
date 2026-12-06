@@ -790,6 +790,15 @@ há ganho medido nem skill ativa. O estudo passou a guardar separadamente
 modelo solicitado, enviado e reportado. Recibos:
 `research/NARA_ZIP_V10_CLOUD_TEACHER_PREREGISTRATION_2026-12-06.md` e
 `research/NARA_ZIP_V10_CLOUD_TEACHER_RESULT_2026-12-06.md`.
+O v11 congelou painel ZIP novo e aceitou a rota Cloud somente com modelo
+solicitado, enviado e reportado consistentes. Uma chamada gerou candidata
+inativa dentro do limite (2.881 tokens de entrada, 472 de saída), mas o
+primeiro braço da prática Qwen terminou sem nota por timeout após cerca de
+65 s. A primeira resposta Qwen consumiu 55 s; o contêiner e a ferramenta
+inicializaram rapidamente. Transferência e canário não rodaram, sem ganho
+medido ou skill ativa. Recibos:
+`research/NARA_ZIP_V11_CLOUD_ROUTE_PREREGISTRATION_2026-12-06.md` e
+`research/NARA_ZIP_V11_CLOUD_ROUTE_RESULT_2026-12-06.md`.
 Falhas e timeouts de avaliadores agora preservam recibos sem nota e diagnósticos
 locais limitados, inclusive os logs declarados pelo supervisor Docker. O ciclo
 de estudo e o artefato da missão carregam a referência por hash após a remoção

@@ -1,0 +1,25 @@
+{
+  "calls": [
+    {
+      "status": "metered",
+      "wire_model": "gpt-oss:120b-cloud",
+      "input": 2881,
+      "output": 472,
+      "finish_reason": "stop",
+      "reported_model": "gpt-oss:120b"
+    }
+  ],
+  "denied": 0,
+  "child_exit": 0,
+  "timeout": null,
+  "prompt_tokens": 2881,
+  "completion_tokens": 472,
+  "limits": {
+    "calls": 2,
+    "output_per_call": 1024,
+    "stop_input_reported": 15000,
+    "max_input_reported": 22000,
+    "seconds": 90
+  },
+  "accounting": "input tokens reported after each response; no pre-send token reservation"
+}
