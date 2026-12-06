@@ -52,7 +52,7 @@ def register(ctx) -> None:
         learning_status_tool,
         maybe_run_gateway_consolidation,
     )
-    from plugins.mission_control.effect_hooks import post_tool_call, pre_llm_recovered_file_context
+    from plugins.mission_control.effect_hooks import post_tool_call, pre_llm_recovered_effect_context
     from plugins.mission_control.specialist_dispatch import pre_tool_call
     from plugins.mission_control.evolution import EVOLUTION_STATUS_SCHEMA, evolution_status_tool
     from plugins.mission_control.dispatch_admission import admit_kanban_dispatch
@@ -219,7 +219,7 @@ def register(ctx) -> None:
     ctx.register_hook("voice_presence", record_presence)
     ctx.register_hook("pre_llm_call", pre_llm_specialist_context)
     ctx.register_hook("pre_llm_call", pre_llm_mission_context)
-    ctx.register_hook("pre_llm_call", pre_llm_recovered_file_context)
+    ctx.register_hook("pre_llm_call", pre_llm_recovered_effect_context)
     def handle_mission_start(args=None, **context):
         payload = args if isinstance(args, dict) else {}
         result = start_mission_tool(

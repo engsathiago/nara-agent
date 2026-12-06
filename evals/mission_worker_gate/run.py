@@ -100,13 +100,13 @@ def _owner(home, output, *, command=None, logfile='owner.log'):
                         process.kill()
 
 
-async def _chat(endpoint, home):
+async def _chat(endpoint, home, prompts=('Start the report mission.', 'Add the report task.')):
     from nara_cli.gateway_client import connect_gateway
 
     async with connect_gateway(endpoint) as client:
         session = await client.rpc('session.create', request_id='report-chat', source='cli', cwd=str(home))
         session_id = session['session_id']
-        for index, text in enumerate(('Start the report mission.', 'Add the report task.'), 1):
+        for index, text in enumerate(prompts, 1):
             submitted = await client.rpc('prompt.submit', session_id=session_id, input_id=f'chat-{index}', text=text)
             _require(submitted['status'] == 'queued', f'chat turn {index} was not queued: {submitted}')
             async with asyncio.timeout(30):
@@ -452,18 +452,28 @@ def main() -> int:
     modes.add_argument('--output', type=Path)
     modes.add_argument('--crash-recovery-output', type=Path)
     modes.add_argument('--mid-write-recovery-output', type=Path)
+    modes.add_argument('--mid-browser-recovery-output', type=Path)
     modes.add_argument('--mid-write-child-output', type=Path, help=argparse.SUPPRESS)
     modes.add_argument('--mid-write-resume-output', type=Path, help=argparse.SUPPRESS)
+    modes.add_argument('--mid-browser-child-output', type=Path, help=argparse.SUPPRESS)
+    modes.add_argument('--mid-browser-resume-output', type=Path, help=argparse.SUPPRESS)
     modes.add_argument('--child-output', type=Path, help=argparse.SUPPRESS)
     modes.add_argument('--crash-child-output', type=Path, help=argparse.SUPPRESS)
     modes.add_argument('--resume-output', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     child_output = (args.child_output or args.crash_child_output or args.resume_output
-                    or args.mid_write_child_output or args.mid_write_resume_output)
+                    or args.mid_write_child_output or args.mid_write_resume_output
+                    or args.mid_browser_child_output or args.mid_browser_resume_output)
     if child_output:
         expected_home = child_output / 'state' / 'profiles' / PROFILE
         _require(Path(os.environ['NARA_HOME']) == expected_home and expected_home.is_dir(), 'invalid isolated profile')
-        if args.mid_write_resume_output:
+        if args.mid_browser_resume_output:
+            from evals.mission_worker_gate.mid_browser import resume_browser
+            result = resume_browser(child_output, expected_home)
+        elif args.mid_browser_child_output:
+            from evals.mission_worker_gate.mid_browser import exercise_browser
+            result = exercise_browser(child_output, expected_home)
+        elif args.mid_write_resume_output:
             from evals.mission_worker_gate.mid_write import resume_write
             result = resume_write(child_output, expected_home)
         elif args.resume_output:
@@ -476,6 +486,9 @@ def main() -> int:
     elif args.mid_write_recovery_output:
         from evals.mission_worker_gate.mid_write import run_mid_write_recovery
         result = run_mid_write_recovery(args.mid_write_recovery_output)
+    elif args.mid_browser_recovery_output:
+        from evals.mission_worker_gate.mid_browser import run_mid_browser_recovery
+        result = run_mid_browser_recovery(args.mid_browser_recovery_output)
     else:
         result = run_crash_recovery(args.crash_recovery_output) if args.crash_recovery_output else run(args.output)
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
