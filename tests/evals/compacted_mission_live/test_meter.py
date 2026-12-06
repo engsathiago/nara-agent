@@ -34,8 +34,18 @@ def test_meter_caps_calls_and_output(monkeypatch):
     try:
         with run.Meter(f"http://127.0.0.1:{server.server_port}") as meter:
             request = Request(meter.endpoint + "/chat/completions",
-                              json.dumps({"max_tokens": 500, "messages": []}).encode(),
+                              json.dumps({"max_tokens": 500, "messages": [],
+                                          "tools": [{"type": "function", "function": {"name": "probe"}}]}).encode(),
                               {"Content-Type": "application/json"})
+            auxiliary = Request(meter.endpoint + "/chat/completions",
+                                json.dumps({"messages": []}).encode(),
+                                {"Content-Type": "application/json"})
+            try:
+                opener.open(auxiliary)
+            except HTTPError as exc:
+                assert exc.code == 403
+            else:
+                raise AssertionError("auxiliary call was forwarded")
             with opener.open(request) as response:
                 assert response.status == 200
             try:
@@ -44,7 +54,7 @@ def test_meter_caps_calls_and_output(monkeypatch):
                 assert exc.code == 429
             else:
                 raise AssertionError("second call was forwarded")
-            assert meter.input_used == 4 and meter.denied == 1
+            assert meter.input_used == 4 and meter.denied_by_actor == {"agent": 1, "auxiliary": 1}
     finally:
         server.shutdown()
         server.server_close()

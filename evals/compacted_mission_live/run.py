@@ -25,15 +25,15 @@ from plugins.mission_control.verification import VerificationService
 from run_agent import AIAgent
 
 MODEL = "gpt-oss:120b-cloud"
-MARKER = "cobalt-archive-delivery-anchor"
-SESSION = "gate4-cobalt-review"
-MISSION = "gate4-cobalt-mission"
-TASK = "gate4-cobalt-delivery"
+MARKER = "cerulean-archive-delivery-anchor"
+SESSION = "gate4-cerulean-review"
+MISSION = "gate4-cerulean-mission"
+TASK = "gate4-cerulean-delivery"
 CRITERION = "Deliver the archived approval code in a file"
 MAX_CALLS = 7
 MAX_OUTPUT = 400
-STOP_INPUT = 47000
-MAX_INPUT = 55000
+STOP_INPUT = 80000
+MAX_INPUT = 95000
 DEADLINE = 100
 
 
@@ -54,6 +54,7 @@ class Meter:
         self.lock = Lock()
         self.calls: list[dict] = []
         self.denied = 0
+        self.denied_by_actor = {"agent": 0, "auxiliary": 0}
         self.input_used = 0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self.handler())
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
@@ -95,12 +96,17 @@ class Meter:
                     payload = json.loads(self.rfile.read(size))
                 except ValueError:
                     return self.send_json(400, b'{"error":"invalid request"}')
+                # This opt-in runner supplies tools only to the main AIAgent. Side calls
+                # have no tools and get no cloud budget in this preregistered panel.
+                actor = "agent" if payload.get("tools") else "auxiliary"
                 with meter.lock:
-                    if (len(meter.calls) >= MAX_CALLS or meter.input_used >= STOP_INPUT
+                    if (actor != "agent" or len(meter.calls) >= MAX_CALLS or meter.input_used >= STOP_INPUT
                             or time.monotonic() - meter.started >= DEADLINE):
                         meter.denied += 1
-                        return self.send_json(429, b'{"error":"probe budget reached"}')
-                    row = {"status": "sent", "tools": []}
+                        meter.denied_by_actor[actor] += 1
+                        return self.send_json(429 if actor == "agent" else 403,
+                                              b'{"error":"actor budget reached"}')
+                    row = {"status": "sent", "actor": actor, "tools": []}
                     meter.calls.append(row)
                 payload.update(model=MODEL, stream=False, think=False)
                 payload["max_tokens"] = min(int(payload.get("max_tokens") or MAX_OUTPUT), MAX_OUTPUT)
@@ -169,7 +175,8 @@ def run(workspace: Path, secret: str, source_id: int) -> dict:
                 error = None
             except Exception as exc:
                 answer, error = None, f"{type(exc).__name__}: {exc}"[:220]
-            calls, denied, input_used = list(meter.calls), meter.denied, meter.input_used
+            calls, denied, denied_by_actor, input_used = (
+                list(meter.calls), meter.denied, dict(meter.denied_by_actor), meter.input_used)
     mission = MissionStore.open_default().get(MISSION)
     receipts = [row for row in mission.receipts.values() if row["tool"] == "write_file"]
     tools = [tool for row in calls for tool in row["tools"]]
@@ -185,6 +192,9 @@ def run(workspace: Path, secret: str, source_id: int) -> dict:
              "receipt_sha_matches": len(receipts) == 1 and
                  receipts[0].get("expected_effect", {}).get("sha256") == hashlib.sha256(expected).hexdigest(),
              "same_turn_search_and_write": bool(writes and any(row["turn_id"] == writes[0]["turn_id"] for row in searches)),
+             "model_final_stop": (isinstance(answer, dict) and answer.get("completed") is True
+                 and answer.get("failed") is False and any(row.get("finish_reason") == "stop" for row in calls)),
+             "no_budget_denial": denied == 0,
              "metered": bool(calls) and all(row["status"] == "metered" for row in calls),
              "within_budget": len(calls) <= MAX_CALLS and input_used <= MAX_INPUT}
     artifact_id = verification = None
@@ -207,7 +217,8 @@ def run(workspace: Path, secret: str, source_id: int) -> dict:
             "expected_sha256": hashlib.sha256(expected).hexdigest(),
             "delivered_sha256": hashlib.sha256(actual).hexdigest() if actual else None,
             "source_message_id": source_id, "artifact_id": artifact_id, "verification": verification,
-            "calls": calls, "denied_calls": denied, "prompt_tokens_reported": input_used,
+            "calls": calls, "denied_calls": denied, "denied_by_actor": denied_by_actor,
+            "prompt_tokens_reported": input_used,
             "completion_tokens_reported": sum(row.get("output") or 0 for row in calls),
             "final_response_sha256": hashlib.sha256(str(answer.get("final_response")).encode()).hexdigest()
                 if isinstance(answer, dict) else None,
