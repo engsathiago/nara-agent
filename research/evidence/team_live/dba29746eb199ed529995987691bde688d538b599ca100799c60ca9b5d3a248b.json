@@ -1,0 +1,339 @@
+{
+  "cases": [
+    {
+      "difference": 0,
+      "direct": {
+        "budget_valid": true,
+        "checks": {
+          "room_a": true,
+          "room_b": true,
+          "room_c": true
+        },
+        "children": [],
+        "completed": true,
+        "elapsed_seconds": 3.31,
+        "final_response": "{\n  \"room_a\": 2,\n  \"room_b\": 1,\n  \"room_c\": 3\n}",
+        "input_tokens_observed": 1625,
+        "monetary_cost": null,
+        "nara_ledger": {
+          "api_calls": 1,
+          "cost_observed": false,
+          "estimated_cost_usd": 0.0,
+          "input_tokens": 665,
+          "output_tokens": 443
+        },
+        "ollama_calls": [
+          {
+            "elapsed_seconds": 1.3237153750378639,
+            "finish_reason": "stop",
+            "model": "gemma4:31b",
+            "output_cap": 3072,
+            "role": "leader",
+            "status": "metered",
+            "usage": {
+              "completion_tokens": 443,
+              "prompt_tokens": 1625,
+              "prompt_tokens_details": {
+                "cached_tokens": 960
+              },
+              "total_tokens": 2068
+            }
+          }
+        ],
+        "output_tokens_observed": 443,
+        "receipt_sha256": "2ef88a97c540997cfb79b2b9cd732454c1b130671e5f5a3538e123c6a80774ab",
+        "score": 3,
+        "status": "returned"
+      },
+      "id": "room_reassignment",
+      "order": [
+        "team",
+        "direct"
+      ],
+      "team": {
+        "budget_valid": true,
+        "checks": {
+          "room_a": true,
+          "room_b": true,
+          "room_c": true
+        },
+        "children": [
+          {
+            "route": {
+              "backend": "nara-measured",
+              "label": "gemma4:31b: configured capabilities; no comparable category measurement",
+              "model": "gemma4:31b",
+              "provider": "custom",
+              "reasoning_effort": null,
+              "service_tier": "normal"
+            },
+            "status": "completed"
+          },
+          {
+            "route": {
+              "backend": "nara-measured",
+              "label": "gemma4:31b: configured capabilities; no comparable category measurement",
+              "model": "gemma4:31b",
+              "provider": "custom",
+              "reasoning_effort": null,
+              "service_tier": "normal"
+            },
+            "status": "completed"
+          }
+        ],
+        "completed": true,
+        "elapsed_seconds": 5.034,
+        "final_response": "{\n\"room_a\": 2,\n\"room_b\": 1,\n\"room_c\": 3\n}",
+        "input_tokens_observed": 5335,
+        "monetary_cost": null,
+        "nara_ledger": {
+          "api_calls": 3,
+          "cost_observed": false,
+          "estimated_cost_usd": 0.0,
+          "input_tokens": 5111,
+          "output_tokens": 1074
+        },
+        "ollama_calls": [
+          {
+            "elapsed_seconds": 1.3909064159961417,
+            "finish_reason": "stop",
+            "model": "gemma4:31b",
+            "output_cap": 1024,
+            "role": "worker",
+            "status": "metered",
+            "usage": {
+              "completion_tokens": 401,
+              "prompt_tokens": 1766,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "total_tokens": 2167
+            }
+          },
+          {
+            "elapsed_seconds": 1.1009146659635007,
+            "finish_reason": "stop",
+            "model": "gemma4:31b",
+            "output_cap": 1024,
+            "role": "worker",
+            "status": "metered",
+            "usage": {
+              "completion_tokens": 282,
+              "prompt_tokens": 1768,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              },
+              "total_tokens": 2050
+            }
+          },
+          {
+            "elapsed_seconds": 1.2701077080564573,
+            "finish_reason": "stop",
+            "model": "gemma4:31b",
+            "output_cap": 2389,
+            "role": "leader",
+            "status": "metered",
+            "usage": {
+              "completion_tokens": 391,
+              "prompt_tokens": 1801,
+              "prompt_tokens_details": {
+                "cached_tokens": 224
+              },
+              "total_tokens": 2192
+            }
+          }
+        ],
+        "output_tokens_observed": 1074,
+        "receipt_sha256": "dc38f071d11803ab032168a3b6036877199d845733353247d9e618c20e787b22",
+        "score": 3,
+        "status": "returned"
+      }
+    },
+    {
+      "difference": 0,
+      "direct": {
+        "budget_valid": true,
+        "checks": {
+          "full_boxes": true,
+          "leftover": true,
+          "usable": true
+        },
+        "children": [],
+        "completed": true,
+        "elapsed_seconds": 2.771,
+        "final_response": "{\n\"usable\": 64,\n\"full_boxes\": 8,\n\"leftover\": 0\n}",
+        "input_tokens_observed": 1548,
+        "monetary_cost": null,
+        "nara_ledger": {
+          "api_calls": 1,
+          "cost_observed": false,
+          "estimated_cost_usd": 0.0,
+          "input_tokens": 588,
+          "output_tokens": 240
+        },
+        "ollama_calls": [
+          {
+            "elapsed_seconds": 0.9882042079698294,
+            "finish_reason": "stop",
+            "model": "gemma4:31b",
+            "output_cap": 3072,
+            "role": "leader",
+            "status": "metered",
+            "usage": {
+              "completion_tokens": 240,
+              "prompt_tokens": 1548,
+              "prompt_tokens_details": {
+                "cached_tokens": 960
+              },
+              "total_tokens": 1788
+            }
+          }
+        ],
+        "output_tokens_observed": 240,
+        "receipt_sha256": "25f63ca92c3aea97c79ba10e77f2676e3538e27982f74ffd2bd3f7522498bece",
+        "score": 3,
+        "status": "returned"
+      },
+      "id": "package_batches",
+      "order": [
+        "direct",
+        "team"
+      ],
+      "team": {
+        "budget_valid": true,
+        "checks": {
+          "full_boxes": true,
+          "leftover": true,
+          "usable": true
+        },
+        "children": [
+          {
+            "route": {
+              "backend": "nara-measured",
+              "label": "gemma4:31b: configured capabilities; no comparable category measurement",
+              "model": "gemma4:31b",
+              "provider": "custom",
+              "reasoning_effort": null,
+              "service_tier": "normal"
+            },
+            "status": "completed"
+          },
+          {
+            "route": {
+              "backend": "nara-measured",
+              "label": "gemma4:31b: configured capabilities; no comparable category measurement",
+              "model": "gemma4:31b",
+              "provider": "custom",
+              "reasoning_effort": null,
+              "service_tier": "normal"
+            },
+            "status": "completed"
+          }
+        ],
+        "completed": true,
+        "elapsed_seconds": 3.746,
+        "final_response": "{\n  \"usable\": 64,\n  \"full_boxes\": 8,\n  \"leftover\": 0\n}",
+        "input_tokens_observed": 5158,
+        "monetary_cost": null,
+        "nara_ledger": {
+          "api_calls": 3,
+          "cost_observed": false,
+          "estimated_cost_usd": 0.0,
+          "input_tokens": 2566,
+          "output_tokens": 600
+        },
+        "ollama_calls": [
+          {
+            "elapsed_seconds": 0.8438092080177739,
+            "finish_reason": "stop",
+            "model": "gemma4:31b",
+            "output_cap": 1024,
+            "role": "worker",
+            "status": "metered",
+            "usage": {
+              "completion_tokens": 176,
+              "prompt_tokens": 1735,
+              "prompt_tokens_details": {
+                "cached_tokens": 256
+              },
+              "total_tokens": 1911
+            }
+          },
+          {
+            "elapsed_seconds": 0.8623872080352157,
+            "finish_reason": "stop",
+            "model": "gemma4:31b",
+            "output_cap": 1024,
+            "role": "worker",
+            "status": "metered",
+            "usage": {
+              "completion_tokens": 174,
+              "prompt_tokens": 1743,
+              "prompt_tokens_details": {
+                "cached_tokens": 1376
+              },
+              "total_tokens": 1917
+            }
+          },
+          {
+            "elapsed_seconds": 0.9841137499315664,
+            "finish_reason": "stop",
+            "model": "gemma4:31b",
+            "output_cap": 2722,
+            "role": "leader",
+            "status": "metered",
+            "usage": {
+              "completion_tokens": 250,
+              "prompt_tokens": 1680,
+              "prompt_tokens_details": {
+                "cached_tokens": 960
+              },
+              "total_tokens": 1930
+            }
+          }
+        ],
+        "output_tokens_observed": 600,
+        "receipt_sha256": "39bbfe350315d9fd7853faf5805e2ec990f747a5fc06df0de3c919fde2f6f861",
+        "score": 3,
+        "status": "returned"
+      }
+    }
+  ],
+  "kind": "nara_team_cloud_expanded",
+  "preregistration_commit": "906e3566b8df7de12bf79d951e2ffc1fb8c7b7f3",
+  "protocol": {
+    "cloud_cohort": "expanded",
+    "combined_cap": 16384,
+    "deadline_seconds": 90,
+    "frozen": {
+      "grade.py": "5f5e925f6796e4255475fc4fed960fd196a513af613116f0e7a68a8c3c62c121",
+      "oracle.json": "bd93cb6ffe7864f3a4847a80bbb341554ac4b3ac3b9fb30325ee6f6eb63fe010",
+      "panel.json": "c5c4f3f8b9663c047fef2239388d4293108b0cbe3154feebef1ba72b8830c94a"
+    },
+    "model": "gemma4:31b",
+    "model_digests": {
+      "gemma4:31b": null
+    },
+    "output_cap": 3072,
+    "upstream": "https://ollama.com"
+  },
+  "quality_difference": 0,
+  "raw_report_sha256": "0c4f568447654d756ee51ca44a3b4941af340bc8943250ad4ee4bfdc9421de02",
+  "recorded_at": "2026-12-06T16:09:17-03:00",
+  "state": "completed",
+  "totals": {
+    "direct": {
+      "elapsed_seconds": 6.081,
+      "input_tokens_observed": 3173,
+      "output_tokens_observed": 683,
+      "score": 6
+    },
+    "team": {
+      "elapsed_seconds": 8.78,
+      "input_tokens_observed": 10493,
+      "output_tokens_observed": 1674,
+      "score": 6
+    }
+  },
+  "valid_pairs": 2
+}
