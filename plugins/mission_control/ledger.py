@@ -397,6 +397,33 @@ def record_llm_call(
     )
 
 
+def record_model_fallback(
+    session_id: str = "", task_id: str = "", turn_id: str = "", api_request_id: str = "",
+    from_model: str = "", from_provider: str = "", to_model: str = "", to_provider: str = "",
+    reason: str = "unknown", **_: Any,
+) -> None:
+    """Attach a real runtime route change to its owning mission without raw error text."""
+    if not session_id or not to_model or not to_provider:
+        return
+    missions = MissionStore.open_default()
+    mission = missions.mission_for_task(task_id) if task_id else mission_for_session(missions, session_id)
+    if mission is None:
+        return
+    signature = hashlib.sha256(
+        f"{mission.mission_id}\0{session_id}\0{turn_id}\0{api_request_id}\0"
+        f"{from_provider}\0{from_model}\0{to_provider}\0{to_model}".encode()
+    ).hexdigest()
+    ExperienceLedger.open_default().record(
+        event_id=f"llm-fallback:{signature}", kind="llm.route.changed",
+        mission_id=mission.mission_id, task_id=task_id or None,
+        session_id=session_id, turn_id=turn_id or None, agent_id=session_id,
+        model=to_model, provider=to_provider, status="active",
+        payload={"from_model": from_model, "from_provider": from_provider,
+                 "to_model": to_model, "to_provider": to_provider,
+                 "reason": reason, "failed_api_request_id": api_request_id or None},
+    )
+
+
 def record_api_retry(
     session_id: str = "", task_id: str = "", turn_id: str = "", api_request_id: str = "",
     retry_count: int = 0, model: str = "", provider: str = "", **_: Any,

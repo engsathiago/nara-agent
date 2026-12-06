@@ -1,0 +1,93 @@
+{
+  "status": "failed",
+  "grade": {
+    "primary_http_failed": true,
+    "fallback_event": true,
+    "fallback_model_used": true,
+    "turn_completed": true,
+    "exact_file": false,
+    "one_write": false,
+    "readback": false,
+    "metered": true,
+    "within_limits": true,
+    "projection_consistent": true
+  },
+  "mission_status": "running",
+  "model": "gpt-oss:120b-cloud",
+  "fallback_event": {
+    "event_id": "llm-fallback:bd9f543ba88e678020c30edb32c6ae7da8df64bf473150d8e24dfea31268b8e4",
+    "mission_id": "route-live-mission",
+    "task_id": "route-live-task",
+    "session_id": "route-live-session",
+    "turn_id": "route-live-session:route-live-task:639632b1",
+    "agent_id": "route-live-session",
+    "kind": "llm.route.changed",
+    "status": "active",
+    "tool": null,
+    "model": "gpt-oss:120b-cloud",
+    "provider": "custom",
+    "duration_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "cost_usd": null,
+    "payload_json": "{\"failed_api_request_id\": \"route-live-session:route-live-task:639632b1:api:1\", \"from_model\": \"failed-primary\", \"from_provider\": \"custom\", \"reason\": \"auth\", \"to_model\": \"gpt-oss:120b-cloud\", \"to_provider\": \"custom\"}",
+    "occurred_at": "2026-12-06T19:56:02.926607+00:00",
+    "payload": {
+      "failed_api_request_id": "route-live-session:route-live-task:639632b1:api:1",
+      "from_model": "failed-primary",
+      "from_provider": "custom",
+      "reason": "auth",
+      "to_model": "gpt-oss:120b-cloud",
+      "to_provider": "custom"
+    }
+  },
+  "primary_http_requests": 1,
+  "calls": [
+    {
+      "status": "metered",
+      "input": 3014,
+      "output": 118,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "input": 3236,
+      "output": 133,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "input": 3401,
+      "output": 138,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "input": 3648,
+      "output": 225,
+      "finish_reason": "tool_calls"
+    },
+    {
+      "status": "metered",
+      "input": 3924,
+      "output": 118,
+      "finish_reason": "stop"
+    }
+  ],
+  "denied": 0,
+  "denial_reasons": [],
+  "input_tokens_reported": 17223,
+  "output_tokens_reported": 732,
+  "artifact_id": null,
+  "verification": null,
+  "file_sha256": null,
+  "error": null,
+  "limits": {
+    "calls": 5,
+    "output_per_call": 320,
+    "input_reported": 60000,
+    "stop_input": 50000,
+    "seconds": 70
+  },
+  "scope": "one model and file task; no kill/restart or general provider ranking"
+}

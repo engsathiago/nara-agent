@@ -1,0 +1,61 @@
+{
+  "status": "failed",
+  "grade": {
+    "primary_http_failed": true,
+    "fallback_event": true,
+    "fallback_model_used": false,
+    "turn_completed": false,
+    "exact_file": false,
+    "one_write": false,
+    "readback": false,
+    "metered": false,
+    "within_limits": false,
+    "projection_consistent": true
+  },
+  "mission_status": "running",
+  "model": "gpt-oss:120b-cloud",
+  "fallback_event": {
+    "event_id": "llm-fallback:e823d692f108c50fe75bbab8f3e7855578722f39efd93ecf609b5b7ae2669d2c",
+    "mission_id": "route-live-mission",
+    "task_id": "route-live-task",
+    "session_id": "route-live-session",
+    "turn_id": "route-live-session:route-live-task:7f73e50b",
+    "agent_id": "route-live-session",
+    "kind": "llm.route.changed",
+    "status": "active",
+    "tool": null,
+    "model": "gpt-oss:120b-cloud",
+    "provider": "custom",
+    "duration_ms": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "cost_usd": null,
+    "payload_json": "{\"failed_api_request_id\": \"route-live-session:route-live-task:7f73e50b:api:1\", \"from_model\": \"failed-primary\", \"from_provider\": \"custom\", \"reason\": \"auth\", \"to_model\": \"gpt-oss:120b-cloud\", \"to_provider\": \"custom\"}",
+    "occurred_at": "2026-12-06T19:52:01.023528+00:00",
+    "payload": {
+      "failed_api_request_id": "route-live-session:route-live-task:7f73e50b:api:1",
+      "from_model": "failed-primary",
+      "from_provider": "custom",
+      "reason": "auth",
+      "to_model": "gpt-oss:120b-cloud",
+      "to_provider": "custom"
+    }
+  },
+  "primary_http_requests": 1,
+  "calls": [],
+  "denied": 3,
+  "input_tokens_reported": 0,
+  "output_tokens_reported": 0,
+  "artifact_id": null,
+  "verification": null,
+  "file_sha256": null,
+  "error": null,
+  "limits": {
+    "calls": 5,
+    "output_per_call": 320,
+    "input_reported": 60000,
+    "stop_input": 50000,
+    "seconds": 70
+  },
+  "scope": "one model and file task; no kill/restart or general provider ranking"
+}

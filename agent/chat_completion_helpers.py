@@ -2086,6 +2086,20 @@ def try_activate_fallback(agent, reason: FailoverReason | None = None, reset_at=
             from agent.native_compaction import resolve_native_compaction_capabilities
             agent.runtime_capabilities = resolve_native_compaction_capabilities(
                 model=agent.model, base_url=agent.base_url, provider=fb_provider, is_codex_backend=fb_provider == "openai-codex")
+            try:
+                from nara_cli.lifecycle import invoke_hook
+                invoke_hook(
+                    "model_fallback_activated",
+                    session_id=agent.session_id or "",
+                    task_id=getattr(agent, "_current_task_id", "") or "",
+                    turn_id=getattr(agent, "_current_turn_id", "") or "",
+                    api_request_id=getattr(agent, "_current_api_request_id", "") or "",
+                    from_model=old_model, from_provider=old_provider,
+                    to_model=fb_model, to_provider=fb_provider,
+                    reason=getattr(reason, "value", None) or "unknown",
+                )
+            except Exception:
+                logger.warning("Model fallback observer failed", exc_info=True)
             return True
         except Exception as e:
             if fb_provider == "nous":
