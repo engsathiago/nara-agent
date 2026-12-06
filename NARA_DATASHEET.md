@@ -2187,8 +2187,9 @@ Pela conversa ou voz:
 
 Pelo Nara Office, a pessoa acompanha o estado persistido do laboratório. Pela conversa, a líder usa
 as ferramentas `nara_trading_init`, `nara_trading_backtest` e `nara_trading_status`. Uma superfície
-CLI dedicada poderá oferecer comandos equivalentes sem criar outra autoridade de estado; os
-comandos `nara trading ...` ainda não são declarados como existentes.
+CLI `nara trading` oferece criação, consulta, backtest, mudança de modo e
+controles de pausa/kill switch sobre o mesmo banco do plugin, sem criar outra
+autoridade de estado. Uso e limites: `docs/NARA_TRADING_LAB.md`.
 
 Depois da criação, pedidos comuns serão naturais:
 
