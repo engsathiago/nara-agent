@@ -25,6 +25,35 @@ const actionButtons = m => {
 };
 let actionPending = false;
 let reconciliationEditing = false;
+const assignmentChoices = new Map();
+const assignmentKey = (missionId, taskId, assignee='') => `${missionId}\0${taskId}\0${assignee || ''}`;
+const taskControls = (mission, profiles) => {
+  if (!['planned', 'running', 'waiting', 'needs_input'].includes(mission.status)) return '';
+  const rows = mission.tasks.map(task => {
+    const assignment = task.assignment;
+    const key = assignmentKey(mission.mission_id, task.task_id, assignment?.assignee);
+    const choices = assignment?.reassignable ? profiles.filter(profile => profile !== assignment.assignee) : [];
+    let selected = assignmentChoices.get(key) || '';
+    if (selected && !choices.includes(selected)) { assignmentChoices.delete(key); selected = ''; }
+    const runId = assignment?.current_run_id;
+    const leaseId = `kanban:${task.task_id}:${runId}`;
+    const worker = mission.workers.find(item => item.task_id === task.task_id && item.lease_id === leaseId);
+    const canStop = ['running', 'waiting', 'needs_input'].includes(mission.status)
+      && assignment?.status === 'running' && Number.isInteger(runId) && runId > 0
+      && worker && ['active', 'claimed'].includes(worker.presence);
+    if (!choices.length && !canStop) return '';
+    return `<div class="office-task-control"><strong>${esc(task.title || task.task_id)}</strong>
+      ${choices.length ? `<label>Perfil responsável: ${esc(assignment.assignee || 'sem atribuição')}
+        <select data-assignment-choice data-mission-id="${esc(mission.mission_id)}" data-task-id="${esc(task.task_id)}">
+          <option value="">Escolha outro perfil</option>${choices.map(profile => `<option value="${esc(profile)}"${profile === selected ? ' selected' : ''}>${esc(profile)}</option>`).join('')}
+        </select></label><button type="button" data-operation="reassign" data-mission-id="${esc(mission.mission_id)}"
+          data-task-id="${esc(task.task_id)}" data-assignee="${esc(assignment.assignee || '')}"${selected ? '' : ' disabled'}>Reatribuir tarefa</button>` : ''}
+      ${canStop ? `<button type="button" data-operation="stop" data-mission-id="${esc(mission.mission_id)}"
+        data-lease-id="${esc(leaseId)}" data-run-id="${runId}">Parar esta execução do agente</button>` : ''}
+    </div>`;
+  }).filter(Boolean);
+  return rows.length ? `<div class="office-task-controls">${rows.join('')}</div>` : '';
+};
 const reconciliationForms = m => m.status === 'needs_input' && m.unresolved_effects.length ? `
   <div class="reconciliation"><b>Conferir no destino antes de retomar</b>
     <p>Observe cada operação no sistema de destino. Registre o resultado e a referência da consulta. A Nara guardará seu relato, sem verificar o destino ou repetir a operação.</p>
@@ -61,8 +90,8 @@ function render(data) {
     <footer>${m.tasks.map(t=>badge(`${t.task_id}: ${t.status}`)).join('')}
     ${m.unresolved_effect_count ? badge(`${m.unresolved_effect_count} efeito(s) sem reconciliação`, 'blocked') : ''}
     <span>${m.artifact_count} artefatos</span></footer>
-    ${reconciliationForms(m)}${actionButtons(m)}</article>`).join('') : '<div class="zero">Nenhuma missão registrada.</div>';
-  document.querySelectorAll('.mission-actions button').forEach(button => { button.disabled = actionPending; });
+    ${taskControls(m, data.operator_profiles || [])}${reconciliationForms(m)}${actionButtons(m)}</article>`).join('') : '<div class="zero">Nenhuma missão registrada.</div>';
+  root.querySelectorAll('button[data-operation], .mission-actions button').forEach(button => { button.disabled = actionPending || (button.dataset.operation === 'reassign' && !assignmentChoices.get(assignmentKey(button.dataset.missionId, button.dataset.taskId, button.dataset.assignee))); });
   document.querySelector('#gaps').innerHTML = data.gaps.slice(0,8).map(g=>`<div class="row"><div><b>${esc(g.title)}</b><small>${esc(g.category)}</small></div>${badge(`${g.state} · P${g.impact}`,g.state)}</div>`).join('') || '<p class="empty">Fila vazia</p>';
   document.querySelector('#fleet').innerHTML = data.fleet.hosts.map(h=>`<div class="row"><div><b>${esc(h.host_id)}</b><small>${esc(h.environment)}</small></div>${badge(h.status,h.status)}</div>`).join('') || '<p class="empty">Nenhum host registrado</p>';
   const labs = [
@@ -79,6 +108,15 @@ async function refresh(force=false){
   catch(e){ root.classList.add('offline'); document.querySelector('#updated').textContent=`indisponível: ${e.message}`; }
 }
 root.addEventListener('input', event => { if (event.target.closest('form[data-reconcile]')) reconciliationEditing = true; });
+root.addEventListener('change', event => {
+  const select = event.target.closest('select[data-assignment-choice]');
+  if (!select) return;
+  const button = select.closest('.office-task-control').querySelector('button[data-operation="reassign"]');
+  const key = assignmentKey(select.dataset.missionId, select.dataset.taskId, button.dataset.assignee);
+  if (select.value) assignmentChoices.set(key, select.value);
+  else assignmentChoices.delete(key);
+  button.disabled = actionPending || !select.value;
+});
 root.addEventListener('submit', async event => {
   const form = event.target.closest('form[data-reconcile]');
   if (!form || actionPending) return;
@@ -104,6 +142,38 @@ root.addEventListener('submit', async event => {
     status.textContent = `Conciliação não aplicada: ${error.message}`;
   } finally {
     reconciliationEditing = false;
+    actionPending = false;
+    await refresh(true);
+  }
+});
+root.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-operation]');
+  if (!button || !root.contains(button) || actionPending) return;
+  const {operation, missionId, taskId, leaseId} = button.dataset;
+  const selected = operation === 'reassign' ? assignmentChoices.get(assignmentKey(missionId, taskId, button.dataset.assignee)) : null;
+  if (operation === 'reassign' && !selected) return;
+  if (operation === 'stop' && !window.confirm(`Parar a execução ${leaseId}? Efeitos externos já confirmados não serão desfeitos.`)) return;
+  actionPending = true;
+  root.querySelectorAll('button[data-operation], .mission-actions button').forEach(item => { item.disabled = true; });
+  const status = document.querySelector('#action-status');
+  status.textContent = operation === 'stop' ? 'Parando esta execução…' : 'Reatribuindo tarefa…';
+  try {
+    const path = operation === 'stop'
+      ? `/api/plugins/mission-control/missions/${encodeURIComponent(missionId)}/workers/${encodeURIComponent(leaseId)}/stop`
+      : `/api/plugins/mission-control/missions/${encodeURIComponent(missionId)}/tasks/${encodeURIComponent(taskId)}/reassign`;
+    const body = operation === 'stop'
+      ? {expected_run_id: Number(button.dataset.runId)}
+      : {profile: selected, expected_assignee: button.dataset.assignee || null};
+    const response = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const result = await response.json();
+    if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : `HTTP ${response.status}`);
+    if (operation === 'reassign') assignmentChoices.delete(assignmentKey(missionId, taskId, button.dataset.assignee));
+    status.textContent = operation === 'stop'
+      ? (result.terminated ? `Execução da tarefa ${result.task_id} parada.` : `Parada solicitada para ${result.task_id}; aguardando confirmação da saída.`)
+      : `Tarefa ${taskId} atribuída a ${result.assignment?.assignee || selected}.`;
+  } catch (error) {
+    status.textContent = `Ação não aplicada: ${error.message}`;
+  } finally {
     actionPending = false;
     await refresh(true);
   }

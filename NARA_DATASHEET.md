@@ -344,6 +344,10 @@ o efeito. Um teste com subprocesso real cobriu esse caminho tardio e seu replay.
 O Office permite reatribuir a tarefa bloqueada após confirmar a saída do
 worker. O dispatcher mantém a tarefa bloqueada para revisão. A retomada
 automática e a migração de um processo ativo permanecem pendentes.
+O painel Office no navegador agora também expõe reatribuição de tarefas ainda
+sem claim e parada de um run local ativo. Ambos usam os mesmos endpoints do
+Desktop; a interface só mostra controles quando o estado canônico traz a
+atribuição ou lease correspondente, e relê o estado após a resposta da API.
 Operação e limites: `docs/NARA_OFFICE_WORKER_STOP.md`.
 Recibo:
 `research/NARA_OFFICE_RECONCILIATION_E2E_2026-12-03.md`.
