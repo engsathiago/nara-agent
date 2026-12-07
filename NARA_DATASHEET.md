@@ -3079,6 +3079,10 @@ houve promoção de skill nem ganho geral demonstrado. Recibos:
 `research/NARA_ZIP_LOCAL_RECEIPT_AUDIT_2026-11-30.md`. Portanto aprendizado autônomo eficaz
 continua um requisito em aberto, junto com ganho mensurável de equipe,
 isolamento dos workers convencionais e autonomia geral no Desktop.
+Um piloto local em 07/12 confirmou que o gateway cria e executa um estudo
+automaticamente a partir de um gap observado. O candidato empatou com o
+baseline nos quatro casos reservados (delta médio 0,0), então foi rejeitado
+sem ativação. Recibo: `research/NARA_BACKGROUND_STUDY_LOCAL_PILOT_2026-12-07.md`.
 Um novo painel estruturado local em 03/12 completou dois casos com a equipe
 real, mas empatou a qualidade direta (1,0/1,0 e 0,0/0,0) usando mais tempo e
 tokens; o segundo par devolveu JSON em Markdown, inválido no contrato estrito.
