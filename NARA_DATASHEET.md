@@ -495,6 +495,13 @@ os bytes da tarefa; uma escrita única ou um recibo genérico sem reparo não
 gera essa candidata. O teste vertical percorreu chat, Kanban, worker,
 verificação e consolidação. Ganho em tarefa nova e promoção continuam abertos.
 Recibo: `research/NARA_VERIFIED_FILE_REPAIR_LEARNING_2026-12-07.md`.
+Um ensaio real preliminar de transferência, congelado antes da execução,
+comparou `qwen3.5:4b` sem e com o texto dessa lição em um TSV novo com CRLF.
+A candidata produziu os bytes corretos; ambas as variantes atingiram o teto
+de cinco chamadas e tiveram nota final zero pelo critério pré-registrado.
+Não houve ganho de tarefa concluída nem promoção. O ensaio não usou ainda a
+skill nativa ou uma missão Kanban nova. Recibo:
+`research/NARA_FILE_REPAIR_TRANSFER_V1_2026-12-07.md`.
 Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
 do gateway para recuperar o fato corrigido, o original e sua fonte em outro
 processo. Isso comprova continuidade dessa rota, sem medir qualidade geral de

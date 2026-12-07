@@ -1,0 +1,28 @@
+{
+  "delta": 0,
+  "expected_sha256": "16300e9e9be570da76652b14ea2afd786e0dacd52a605ee76d77ccb3567834d8",
+  "model": "qwen3.5:4b",
+  "plan_sha256": "1e77d9059048a1eb9c619d778755fdad1b7ae43f533e95800d8022a7cf642ef2",
+  "runs": [
+    {
+      "output_exists": true,
+      "output_sha256": "41cd48ddf3648d53df4db692e780c3c333acd577f19bbfa853a3a89682d79850",
+      "output_size": 33,
+      "returncode": 1,
+      "score": 0,
+      "stderr_sha256": "34344c1cd2a6a20a1f2227a924b459344fbe26a747a27299a6151d4448ff0c99",
+      "stdout_sha256": "38db3eab5ea965c729045e1862abb977a14778f67f302595d14875316f250cb4",
+      "variant": "baseline"
+    },
+    {
+      "output_exists": true,
+      "output_sha256": "16300e9e9be570da76652b14ea2afd786e0dacd52a605ee76d77ccb3567834d8",
+      "output_size": 31,
+      "returncode": 1,
+      "score": 0,
+      "stderr_sha256": "da1fb3479a49a927ee1b2eb53e8daebd85f2e8d807afa00a660f550aec737e03",
+      "stdout_sha256": "c593387ad43309b5eb378d9d5ef308c643dc05d730c48dbab5a95f046a2505e7",
+      "variant": "candidate"
+    }
+  ]
+}

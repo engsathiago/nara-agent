@@ -1,0 +1,85 @@
+"""Run a frozen, small real-agent transfer probe without touching the owner profile."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PLAN = Path(__file__).with_name("holdout_v1.json")
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--nara-home", type=Path, required=True)
+    args = parser.parse_args()
+    output = args.output.resolve()
+    home = args.nara_home.resolve()
+    if not home.is_dir() or not (home / "config.yaml").is_file():
+        raise SystemExit("pass an existing disposable NARA_HOME with its model config")
+    if output.exists() and any(output.iterdir()):
+        raise SystemExit("output directory must be new or empty")
+    output.mkdir(parents=True, exist_ok=True)
+    plan_bytes = PLAN.read_bytes()
+    plan = json.loads(plan_bytes)
+    expected = plan["expected_content"].encode("utf-8")
+    if _sha256(expected) != plan["expected_sha256"]:
+        raise SystemExit("frozen expected bytes do not match the plan")
+    env = {**os.environ, "NARA_HOME": str(home)}
+    rows = []
+    for variant in plan["order"]:
+        workdir = output / variant
+        workdir.mkdir()
+        prompt = plan["prompt"]
+        if variant == "candidate":
+            prompt += "\n\nProcedimento aprendido:\n" + "\n".join(plan["candidate_steps"])
+        query = workdir / "query.txt"
+        query.write_text(prompt, encoding="utf-8")
+        command = [
+            str(ROOT / "scripts/run-in-nara-env"), "nara", "chat",
+            "--query-file", str(query), "--in", str(workdir),
+            "--provider", "custom", "--base-url", plan["endpoint"],
+            "--api-key", "local-ollama", "-m", plan["model"],
+            "-t", plan["toolsets"], "--max-turns", str(plan["max_turns"]),
+            "--run-budget", str(plan["run_budget_seconds"]),
+            "--ignore-rules", "-Q",
+        ]
+        try:
+            run = subprocess.run(command, cwd=ROOT, env=env, capture_output=True,
+                                 timeout=plan["process_timeout_seconds"], check=False)
+            returncode, stdout, stderr = run.returncode, run.stdout, run.stderr
+        except subprocess.TimeoutExpired as exc:
+            returncode, stdout, stderr = None, exc.stdout or b"", exc.stderr or b""
+        (workdir / "stdout.txt").write_bytes(stdout)
+        (workdir / "stderr.txt").write_bytes(stderr)
+        artifact = workdir / plan["output_file"]
+        observed = artifact.read_bytes() if artifact.is_file() else None
+        rows.append({
+            "variant": variant, "returncode": returncode, "output_exists": observed is not None,
+            "output_sha256": _sha256(observed) if observed is not None else None,
+            "output_size": len(observed) if observed is not None else None,
+            "score": int(returncode == 0 and observed == expected),
+            "stdout_sha256": _sha256(stdout), "stderr_sha256": _sha256(stderr),
+        })
+    report = {
+        "plan_sha256": _sha256(plan_bytes), "model": plan["model"],
+        "expected_sha256": plan["expected_sha256"], "runs": rows,
+        "delta": rows[1]["score"] - rows[0]["score"],
+    }
+    (output / "result.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
+                                        encoding="utf-8")
+    print(json.dumps(report, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
