@@ -31,6 +31,9 @@ status do cartão pelo board, chave de criação e ID exatos, inclusive quando o
 worker pertence a outro perfil e o callback local não alcança a missão. Esse
 passo não transporta recibos nem concede admissão de execução entre perfis;
 esses caminhos ainda precisam de implementação e prova vertical.
+O teste dessa reconciliação conclui o cartão por um segundo processo CLI no
+perfil executor e verifica que o hook de manutenção do perfil dono recupera o
+status. Ele não executa o worker LLM entre perfis.
 
 O teste vertical usa um modelo controlado em dois turnos HTTP do gateway e
 confirma a escolha de um perfil real, o cartão no Kanban e o vínculo na

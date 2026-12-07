@@ -183,9 +183,11 @@ O gate com modelo controlado agora comprovou o dispatcher, o worker e a
 verificação independente no mesmo perfil; execução entre perfis e síntese
 autônoma continuam pendentes. O perfil dono da missão agora reconcilia o status
 do cartão no Kanban compartilhado após um callback perdido ou vindo de outro
-perfil, exigindo board, chave de criação e ID exatos. O gate com perfil
-temporário confirmou essa projeção sem abrir o Mission Store do dono no worker;
-admissão, recibos e execução completa entre perfis seguem pendentes. Uma dica de
+perfil, exigindo board, chave de criação e ID exatos. Um segundo processo CLI
+no perfil executor concluiu o cartão em perfis temporários; o perfil dono só
+atualizou sua missão quando seu hook de manutenção leu o board. O teste não
+executou o worker LLM; admissão, recibos e execução completa entre perfis
+seguem pendentes. Uma dica de
 contexto orienta pedidos explícitos
 de tarefa na missão ativa, sem mutação de estado. No ensaio com Ollama local,
 o turno de tarefa concluiu, mas a criação anterior desviou objetivo e critérios

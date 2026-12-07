@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import json
 import asyncio
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -104,8 +108,7 @@ def test_owner_reconciles_cross_profile_board_result_without_worker_access(tmp_p
     _write_report_profile(tmp_path, "report-writer")
     from model_tools import handle_function_call
     from nara_cli.plugins import discover_plugins
-    from nara_cli import kanban_db, lifecycle
-    from nara_cli.kanban_db_connect import connect_closing
+    from nara_cli import lifecycle
     from plugins.mission_control.kanban_bridge import reconcile_task_statuses
 
     discover_plugins(force=True)
@@ -121,10 +124,19 @@ def test_owner_reconciles_cross_profile_board_result_without_worker_access(tmp_p
     owner_store = MissionStore.open_default()
     assert owner_store.get(started["mission_id"]).task_states[task_id] == "ready"
 
-    # A remote-profile completion can miss the owner's local completion hook.
-    with connect_closing() as conn:
-        assert kanban_db.complete_task(conn, task_id, result="Report delivered",
-                                       fire_lifecycle_hook=False)
+    # Complete through the actual CLI in the assigned profile. Its local hook
+    # must not open or update the mission owned by the other profile.
+    worker_env = {**os.environ, "NARA_HOME": str(tmp_path / "profiles" / "report-writer")}
+    worker_env.pop("PYTEST_CURRENT_TEST", None)
+    worker_env["NARA_STATE_DB_GUARD_BYPASS"] = "1"
+    worker_env["PYTHONPATH"] = str(Path(__file__).resolve().parents[3])
+    completed = subprocess.run(
+        [sys.executable, "-m", "nara_cli.main", "kanban", "complete", task_id,
+         "--result", "Report delivered"],
+        env=worker_env, cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert owner_store.get(started["mission_id"]).task_states[task_id] == "ready"
     monkeypatch.setenv("NARA_HOME", str(tmp_path / "profiles" / "report-writer"))
     assert MissionStore.open_default().get(started["mission_id"]) is None
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
