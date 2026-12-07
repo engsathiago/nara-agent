@@ -184,3 +184,60 @@ def test_owner_rechecks_mission_after_claim_before_first_admission(tmp_path, mon
     with connect_closing(board=board) as conn:
         assert conn.execute("SELECT count(*) FROM task_events WHERE task_id=? AND kind='owner_admitted'",
                             (task_id,)).fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("gate", ["missing_marker", "cancelled", "pending_receipt"])
+def test_worker_bind_requires_exact_owner_admission_and_live_mission(tmp_path, monkeypatch, gate):
+    from gateway.session_kanban import bind_worker_context
+    from nara_state_runtime import RuntimeStoreError
+
+    home = tmp_path / "profile"
+    home.mkdir()
+    (home / "config.yaml").write_text("plugins:\n  enabled:\n    - mission_control\n")
+    monkeypatch.setenv("NARA_HOME", str(home))
+    monkeypatch.setenv("NARA_KANBAN_HOME", str(home))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    board = "worker-bind"
+    kanban_db.create_board(board)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id="mission", objective="Work", completion_criteria=["done"]))
+    store.transition("mission", "planned")
+    store.transition("mission", "running")
+    key = "mission:mission:task:work"
+    with connect_closing(board=board) as conn:
+        task_id = kanban_db.create_task(conn, title="Work", assignee="default", board=board,
+                                        workspace_kind="dir", workspace_path=str(workspace), idempotency_key=key)
+        kanban_db.recompute_ready(conn)
+        claimed = kanban_db.claim_task(conn, task_id)
+        if gate != "missing_marker":
+            request_id = "kanban:" + json.dumps([board, task_id, claimed.current_run_id], separators=(",", ":"))
+            with kanban_db.write_txn(conn):
+                kanban_db._append_event(conn, task_id, "owner_admitted",
+                                        {"request_id": request_id, "session_id": "owner-session"},
+                                        run_id=claimed.current_run_id)
+    store.request_task("mission", "work", {"board": board, "idempotency_key": key})
+    store.link_task("mission", "work", task_id, "running")
+    if gate == "cancelled":
+        store.transition("mission", "cancelled")
+    elif gate == "pending_receipt":
+        ReceiptStore(store).prepare(Receipt(
+            receipt_id="prior-effect", mission_id="mission", task_id=task_id,
+            intention="send", agent_id="worker", tool="terminal", target="fixture",
+            idempotency_key="prior-effect",
+        ))
+    context = {
+        "task_id": task_id, "board": board, "db": str(kanban_db.kanban_db_path(board=board)),
+        "run_id": claimed.current_run_id, "claim_lock": claimed.claim_lock,
+        "workspace": str(workspace), "workspaces_root": str(kanban_db.workspaces_root(board=board)),
+        "profile": "default", "branch": None, "tenant": None,
+        "goal_mode": False, "max_runtime_seconds": 300,
+    }
+    frame = {"policy": {"source": "kanban", "kanban_json": json.dumps(context)}}
+    expected = "stale_kanban_claim" if gate == "missing_marker" else "mission_admission"
+    with pytest.raises(RuntimeStoreError, match=expected):
+        bind_worker_context(frame)
+    with connect_closing(board=board) as conn:
+        assert conn.execute("SELECT count(*) FROM task_events WHERE task_id=? AND kind='worker_bound'",
+                            (task_id,)).fetchone()[0] == 0

@@ -48,7 +48,7 @@ class WorkerLeaseService:
         self.expire(mission_id, now=current_time)
         for existing in self.leases(mission_id):
             if existing.task_id == task_id and existing.status in {LeaseStatus.CLAIMED, LeaseStatus.ACTIVE}:
-                if existing.worker_id == worker_id:
+                if existing.worker_id == worker_id and (lease_id is None or existing.lease_id == lease_id):
                     return existing
                 raise MissionStoreError(f"task {task_id} already has active lease {existing.lease_id}")
         lease = WorkerLease(

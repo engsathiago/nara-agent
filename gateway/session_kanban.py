@@ -233,11 +233,28 @@ def bind_worker_context(frame):
     from nara_cli.kanban_db_connect import connect_closing
     from nara_cli import kanban_db as kb
     with connect_closing(Path(context['db'])) as conn:
+        candidate = kb.get_task(conn, context['task_id'])
+    if candidate is not None and (candidate.idempotency_key or '').startswith('mission:'):
+        # Plugin discovery normally follows worker binding. Mission cards need their
+        # admission hook before that first model turn, outside the Kanban write lock.
+        from nara_cli.plugins import discover_plugins
+        discover_plugins()
+    with connect_closing(Path(context['db'])) as conn:
         with kb.write_txn(conn):
             task = kb.get_task(conn, context['task_id'])
             if (task is None or task.status != 'running' or task.current_run_id != context['run_id']
                     or task.claim_lock != context['claim_lock']):
                 raise RuntimeStoreError('stale_kanban_claim')
+            marker = conn.execute("SELECT payload FROM task_events WHERE task_id=? AND run_id=? AND kind='owner_admitted' ORDER BY id DESC LIMIT 1",
+                                  (task.id, context['run_id'])).fetchone()
+            request_id = 'kanban:' + json.dumps([context['board'], task.id, context['run_id']], separators=(',', ':'))
+            if marker is None or json.loads(marker['payload']).get('request_id') != request_id:
+                raise RuntimeStoreError('stale_kanban_claim')
+            from nara_cli.kanban_dispatch_admission import dispatch_denial
+            denial = dispatch_denial(board=context['board'], task_id=task.id,
+                                     creation_key=task.idempotency_key)
+            if denial is not None:
+                raise RuntimeStoreError(denial)
             # The dispatcher's spawned worker stays the run's pid (reclaim, timeout and operator
             # kills target it; ``_watch_submitter`` ties this interpreter's life to it). The bound
             # interpreter is recorded beside it so a sweep can tell when the attempt is truly gone.

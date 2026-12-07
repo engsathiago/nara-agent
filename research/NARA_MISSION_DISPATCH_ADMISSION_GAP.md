@@ -43,8 +43,9 @@ de lançamento em dois ticks de processos distintos.
 - Centralizar a decisão de admitir a execução em uma autoridade durável. A
   troca de estado da missão, o bloqueio por efeito pendente e a reserva de
   orçamento precisam compartilhar o mesmo controle de concorrência usado pela
-  autorização. Hoje, o campo `Mission.budget` é um objeto livre e a fila do
-  Kanban aplica limites operacionais, sem reserva monetária da missão.
+  autorização. O SessionDB já reserva tetos monetários por requisição para
+  rotas com contrato, mas essa reserva não é uma concessão transacional de
+  admissão do run no Mission Store.
 - Vincular a autorização ao perfil, quadro, cartão e ID exato da execução.
   Reutilizar a mesma chave na recuperação dessa tentativa e rejeitá-la quando
   for revogada ou pertencer a outra tentativa. A decisão precisa abranger a
@@ -65,10 +66,18 @@ confirma que não há admissão, `resume` ou `submit`; os dois casos falham na
 versão anterior à segunda checagem. O fluxo normal de owner permanece coberto
 pelos testes de admissão finita.
 
-Essa segunda leitura fecha a janela reproduzida entre claim e primeira
-admissão, mas não é uma autorização transacional entre os dois bancos. A
-revogação após `owner_admitted`, a ativação do worker e a reserva monetária
-durável por run ainda exigem a autoridade descrita acima; o gate completo
+Na ativação do worker, a Nara agora exige o marcador `owner_admitted` com o
+`request_id` do quadro, cartão e run exatos, e repete a decisão do Mission
+Control antes de carregar o modelo. O teste recusa marcador ausente,
+cancelamento e recibo pendente sem gravar `worker_bound`; uma execução vertical
+chat → missão → Kanban → worker → arquivo → verificação continuou passando.
+Um lease ativo do mesmo assignee com outro ID de run também deixou de ser
+tratado como replay da mesma concessão.
+
+Essas leituras fecham as janelas reproduzidas até a ativação, mas ainda não
+formam uma autorização transacional entre Mission Store, Kanban e o ledger de
+orçamento. Revogação concorrente após a última leitura e reserva monetária
+durável por run seguem exigindo a autoridade descrita acima; o gate completo
 permanece aberto.
 
 ## Evidência de consumo disponível
