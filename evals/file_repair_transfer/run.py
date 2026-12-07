@@ -34,6 +34,8 @@ def main() -> None:
     output.mkdir(parents=True, exist_ok=True)
     plan_bytes = args.plan.read_bytes()
     plan = json.loads(plan_bytes)
+    if sorted(plan["order"]) != ["baseline", "candidate"]:
+        raise SystemExit("plan order must contain baseline and candidate exactly once")
     if plan.get("model_digest"):
         tags_url = plan["endpoint"].removesuffix("/v1") + "/api/tags"
         with urllib.request.urlopen(tags_url, timeout=10) as response:
@@ -80,11 +82,12 @@ def main() -> None:
             "score": int(returncode == 0 and observed == expected),
             "stdout_sha256": _sha256(stdout), "stderr_sha256": _sha256(stderr),
         })
+    scores = {row["variant"]: row["score"] for row in rows}
     report = {
         "plan_sha256": _sha256(plan_bytes), "case_id": plan["case_id"],
         "model": plan["model"], "model_digest": plan.get("model_digest"),
         "expected_sha256": plan["expected_sha256"], "runs": rows,
-        "delta": rows[1]["score"] - rows[0]["score"],
+        "delta": scores["candidate"] - scores["baseline"],
     }
     (output / "result.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
                                         encoding="utf-8")
