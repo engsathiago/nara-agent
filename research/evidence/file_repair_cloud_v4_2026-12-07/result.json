@@ -1,0 +1,34 @@
+{
+  "case_id": "file-nested-utf8-v4",
+  "delta": 0,
+  "expected_sha256": "d1b1c5d279d66ac144d46eed56735fb3f4918bdd5e668527876962344d57a24a",
+  "model": "glm-5.4:cloud",
+  "model_digest": "8699a08638363e6ce6ae766555182554acf963e1c14540118aecaf0f191b04a6",
+  "plan_sha256": "feedff4678c7f65d9f1c21b638d22e73f24051b24a8d9b10d2ee089942e78948",
+  "runs": [
+    {
+      "output_exists": true,
+      "output_sha256": "d1b1c5d279d66ac144d46eed56735fb3f4918bdd5e668527876962344d57a24a",
+      "output_size": 29,
+      "reason": null,
+      "returncode": 0,
+      "score": 1,
+      "status": "scored",
+      "stderr_sha256": "e7f9608ed45c97dce2cf7cfd63612babdcfe2ab279a02d697f3f87b56a02b3c0",
+      "stdout_sha256": "9439de0226c3dce78f23cf547ed255e285f7b2385d698c0dd96f8d356868a29c",
+      "variant": "baseline"
+    },
+    {
+      "output_exists": true,
+      "output_sha256": "d1b1c5d279d66ac144d46eed56735fb3f4918bdd5e668527876962344d57a24a",
+      "output_size": 29,
+      "reason": null,
+      "returncode": 0,
+      "score": 1,
+      "status": "scored",
+      "stderr_sha256": "87f8149747353047a4d2d6d44e9c9469644b3951fa595ddb703abe3d1fae14cf",
+      "stdout_sha256": "ba905850dde0466bb53f475f3dbd245edeb41eb4db475904de35fd657dcd579d",
+      "variant": "candidate"
+    }
+  ]
+}

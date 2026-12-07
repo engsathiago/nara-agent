@@ -1,0 +1,34 @@
+{
+  "case_id": "file-nested-utf8-v4",
+  "delta": null,
+  "expected_sha256": "d1b1c5d279d66ac144d46eed56735fb3f4918bdd5e668527876962344d57a24a",
+  "model": "glm-5.4:cloud",
+  "model_digest": "8699a08638363e6ce6ae766555182554acf963e1c14540118aecaf0f191b04a6",
+  "plan_sha256": "feedff4678c7f65d9f1c21b638d22e73f24051b24a8d9b10d2ee089942e78948",
+  "runs": [
+    {
+      "output_exists": false,
+      "output_sha256": null,
+      "output_size": null,
+      "reason": "process_exit",
+      "returncode": 1,
+      "score": null,
+      "status": "unscored",
+      "stderr_sha256": "1a56da6ecb6b9e4b391b5f7fd3cc52208b2934c879391cdfe6c48b84481ab39a",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "variant": "baseline"
+    },
+    {
+      "output_exists": false,
+      "output_sha256": null,
+      "output_size": null,
+      "reason": "process_exit",
+      "returncode": 1,
+      "score": null,
+      "status": "unscored",
+      "stderr_sha256": "1a56da6ecb6b9e4b391b5f7fd3cc52208b2934c879391cdfe6c48b84481ab39a",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "variant": "candidate"
+    }
+  ]
+}

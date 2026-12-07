@@ -77,6 +77,8 @@ jobs:
                 evals/file_repair_transfer/*.py)
                   mission_source=1
                   ;;
+                evals/file_repair_transfer/*.json)
+                  ;;
                 research/*|docs/*|NARA_DATASHEET.md|.github/workflows/*)
                   ;;
                 *.py|*.sh|*.js|*.mjs|*.ts|*.tsx|*.json|*.toml|*.lock)
