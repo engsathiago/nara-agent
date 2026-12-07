@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import closing
 import json
 import signal
 import subprocess
 import sys
+from types import SimpleNamespace
+import asyncio
 
 import pytest
 
@@ -110,3 +113,74 @@ def test_dispatcher_restart_cannot_spawn_a_held_mission_task(tmp_path, monkeypat
                 "SELECT payload FROM task_events WHERE task_id = ? AND kind = 'respawn_guarded'", (owned,),
             ).fetchall()
             assert {json.loads(row["payload"])["reason"] for row in rows} == {"budget_unavailable"}
+
+
+@pytest.mark.parametrize("change", ["cancelled", "pending_receipt"])
+def test_owner_rechecks_mission_after_claim_before_first_admission(tmp_path, monkeypatch, change):
+    """A cancellation or unsettled effect during session creation cannot start the worker."""
+    from gateway.session_contract import SessionActor
+    from gateway.session_kanban import run_task
+    from nara_cli.plugins import discover_plugins
+    from nara_state_runtime import RuntimeStoreError
+
+    home = tmp_path / "profile"
+    home.mkdir()
+    (home / "config.yaml").write_text("plugins:\n  enabled:\n    - mission_control\n")
+    monkeypatch.setenv("NARA_HOME", str(home))
+    monkeypatch.setenv("NARA_KANBAN_HOME", str(home))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("nara_cli.profiles.resolve_profile_env", lambda _: str(home))
+    discover_plugins(force=True)
+
+    board = "owner-admission"
+    kanban_db.create_board(board)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id="mission", objective="Work", completion_criteria=["done"]))
+    store.transition("mission", "planned")
+    store.transition("mission", "running")
+    key = "mission:mission:task:work"
+    with connect_closing(board=board) as conn:
+        task_id = kanban_db.create_task(conn, title="Work", assignee="default", board=board,
+                                        workspace_kind="dir", workspace_path=str(workspace), idempotency_key=key)
+        kanban_db.recompute_ready(conn)
+        claimed = kanban_db.claim_task(conn, task_id)
+    store.request_task("mission", "work", {"board": board, "idempotency_key": key})
+    store.link_task("mission", "work", task_id, "running")
+
+    def create_local_session(authority, actor, params, *, trusted_policy=None, trusted_secrets=None):
+        if change == "cancelled":
+            store.transition("mission", "cancelled")
+        else:
+            ReceiptStore(store).prepare(Receipt(
+                receipt_id="prior-effect", mission_id="mission", task_id=task_id,
+                intention="send", agent_id="worker", tool="terminal", target="fixture",
+                idempotency_key="prior-effect",
+            ))
+        return SimpleNamespace(session_id="owner-session", profile_id=str(home))
+
+    monkeypatch.setattr("gateway.run._load_gateway_config", lambda: {
+        "model": {"default": "loop-model", "provider": "custom"},
+        "platform_toolsets": {"cli": ["terminal"]},
+    })
+    monkeypatch.setattr("gateway.session_local.create_local_session", create_local_session)
+    calls = []
+
+    async def submit(*args, **kwargs):
+        calls.append("submit")
+
+    async def resume(*args, **kwargs):
+        calls.append("resume")
+
+    authority = SimpleNamespace(profile_id=str(home), db=SimpleNamespace(
+        get_session=lambda _: None, db_path=str(home / "sessions.db")), submit=submit)
+    actor = SessionActor("owner", str(home), frozenset({"session:create"}), "transport")
+    connection = SimpleNamespace(authority=authority, actor=actor, native_owner=True, resume=resume)
+    params = dict(board=board, task_id=task_id, run_id=claimed.current_run_id, claim_lock=claimed.claim_lock)
+    with pytest.raises(RuntimeStoreError, match="mission_admission"):
+        asyncio.run(run_task(connection, params))
+    assert calls == []
+    with connect_closing(board=board) as conn:
+        assert conn.execute("SELECT count(*) FROM task_events WHERE task_id=? AND kind='owner_admitted'",
+                            (task_id,)).fetchone()[0] == 0

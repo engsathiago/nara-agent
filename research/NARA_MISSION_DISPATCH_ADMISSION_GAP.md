@@ -57,9 +57,19 @@ de lançamento em dois ticks de processos distintos.
   missão. Testar reinício antes da reivindicação, entre a reivindicação e a
   ativação, e revogação concorrente, com uma única ativação autorizada.
 
-A checagem atual reflete uma leitura antes da reivindicação. O teste cobre
-estados estáveis. A autorização durável com reserva de orçamento e proteção
-contra mudança concorrente de estado segue em aberto.
+A checagem antes da reivindicação continua sendo o primeiro filtro. O owner
+agora repete a decisão do Mission Control depois de criar a sessão e antes de
+registrar `owner_admitted` para a primeira ativação do run. Um teste muda a
+missão para `cancelled` ou prepara um recibo enquanto a sessão é criada e
+confirma que não há admissão, `resume` ou `submit`; os dois casos falham na
+versão anterior à segunda checagem. O fluxo normal de owner permanece coberto
+pelos testes de admissão finita.
+
+Essa segunda leitura fecha a janela reproduzida entre claim e primeira
+admissão, mas não é uma autorização transacional entre os dois bancos. A
+revogação após `owner_admitted`, a ativação do worker e a reserva monetária
+durável por run ainda exigem a autoridade descrita acima; o gate completo
+permanece aberto.
 
 ## Evidência de consumo disponível
 
