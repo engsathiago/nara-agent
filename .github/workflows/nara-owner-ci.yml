@@ -26,6 +26,7 @@ jobs:
         uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Install locked Python test environment
         uses: ./.github/actions/setup-pm
@@ -44,11 +45,42 @@ jobs:
           OPENROUTER_API_KEY: ''
           NOUS_API_KEY: ''
         run: |
-          scripts/run_tests.sh \
-            tests/plugins/mission_control \
-            tests/plugins/memory/test_nara_temporal.py \
-            tests/plugins/memory/test_nara_temporal_discovery.py \
-            tests/plugins/memory/test_nara_memory_gateway.py \
-            tests/plugins/memory/test_nara_hybrid_retrieval.py \
-            tests/test_session_daemon_reaper.py \
+          full=(
+            tests/plugins/mission_control
+            tests/plugins/memory/test_nara_temporal.py
+            tests/plugins/memory/test_nara_temporal_discovery.py
+            tests/plugins/memory/test_nara_memory_gateway.py
+            tests/plugins/memory/test_nara_hybrid_retrieval.py
+            tests/test_session_daemon_reaper.py
             tests/tools/test_voice_mode.py
+          )
+          if [[ "${{ github.event_name }}" == pull_request ]]; then
+            mapfile -d '' -t changed < <(git diff --name-only -z "origin/${{ github.base_ref }}...HEAD")
+            focused=()
+            mission_source=0
+            broad_source=0
+            for path in "${changed[@]}"; do
+              case "$path" in
+                tests/plugins/mission_control/test_*.py)
+                  if [[ -f "$path" ]]; then
+                    focused+=("$path")
+                  fi
+                  ;;
+                plugins/mission_control/*.py)
+                  mission_source=1
+                  ;;
+                *.py|*.sh|*.js|*.mjs|*.ts|*.tsx|*.json|*.toml|*.lock)
+                  broad_source=1
+                  ;;
+              esac
+            done
+            if (( ! broad_source && ${#focused[@]} )); then
+              scripts/run_tests.sh tests/plugins/mission_control/test_contracts.py "${focused[@]}"
+              exit 0
+            fi
+            if (( ! broad_source && ! mission_source )); then
+              echo "No runtime or test changes; identity check is sufficient."
+              exit 0
+            fi
+          fi
+          scripts/run_tests.sh "${full[@]}"
