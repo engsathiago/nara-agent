@@ -173,6 +173,89 @@ def test_gateway_direct_mission_reserves_leader_before_first_post(
 
 @pytest.mark.live_system_guard_bypass
 @pytest.mark.platforms("posix")
+@pytest.mark.parametrize("cap,expected_calls", [("0,01", 1), ("0,02", 2)])
+def test_gateway_model_started_mission_reserves_first_post(
+    tmp_path, monkeypatch, cap, expected_calls,
+):
+    from evals.mission_gateway_turn_gate.run import _model_server
+    from evals.mission_worker_gate.run import _owner
+    from nara_cli.config_defaults import DEFAULT_CONFIG
+    from nara_cli.gateway_client import connect_gateway
+    from nara_state import SessionDB
+    from plugins.mission_control.store import MissionStore
+
+    home = tmp_path / "profile"
+    home.mkdir()
+    monkeypatch.setenv("NARA_HOME", str(home))
+
+    def reply(body):
+        if any(row.get("role") == "tool" for row in body.get("messages", [])):
+            return {"role": "assistant", "content": "Missão iniciada."}
+        return {"role": "assistant", "content": None, "tool_calls": [{
+            "id": "start", "type": "function", "function": {
+                "name": "tool_call", "arguments": json.dumps({"calls": [{
+                    "name": "nara_mission_start", "arguments": {
+                        "objective": "Preparar relatório", "completion_criteria": ["Arquivo verificado"],
+                        "budget_usd": float(cap.replace(",", ".")),
+                    },
+                }]})},
+        }]}
+
+    async def chat(endpoint):
+        async with connect_gateway(endpoint) as client:
+            session = await client.rpc("session.create", request_id="leader", source="cli")
+            sid = session["session_id"]
+            admitted = await client.rpc("prompt.submit", session_id=sid,
+                                        input_id="model-start", text=f"Crie uma missão de relatório com teto de US${cap}.")
+
+            async def settled():
+                receipt = await client.rpc("prompt.receipt", session_id=sid,
+                                           admission_id=admitted["admission_id"])
+                assert receipt["status"] != "unknown", receipt
+                return receipt["status"] == "terminal"
+
+            await async_wait_until(settled, timeout=30, interval=.1, what="model-started leader turn")
+            return sid
+
+    with _model_server(reply) as (url, calls):
+        config = {
+            "_config_version": DEFAULT_CONFIG["_config_version"],
+            "gateway": {"standalone": True},
+            "model": {"provider": "custom", "default": "fixture-model", "base_url": url,
+                      "context_length": 65536},
+            "platform_toolsets": {"cli": ["mission_control"]},
+            "auxiliary": {"title_generation": {"enabled": False}},
+            "agent": {"api_max_retries": 1},
+            "mission_control": {"request_cost_contracts": [{
+                "contract_id": "primary", "provider": "custom", "base_url": url,
+                "model": "fixture-model", "max_request_cost_usd": .01,
+            }]},
+        }
+        (home / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
+        (home / "models_dev_cache.json").write_text('{"offline": {"id": "offline", "models": {}}}',
+                                                      encoding="utf-8")
+        (home / ".env").write_text("OPENAI_API_KEY=loopback-only\n", encoding="utf-8")
+        with _owner(home, tmp_path) as (_, endpoint):
+            sid = asyncio.run(chat(endpoint))
+
+    mission, = MissionStore.open_default().list()
+    assert mission.goal_ref["session_id"] == sid
+    db = SessionDB(home / "state.db")
+    try:
+        with db._read_ctx() as conn:
+            budget = conn.execute("SELECT limit_microusd,reserved_microusd FROM mission_request_budgets "
+                                  "WHERE mission_id=?", (mission.mission_id,)).fetchone()
+            pending = conn.execute("SELECT status FROM mission_request_pending "
+                                   "WHERE mission_id=?", (mission.mission_id,)).fetchone()
+        assert len(calls) == expected_calls
+        assert tuple(budget) == (int(float(cap.replace(",", ".")) * 1000000), expected_calls * 10000)
+        assert pending[0] == "promoted"
+    finally:
+        db.close()
+
+
+@pytest.mark.live_system_guard_bypass
+@pytest.mark.platforms("posix")
 def test_gateway_reuses_one_chat_for_two_budgeted_missions(tmp_path, monkeypatch):
     from evals.mission_gateway_turn_gate.run import _model_server
     from evals.mission_worker_gate.run import _owner

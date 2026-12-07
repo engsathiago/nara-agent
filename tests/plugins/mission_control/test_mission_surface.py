@@ -373,7 +373,7 @@ def test_chat_start_uses_user_scope_instead_of_model_expansion(tmp_path, monkeyp
             assert load_goal(session_id).goal == objective
 
 
-def test_chat_model_passes_explicit_budget_to_mission_store(tmp_path, monkeypatch):
+def test_chat_model_budget_requires_durable_input(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
     from evals.mission_gateway_turn_gate.run import _model_server
     from run_agent import AIAgent
@@ -391,15 +391,15 @@ def test_chat_model_passes_explicit_budget_to_mission_store(tmp_path, monkeypatc
                 }]})},
         }]}
 
-    with _model_server(reply) as (base_url, _):
+    with _model_server(reply) as (base_url, calls):
         agent = AIAgent(provider="custom", base_url=base_url, api_key="fixture",
                         model="fixture-model", quiet_mode=True, max_iterations=3,
                         skip_context_files=True, skip_memory=True, save_trajectories=False,
                         enabled_toolsets=["mission_control"], session_id="budget-chat-model")
-        agent.run_conversation("Crie uma missão para preparar relatório, com teto de US$0,02.")
-    mission, = MissionStore.open_default().list()
-    assert mission.budget == {"budget_usd": .02}
-    assert mission.status is MissionStatus.RUNNING
+        result = agent.run_conversation("Crie uma missão para preparar relatório, com teto de US$0,02.")
+    assert "durable input identity" in result["final_response"]
+    assert not [call for call in calls if call.get("messages")]
+    assert not MissionStore.open_default().list()
 
 
 def test_model_started_mission_binds_budget_before_followup_post(tmp_path, monkeypatch):
@@ -439,14 +439,55 @@ def test_model_started_mission_binds_budget_before_followup_post(tmp_path, monke
                             skip_context_files=True, skip_memory=True, save_trajectories=False,
                             enabled_toolsets=["mission_control"], session_id="budget-followup",
                             session_db=db)
-            agent.run_conversation("Crie uma missão de relatório com teto de US$0,02.")
+            agent.run_conversation("Crie uma missão de relatório com teto de US$0,02.",
+                                   persist_user_platform_id="budget-start-input")
             mission, = MissionStore.open_default().list()
             with db._read_ctx() as conn:
                 budget = conn.execute("SELECT limit_microusd,reserved_microusd "
                                       "FROM mission_request_budgets WHERE mission_id=?",
                                       (mission.mission_id,)).fetchone()
             assert len([call for call in calls if call.get("messages") and call.get("tools")]) == 2
-            assert tuple(budget) == (20000, 10000)
+            assert tuple(budget) == (20000, 20000)
+        finally:
+            db.close()
+
+
+def test_uncreated_model_mission_releases_provisional_binding(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    from evals.mission_gateway_turn_gate.run import _model_server
+    from nara_state import SessionDB
+    from plugins.mission_control.store import MissionStore
+    from run_agent import AIAgent
+
+    with _model_server(lambda _: {"role": "assistant", "content": "Sem missão criada."}) as (url, calls):
+        (tmp_path / "config.yaml").write_text(json.dumps({
+            "model": {"provider": "custom", "default": "fixture-model", "base_url": url,
+                      "context_length": 65536},
+            "auxiliary": {"title_generation": {"enabled": False}},
+            "mission_control": {"request_cost_contracts": [{
+                "contract_id": "primary", "provider": "custom", "base_url": url,
+                "model": "fixture-model", "max_request_cost_usd": .01,
+            }]},
+        }), encoding="utf-8")
+        db = SessionDB(tmp_path / "state.db")
+        db.create_session("abandoned-chat", "cli")
+        try:
+            agent = AIAgent(provider="custom", base_url=url, api_key="fixture",
+                            model="fixture-model", quiet_mode=True, max_iterations=2,
+                            skip_context_files=True, skip_memory=True, save_trajectories=False,
+                            enabled_toolsets=["mission_control"], session_id="abandoned-chat",
+                            session_db=db)
+            agent.run_conversation("Crie uma missão de relatório com teto de US$0,01.",
+                                   persist_user_platform_id="abandoned-input")
+            assert not MissionStore.open_default().list()
+            with db._read_ctx() as conn:
+                pending = conn.execute("SELECT status FROM mission_request_pending").fetchone()
+                reserved = conn.execute("SELECT reserved_microusd FROM mission_request_budgets").fetchone()
+            assert pending[0] == "abandoned"
+            assert reserved[0] == 10000
+            agent.run_conversation("Diga olá.", persist_user_platform_id="following-input")
+            assert len(calls) == 2
+            assert agent._request_cost_budget is None
         finally:
             db.close()
 

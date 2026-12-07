@@ -928,9 +928,14 @@ def _collect_pre_llm_call_context(
     runaway plugin can't inflate every subsequent turn's prompt. Each
     ``{"action": "block", "message": ...}`` veto is appended to ``blocks`` (#57364); one
     without a message is ignored, as for ``pre_tool_call``."""
+    agent._current_turn_durable_input_ref = ""
     if getattr(agent, "_persist_disabled", False):
         return ""
     try:
+        from agent.turn_context_plugin_tools import durable_input_ref
+
+        input_ref = durable_input_ref(user_row)
+        agent._current_turn_durable_input_ref = input_ref
         from nara_cli.lifecycle import invoke_hook as _invoke_hook
         _pre_results = _invoke_hook(
             "pre_llm_call",
@@ -940,6 +945,7 @@ def _collect_pre_llm_call_context(
             user_message=original_user_message,
             has_durable_input=bool(user_row and (user_row.get("platform_message_id")
                                                  or isinstance(user_row.get("_row_id"), int))),
+            durable_input_ref=input_ref,
             conversation_history=list(messages),
             is_first_turn=(not bool(conversation_history)),
             model=agent.model,

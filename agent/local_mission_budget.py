@@ -16,7 +16,7 @@ class LocalMissionBudgetStore:
     def __init__(self, db, session_id: str):
         self.db, self.session_id = db, session_id
 
-    def _mission(self, mission_id, limit):
+    def _mission(self, mission_id, limit, conn=None):
         path = self.db.db_path.parent / "plugin-data" / "mission-control" / "missions.db"
         if not path.is_file():
             raise RequestCostBudgetError("mission budget unavailable")
@@ -56,7 +56,7 @@ class LocalMissionBudgetStore:
                                   "WHERE mission_id=?", (mission_id,)).fetchone()
             if budget is None:
                 raise RequestCostBudgetError("mission budget unavailable")
-            self._mission(mission_id, budget["limit_microusd"])
+            self._mission(mission_id, budget["limit_microusd"], conn=conn)
             if not any(row["contract_id"] == contract_id and row["ceiling_microusd"] == ceiling_microusd
                        for row in json.loads(budget["contracts_json"])):
                 raise RequestCostBudgetError("mission route contract changed")
@@ -101,3 +101,61 @@ class LocalMissionBudgetStore:
                 "ORDER BY admitted_at,request_id", (self.session_id, mission_id)).fetchall()]
         return {"worker_session_id": self.session_id, "limit_microusd": row["limit_microusd"],
                 "reserved_microusd": row["reserved_microusd"], "reservations": reservations}
+
+
+class PreMissionBudgetStore(LocalMissionBudgetStore):
+    """A durable input reserves under the eventual mission ID before that mission exists."""
+
+    def __init__(self, db, session_id: str, input_ref: str):
+        super().__init__(db, session_id)
+        self.input_ref = input_ref
+
+    def _mission(self, mission_id, limit, conn=None):
+        from plugins.mission_control.mission_surface import provisional_mission_id
+
+        if mission_id != provisional_mission_id(self.session_id, self.input_ref):
+            raise RequestCostBudgetError("provisional mission identity changed")
+        path = self.db.db_path.parent / "plugin-data" / "mission-control" / "missions.db"
+        if path.is_file() and MissionStore(path).get(mission_id) is not None:
+            return super()._mission(mission_id, limit, conn=conn)
+        if conn is None:
+            with self.db._read_ctx() as reader:
+                row = reader.execute("SELECT leader_session_id,input_ref,status FROM mission_request_pending "
+                                     "WHERE mission_id=?", (mission_id,)).fetchone()
+        else:
+            row = conn.execute("SELECT leader_session_id,input_ref,status FROM mission_request_pending "
+                               "WHERE mission_id=?", (mission_id,)).fetchone()
+        if row is None or tuple(row) != (self.session_id, self.input_ref, "active"):
+            raise RequestCostBudgetError("provisional mission budget unavailable")
+
+    def open_request_cost_budget(self, mission_id, limit_microusd, contracts):
+        from plugins.mission_control.mission_surface import provisional_mission_id
+
+        if mission_id != provisional_mission_id(self.session_id, self.input_ref):
+            raise RequestCostBudgetError("provisional mission identity changed")
+
+        def write(conn):
+            conn.execute("INSERT OR IGNORE INTO mission_request_pending "
+                         "(mission_id,leader_session_id,input_ref,status) VALUES(?,?,?,'active')",
+                         (mission_id, self.session_id, self.input_ref))
+            row = conn.execute("SELECT leader_session_id,input_ref,status FROM mission_request_pending "
+                               "WHERE mission_id=?", (mission_id,)).fetchone()
+            if row is None or tuple(row) != (self.session_id, self.input_ref, "active"):
+                raise RequestCostBudgetError("provisional mission budget unavailable")
+
+        self.db._execute_write(write)
+        super().open_request_cost_budget(mission_id, limit_microusd, contracts)
+
+    def settle_turn(self, mission_id):
+        path = self.db.db_path.parent / "plugin-data" / "mission-control" / "missions.db"
+        mission = MissionStore(path).get(mission_id) if path.is_file() else None
+        status = "promoted" if mission is not None and mission.session_id == self.session_id \
+            and mission.goal_ref.get("session_id") == self.session_id else "abandoned"
+
+        def write(conn):
+            conn.execute("UPDATE mission_request_pending SET status=? "
+                         "WHERE mission_id=? AND leader_session_id=? AND status='active'",
+                         (status, mission_id, self.session_id))
+
+        self.db._execute_write(write)
+        return status

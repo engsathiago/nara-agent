@@ -6,6 +6,16 @@ import hashlib
 from typing import Any
 
 
+def durable_input_ref(user_row: dict[str, Any] | None) -> str:
+    if not user_row:
+        return ""
+    if user_row.get("platform_message_id"):
+        return f"platform:{user_row['platform_message_id']}"
+    if isinstance(user_row.get("_row_id"), int):
+        return f"row:{user_row['_row_id']}"
+    return ""
+
+
 def run_pre_llm_tool(
     agent: Any, proposal: dict[str, Any], *, user_message: str, turn_id: str,
     task_id: str, user_row: dict[str, Any],
@@ -20,11 +30,8 @@ def run_pre_llm_tool(
     # carry a durable transcript row. Skip synthesized and ad-hoc input.
     if user_originated_turn_view(user_row) is None:
         return ""
-    if user_row.get("platform_message_id"):
-        input_ref = f"platform:{user_row['platform_message_id']}"
-    elif isinstance(user_row.get("_row_id"), int):
-        input_ref = f"row:{user_row['_row_id']}"
-    else:
+    input_ref = durable_input_ref(user_row)
+    if not input_ref:
         return ""
 
     name, arguments = proposal.get("name"), proposal.get("arguments")
@@ -50,6 +57,7 @@ def run_pre_llm_tool(
     result = handle_function_call(
         name, arguments, session_id=agent.session_id, task_id=task_id, turn_id=turn_id,
         tool_call_id=f"pre-llm:{digest}", user_task=user_message,
+        durable_input_ref=input_ref,
         enabled_toolsets=enabled, disabled_toolsets=disabled, enabled_tools=list(visible),
     )
     from agent.request_cost_budget import activate_pre_llm_tool_budget

@@ -46,7 +46,7 @@ function render(data) {
   ].map(([k,v])=>`<article><strong>${v}</strong><span>${k}</span></article>`).join('');
   document.querySelector('#missions').innerHTML = data.missions.length ? data.missions.map(m => `
     <article class="mission ${esc(m.status)}"><div class="mission-head"><div><small>${esc(m.mission_id)}</small><h3>${esc(m.objective)}</h3></div>${badge(m.status,m.status)}</div>
-    ${m.worker_budget_usd != null ? `<p class="worker-budget">Teto contratado das requisições da missão: US$ ${esc(Number(m.worker_budget_usd).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:6}))}. Líder vinculada e workers compartilham esse teto; chamadas anteriores à missão e custos de ferramentas ficam fora.</p>` : ''}
+    ${m.worker_budget_usd != null ? `<p class="worker-budget">Teto contratado das requisições da missão: US$ ${esc(Number(m.worker_budget_usd).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:6}))}. Líder vinculada e workers compartilham esse teto; chamadas anteriores sem teto explícito e entrada durável e custos de ferramentas ficam fora.</p>` : ''}
     <div class="workstations">${m.workers.length ? m.workers.map(w=>`<div class="worker"><span class="avatar">${esc((w.worker_id||'W').slice(-2))}</span><div><b>${esc(w.worker_id)}</b><small>${esc(w.task_id)} · ${esc(w.model||'modelo herdado')}</small></div>${badge(w.status)}</div>`).join('') : '<p class="empty">Nenhum worker ativo</p>'}</div>
     <footer>${m.tasks.map(t=>badge(`${t.task_id}: ${t.status}`)).join('')}
     ${m.unresolved_effect_count ? badge(`${m.unresolved_effect_count} efeito(s) sem reconciliação`, 'blocked') : ''}

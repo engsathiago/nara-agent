@@ -614,6 +614,12 @@ CREATE TABLE IF NOT EXISTS mission_request_budgets (
     reserved_microusd INTEGER NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0),
     contracts_json TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS mission_request_pending (
+    mission_id TEXT PRIMARY KEY,
+    leader_session_id TEXT NOT NULL,
+    input_ref TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('active', 'promoted', 'abandoned'))
+);
 CREATE TABLE IF NOT EXISTS mission_request_workers (
     worker_session_id TEXT NOT NULL,
     mission_id TEXT NOT NULL REFERENCES mission_request_budgets(mission_id),
