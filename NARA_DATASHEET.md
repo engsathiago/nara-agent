@@ -1055,6 +1055,13 @@ mesmo cenário atravessar SSH/VPS real, queda de rede e incompatibilidade de amb
 
 ### 3.3 Gates externos e ampliações restantes
 
+O piloto local de estudo ZIP de 07/12 com `qwen3.5:4b` chegou à prática,
+mas terminou `no_change`; o piloto `glm-5.4:cloud` falhou na geração do
+currículo após selecionar a fonte. Nenhuma skill foi promovida. O recibo da
+segunda falha não preservou a causa exata, e a correção de diagnóstico vale
+para execuções futuras. Detalhes e hashes:
+`research/NARA_LIVE_ZIP_STUDY_2026-12-07.md`.
+
 - treino e benchmark do detector acústico “Ei, Nara” com dataset PT-BR e hardware real;
 - smoke de frota em VPS/SSH real, incluindo queda de rede e incompatibilidade observada;
 - credenciais e contas para validar providers cloud e gateways de mensagens escolhidos;

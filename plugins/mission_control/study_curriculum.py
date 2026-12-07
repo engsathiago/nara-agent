@@ -8,7 +8,7 @@ from plugins.mission_control.learning_fabric import LearningFabric
 from plugins.mission_control.learning_runner import ProcessEvaluator
 from plugins.mission_control.study_checkpoint import read_checkpoint, verify_evaluator_result
 from plugins.mission_control.study_curriculum_schema import curriculum_schema
-from plugins.mission_control.study_source_selection import source_inputs
+from plugins.mission_control.study_source_selection import _generation_failure_code, source_inputs
 from plugins.mission_control.study_source_context import CONTEXT_INSTRUCTION
 from plugins.mission_control.study_payload_schema import payload_schema
 from plugins.mission_control.study_teaching_schema import INSTRUCTION as TEACHING_INSTRUCTION, teaching_schema
@@ -93,9 +93,11 @@ class StudyCurriculum:
                 receipt.update(provider=response.provider, model=response.model, usage=asdict(response.usage),
                                response=response.text, parsed=response.parsed, status="generated")
             except Exception as exc:
-                receipt.update(status="failed", error_type=type(exc).__name__)
-                self._save("curriculum_generated", curriculum_generation_artifact_id=self._archive(receipt))
-                raise ValueError("curriculum model call failed; inspect its archived receipt") from exc
+                failure_code = _generation_failure_code(exc)
+                receipt.update(status="failed", error_type=type(exc).__name__, failure_code=failure_code)
+                artifact_id = self._archive(receipt)
+                self._save("curriculum_generated", curriculum_generation_artifact_id=artifact_id)
+                raise ValueError(f"curriculum model call failed ({failure_code}); evidence {artifact_id}") from exc
             self._save("curriculum_generated", curriculum_generation_artifact_id=self._archive(receipt))
         receipt = self._read(self.state["curriculum_generation_artifact_id"])
         request = self._read(receipt["request_artifact_id"])
