@@ -457,6 +457,17 @@ feature flag, uma classe ou uma tela isolada não altera esse estado.
 Uma fase só começa depois que o gate anterior está verde no perfil temporário,
 no CLI e em pelo menos uma superfície persistente real.
 
+### Piloto local incremental
+
+Podemos instalar e usar uma versão de teste antes de concluir todos os gates da
+fase. Cada incremento do piloto deve ter um caminho de uso real, estado e
+recibos observáveis, rollback e uma verificação curta do fluxo alterado. Uma
+falha descoberta no uso real vira caso reproduzível e correção no incremento
+seguinte. Testes amplos e repetidos que não cobrem o código alterado podem ser
+adiados; os testes de integridade necessários para instalar, preservar dados e
+executar o fluxo prometido permanecem. O piloto não muda a classificação de
+uma capacidade para `operational` nem encerra um gate sem as provas abaixo.
+
 ### Gate 0 — baseline confiável
 
 - instalação limpa e comando `nara` funcionando;
