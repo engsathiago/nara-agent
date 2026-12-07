@@ -34,6 +34,17 @@ def test_only_one_live_worker_can_hold_a_task_lease(tmp_path):
     assert lease.status is LeaseStatus.ACTIVE
 
 
+def test_same_worker_cannot_reuse_previous_run_lease(tmp_path):
+    store = _store(tmp_path)
+    service = WorkerLeaseService(store)
+    first = service.claim("mission-1", "task-1", "worker-1", lease_id="kanban:task-1:7")
+
+    assert service.claim("mission-1", "task-1", "worker-1", lease_id=first.lease_id) == first
+    with pytest.raises(MissionStoreError, match="already has active lease"):
+        service.claim("mission-1", "task-1", "worker-1", lease_id="kanban:task-1:8")
+    assert {lease.lease_id for lease in service.leases("mission-1")} == {first.lease_id}
+
+
 def test_expired_lease_can_be_reclaimed_once(tmp_path):
     store = _store(tmp_path)
     service = WorkerLeaseService(store)
