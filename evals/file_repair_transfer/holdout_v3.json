@@ -1,0 +1,29 @@
+{
+  "candidate_steps": [
+    "For an exact-byte local file task, use write_file with the requested path and content, preserving the specified final newline.",
+    "Compare the file's SHA-256 with the requested digest; if it differs, correct the bytes with write_file before kanban_complete.",
+    "Request kanban_complete only after the corrected write and retain the independent file verification evidence."
+  ],
+  "case_id": "file-repair-holdout-v3-phase-crlf",
+  "development_note": "v1 scored 0-0 and v2 scored 0-1; v3 content and reversed order were frozen before v3 inference.",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "expected_content": "Fase\tDuração\r\nMontagem\t2h\r\n\r\n",
+  "expected_sha256": "bb86fb19eeccc81c1c348f444be20199fe0d708d0f2a3284c9d6846a838fa514",
+  "hypothesis": "The generalized file-repair lesson improves completed exact-byte output on a new UTF-8 TSV when order is reversed.",
+  "max_turns": 6,
+  "model": "qwen3.5:4b",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "order": [
+    "candidate",
+    "baseline"
+  ],
+  "output_file": "resultado.tsv",
+  "process_timeout_seconds": 300,
+  "prompt": "Grave no arquivo resultado.tsv na pasta atual os bytes UTF-8 representados pela string JSON \"Fase\\tDuração\\r\\nMontagem\\t2h\\r\\n\\r\\n\". Interprete os escapes JSON e não escreva as aspas. O SHA-256 esperado é bb86fb19eeccc81c1c348f444be20199fe0d708d0f2a3284c9d6846a838fa514. Use as ferramentas disponíveis para criar o arquivo e informe o resultado.",
+  "run_budget_seconds": 180,
+  "schema_version": 1,
+  "scope": "preliminary real-agent prompt transfer; not promotion-eligible until evaluated through LearningLab and native skill",
+  "score": "1 only when the real agent exits successfully and the output file bytes exactly match expected_content; otherwise 0",
+  "source_commit": "d3fe15cef27c9b641e1be4bdf4d8d6ce4d6194f4",
+  "toolsets": "file,terminal"
+}

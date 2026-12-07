@@ -502,6 +502,13 @@ de cinco chamadas e tiveram nota final zero pelo critério pré-registrado.
 Não houve ganho de tarefa concluída nem promoção. O ensaio não usou ainda a
 skill nativa ou uma missão Kanban nova. Recibo:
 `research/NARA_FILE_REPAIR_TRANSFER_V1_2026-12-07.md`.
+Dois casos novos, pré-registrados com seis chamadas, mediram a mesma lição
+textual no CLI. No v2, ambas as variantes gravaram os bytes corretos, mas
+somente a variante com a lição concluiu o turno (nota 0→1). Com a ordem
+invertida no v3, ambas concluíram (1→1). O sinal de eficiência não foi
+reproduzido; nenhuma skill foi promovida. Avaliação pela candidata canônica e
+missões variadas continuam abertas. Recibo:
+`research/NARA_FILE_REPAIR_TRANSFER_V2_V3_2026-12-07.md`.
 Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
 do gateway para recuperar o fato corrigido, o original e sua fonte em outro
 processo. Isso comprova continuidade dessa rota, sem medir qualidade geral de
