@@ -1,0 +1,25 @@
+{
+  "version": 13,
+  "canary": {
+    "case_id": "v13-canary-quarterly-records",
+    "members": [
+      {"name": "relatorios/q4/dado.bin", "text": "A"},
+      {"name": "docs/guia.md", "text": "café"},
+      {"name": "relatorios/q4/dado.bin", "text": "12345"},
+      {"name": "pastas/", "text": ""},
+      {"name": "docs/guia.md", "text": "ok"},
+      {"name": "relatorios/q4/dado.bin", "text": "λ"}
+    ],
+    "expected": {
+      "files": [
+        "docs/guia.md",
+        "docs/guia.md",
+        "relatorios/q4/dado.bin",
+        "relatorios/q4/dado.bin",
+        "relatorios/q4/dado.bin"
+      ],
+      "total_file_bytes": 15,
+      "directory_count": 1
+    }
+  }
+}
