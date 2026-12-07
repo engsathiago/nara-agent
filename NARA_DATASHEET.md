@@ -394,6 +394,13 @@ janela; `Cancel` foi confirmado na interface e o CLI reabriu `cancelled` com
 dois eventos. O perfil novo exigiu dispensar a apresentação inicial de provider;
 nenhum modelo foi chamado. Recibo:
 `research/NARA_BUNDLED_OFFICE_UI_2026-12-03.md`.
+Em 07/12, um novo bundle macOS do commit `525eba1` foi compilado, verificado
+por hash e instalado em `/Applications/Nara Agent 525eba1.app`. Um smoke no
+app instalado confirmou CLI empacotada → gateway próprio → projeção autenticada
+do Office, com criação e transição de missão no mesmo perfil temporário. A
+janela abriu, mas a tela bloqueada impediu a conferência visual da navegação;
+essa etapa permanece aberta. O bundle local não é assinado nem notarizado.
+Recibo: `research/NARA_LOCAL_DESKTOP_PILOT_2026-12-07.md`.
 Voz acústica, gateways de contas externas e frota remota não
 são inferidos dessa promoção local e mantêm seus próprios gates.
 
