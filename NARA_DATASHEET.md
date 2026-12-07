@@ -912,6 +912,13 @@ de 0 para 1. A skill foi ativada apenas no perfil descartável e revertida
 automaticamente. É a primeira prova local completa desse ciclo, restrita a
 um caso por etapa; não encerra os gates de transferência longitudinal ou
 autonomia geral. Recibo: `research/NARA_ZIP_TEACHER_STUDENT_GAIN_2026-12-07.md`.
+Um segundo estudo no mesmo dia usou o painel ZIP v1 pré-existente: professora
+Cloud, executor local e protocolo congelado. A prática marcou 1/1; quatro
+casos reservados passaram de 1/4 para 4/4; três canários nativos passaram de
+1/3 para 3/3, sem regressões. Como o painel declarou `evaluation_only`, a
+skill não foi ativada em nenhum perfil. O resultado fortalece a prova nessa
+família; repetição independente, outras famílias e ganho entre sessões ainda
+faltam. Recibo: `research/NARA_ZIP_MULTICASE_GAIN_2026-12-07.md`.
 Falhas e timeouts de avaliadores agora preservam recibos sem nota e diagnósticos
 locais limitados, inclusive os logs declarados pelo supervisor Docker. O ciclo
 de estudo e o artefato da missão carregam a referência por hash após a remoção
