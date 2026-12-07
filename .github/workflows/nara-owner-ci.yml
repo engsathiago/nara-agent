@@ -71,10 +71,18 @@ jobs:
                     focused+=("$path")
                   fi
                   ;;
+                tests/evals/generated_curriculum/test_*.py)
+                  if [[ -f "$path" ]]; then
+                    focused+=("$path")
+                  fi
+                  ;;
                 plugins/mission_control/*.py)
                   mission_source=1
                   ;;
                 evals/file_repair_transfer/*.py)
+                  mission_source=1
+                  ;;
+                evals/generated_curriculum/*.py)
                   mission_source=1
                   ;;
                 evals/file_repair_transfer/*.json)
