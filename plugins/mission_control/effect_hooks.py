@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,20 @@ from plugins.mission_control.store import MissionStore, MissionStoreError
 
 LARGE_RESULT_BYTES = 16 * 1024
 _FILE_INTENT_BLOCK = "Mission file write deferred: "
+_RUN_INTENT_BLOCK = "Mission run tool deferred: "
+
+
+def _worker_run_identity(task_id: str) -> dict[str, Any] | None:
+    """Read the dispatcher's exact run identity from the bound worker process."""
+    if os.environ.get("NARA_KANBAN_TASK") != task_id:
+        return None
+    try:
+        return {"board": os.environ["NARA_KANBAN_BOARD"],
+                "profile": os.environ["NARA_PROFILE"],
+                "run_id": int(os.environ["NARA_KANBAN_RUN_ID"]),
+                "claim_lock": os.environ["NARA_KANBAN_CLAIM_LOCK"]}
+    except (KeyError, ValueError):
+        return None
 
 
 def _expected_file_effect(tool_name: str, args: dict[str, Any], task_id: str) -> dict[str, str]:
@@ -131,7 +146,17 @@ def pre_tool_call(
         adapter_version="runtime-hook-v2",
         expected_effect=_expected_file_effect(tool_name, args, task_id),
     )
-    if receipt.expected_effect.get("kind") == "local_file_sha256_v1":
+    kanban_task = any(request.get("task_id") == task_id
+                      and request.get("spec", {}).get("board")
+                      for request in mission.task_requests.values())
+    if kanban_task:
+        try:
+            missions.prepare_receipt(receipt,
+                fence_runtime_file=receipt.expected_effect.get("kind") == "local_file_sha256_v1",
+                runtime_run_identity=_worker_run_identity(task_id), fence_runtime_run=True)
+        except (MissionStoreError, OSError, sqlite3.Error) as exc:
+            return {"action": "error", "message": f"{_RUN_INTENT_BLOCK}{exc}"}
+    elif receipt.expected_effect.get("kind") == "local_file_sha256_v1":
         try:
             missions.prepare_receipt(receipt, fence_runtime_file=True)
         except (MissionStoreError, OSError, sqlite3.Error) as exc:
@@ -167,7 +192,9 @@ def post_tool_call(
     **_: Any,
 ) -> None:
     """Settle a prepared runtime receipt and offload large results by hash."""
-    if status == "blocked" and error_type == "plugin_block" and _FILE_INTENT_BLOCK in (error_message or ""):
+    if (status == "blocked" and error_type == "plugin_block"
+            and any(prefix in (error_message or "") for prefix in
+                    (_FILE_INTENT_BLOCK, _RUN_INTENT_BLOCK))):
         # A rejected replay did not acquire the existing intent and cannot settle it.
         return
     if not (task_id and tool_call_id):

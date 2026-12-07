@@ -3071,6 +3071,11 @@ do worker agora bloqueia a linha da missão e valida a concessão atual na mesma
 transação do contador; cancelamento concorrente espera a reserva terminar, e
 uma reserva posterior ao cancelamento é negada. Kanban e chamadas externas
 ainda não compartilham essa transação, portanto o gate geral segue aberto.
+Antes de despachar uma ferramenta do worker Kanban, Mission Control também
+grava a intenção com o ID exato do run e do claim sob a trava do Mission Store.
+Uma tentativa repetida ou posterior ao cancelamento não chega à ferramenta;
+recibos já iniciados continuam conciliáveis. A chamada externa entre intenção
+e observação ainda pode competir com um cancelamento posterior.
 Detalhes em `research/NARA_MISSION_DISPATCH_ADMISSION_GAP.md`.
 Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar

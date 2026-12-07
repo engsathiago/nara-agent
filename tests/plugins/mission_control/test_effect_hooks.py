@@ -59,6 +59,48 @@ def test_real_hook_pair_persists_and_settles_tool_receipt(tmp_path, monkeypatch)
     assert {event["turn_id"] for event in ledger.events("mission-1")} == {"turn-1"}
 
 
+def test_kanban_tool_intent_requires_current_run_and_stays_settleable_after_cancel(tmp_path, monkeypatch):
+    store = MissionStore(tmp_path / "missions.db")
+    store.create(Mission(mission_id="mission-1", objective="work", completion_criteria=["done"]))
+    store.transition("mission-1", "planned")
+    store.transition("mission-1", "running")
+    store.request_task("mission-1", "work", {"board": "default", "idempotency_key": "mission:work"})
+    store.link_task("mission-1", "work", "task-1", "ready")
+    store.admit_kanban_run(board="default", task_id="task-1", profile="default",
+                           run_id=7, claim_lock="claim-7", creation_key="mission:work")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    monkeypatch.setattr(ExperienceLedger, "open_default",
+                        classmethod(lambda cls: ExperienceLedger(tmp_path / "ledger.db")))
+    for key, value in {"NARA_KANBAN_TASK": "task-1", "NARA_KANBAN_BOARD": "default",
+                       "NARA_KANBAN_RUN_ID": "7", "NARA_KANBAN_CLAIM_LOCK": "claim-7",
+                       "NARA_PROFILE": "default"}.items():
+        monkeypatch.setenv(key, value)
+
+    def prepare(call_id):
+        return effect_hooks.pre_tool_call(tool_name="terminal", args={"command": "echo hi"},
+            task_id="task-1", session_id="worker-1", tool_call_id=call_id, turn_id="turn-1")
+
+    monkeypatch.setenv("NARA_KANBAN_CLAIM_LOCK", "wrong-claim")
+    assert prepare("wrong-claim")["action"] == "error"
+    assert not store.get("mission-1").receipts
+    monkeypatch.setenv("NARA_KANBAN_CLAIM_LOCK", "claim-7")
+    assert prepare("call-1") is None
+    assert prepare("call-2") is None  # independent in-flight tools stay possible
+    replay = prepare("call-1")
+    assert replay["action"] == "error"  # replay cannot dispatch twice
+    effect_hooks.post_tool_call(tool_name="terminal", status="blocked",
+        error_type="plugin_block", error_message=replay["message"],
+        task_id="task-1", session_id="worker-1", tool_call_id="call-1", turn_id="turn-1")
+    assert all(row["effect_status"] == "pending" for row in store.get("mission-1").receipts.values())
+    assert len(store.get("mission-1").receipts) == 2
+    store.transition("mission-1", "cancelled")
+    assert prepare("call-3")["action"] == "error"
+    assert len(store.get("mission-1").receipts) == 2
+    effect_hooks.post_tool_call(tool_name="terminal", result="done", status="ok",
+        task_id="task-1", session_id="worker-1", tool_call_id="call-1", turn_id="turn-1")
+    assert any(row["effect_status"] == "confirmed" for row in store.get("mission-1").receipts.values())
+
+
 def test_reused_model_call_id_cannot_merge_two_worker_runs(tmp_path, monkeypatch):
     store = _linked_store(tmp_path)
     ledger = ExperienceLedger(tmp_path / "ledger.db")
