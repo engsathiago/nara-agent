@@ -64,6 +64,11 @@ _START_INTENT = re.compile(
     r"\b(?:crie|criar|inicie|iniciar|comece|começar|start|create)\b.{0,32}"
     r"\b(?:miss[aã]o|mission)\b", re.IGNORECASE)
 _ID_TOKEN = re.compile(r"(?<![\w.-])[\w][\w.:-]{2,127}(?![\w.-])")
+_EXPLICIT_BUDGET = re.compile(
+    r"\b(?:orçamento máximo|orcamento maximo|teto)(?:\s+de)?\s*:?\s*US\$\s*"
+    r"(?P<amount>\d{1,10}(?:[,.]\d{1,6})?)",
+    re.IGNORECASE,
+)
 
 # Accept only a complete direct request. Longer or more conversational requests may
 # express qualifications across sentences, so leave their interpretation to the model.
@@ -88,9 +93,24 @@ def _direct_start_scope(user_task: str | None, *, require_criterion: bool = Fals
     return objective, [criterion], budget
 
 
+def _budget_from_user_task(user_task: str | None) -> float | None:
+    if not isinstance(user_task, str):
+        return None
+    matches = list(_EXPLICIT_BUDGET.finditer(user_task))
+    if len(matches) != 1:
+        return None
+    return float(matches[0]["amount"].replace(",", "."))
+
+
+def provisional_mission_id(session_id: str, durable_input_ref: str) -> str:
+    digest = hashlib.sha256(f"{session_id}\0budgeted:{durable_input_ref}".encode()).hexdigest()[:24]
+    return f"chat-{digest}"
+
+
 def start_mission_tool(objective: str, completion_criteria: list[str], *,
                        session_id: str = "", tool_call_id: str = "",
                        user_task: str | None = None, budget_usd: float | None = None,
+                       durable_input_ref: str = "",
                        **_: Any) -> dict[str, Any]:
     """Create and bind a mission from one trusted tool call; replay never creates a second mission."""
     session_id = str(session_id or "").strip()
@@ -104,6 +124,10 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
             if budget_usd is not None and budget_usd != source_budget:
                 return {"status": "refused", "reason": "budget_usd differs from the user request"}
             budget_usd = source_budget
+    elif (source_budget := _budget_from_user_task(user_task)) is not None:
+        if budget_usd is not None and budget_usd != source_budget:
+            return {"status": "refused", "reason": "budget_usd differs from the user request"}
+        budget_usd = source_budget
     if not isinstance(objective, str) or not 0 < len(objective.strip()) <= 2000:
         return {"status": "refused", "reason": "objective is required and must be at most 2000 characters"}
     if (not isinstance(completion_criteria, list) or not 1 <= len(completion_criteria) <= 8
@@ -119,7 +143,9 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
     file_contract = explicit_file_contract(criteria[0]) if source_scope is not None else None
     constraints = {"local_file_completion": file_contract} if file_contract else {}
     identity = hashlib.sha256(f"{session_id}\0{tool_call_id}".encode()).hexdigest()[:24]
-    mission_id = f"chat-{identity}"
+    mission_id = (provisional_mission_id(session_id, durable_input_ref)
+                  if source_scope is None and source_budget is not None and durable_input_ref
+                  and not tool_call_id.startswith("pre-llm:") else f"chat-{identity}")
     store = MissionStore.open_default()
     existing = store.get(mission_id)
     if existing is not None:
@@ -169,7 +195,8 @@ def start_mission_tool(objective: str, completion_criteria: list[str], *,
 
 
 def pre_llm_mission_context(user_message: Any = "", session_id: str = "", *, has_durable_input: bool = False,
-                            parent_session_id: str = "", **_: Any) -> dict[str, Any] | None:
+                            durable_input_ref: str = "", parent_session_id: str = "",
+                            **_: Any) -> dict[str, Any] | None:
     """Admit exact direct requests and guide model-mediated mission requests."""
     text = user_message if isinstance(user_message, str) else ""
     if not session_id or not _MISSION_WORD.search(text):
@@ -217,12 +244,23 @@ def pre_llm_mission_context(user_message: Any = "", session_id: str = "", *, has
                 f"with mission_id={candidate}. Read the tool result before describing its status."
             )}
     if start_requested:
-        return {"context": (
+        result = {"context": (
             "[Nara Mission Control: new mission requested]\n"
             "To start a durable mission in this session, call nara_mission_start with the "
             "user's objective and measurable completion_criteria. Preserve requested scope and "
             "do not add subjects, sources or thresholds. Check the result and use any scope it returns."
         )}
+        if (budget := _budget_from_user_task(text)) is not None:
+            if not has_durable_input or not durable_input_ref or parent_session_id:
+                return {"action": "block", "message": "A budgeted mission requires a durable input identity."}
+            mission_id = provisional_mission_id(session_id, durable_input_ref)
+            if MissionStore.open_default().get(mission_id) is not None:
+                return {"context": f"[Nara Mission Control: existing mission_id={mission_id}]"}
+            result["request_cost_budget"] = {
+                "mission_id": mission_id,
+                "limit_usd": budget, "provisional_input_ref": durable_input_ref,
+            }
+        return result
     return None
 
 

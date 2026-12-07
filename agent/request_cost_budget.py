@@ -159,15 +159,23 @@ def activate_mission_budget_claim(agent, claim):
     """Bind a mission cost claim to a managed leader before the next model POST."""
     from agent.runtime_session_store import RuntimeSessionStore
     from nara_state import SessionDB
-    from agent.local_mission_budget import LocalMissionBudgetStore
+    from agent.local_mission_budget import LocalMissionBudgetStore, PreMissionBudgetStore
     from nara_cli.config import load_config_readonly
 
-    if (not isinstance(claim, dict) or set(claim) != {"mission_id", "limit_usd"}
+    if (not isinstance(claim, dict) or set(claim) not in (
+            {"mission_id", "limit_usd"},
+            {"mission_id", "limit_usd", "provisional_input_ref"})
             or not isinstance(claim["mission_id"], str) or not claim["mission_id"]):
         raise RequestCostBudgetError("invalid pre-inference cost claim")
+    provisional_ref = claim.get("provisional_input_ref")
+    if provisional_ref is not None and (not isinstance(provisional_ref, str) or not provisional_ref):
+        raise RequestCostBudgetError("invalid provisional input identity")
     store = getattr(agent, "_session_db", None)
     if isinstance(store, SessionDB):
-        store = LocalMissionBudgetStore(store, agent.session_id)
+        store = (PreMissionBudgetStore(store, agent.session_id, provisional_ref) if provisional_ref
+                 else LocalMissionBudgetStore(store, agent.session_id))
+    elif provisional_ref is not None:
+        raise RequestCostBudgetError("provisional mission requires a durable local session store")
     elif not isinstance(store, RuntimeSessionStore):
         return  # An ephemeral agent has no durable budget authority.
     existing = getattr(agent, "_request_cost_budget", None)
@@ -175,6 +183,20 @@ def activate_mission_budget_claim(agent, claim):
         if existing.session_id == claim["mission_id"]:
             if existing.limit != _amount(claim["limit_usd"], ROUND_FLOOR):
                 raise RequestCostBudgetError("mission request-cost claim changed")
+            if isinstance(existing.store, PreMissionBudgetStore) and provisional_ref is None:
+                existing.store.settle_turn(existing.session_id)
+                agent._request_cost_budget_unbound = True
+                setting = load_config_readonly().get("mission_control") or {}
+                budget = RequestCostBudget(store, claim["mission_id"], claim["limit_usd"],
+                                           setting.get("request_cost_contracts"))
+                budget.validate_client(agent.provider, agent.base_url, agent.api_mode, agent.model)
+                agent._request_cost_budget = budget
+                if not agent._replace_primary_openai_client(reason="mission_budget_promoted"):
+                    raise RequestCostBudgetError("mission request-cost transport unavailable")
+                agent._close_cached_request_openai_client(reason="mission_budget_promoted")
+                agent._request_cost_budget_unbound = False
+                _CURRENT.set(budget)
+                return
             if getattr(agent, "_request_cost_budget_unbound", False):
                 if not agent._replace_primary_openai_client(reason="mission_leader_budget_retry"):
                     raise RequestCostBudgetError("mission request-cost transport unavailable")
@@ -200,6 +222,27 @@ def activate_mission_budget_claim(agent, claim):
     agent._close_cached_request_openai_client(reason="mission_leader_budget")
     agent._request_cost_budget_unbound = False
     _CURRENT.set(budget)
+
+
+def settle_provisional_turn(agent):
+    """Close a proposal without a mission; retain its spent reservations for audit."""
+    from agent.local_mission_budget import PreMissionBudgetStore
+
+    budget = getattr(agent, "_request_cost_budget", None)
+    if not isinstance(budget, RequestCostBudget) or not isinstance(budget.store, PreMissionBudgetStore):
+        return
+    status = budget.store.settle_turn(budget.session_id)
+    if status == "promoted":
+        activate_mission_budget_claim(agent, {"mission_id": budget.session_id,
+                                              "limit_usd": budget.limit / 1000000})
+        return
+    agent._request_cost_budget_unbound = True
+    agent._request_cost_budget = None
+    _CURRENT.set(None)
+    if not agent._replace_primary_openai_client(reason="mission_budget_abandoned"):
+        raise RequestCostBudgetError("mission request-cost transport unavailable")
+    agent._close_cached_request_openai_client(reason="mission_budget_abandoned")
+    agent._request_cost_budget_unbound = False
 
 
 def activate_pre_llm_tool_budget(agent, raw_result):

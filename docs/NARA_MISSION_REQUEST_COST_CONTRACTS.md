@@ -59,10 +59,14 @@ Orçamento máximo: US$ 0,02.` é admitido antes da primeira inferência quando 
 entrada tem um identificador durável. O valor literal é preservado na missão;
 um replay que tente alterar o teto é recusado. Nesse formato direto, a missão
 nasce antes da primeira inferência, e a primeira chamada da líder já reserva
-no ledger compartilhado. Na criação mediada pelo modelo, a chamada que decide
-criar a missão ocorre antes de existir um `mission_id` e ainda fica fora do
-ledger; as chamadas seguintes no mesmo turno são reservadas após a ferramenta
-retornar. A líder reabre o mesmo teto em turnos seguintes e o avaliador de
+no ledger compartilhado. Na criação mediada pelo modelo com entrada durável e
+teto explícito, a Nara calcula o ID futuro da missão antes da primeira
+inferência. Essa chamada já reserva no contador da futura missão. A ferramenta
+de criação usa o mesmo ID, sem transferir ou duplicar a reserva. Se nenhuma
+missão nascer, a proposta é marcada como abandonada; a reserva fica no ledger
+para auditoria e a conversa seguinte não herda o teto. Sem identidade durável
+ou contrato exato da rota principal, o pedido é bloqueado antes do POST.
+A líder reabre o mesmo teto em turnos seguintes e o avaliador de
 objetivo do gateway também o consome. O Nara Office ainda exibe apenas o teto
 declarado, sem soma de gastos ou fatura verificada.
 
@@ -101,9 +105,7 @@ ensaio mata o worker após o primeiro POST, reabre o banco, inicia o sucessor
 e confirma que a reserva ambígua de US$ 0,01 impede reenvio. A suite focada
 está em `tests/plugins/mission_control/test_mission_request_budget.py`.
 
-A chamada da líder antes de uma criação mediada pelo modelo ainda precisa de
-uma reserva provisória que seja transferida atomicamente à missão criada.
-Também faltam contabilização de
+Ainda faltam contabilização de
 modelos com preço por token e faturamento real, e contratos para outros
 protocolos auxiliares.
 Por isso o Gate 3 global continua aberto.

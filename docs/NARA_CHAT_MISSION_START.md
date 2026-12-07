@@ -18,9 +18,11 @@ Quando o usuário declarar um teto em dólares, `nara_mission_start` aceita
 precisa conservar o mesmo teto; um valor diferente é recusado. O orçamento
 segue `mission_control.request_cost_contracts` no perfil do worker: sem rota
 contratada, o cartão fica em `budget_unavailable`. O teto contabiliza as
-requisições dos workers admitidos, inclusive o julgador de metas contratado.
-As chamadas da agente principal anteriores à criação da missão e o HTTP
-arbitrário de ferramentas ainda ficam fora desse ledger. Assim, `budget_usd`
+requisições da líder vinculada e dos workers admitidos, inclusive o julgador
+de metas contratado. Quando o pedido traz teto explícito e ID de entrada
+durável, a primeira inferência da líder também é reservada antes da criação
+mediada pelo modelo. Chamadas anteriores sem esse vínculo e o HTTP arbitrário
+de ferramentas ainda ficam fora desse ledger. Assim, `budget_usd`
 não é garantia de custo total da conversa.
 
 Criar uma missão não cria automaticamente tarefas, não executa a solicitação

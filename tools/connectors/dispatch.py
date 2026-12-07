@@ -21,7 +21,7 @@ def dispatch_connector_call(name, arguments, tool_call_id, turn_id=None, task_id
                       ensure_ascii=False)
 
 
-def dispatch_connector_batch(calls, ids, *, user_task, enabled_tools,
+def dispatch_connector_batch(calls, ids, *, user_task, durable_input_ref, enabled_tools,
                              middleware_trace, enabled_toolsets, disabled_toolsets):
     from dataclasses import replace
 
@@ -49,6 +49,7 @@ def dispatch_connector_batch(calls, ids, *, user_task, enabled_tools,
         with suppress_post_tool_call_hook(False):
             payload = handle_function_call(
                 plan.name, plan.arguments, **asdict(entry_ids), user_task=user_task,
+                durable_input_ref=durable_input_ref,
                 enabled_tools=enabled_tools, tool_request_middleware_trace=list(middleware_trace),
                 skip_pre_tool_call_hook=False, skip_tool_request_middleware=False,
                 skip_tool_execution_middleware=False,

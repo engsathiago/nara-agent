@@ -3008,8 +3008,11 @@ POST. A prova usa servidor HTTP local com custo fixo simulado, não uma fatura
 externa. A líder agora reserva chamadas da rota principal e do avaliador de
 objetivo no mesmo contador da missão após o vínculo; um pedido direto com
 objetivo, critério e teto explícito reserva antes da primeira inferência.
-A primeira chamada que interpreta um pedido mediado pelo modelo ainda antecede
-a criação da missão e não entra no teto;
+Um pedido mediado pelo modelo com teto explícito e entrada durável agora reserva
+a primeira chamada sob o ID futuro da missão. Se a líder criar a missão, o
+mesmo contador segue ativo; se não criar, a proposta é abandonada sem liberar
+a reserva já consumida. Sem ID durável ou contrato de rota, a inferência é
+bloqueada antes do POST;
 uma segunda missão com teto na mesma conversa agora recebe um contador próprio
 e preserva as reservas da anterior, inclusive após migração do banco legado;
 o início de missão no chat agora pode persistir um `budget_usd` explícito e
@@ -3018,8 +3021,8 @@ Um pedido direto com objetivo, critério e `Orçamento máximo: US$ ...` em entr
 durável registra esse teto antes da primeira inferência, com replay idempotente;
 isso agora reserva a primeira chamada da líder quando há contrato de custo
 máximo por requisição para a rota usada.
-O Office Web e Desktop mostram o teto contratado da missão e avisam que chamadas
-anteriores à criação e custos de ferramentas ainda não estão cobertos; não exibem esse valor como
+O Office Web e Desktop mostram o teto contratado da missão e avisam que custos
+de ferramentas ainda não estão cobertos; não exibem esse valor como
 gasto efetivo.
 Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar
