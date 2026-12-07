@@ -311,6 +311,10 @@ def post_tool_call(
             source_task_id=task_id,
             evidence_artifact_ids=artifact_ids,
         )
+    elif tool_name == "kanban_complete":
+        from plugins.mission_control.file_completion import reconcile_completed_file
+
+        reconcile_completed_file(missions, missions.get(mission.mission_id))
 
 
 def pre_llm_recovered_effect_context(task_id: str = "", session_id: str = "", **_: Any) -> dict[str, str] | None:

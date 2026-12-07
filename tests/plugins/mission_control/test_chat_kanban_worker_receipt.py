@@ -151,6 +151,14 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
                 wait_until(lambda: store.get(mission.mission_id).status == "completed",
                            5, "independently verified mission completion")
                 current = store.get(mission.mission_id)
+                events = store.events(mission.mission_id)
+                complete_settlement = next(event.sequence for event in events
+                                           if event.event_type == "mission.receipt_settled"
+                                           and event.payload["receipt"]["tool"] == "kanban_complete")
+                terminal = next(event.sequence for event in events
+                                if event.event_type == "mission.status_changed"
+                                and event.payload["status"] == "completed")
+                assert complete_settlement < terminal
                 assert report.read_text(encoding="utf-8") == content
                 verification, = current.verifications.values()
                 assert verification["status"] == "pass"
@@ -230,3 +238,39 @@ def test_file_reconciliation_retries_storage_failure_and_concurrent_ticks(tmp_pa
             if event.event_type == "mission.status_changed"] == [
                 "planned", "running", "verifying", "completed",
             ]
+
+
+def test_file_completion_waits_for_pending_kanban_receipt(tmp_path, monkeypatch):
+    from plugins.mission_control.contracts import Receipt
+    from plugins.mission_control.mission_surface import start_mission_tool
+    from plugins.mission_control.receipts import ReceiptStore
+
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    output = tmp_path / "report.md"
+    output.write_bytes(b"42\n")
+    digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    request = (f'Crie uma missão para preparar o relatório. O critério é que o arquivo '
+               f'"{output}" tenha SHA-256 {digest}.')
+    mission_id = start_mission_tool("ignored", ["ignored"], session_id="chat",
+                                    tool_call_id="start", user_task=request)["mission_id"]
+    store = MissionStore.open_default()
+    store.request_task(mission_id, "request", {"title": "Prepare report"})
+    mission = store.link_task(mission_id, "request", "card", "done")
+    receipts = ReceiptStore(store)
+    receipts.prepare(Receipt(mission_id=mission_id, receipt_id="write", task_id="card",
+                             intention="write report", agent_id="worker", tool="write_file",
+                             target=str(output), idempotency_key="write-effect",
+                             expected_effect=mission.constraints["local_file_completion"]))
+    receipts.settle(mission_id, "write", "confirmed", idempotency_key="confirm-write")
+    receipts.prepare(Receipt(mission_id=mission_id, receipt_id="complete", task_id="card",
+                             intention="complete card", agent_id="worker", tool="kanban_complete",
+                             target="card", idempotency_key="complete-effect"))
+
+    reconcile_completed_files(store)
+    pending = store.get(mission_id)
+    assert pending.status == "running"
+    assert not pending.verifications
+
+    receipts.settle(mission_id, "complete", "confirmed", idempotency_key="confirm-complete")
+    reconcile_completed_files(store)
+    assert store.get(mission_id).status == "completed"

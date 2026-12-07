@@ -244,6 +244,13 @@ independente confirmou o SHA-256 e marcou a missão `completed` em 177,74 s.
 É uma execução real da fixture determinística, sem medir confiabilidade
 longitudinal ou síntese livre. Recibo:
 `research/NARA_QWEN_FILE_MISSION_LIVE_2026-12-07.md`.
+Essa trilha também revelou que o estado `completed` antecedia o assentamento
+do recibo `kanban_complete`. O fechamento do caso de arquivo agora espera os
+recibos pendentes ou incertos e é retomado depois do pós-hook confirmado.
+Testes focados com worker real cobriram a gravação correta e a correção de
+bytes. Uma repetição com Qwen local concluiu a missão em 158,56 s, com
+`kanban_complete` confirmado antes de `completed`. Recibo:
+`research/NARA_FILE_COMPLETION_SETTLEMENT_2026-12-07.md`.
 Em um ensaio exploratório com `qwen3.5:4b` local, o modelo iniciou a missão
 corretamente na primeira inferência, mas fez duas chamadas malformadas e onze
 buscas de ferramentas sem avanço; o primeiro turno ainda estava aberto no
