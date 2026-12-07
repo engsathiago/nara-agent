@@ -142,8 +142,11 @@ cuja criação já foi gravada no Kanban antes da queda do processo. A busca usa
 o quadro e a chave de idempotência guardados no pedido da missão. O teste
 com `SIGKILL` reabre o perfil em outro processo, executa duas manutenções e
 confirma um único vínculo à tarefa existente. Quando a queda antecede a
-criação no Kanban, o pedido continua pendente. O ensaio cobre o vínculo da
-tarefa já admitida à fila, com a retomada de um turno interrompido em aberto.
+criação no Kanban, a manutenção do gateway agora repete o pedido persistido
+com a mesma chave e vincula o único cartão criado. Ela só repete pedidos
+anteriores ao início do processo atual, para não disputar uma chamada ativa.
+O ensaio com `SIGKILL` cobre os dois lados da criação e o vínculo após reinício;
+a retomada do turno de conversa interrompido segue aberta.
 
 WP-00 a WP-05 estão `operational` no perfil local suportado. A líder está ligada ao goal da
 sessão, ao Capability Router, ao cron canônico, ao supervisor, aos leases reais do Kanban e ao

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import wraps
@@ -62,7 +63,8 @@ def register(ctx) -> None:
     from plugins.mission_control.file_completion import reconcile_completed_file, reconcile_completed_files
     from plugins.mission_control.fleet import FLEET_STATUS_SCHEMA, fleet_status_tool
     from plugins.mission_control.kanban_bridge import (
-        reconcile_created_tasks, reconcile_task_statuses, sync_task_status,
+        reconcile_created_tasks, reconcile_task_statuses, recover_pending_task_creations,
+        sync_task_status,
     )
     from plugins.mission_control.profile_bridge import store_for_task
     from plugins.mission_control.kanban_stop_reconciliation import reconcile_operator_stops
@@ -141,12 +143,21 @@ def register(ctx) -> None:
 
     background_study = StudyBackground(ctx)
     gateway_started_at = datetime.now(UTC)
+    attempted_task_recovery: set[tuple[str, str]] = set()
 
     def on_housekeeping(log=None):
         missions = MissionStore.open_default()
         flagged = MissionSupervisor(missions).flag_preexisting_effects(
             started_at=gateway_started_at)
         recovered_task_links = reconcile_created_tasks(missions)
+        recovered_task_creations = recover_pending_task_creations(
+            missions, ctx.dispatch_tool, started_at=gateway_started_at,
+            attempted=attempted_task_recovery,
+        )
+        if recovered_task_creations["failed"]:
+            (log or logging.getLogger(__name__)).warning(
+                "Mission task recovery failed: %s", recovered_task_creations["failed"],
+            )
         recovered_task_statuses = reconcile_task_statuses(missions)
         released_terminal_leases = reconcile_terminal_leases(missions)
         reconcile_completed_files(missions)
@@ -164,6 +175,7 @@ def register(ctx) -> None:
                 regression = {"status": "busy"}
         consolidation = maybe_run_gateway_consolidation(log)
         return {"effect_reconciliation_needed": flagged, "recovered_task_links": recovered_task_links,
+                "recovered_task_creations": recovered_task_creations,
                 "recovered_task_statuses": recovered_task_statuses,
                 "released_terminal_leases": released_terminal_leases,
                 "native_skill_verification": native, "native_skill_regression": regression,

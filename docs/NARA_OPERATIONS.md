@@ -49,6 +49,13 @@ the criterion decision remains an external verifier's attestation.
 Use `nara mission learn-status` or the `nara_learning_status` tool to inspect
 pending missions, the last gateway pass, and visible extraction errors.
 
+After a crash between a durable mission task request and `kanban_create`, gateway
+housekeeping replays only requests from before its current process started. It
+uses the frozen board and idempotency key, then links the canonical task. Each
+request is attempted once per gateway process; failed attempts are reported in
+`recovered_task_creations.failed` and can be retried after a gateway restart.
+The current process's in-flight requests are left to their original caller.
+
 For local audio/video source learning, see `docs/NARA_MEDIA_LEARNING.md`.
 
 The validated offline baseline is Ollama at `http://127.0.0.1:11434/v1` with `qwen3.5:4b` and a
