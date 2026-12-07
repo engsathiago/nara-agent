@@ -23,6 +23,13 @@ def test_extra_supported_ungated_extra_is_true():
     assert extras.extra_supported("no-such-gate-for-this-one") is True
 
 
+def test_wake_sherpa_needs_its_pcm_dependency(monkeypatch):
+    seen = []
+    monkeypatch.setattr(extras, "_importable", lambda module: seen.append(module) or module == "sherpa_onnx")
+    assert not extras.available("wake-sherpa")
+    assert seen[-2:] == ["sherpa_onnx", "numpy"]
+
+
 def test_ensure_import_raises_on_gated_off_extra(monkeypatch, synced):
     from packaging.markers import default_environment
 

@@ -364,6 +364,7 @@ wake-sherpa = [
   "sherpa-onnx-core==1.13.8",
   "sentencepiece==0.2.2",
   "pypinyin==0.55.0",
+  "numpy==2.5.4",
 ]
 wake-porcupine = ["pvporcupine==4.0.3"]
 # Google Chat service account push (gateway/platforms/google_chat) — pubsub
