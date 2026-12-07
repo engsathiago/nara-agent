@@ -509,6 +509,13 @@ invertida no v3, ambas concluíram (1→1). O sinal de eficiência não foi
 reproduzido; nenhuma skill foi promovida. Avaliação pela candidata canônica e
 missões variadas continuam abertas. Recibo:
 `research/NARA_FILE_REPAIR_TRANSFER_V2_V3_2026-12-07.md`.
+Um caso reservado posterior avaliou a candidata canônica com o carregador
+nativo `--skills` e o `LearningLab`, após congelar plano e avaliador. A
+baseline concluiu um CSV exato (nota 1); com a skill, o modelo escreveu em um
+caminho relativo errado e não concluiu no prazo (nota 0). A verificação dos
+artefatos passou, a promoção foi recusada e a candidata permaneceu inativa.
+Esta regressão impede alegar aprendizado eficaz dessa lição. Recibo:
+`research/NARA_FILE_REPAIR_NATIVE_TRANSFER_V1_2026-12-07.md`.
 Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
 do gateway para recuperar o fato corrigido, o original e sua fonte em outro
 processo. Isso comprova continuidade dessa rota, sem medir qualidade geral de
