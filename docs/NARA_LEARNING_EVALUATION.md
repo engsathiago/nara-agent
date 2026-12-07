@@ -69,6 +69,12 @@ rejects its memory. A synthetic local fixture proves this command chain and
 tamper refusal. Real-task transfer quality still needs varied missions and
 independent evaluation cases.
 
+An inactive candidate that is not a useful procedure can be rejected with
+`nara mission learn-reject CANDIDATE_ID --reason "brief reason"`. This marks
+its temporal memory rejected and records the reason in the candidate; the
+command is idempotent for the same reason. A published skill instead requires
+`learn-rollback`.
+
 ## Evaluate a competence study
 
 Study plans now have an executable consumer. Reserve the case IDs and quality

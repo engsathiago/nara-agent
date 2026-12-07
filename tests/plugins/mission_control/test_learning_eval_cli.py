@@ -102,6 +102,25 @@ def test_cli_evaluates_holdout_in_process_and_promotes_verified_skill(tmp_path, 
         reset_nara_home_override(token)
 
 
+def test_cli_rejects_inactive_candidate_and_shows_reason(tmp_path, monkeypatch, capsys):
+    home, token, parser, _evaluator, _cases = _prepare(tmp_path, monkeypatch)
+    try:
+        code, candidate = _command(parser, capsys, "learn-extract", "mission-a")
+        assert code == 0
+        code, rejected = _command(
+            parser, capsys, "learn-reject", candidate["candidate_id"],
+            "--reason", "Not reusable in a new mission",
+        )
+        assert code == 0 and rejected["status"] == "rejected"
+        code, shown = _command(parser, capsys, "learn-show", candidate["candidate_id"])
+        assert code == 0
+        assert shown["rejection"]["reason"] == "Not reusable in a new mission"
+        assert TemporalMemoryStore(home / "memories" / "nara-temporal.db").get(
+            f"procedure:{candidate['candidate_id']}")["status"] == "rejected"
+    finally:
+        reset_nara_home_override(token)
+
+
 def test_cli_refuses_tampered_transfer_evidence(tmp_path, monkeypatch, capsys):
     home, token, parser, evaluator, cases = _prepare(tmp_path, monkeypatch)
     try:

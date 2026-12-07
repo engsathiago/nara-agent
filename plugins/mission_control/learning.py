@@ -295,6 +295,8 @@ class LearningLab:
     ) -> dict[str, Any]:
         minimum = validate_minimum_score(minimum_candidate_score)
         candidate = self.load(candidate_id)
+        if candidate.status == "rejected":
+            raise ValueError("rejected candidate cannot be evaluated")
         self._check_media_origin(candidate)
         case_list = list(cases)
         holdout = [case for case in case_list if str(case["case_id"]) not in development_case_ids]
@@ -383,3 +385,8 @@ class LearningLab:
         from plugins.mission_control.learning_deployment import rollback
 
         return rollback(self, candidate_id)
+
+    def reject(self, candidate_id: str, *, reason: str) -> ProcedureCandidate:
+        from plugins.mission_control.learning_deployment import reject
+
+        return reject(self, candidate_id, reason=reason)
