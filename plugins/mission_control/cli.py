@@ -120,7 +120,7 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
     delivery_import.add_argument("--actor", default="user")
 
     verify_artifact = actions.add_parser(
-        "verify-artifact", help="Independently verify an artifact against a mission criterion")
+        "verify-artifact", help="Verify artifact integrity and optionally compare an expected SHA-256")
     verify_artifact.add_argument("mission_id")
     verify_artifact.add_argument("criterion")
     verify_artifact.add_argument("artifact_id")
@@ -128,6 +128,7 @@ def register_cli(parser: argparse.ArgumentParser) -> None:
     verify_artifact.add_argument("--executor", required=True)
     verify_artifact.add_argument("--method", default="sha256")
     verify_artifact.add_argument("--verification-id")
+    verify_artifact.add_argument("--expected-sha256", help="Digest frozen from the expected output before execution")
 
     verify_native_skill = actions.add_parser(
         "verify-native-skill", help="Compare an observed output with the frozen independent oracle")
@@ -259,7 +260,7 @@ def _verify_mission_artifact(store: MissionStore, args: argparse.Namespace):
     return VerificationService(store, artifacts).verify_artifact(
         args.mission_id, args.criterion, args.artifact_id,
         verifier_id=args.verifier, executor_id=args.executor, method=args.method,
-        verification_id=args.verification_id)
+        verification_id=args.verification_id, expected_sha256=getattr(args, "expected_sha256", None))
 
 
 def mission_command(

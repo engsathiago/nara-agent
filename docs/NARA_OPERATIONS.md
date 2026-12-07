@@ -41,6 +41,11 @@ the extraction file exists. The gateway also runs due-gated consolidation for
 completed missions and proposes inactive candidates. Run
 `nara mission learn-consolidate` to process them immediately; the command
 reports created, unchanged, skipped, and failed missions.
+For a deterministic file criterion, compute the expected SHA-256 from the
+predeclared output before the worker runs, then pass it to
+`nara mission verify-artifact --expected-sha256 DIGEST`. A mismatch records
+`fail`. Without this option the command checks only the artifact's integrity;
+the criterion decision remains an external verifier's attestation.
 Use `nara mission learn-status` or the `nara_learning_status` tool to inspect
 pending missions, the last gateway pass, and visible extraction errors.
 

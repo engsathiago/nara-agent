@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 
@@ -50,11 +51,23 @@ class VerificationService:
         executor_id: str,
         method: str = "sha256",
         verification_id: str | None = None,
+        expected_sha256: str | None = None,
     ) -> Verification:
+        if expected_sha256 is not None and re.fullmatch(r"[0-9a-f]{64}", expected_sha256) is None:
+            raise MissionStoreError("expected_sha256 must be a lowercase 64-character SHA-256 digest")
         status = VerificationStatus.PASS
-        explanation = "artifact size and SHA-256 match the durable contract"
+        explanation = "artifact size and stored SHA-256 match; criterion decision is the verifier's attestation"
         try:
             self.artifacts.verify(mission_id, artifact_id)
+            if expected_sha256 is not None:
+                artifact = self.artifacts.get(mission_id, artifact_id)
+                if artifact is None:
+                    raise MissionStoreError(f"unknown artifact: {artifact_id}")
+                if artifact.sha256 != expected_sha256:
+                    status = VerificationStatus.FAIL
+                    explanation = "artifact SHA-256 does not match the independently supplied expected digest"
+                else:
+                    explanation = "artifact bytes match the independently supplied expected SHA-256"
         except (OSError, MissionStoreError) as exc:
             status = VerificationStatus.FAIL
             explanation = str(exc)
