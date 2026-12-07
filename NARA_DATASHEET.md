@@ -440,6 +440,12 @@ O adapter Porcupine aceita agora um `.ppn` personalizado junto do `.pv` de
 português e verifica a presença dos arquivos antes de marcar o wake como
 disponível. É um caminho opcional para um detector futuro; nenhum modelo
 “Ei, Nara” foi gerado ou aprovado, e o gate acústico permanece aberto.
+No piloto local de 07/12, o STT `small` e o TTS Edge em pt-BR funcionaram com
+áudio sintético. A frase padrão com vírgula não gerava tokens no Sherpa;
+essa preparação foi corrigida, mas o replay acústico ainda teve zero
+detecções. O wake permanece desligado no perfil local, e a voz sob acionamento
+explícito é o caminho do piloto. Recibo:
+`research/NARA_LOCAL_VOICE_PILOT_2026-12-07.md`.
 
 O primeiro incremento executável da Fase 2 está `verified`. O provedor
 `nara_temporal` foi mantido como extensão instalável independente, respeitando o limite do runtime
