@@ -1,0 +1,46 @@
+{
+  "archive_sha256": "391c72d7ab7b0b871ebd77211662b37a10d9a05cc1665f82d596ba240476d4a8",
+  "baseline_score": 1.0,
+  "candidate_id": "fb49ca2f174f6d473dcb",
+  "candidate_memory_status": "candidate",
+  "candidate_score": 0.0,
+  "case_id": "holdout-native-file-1",
+  "evaluator_sha256": "75e9d14c063c1f38f58d1b2e33cb1e501e732904ed67494399622dc1dd1b207b",
+  "mean_delta": -1.0,
+  "passed": false,
+  "plan_sha256": "87619e04a238b8a8b606dedfeb70e2ae2d4e50bdf1e394f0ccc669e28422a670",
+  "promotion_refused": "candidate did not pass reserved transfer evaluation",
+  "regressions": 1,
+  "results": [
+    {
+      "candidate_id": null,
+      "case_id": "holdout-native-file-1",
+      "expected_sha256": "4e7ea670c6bef609022de3a15a33bcc866d5dc5ca381c75136deccef96c4936a",
+      "native_skill": null,
+      "output_sha256": "4e7ea670c6bef609022de3a15a33bcc866d5dc5ca381c75136deccef96c4936a",
+      "output_size": 28,
+      "returncode": 0,
+      "score": 1,
+      "terminal_error": null,
+      "terminal_exit_code": 0,
+      "tool_calls": 6,
+      "variant": "baseline"
+    },
+    {
+      "candidate_id": "fb49ca2f174f6d473dcb",
+      "case_id": "holdout-native-file-1",
+      "expected_sha256": "4e7ea670c6bef609022de3a15a33bcc866d5dc5ca381c75136deccef96c4936a",
+      "native_skill": "nara-learned-exact-byte-file-correction-fb49ca2f",
+      "output_sha256": null,
+      "output_size": null,
+      "returncode": null,
+      "score": 0,
+      "terminal_error": null,
+      "terminal_exit_code": null,
+      "tool_calls": 6,
+      "variant": "candidate"
+    }
+  ],
+  "source_mission_id": "chat-86e7d584e78f43be5cc9ec34",
+  "source_mission_status": "completed"
+}

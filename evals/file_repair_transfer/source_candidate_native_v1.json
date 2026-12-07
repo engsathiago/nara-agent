@@ -1,0 +1,18 @@
+{
+  "candidate_id": "fb49ca2f174f6d473dcb",
+  "created_at": "2026-12-07T17:45:48.629540+00:00",
+  "description": "Verified procedure derived from mission chat-86e7d584e78f43be5cc9ec34.",
+  "evidence_artifact_ids": [
+    "sha256:537aecfe06c1ef7dd89819759897b953b93f2d4510115a9ad12da1967ca92f88"
+  ],
+  "mission_id": "chat-86e7d584e78f43be5cc9ec34",
+  "name": "Exact-byte file correction",
+  "source_event_count": 20,
+  "status": "candidate",
+  "steps": [
+    "For an exact-byte local file task, use write_file with the requested path and content, preserving the specified final newline.",
+    "Compare the file's SHA-256 with the requested digest; if it differs, correct the bytes with write_file before kanban_complete.",
+    "Request kanban_complete only after the corrected write and retain the independent file verification evidence."
+  ],
+  "version": 1
+}

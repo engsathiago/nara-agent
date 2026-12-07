@@ -1,0 +1,44 @@
+# Transferência nativa de correção de arquivo v1 — 07/12/2026
+
+Uma missão de teste percorreu chat → Kanban → worker real com provedor
+controlado, escreveu um arquivo incorreto, corrigiu-o e terminou com SHA-256
+confirmado por verificador independente. O `LearningLab` extraiu a candidata
+inativa `fb49ca2f174f6d473dcb`. O plano, a candidata e o avaliador nativo
+foram congelados no commit `5057a61b82` antes de executar o caso reservado.
+
+O avaliador abriu uma sessão e um perfil descartável por variante. A baseline
+não recebeu a skill; na outra variante, o avaliador gerou o `SKILL.md` pelo
+mesmo `skill_artifact` usado na promoção e passou seu nome em `--skills` ao
+CLI real. Ambas usaram `qwen3.5:4b`, digest
+`7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13`,
+endpoint Ollama local, ferramentas `file,terminal`, seis chamadas, teto de
+90 segundos do agente e 105 segundos do processo. O critério congelado exigiu
+bytes exatos **e** turno concluído com código zero. A avaliação foi executada
+por `LearningLab.evaluate_transfer` e `ProcessEvaluator`, com nota mínima 1.
+
+| Caso reservado | Baseline | Com skill nativa |
+| --- | --- | --- |
+| CSV UTF-8 com CRLF e linha final vazia | 1: arquivo exato, turno concluído | 0: arquivo esperado ausente, processo expirou |
+
+O trace da variante com skill mostra `write_file` em
+`private/var/.../resultado.csv`, caminho relativo que duplicou o diretório de
+trabalho, e conteúdo com LF em vez de CRLF. As verificações seguintes não
+encontraram `resultado.csv` no destino pedido. Isso é uma regressão observada
+nessa execução, não um diagnóstico geral sobre a qualidade da skill.
+
+`verified_evaluation(require_evidence=True)` conferiu o hash do avaliador e
+de todos os artefatos arquivados. `LearningLab.promote` recusou a candidata porque
+o resultado reservado não passou; a memória continuou `candidate` e nenhuma
+skill foi publicada. O ensaio de desenvolvimento havia dado 1 para baseline
+e 0 para candidata na primeira execução; uma repetição diagnóstica da candidata
+deu 1. Essa variação reforça que ainda não há ganho confiável demonstrado.
+
+Plano SHA-256: `87619e04a238b8a8b606dedfeb70e2ae2d4e50bdf1e394f0ccc669e28422a670`.
+Avaliador SHA-256: `75e9d14c063c1f38f58d1b2e33cb1e501e732904ed67494399622dc1dd1b207b`.
+Recibos, eventos da missão fonte e traces estão em
+[`result.json`](evidence/file_repair_native_v1_2026-12-07/result.json) e
+[`raw_runs.zip`](evidence/file_repair_native_v1_2026-12-07/raw_runs.zip).
+
+Próximo incremento: usar esta falha para estudar endereçamento relativo e
+verificação de bytes, gerar uma nova candidata com procedência e avaliá-la em
+casos novos. Este caso reservado não será reutilizado como holdout.
