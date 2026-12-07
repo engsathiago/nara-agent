@@ -93,10 +93,13 @@ cancelar, uma nova reserva é recusada. Um teste com servidor HTTP real e
 cancelamento concorrente verificou a ordem e o total conservado.
 
 Kanban, Mission Store e ledger de orçamento ainda estão em bancos diferentes.
-Uma revogação após a reserva pode competir com a chamada externa já iniciada;
-ferramentas com efeitos próprios ainda exigem fence por efeito. O novo bloqueio
-cobre a reserva monetária contratada, não a transação de `mission.run_admitted`
-nem uma união atômica de todas as superfícies. O gate completo segue aberto.
+Uma intenção de ferramenta do worker Kanban agora exige o run e o claim ativos
+na mesma transação que grava seu recibo. Replay da intenção e nova intenção
+após cancelamento são recusados; recibos já iniciados ainda podem ser assentados.
+O ensaio de arquivo verificado passou com a nova exigência. Uma revogação após
+a reserva ou após a intenção ainda pode competir com a chamada externa já
+iniciada. Esses fences não unem Kanban, o POST e o efeito da ferramenta numa
+transação única. O gate completo segue aberto.
 
 ## Evidência de consumo disponível
 

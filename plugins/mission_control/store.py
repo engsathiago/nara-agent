@@ -270,6 +270,36 @@ def _check_runtime_file_intent(current: Mission, receipt: dict[str, Any]) -> Non
         raise MissionStoreError("a prior mission effect requires settlement")
 
 
+def _check_runtime_run_intent(current: Mission, receipt: dict[str, Any],
+                              run_identity: dict[str, Any] | None) -> None:
+    """Fence a Kanban worker's tool intent in the mission event transaction."""
+    task_id = receipt["task_id"]
+    requests = [request for request in current.task_requests.values()
+                if request.get("task_id") == task_id and request.get("spec", {}).get("board")]
+    if not requests:
+        return  # Non-Kanban mission tools keep their existing receipt contract.
+    if current.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
+        raise MissionStoreError("mission run is no longer active")
+    if not isinstance(run_identity, dict) or receipt["receipt_id"] in current.receipts:
+        raise MissionStoreError("mission run tool intent is missing or already prepared")
+    try:
+        claim_hash = hashlib.sha256(run_identity["claim_lock"].encode()).hexdigest()
+        admission = next(row for row in current.run_admissions.values()
+                         if row.get("status") == "active"
+                         and row.get("task_id") == task_id
+                         and row.get("board") == run_identity["board"]
+                         and row.get("profile") == run_identity["profile"]
+                         and row.get("run_id") == run_identity["run_id"]
+                         and row.get("claim_lock_sha256") == claim_hash)
+    except (KeyError, AttributeError, TypeError, StopIteration) as exc:
+        raise MissionStoreError("mission run grant is unavailable") from exc
+    if (admission.get("mission_id") != current.mission_id
+            or not any(request.get("spec", {}).get("board") == admission.get("board")
+                       and request.get("spec", {}).get("idempotency_key") == admission.get("creation_key")
+                       for request in requests)):
+        raise MissionStoreError("mission run grant is unavailable")
+
+
 def _require_run_eligible(current: Mission, *, board: str, task_id: str, creation_key: str) -> None:
     if current.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
         raise MissionStoreError(f"mission status is {current.status.value}")
@@ -413,11 +443,14 @@ class MissionStore:
             actor_id=actor_id, idempotency_key=idempotency_key,
         )
 
-    def prepare_receipt(self, receipt: Receipt, *, fence_runtime_file: bool = False) -> Mission:
+    def prepare_receipt(self, receipt: Receipt, *, fence_runtime_file: bool = False,
+                        runtime_run_identity: dict[str, Any] | None = None,
+                        fence_runtime_run: bool = False) -> Mission:
         return self._append(
             receipt.mission_id, "mission.receipt_prepared", {"receipt": receipt.to_dict()},
             actor_id=receipt.agent_id, idempotency_key=f"receipt-prepare:{receipt.idempotency_key}",
-            fence_runtime_file=fence_runtime_file,
+            fence_runtime_file=fence_runtime_file, runtime_run_identity=runtime_run_identity,
+            fence_runtime_run=fence_runtime_run,
         )
 
     def settle_receipt(self, receipt: Receipt, *, idempotency_key: str,
@@ -606,11 +639,14 @@ class MissionStore:
         self, mission_id: str, event_type: str, payload: dict[str, Any], *, actor_id: str,
         idempotency_key: str | None, expected_version: int | None = None,
         expected_lease: WorkerLease | None = None, fence_runtime_file: bool = False,
+        runtime_run_identity: dict[str, Any] | None = None, fence_runtime_run: bool = False,
     ) -> Mission:
         with transaction(self._connect(), immediate=True) as conn:
             current = self._projection(conn, mission_id)
             if current is None:
                 raise MissionNotFoundError(mission_id)
+            if event_type == "mission.receipt_prepared" and fence_runtime_run:
+                _check_runtime_run_intent(current, payload["receipt"], runtime_run_identity)
             if fence_runtime_file:
                 # Check before idempotency so replay never authorizes execution again.
                 _check_runtime_file_intent(current, payload["receipt"])
