@@ -4,6 +4,11 @@ O botão **Parar esta execução do agente** aparece somente quando a tarefa da
 missão tem um run ativo, lease correspondente e processo local com identidade
 verificável. A API autenticada confere missão, tarefa, board congelado, lease e
 `run_id`. Um PID remoto, reciclado ou sem fingerprint confiável é recusado.
+O Office no navegador e o aplicativo Desktop usam essa mesma API. A interface
+web também permite reatribuir uma tarefa ainda sem claim para um perfil já
+existente; a resposta da API e a leitura seguinte do estado canônico confirmam
+o responsável. Quando a parada demora, o painel informa que a saída ainda não
+foi confirmada.
 
 A parada grava primeiro o bloqueio da tarefa e o encerramento daquele run.
 Assim, uma resposta atrasada do worker perde o fence. Depois o processo recebe
