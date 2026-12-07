@@ -8,7 +8,7 @@ import re
 
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.contracts import (
-    Mission, MissionStatus, Receipt, Verification, VerificationStatus, load_contract,
+    EffectStatus, Mission, MissionStatus, Receipt, Verification, VerificationStatus, load_contract,
 )
 from plugins.mission_control.effect_observers import observe_local_file_sha256, observe_local_file_write
 from plugins.mission_control.store import (
@@ -77,6 +77,12 @@ def file_completion_error(mission: Mission, task_id: str) -> str | None:
 def _verify_completed_file(missions: MissionStore, mission: Mission) -> None:
     expected = _single_card_file_contract(mission)
     if expected is None or list(mission.task_states.values()) != ["done"]:
+        return
+    if any(row["effect_status"] in {EffectStatus.PENDING, EffectStatus.UNKNOWN}
+           for row in mission.receipts.values()):
+        # kanban_complete's board callback can run before its post-tool receipt
+        # settles. A crash in that window must not leave a terminal mission
+        # with an unresolved effect hidden from the Office reconciliation UI.
         return
     task_id, = mission.task_states
     receipt = _confirmed_file_write(mission, task_id, expected)
