@@ -12,13 +12,14 @@ import sqlite3
 from nara_state_runtime import RuntimeStoreError
 
 
-def _require_mission_budget_bound(task_id, budget_claim):
+def _require_mission_budget_bound(task_id, budget_claim, board=None):
     """A capped mission must never launch from a policy missing its cost guard."""
     if budget_claim is not None:
         return
-    from plugins.mission_control.store import MissionStore
+    from plugins.mission_control.profile_bridge import store_for_task
     try:
-        mission = MissionStore.open_default().mission_for_task(task_id)
+        store = store_for_task(task_id=task_id, board=board)
+        mission = store.mission_for_task(task_id) if store is not None else None
     except (OSError, sqlite3.Error, ValueError) as exc:
         raise RuntimeStoreError('budget_unavailable') from exc
     if mission is not None and mission.budget.get('budget_usd') is not None:
@@ -81,7 +82,7 @@ def build_kanban_policy(connection, params, config):
         if len(budget_claims) > 1:
             raise RequestCostBudgetError('ambiguous mission budget')
         budget_claim = budget_claims[0] if budget_claims else None
-        _require_mission_budget_bound(task.id, budget_claim)
+        _require_mission_budget_bound(task.id, budget_claim, board=board)
         if budget_claim is not None:
             setting = config.get('mission_control') or {}
             contracts = setting.get('request_cost_contracts')
@@ -106,7 +107,8 @@ def build_kanban_policy(connection, params, config):
         profile=task.assignee, workspaces_root=str(kb.workspaces_root(board=board).resolve()),
         skills=skills, goal_mode=task.goal_mode, goal_max_turns=task.goal_max_turns,
         goal_text='\n\n'.join(p for p in (task.title, task.body) if p), context=context,
-        max_runtime_seconds=task.max_runtime_seconds, accept_hooks=True)
+        max_runtime_seconds=task.max_runtime_seconds, accept_hooks=True,
+        mission_task=bool(task.idempotency_key and task.idempotency_key.startswith('mission:')))
     if budget_claim is not None:
         context['request_cost_budget'] = budget_claim
     context['db'] = str(path)
@@ -138,7 +140,8 @@ async def run_task(connection, params):
     if saved:
         policy = restore_policy(saved['policy'])
         context = json.loads(policy.kanban_json or '{}')
-        _require_mission_budget_bound(params.get('task_id'), context.get('request_cost_budget'))
+        _require_mission_budget_bound(params.get('task_id'), context.get('request_cost_budget'),
+                                      board=context.get('board'))
         if (not connection.native_owner or set(params) not in ({'board', 'task_id', 'run_id', 'claim_lock'}, {'board', 'task_id', 'run_id', 'claim_lock', 'db'})
                 or any(params[k] != context.get(k) for k in params)):
             raise RuntimeStoreError('permission_denied')
@@ -242,6 +245,8 @@ def bind_worker_context(frame):
             env[key] = value
     if context['goal_mode']:
         env['NARA_KANBAN_GOAL_MODE'] = '1'
+    if context.get('mission_task'):
+        env['NARA_KANBAN_MISSION_TASK'] = '1'
     from nara_cli.kanban_db_dispatch import _worker_terminal_timeout_env
     for key in ('TERMINAL_TIMEOUT', 'TERMINAL_MAX_FOREGROUND_TIMEOUT'):
         value = _worker_terminal_timeout_env(context['max_runtime_seconds'], os.environ.get(key))

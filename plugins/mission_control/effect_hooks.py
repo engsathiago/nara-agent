@@ -15,6 +15,7 @@ from plugins.mission_control.contracts import EffectStatus, Receipt, Verificatio
 from plugins.mission_control.effect_observers import LOCAL_FILE_RECOVERY_METHOD
 from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.policy import PolicyEngine
+from plugins.mission_control.profile_bridge import is_mission_task, store_for_task
 from plugins.mission_control.privacy import redact_sensitive
 from plugins.mission_control.receipts import ReceiptStore
 from plugins.mission_control.store import MissionStore, MissionStoreError
@@ -86,6 +87,12 @@ def _result_bytes(result: Any) -> bytes:
     return json.dumps(result, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
 
 
+def _ledger_for_store(missions: MissionStore) -> ExperienceLedger:
+    if missions.path == MissionStore.open_default().path:
+        return ExperienceLedger.open_default()
+    return ExperienceLedger(Path(missions.path).parent / "experience-ledger.db")
+
+
 def _computer_effect(result: Any) -> str | None:
     """Read the driver's effect verdict separately from tool-call success."""
     try:
@@ -123,9 +130,11 @@ def pre_tool_call(
             return policy_result
     if not (tool_name and task_id and tool_call_id and isinstance(args, dict)):
         return
-    missions = MissionStore.open_default()
-    mission = missions.mission_for_task(task_id)
+    missions = store_for_task(task_id=task_id)
+    mission = missions.mission_for_task(task_id) if missions is not None else None
     if mission is None:
+        if is_mission_task(task_id):
+            return {"action": "error", "message": _RUN_INTENT_BLOCK + "mission task binding is unavailable"}
         return
     if tool_name == "kanban_complete":
         from plugins.mission_control.file_completion import file_completion_error
@@ -163,7 +172,7 @@ def pre_tool_call(
             return {"action": "error", "message": f"{_FILE_INTENT_BLOCK}{exc}"}
     else:
         ReceiptStore(missions).prepare(receipt)
-    ExperienceLedger.open_default().record(
+    _ledger_for_store(missions).record(
         event_id=f"tool-start:{receipt_id}",
         kind="tool.started",
         mission_id=mission.mission_id,
@@ -199,8 +208,8 @@ def post_tool_call(
         return
     if not (task_id and tool_call_id):
         return
-    missions = MissionStore.open_default()
-    mission = missions.mission_for_task(task_id)
+    missions = store_for_task(task_id=task_id)
+    mission = missions.mission_for_task(task_id) if missions is not None else None
     if mission is None:
         return
     receipt_id = _receipt_id(mission.mission_id, task_id, session_id, turn_id, tool_call_id)
@@ -271,7 +280,7 @@ def post_tool_call(
         current = receipts.get(mission.mission_id, receipt_id)
         if current is None or current.effect_status is not effect_status:
             raise
-    ExperienceLedger.open_default().record(
+    _ledger_for_store(missions).record(
         event_id=(f"tool-end:{mission.mission_id}:{tool_call_id}"
                   if receipt_id == _legacy_receipt_id(mission.mission_id, task_id, tool_call_id)
                   else f"tool-end:{receipt_id}"),
@@ -323,7 +332,8 @@ def pre_llm_recovered_effect_context(task_id: str = "", session_id: str = "", **
 
     if not task_id or not session_id or task_id != owned_task_id():
         return None
-    mission = MissionStore.open_default().mission_for_task(task_id)
+    missions = store_for_task(task_id=task_id)
+    mission = missions.mission_for_task(task_id) if missions is not None else None
     if mission is None:
         return None
     destinations = []

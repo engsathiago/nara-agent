@@ -64,6 +64,7 @@ def register(ctx) -> None:
     from plugins.mission_control.kanban_bridge import (
         reconcile_created_tasks, reconcile_task_statuses, sync_task_status,
     )
+    from plugins.mission_control.profile_bridge import store_for_task
     from plugins.mission_control.kanban_stop_reconciliation import reconcile_operator_stops
     from plugins.mission_control.ledger import record_api_failure, record_api_retry, record_llm_call, record_model_fallback
     from plugins.mission_control.mission_surface import (
@@ -177,7 +178,9 @@ def register(ctx) -> None:
         return mission_command(args, dispatch_tool=ctx.dispatch_tool, llm=llm)
 
     def on_completed(*, task_id, run_id=None, **kwargs):
-        missions = MissionStore.open_default()
+        missions = store_for_task(task_id=task_id, board=kwargs.get("board"))
+        if missions is None:
+            return
         try:
             sync_task_status(task_id=task_id, status="done", run_id=run_id, store=missions)
             mission = missions.mission_for_task(task_id)
@@ -187,7 +190,9 @@ def register(ctx) -> None:
             release_from_kanban(task_id=task_id, run_id=run_id, store=missions)
 
     def on_blocked(*, task_id, run_id=None, **kwargs):
-        missions = MissionStore.open_default()
+        missions = store_for_task(task_id=task_id, board=kwargs.get("board"))
+        if missions is None:
+            return
         try:
             sync_task_status(task_id=task_id, status="blocked", run_id=run_id, store=missions)
         finally:

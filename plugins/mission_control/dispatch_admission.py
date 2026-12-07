@@ -3,11 +3,13 @@
 import hashlib
 
 from plugins.mission_control.contracts import EffectStatus, Mission, MissionStatus, load_contract
-from plugins.mission_control.store import MissionStore, validate_run_admission_snapshot
+from plugins.mission_control.profile_bridge import store_for_task
+from plugins.mission_control.store import validate_run_admission_snapshot
 
 
 def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> bool | str:
-    mission = MissionStore.open_default().mission_for_task(task_id)
+    store = store_for_task(task_id=task_id, board=board, creation_key=creation_key)
+    mission = store.mission_for_task(task_id) if store is not None else None
     if mission is None or mission.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
         return False
     linked = any(
@@ -33,7 +35,9 @@ def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> boo
 
 def admit_kanban_run(*, board: str, task_id: str, profile: str, run_id: int,
                      claim_lock: str, creation_key: str) -> dict:
-    store = MissionStore.open_default()
+    store = store_for_task(task_id=task_id, board=board, creation_key=creation_key, profile=profile)
+    if store is None:
+        raise ValueError("mission task binding is missing")
     mission = store.mission_for_task(task_id)
     if mission is None:
         raise ValueError("mission task binding is missing")
@@ -56,7 +60,9 @@ def validate_kanban_run(*, admission: dict, board: str, task_id: str, profile: s
                 "creation_key": creation_key}
     return (isinstance(admission, dict)
             and all(admission.get(key) == value for key, value in expected.items())
-            and MissionStore.open_default().validate_kanban_run(admission))
+            and (store := store_for_task(task_id=task_id, board=board,
+                                         creation_key=creation_key, profile=profile)) is not None
+            and store.validate_kanban_run(admission))
 
 
 def validate_current_kanban_run(*, mission_snapshot: dict, mission_id: str,

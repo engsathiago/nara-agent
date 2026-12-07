@@ -26,14 +26,20 @@ Kanban não for comprovada, informa `reconcile_required`, preservando a intenç�
 para uma repetição com a mesma chave. A repetição usa o perfil registrado no
 pedido original, inclusive após alterações nas descrições ou configuração.
 Uma tarefa vinculada só será executada quando o dispatcher estiver ativo e o
-perfil indicado puder atendê-la. O perfil dono da missão agora reconcilia o
-status do cartão pelo board, chave de criação e ID exatos, inclusive quando o
-worker pertence a outro perfil e o callback local não alcança a missão. Esse
-passo não transporta recibos nem concede admissão de execução entre perfis;
-esses caminhos ainda precisam de implementação e prova vertical.
-O teste dessa reconciliação conclui o cartão por um segundo processo CLI no
-perfil executor e verifica que o hook de manutenção do perfil dono recupera o
-status. Ele não executa o worker LLM entre perfis.
+perfil indicado puder atendê-la. Para uma tarefa nova atribuída a outro perfil,
+a chave de criação registra o perfil dono da missão. O plugin confere board,
+chave, ID e assignee contra o cartão e a intenção gravada antes de admitir o
+run ou preparar um recibo. A configuração e as credenciais continuam no perfil
+executor; o código confiável do Mission Control acessa o banco da missão do
+perfil dono somente para essa tarefa vinculada. Se o callback se perder, o
+perfil dono recupera o status do cartão na manutenção do gateway.
+
+Um gate com provedor de modelo controlado atravessou chat, dispatcher e worker
+real em outro perfil: `write_file` e `kanban_complete` produziram recibos na
+missão de origem, e um verificador independente conferiu o SHA-256 antes da
+conclusão. O perfil executor não recebeu uma cópia da missão. Esse caso não
+mede confiabilidade longitudinal, modelos cloud reais, falhas entre hosts ou
+síntese livre de resultados.
 
 O teste vertical usa um modelo controlado em dois turnos HTTP do gateway e
 confirma a escolha de um perfil real, o cartão no Kanban e o vínculo na

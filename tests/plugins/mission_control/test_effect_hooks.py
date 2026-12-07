@@ -257,3 +257,18 @@ def test_effect_receipt_redacts_secret_targets(tmp_path, monkeypatch):
     receipt = next(iter(store.get("mission-1").receipts.values()))
     assert "super-secret" not in receipt["target"]
     assert "REDACTED" in receipt["target"]
+
+
+def test_frozen_mission_worker_blocks_effect_when_board_provenance_is_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    monkeypatch.setenv("NARA_KANBAN_TASK", "task-1")
+    monkeypatch.setenv("NARA_KANBAN_MISSION_TASK", "1")
+    monkeypatch.delenv("NARA_KANBAN_BOARD", raising=False)
+
+    verdict = effect_hooks.pre_tool_call(
+        tool_name="terminal", args={"command": "write output"},
+        task_id="task-1", session_id="worker-1", tool_call_id="call-1",
+    )
+
+    assert verdict["action"] == "error"
+    assert "mission task binding is unavailable" in verdict["message"]
