@@ -5,6 +5,10 @@
 A instalação local no macOS é o primeiro ambiente de uso real. O gateway é
 supervisionado pelo `launchd`; o perfil `homologacao` mantém estado separado do
 perfil principal. A VPS é uma etapa posterior e não bloqueia o trabalho local.
+O bundle de piloto instalado em `/Applications/Nara Agent 525eba1.app`
+corresponde ao commit `525eba1`; o DMG e o ZIP estão em
+`apps/desktop/release/`. A prova do pacote e seus limites estão em
+`research/NARA_LOCAL_DESKTOP_PILOT_2026-12-07.md`.
 Antes de usar uma versão nova, conferir `nara gateway status` e reiniciar o
 gateway se o commit do processo diferir do checkout instalado.
 
