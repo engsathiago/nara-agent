@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -57,7 +58,7 @@ def main() -> None:
         query = workdir / "query.txt"
         query.write_text(prompt, encoding="utf-8")
         command = [
-            str(ROOT / "scripts/run-in-nara-env"), "nara", "chat",
+            sys.executable, "-m", "nara_cli.main", "chat",
             "--query-file", str(query), "--in", str(workdir),
             "--provider", "custom", "--base-url", plan["endpoint"],
             "--api-key", "local-ollama", "-m", plan["model"],

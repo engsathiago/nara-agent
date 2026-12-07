@@ -33,6 +33,7 @@ def test_probe_incomplete_run_has_no_task_score_or_delta(tmp_path, monkeypatch, 
                                       "--nara-home", str(home), "--plan", str(plan_path)])
 
     def agent(command, **_kwargs):
+        assert command[:3] == [sys.executable, "-m", "nara_cli.main"]
         workdir = Path(command[command.index("--in") + 1])
         if workdir.name == "candidate":
             if outcome == "timeout":
