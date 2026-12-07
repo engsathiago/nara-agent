@@ -66,7 +66,15 @@ jobs:
                     focused+=("$path")
                   fi
                   ;;
+                tests/evals/file_repair_transfer/test_*.py)
+                  if [[ -f "$path" ]]; then
+                    focused+=("$path")
+                  fi
+                  ;;
                 plugins/mission_control/*.py)
+                  mission_source=1
+                  ;;
+                evals/file_repair_transfer/*.py)
                   mission_source=1
                   ;;
                 *.py|*.sh|*.js|*.mjs|*.ts|*.tsx|*.json|*.toml|*.lock)

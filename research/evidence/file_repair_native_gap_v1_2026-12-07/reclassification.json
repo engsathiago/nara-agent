@@ -1,0 +1,14 @@
+{
+  "corrected_status": "unscored",
+  "gap_id": "c4d7330eb62dd89b7aa0849c",
+  "gap_state": "unresolved",
+  "kind": "evaluation_reclassification",
+  "new_evaluator_sha256": "493afa297fc88c899453901f2777e83e5dcdce416900c430f52f865913b36aed",
+  "observed_returncode": null,
+  "observed_terminal_exit_code": null,
+  "old_evaluator_sha256": "75e9d14c063c1f38f58d1b2e33cb1e501e732904ed67494399622dc1dd1b207b",
+  "old_report_sha256": "3a59fbb43fc1d8ea7c8b82e5281ead527a74ddb9e9f53761027e046b3c8652b1",
+  "old_score": 0,
+  "reason": "The v1 evaluator converted an agent-process timeout without a terminal result into score zero. It cannot establish task regression.",
+  "schema_version": 1
+}
