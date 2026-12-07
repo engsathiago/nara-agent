@@ -519,6 +519,13 @@ A promoção continuou recusada e a candidata permaneceu inativa. A lacuna
 criada a partir da nota incorreta foi retirada da fila automática. Ainda não
 há ganho demonstrado dessa lição. Recibo:
 `research/NARA_FILE_REPAIR_NATIVE_TRANSFER_V1_2026-12-07.md`.
+Uma prova diagnóstica v4 pré-registrada usou `glm-5.4:cloud` via Ollama local,
+perfil descartável e um arquivo UTF-8 em pasta nova. A primeira tentativa
+parou antes da inferência por ambiente incompleto e recebeu `unscored`; o
+runner foi corrigido sem alterar o plano. Na repetição, baseline e variante
+com procedimento textual concluíram o arquivo exato (1→1). Não houve ganho
+nem promoção; o caso revelado não será reutilizado como prova reservada.
+Recibo: `research/NARA_FILE_REPAIR_CLOUD_V4_2026-12-07.md`.
 Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
 do gateway para recuperar o fato corrigido, o original e sua fonte em outro
 processo. Isso comprova continuidade dessa rota, sem medir qualidade geral de
