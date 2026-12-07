@@ -1554,12 +1554,14 @@ Each hook is documented in full on the **[Event Hooks reference](../../user-guid
 | [`post_curator_run`](../../user-guide/features/hooks.md#post_curator_run) | A curator pass wrote its report directory | `run_dir: str, run_json_path: str, report_md_path: str, dry_run: bool` | ignored |
 | [`gateway_platform_event`](../../user-guide/features/hooks.md#gateway_platform_event) | An authorized platform-native event is normalized at the gateway boundary (Telegram reactions currently) | `platform: str, event_type: str, payload: dict` | ignored |
 | `kanban_task_claimed` | A kanban task is claimed (dispatcher process, before the worker spawns) | `task_id: str, board: str \| None, assignee: str \| None, run_id: int \| None, profile_name: str` | ignored |
+| `kanban_run_admit` | A mission card's owner admits the exact claimed run before `owner_admitted` | `board, task_id, profile, run_id, claim_lock, creation_key` | one durable admission dict required |
+| `kanban_run_validate` | A mission worker validates that grant before model setup | the same run identity plus `admission: dict` | exactly `True` required |
 | `kanban_task_completed` | A kanban task completes (worker process) | `task_id, board, assignee, run_id, profile_name, summary: str \| None` | ignored |
 | `kanban_task_blocked` | A kanban task is blocked (worker process) | `task_id, board, assignee, run_id, profile_name, reason: str \| None` | ignored |
 
 Most hooks are fire-and-forget observers — their return values are ignored. The exceptions are `pre_llm_call`, which can inject context into the conversation, propose an opt-in tool call, or block the turn before it reaches the model, and `pre_tool_call`, which can return a block/approve directive.
 
-All callbacks should accept `**kwargs` for forward compatibility. If a hook callback crashes, it's logged and skipped. Other hooks and the agent continue normally.
+All callbacks should accept `**kwargs` for forward compatibility. Observer failures are logged and skipped; the Kanban admission hooks fail closed when no valid answer is available.
 
 The separate `pre_kanban_dispatch` admission hook runs in the dispatcher
 before claiming a card whose durable creation key starts with `mission:`.
@@ -1567,10 +1569,16 @@ It receives `board`, `task_id`, and `creation_key`. Dispatch requires an
 explicit `True` result and honors any veto. A missing response, exception,
 or timeout leaves the card queued. The veto `"budget_unavailable"` records
 that reason on the card. Mission Control uses it for missions with an explicit
-`budget_usd` because the Kanban owner lacks a transport budget for those runs.
+`budget_usd` unless the Kanban owner has a whole-request cost contract for the route.
 New missions accept a finite nonnegative USD amount or null for that field.
-Admission reflects the state read before the claim. Monetary reservation and
-protection against concurrent changes remain separate from this check.
+The owner then calls `kanban_run_admit` with the exact claim identity and stores
+its returned grant in `owner_admitted`. The worker calls `kanban_run_validate`
+before loading the model. Mission Control records the grant in its event log;
+mission cancellation and replacement of the run revoke it. These two hooks
+are gates, not observers. Their storage work runs inside the Kanban claim or
+worker-bind transaction, so callbacks must be short. Monetary request
+reservation remains in SessionDB and is not atomic with the Mission Store
+grant.
 
 The kanban lifecycle hooks fire **after** the board DB change commits, so a callback always sees durable state and can never hold the SQLite write lock. Because kanban workers run as separate `nara -p <profile> chat -q` subprocesses, `kanban_task_claimed` fires in the **dispatcher** process while `kanban_task_completed` / `kanban_task_blocked` fire in the **worker** process — hook in the dispatcher to observe every transition centrally, or in the worker for per-task in-session context.
 

@@ -3061,6 +3061,13 @@ Nara. A consolidação produziu um candidato de memória inativo, sem ganho
 medido. O verificador agora aceita um SHA-256 esperado para critérios de arquivo
 determinísticos; sem ele, a integridade do artefato não comprova o conteúdo do
 critério. Recibo: `research/NARA_LOCAL_MISSION_WORKER_PILOT_2026-12-06.md`.
+O worker de missão agora recebe uma concessão persistida do Mission Store para
+perfil, quadro, cartão e run exatos. A ativação exige a concessão e o marcador
+do owner; cancelamento ou substituição do run revoga a concessão, e recibos
+pendentes impedem nova admissão. A prova local inclui concorrência com
+cancelamento, reinício e o fluxo vertical com arquivo verificado. A reserva
+monetária ainda reside no SessionDB: a transação única entre missão, Kanban e
+orçamento segue aberta. Detalhes em `research/NARA_MISSION_DISPATCH_ADMISSION_GAP.md`.
 Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar
 `custom` Chat Completions; essa chamada reserva no mesmo teto do worker e da

@@ -186,7 +186,7 @@ def test_owner_rechecks_mission_after_claim_before_first_admission(tmp_path, mon
                             (task_id,)).fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("gate", ["missing_marker", "cancelled", "pending_receipt"])
+@pytest.mark.parametrize("gate", ["missing_marker", "missing_grant", "cancelled", "pending_receipt"])
 def test_worker_bind_requires_exact_owner_admission_and_live_mission(tmp_path, monkeypatch, gate):
     from gateway.session_kanban import bind_worker_context
     from nara_state_runtime import RuntimeStoreError
@@ -211,14 +211,20 @@ def test_worker_bind_requires_exact_owner_admission_and_live_mission(tmp_path, m
                                         workspace_kind="dir", workspace_path=str(workspace), idempotency_key=key)
         kanban_db.recompute_ready(conn)
         claimed = kanban_db.claim_task(conn, task_id)
-        if gate != "missing_marker":
-            request_id = "kanban:" + json.dumps([board, task_id, claimed.current_run_id], separators=(",", ":"))
-            with kanban_db.write_txn(conn):
-                kanban_db._append_event(conn, task_id, "owner_admitted",
-                                        {"request_id": request_id, "session_id": "owner-session"},
-                                        run_id=claimed.current_run_id)
     store.request_task("mission", "work", {"board": board, "idempotency_key": key})
     store.link_task("mission", "work", task_id, "running")
+    admission = store.admit_kanban_run(board=board, task_id=task_id, profile="default",
+        run_id=claimed.current_run_id, claim_lock=claimed.claim_lock, creation_key=key)
+    if gate != "missing_marker":
+        request_id = "kanban:" + json.dumps([board, task_id, claimed.current_run_id], separators=(",", ":"))
+        with connect_closing(board=board) as conn:
+            with kanban_db.write_txn(conn):
+                payload = {"request_id": request_id, "session_id": "owner-session"}
+                if gate != "missing_grant":
+                    payload["mission_admission"] = admission
+                kanban_db._append_event(conn, task_id, "owner_admitted",
+                                        payload,
+                                        run_id=claimed.current_run_id)
     if gate == "cancelled":
         store.transition("mission", "cancelled")
     elif gate == "pending_receipt":

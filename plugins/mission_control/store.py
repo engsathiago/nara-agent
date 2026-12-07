@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sqlite3
@@ -122,6 +123,15 @@ def _reduce_lease_event(current: Mission, event: MissionEvent) -> Mission:
 def _reduce_worker_event(current: Mission, event: MissionEvent) -> Mission:
     if event.event_type == "mission.worker_lease_recorded":
         return _reduce_lease_event(current, event)
+    if event.event_type == "mission.run_admitted":
+        admission = dict(event.payload["admission"])
+        admission_id = admission["admission_id"]
+        if admission_id in current.run_admissions or admission["mission_id"] != current.mission_id:
+            raise MissionStoreError("run admission identity conflicts with the mission")
+        admissions = _revoke_run_admissions(current, event.occurred_at, admission["task_id"])
+        admissions[admission_id] = admission
+        return replace(current, run_admissions=admissions, updated_at=event.occurred_at,
+                       version=current.version + 1)
     from plugins.mission_control.store_exploration import reduce_exploration
     return reduce_exploration(current, event)
 
@@ -137,6 +147,15 @@ def _reduce_artifact_event(current: Mission, event: MissionEvent) -> Mission:
     artifacts[artifact.artifact_id] = artifact.to_dict()
     return replace(current, artifacts=artifacts, updated_at=event.occurred_at,
                    version=current.version + 1)
+
+
+def _revoke_run_admissions(current: Mission, occurred_at: str, task_id: str | None = None) -> dict:
+    return {
+        admission_id: ({**row, "status": "revoked", "revoked_at": occurred_at}
+                       if row.get("status") == "active" and (task_id is None or row.get("task_id") == task_id)
+                       else row)
+        for admission_id, row in current.run_admissions.items()
+    }
 
 
 def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
@@ -158,7 +177,11 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
             if blockers:
                 raise MissionStoreError(
                     "mission completion is blocked: " + "; ".join(blockers))
-        return replace(current, status=target, updated_at=event.occurred_at, version=current.version + 1)
+        admissions = (current.run_admissions if target in {MissionStatus.PLANNED, MissionStatus.RUNNING,
+                                                           MissionStatus.WAITING}
+                      else _revoke_run_admissions(current, event.occurred_at))
+        return replace(current, status=target, run_admissions=admissions,
+                       updated_at=event.occurred_at, version=current.version + 1)
     if event.event_type == "mission.task_requested":
         request_key = str(event.payload["request_key"])
         requests = dict(current.task_requests)
@@ -180,7 +203,9 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
             raise MissionStoreError(f"task status has no mission link: {task_id}")
         states = dict(current.task_states)
         states[task_id] = str(event.payload["status"])
-        return replace(current, task_states=states, updated_at=event.occurred_at,
+        admissions = (current.run_admissions if states[task_id] == "running"
+                      else _revoke_run_admissions(current, event.occurred_at, task_id))
+        return replace(current, task_states=states, run_admissions=admissions, updated_at=event.occurred_at,
                        version=current.version + 1)
     if event.event_type in {"mission.receipt_prepared", "mission.receipt_settled"}:
         receipt = load_contract(event.payload["receipt"])
@@ -214,7 +239,7 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
         return replace(
             current, schedules=schedules, updated_at=event.occurred_at, version=current.version + 1)
     if event.event_type in {"mission.worker_lease_recorded", "mission.worker_baseline_recorded",
-                           "mission.worker_comparison_reserved"}:
+                           "mission.worker_comparison_reserved", "mission.run_admitted"}:
         return _reduce_worker_event(current, event)
     if event.event_type == "mission.diagnostic_recorded":
         diagnostic_id = str(event.payload["diagnostic_id"])
@@ -242,6 +267,21 @@ def _check_runtime_file_intent(current: Mission, receipt: dict[str, Any]) -> Non
         item["effect_status"] in (EffectStatus.PENDING, EffectStatus.UNKNOWN)
         for item in current.receipts.values()
     ):
+        raise MissionStoreError("a prior mission effect requires settlement")
+
+
+def _require_run_eligible(current: Mission, *, board: str, task_id: str, creation_key: str) -> None:
+    if current.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
+        raise MissionStoreError(f"mission status is {current.status.value}")
+    if not any(
+        request.get("task_id") == task_id
+        and request.get("spec", {}).get("board") == board
+        and request.get("spec", {}).get("idempotency_key") == creation_key
+        for request in current.task_requests.values()
+    ):
+        raise MissionStoreError("run has no exact mission task binding")
+    if any(load_contract(payload).effect_status in {EffectStatus.PENDING, EffectStatus.UNKNOWN}
+           for payload in current.receipts.values()):
         raise MissionStoreError("a prior mission effect requires settlement")
 
 
@@ -493,6 +533,67 @@ class MissionStore:
             if task_id in mission.task_states:
                 return mission
         return None
+
+    def admit_kanban_run(
+        self, *, board: str, task_id: str, profile: str, run_id: int,
+        claim_lock: str, creation_key: str, budget_contract_ready: bool = False,
+    ) -> dict[str, Any]:
+        """Serialize a run grant with mission transitions and unsettled effects."""
+        if (any(not isinstance(value, str) or not value for value in
+                (board, task_id, profile, claim_lock, creation_key))
+                or type(run_id) is not int or run_id < 1 or not creation_key.startswith("mission:")):
+            raise MissionStoreError("invalid mission run identity")
+        with transaction(self._connect(), immediate=True) as conn:
+            matches = [_mission_from_row(row) for row in conn.execute("SELECT * FROM missions").fetchall()]
+            matches = [mission for mission in matches if task_id in mission.task_states]
+            if len(matches) != 1:
+                raise MissionStoreError("mission task ownership is missing or ambiguous")
+            current = matches[0]
+            _require_run_eligible(current, board=board, task_id=task_id, creation_key=creation_key)
+            if current.budget.get("budget_usd") is not None and not budget_contract_ready:
+                raise MissionStoreError("budget_unavailable")
+            identity = {"mission_id": current.mission_id, "board": board, "task_id": task_id,
+                        "profile": profile, "run_id": run_id,
+                        "claim_lock_sha256": hashlib.sha256(claim_lock.encode()).hexdigest(),
+                        "creation_key": creation_key}
+            admission_id = uuid.uuid5(uuid.NAMESPACE_URL, _canonical_json(identity)).hex
+            previous = current.run_admissions.get(admission_id)
+            if previous is not None:
+                if any(previous.get(key) != value for key, value in identity.items()) or previous.get("status") != "active":
+                    raise MissionStoreError("mission run admission was revoked or changed")
+                return dict(previous)
+            if any(row.get("board") == board and row.get("task_id") == task_id
+                   and row.get("run_id") == run_id for row in current.run_admissions.values()):
+                raise MissionStoreError("mission run identity conflicts with an earlier admission")
+            event = MissionEvent(
+                event_id=uuid.uuid4().hex, mission_id=current.mission_id,
+                sequence=self._last_sequence(conn, current.mission_id) + 1,
+                event_type="mission.run_admitted", actor_id="kanban-owner",
+                payload={"admission": {**identity, "admission_id": admission_id,
+                                       "status": "active", "admitted_at": utc_now()}},
+                idempotency_key=f"run-admit:{admission_id}",
+            )
+            projected = reduce_event(current, event)
+            self._insert_event(conn, event)
+            self._write_projection(conn, projected, event.sequence)
+            return dict(projected.run_admissions[admission_id])
+
+    def validate_kanban_run(self, admission: dict[str, Any]) -> bool:
+        if not isinstance(admission, dict) or not isinstance(admission.get("mission_id"), str):
+            return False
+        with transaction(self._connect()) as conn:
+            current = self._projection(conn, admission["mission_id"])
+            if current is None:
+                return False
+            stored = current.run_admissions.get(admission.get("admission_id"))
+            if stored is None or stored != admission or stored.get("status") != "active":
+                return False
+            try:
+                _require_run_eligible(current, board=stored["board"], task_id=stored["task_id"],
+                                      creation_key=stored["creation_key"])
+            except (KeyError, MissionStoreError):
+                return False
+            return True
 
     def _append(
         self, mission_id: str, event_type: str, payload: dict[str, Any], *, actor_id: str,

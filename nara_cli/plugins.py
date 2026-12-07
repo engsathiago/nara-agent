@@ -175,6 +175,9 @@ VALID_HOOKS: set[str] = {
     # Kwargs: board, task_id, creation_key. The dispatcher requires True
     # decisions; any veto or missing admission holds the card in its lane.
     "pre_kanban_dispatch",
+    # Mission-owned cards need a durable grant for the exact claimed run. The owner
+    # records it before owner_admitted; the worker validates it before model setup.
+    "kanban_run_admit", "kanban_run_validate",
     # Owner policy asks Mission Control for a capped mission's durable budget before
     # freezing the Kanban worker context. A missing answer is checked fail-closed.
     "kanban_mission_budget",

@@ -110,6 +110,37 @@ def kanban_owner(tmp_path, monkeypatch):
 _CONFIG = {'model': {'default': 'loop-model', 'provider': 'custom'}, 'platform_toolsets': {'cli': ['terminal']}}
 
 
+def test_uncommitted_owner_marker_cannot_resubmit_after_claim_replacement(kanban_owner, monkeypatch):
+    from gateway.session_kanban import run_task
+    from nara_cli import kanban_db as kb
+    from nara_cli.kanban_db_connect import connect
+    from nara_state_runtime import RuntimeStoreError
+
+    owner = kanban_owner(_CONFIG)
+    original_resume = owner.connection.resume
+
+    async def fail_before_submit(*args, **kwargs):
+        raise RuntimeError('fixture: owner stops after marker')
+
+    async def scenario():
+        try:
+            monkeypatch.setattr(owner.connection, 'resume', fail_before_submit)
+            with pytest.raises(RuntimeError, match='owner stops'):
+                await run_task(owner.connection, owner.params)
+            monkeypatch.setattr(owner.connection, 'resume', original_resume)
+            with closing(connect(board='owned')) as conn:
+                kb.block_task(conn, owner.params['task_id'], reason='replace claim',
+                              expected_run_id=owner.params['run_id'])
+                kb.unblock_task(conn, owner.params['task_id'])
+                kb.claim_task(conn, owner.params['task_id'])
+            with pytest.raises(RuntimeStoreError, match='stale_kanban_claim'):
+                await run_task(owner.connection, owner.params)
+        finally:
+            await owner.close()
+
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize('mode', ['deny', 'approve'])
 def test_durable_kanban_admission_preserves_headless_policy_in_worker(kanban_owner, mode):
     from gateway.session_contract import SessionRef

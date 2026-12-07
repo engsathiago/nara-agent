@@ -1,5 +1,7 @@
 """Admission snapshot for Kanban tasks with a durable Mission Control request."""
 
+import hashlib
+
 from plugins.mission_control.contracts import EffectStatus, MissionStatus, load_contract
 from plugins.mission_control.store import MissionStore
 
@@ -27,3 +29,31 @@ def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> boo
                                                    "limit_usd": mission.budget["budget_usd"]}):
             return "budget_unavailable"
     return True
+
+
+def admit_kanban_run(*, board: str, task_id: str, profile: str, run_id: int,
+                     claim_lock: str, creation_key: str) -> dict:
+    store = MissionStore.open_default()
+    mission = store.mission_for_task(task_id)
+    if mission is None:
+        raise ValueError("mission task binding is missing")
+    ready = True
+    if mission.budget.get("budget_usd") is not None:
+        from plugins.mission_control.request_budget import configured_contract
+
+        ready = configured_contract(board=board, task_id=task_id,
+                                    mission_budget={"mission_id": mission.mission_id,
+                                                    "limit_usd": mission.budget["budget_usd"]})
+    return store.admit_kanban_run(board=board, task_id=task_id, profile=profile,
+                                  run_id=run_id, claim_lock=claim_lock,
+                                  creation_key=creation_key, budget_contract_ready=ready)
+
+
+def validate_kanban_run(*, admission: dict, board: str, task_id: str, profile: str,
+                        run_id: int, claim_lock: str, creation_key: str) -> bool:
+    expected = {"board": board, "task_id": task_id, "profile": profile,
+                "run_id": run_id, "claim_lock_sha256": hashlib.sha256(claim_lock.encode()).hexdigest(),
+                "creation_key": creation_key}
+    return (isinstance(admission, dict)
+            and all(admission.get(key) == value for key, value in expected.items())
+            and MissionStore.open_default().validate_kanban_run(admission))

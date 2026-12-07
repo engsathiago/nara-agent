@@ -55,7 +55,9 @@ def register(ctx) -> None:
     from plugins.mission_control.effect_hooks import post_tool_call, pre_llm_recovered_effect_context
     from plugins.mission_control.specialist_dispatch import pre_tool_call
     from plugins.mission_control.evolution import EVOLUTION_STATUS_SCHEMA, evolution_status_tool
-    from plugins.mission_control.dispatch_admission import admit_kanban_dispatch
+    from plugins.mission_control.dispatch_admission import (
+        admit_kanban_dispatch, admit_kanban_run, validate_kanban_run,
+    )
     from plugins.mission_control.file_completion import reconcile_completed_file, reconcile_completed_files
     from plugins.mission_control.fleet import FLEET_STATUS_SCHEMA, fleet_status_tool
     from plugins.mission_control.kanban_bridge import reconcile_created_tasks, sync_task_status
@@ -226,6 +228,8 @@ def register(ctx) -> None:
     ctx.register_hook("post_tool_call", post_tool_call)
     ctx.register_hook("subagent_execution", observe_delegate_worker)
     ctx.register_hook("pre_kanban_dispatch", admit_kanban_dispatch)
+    ctx.register_hook("kanban_run_admit", admit_kanban_run)
+    ctx.register_hook("kanban_run_validate", validate_kanban_run)
     from plugins.mission_control.request_budget import mission_budget_for_task
     ctx.register_hook("kanban_mission_budget", mission_budget_for_task)
     ctx.register_hook("kanban_task_claimed", claim_from_kanban)

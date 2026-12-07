@@ -139,6 +139,9 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
             assert receipt["task_id"] == task_id
             admitted, = board.events(task_id, "owner_admitted")
             assert admitted["run_id"] == run["id"]
+            grant = admitted["payload"]["mission_admission"]
+            assert grant["task_id"] == task_id and grant["run_id"] == run["id"]
+            assert current.run_admissions[grant["admission_id"]]["status"] == "revoked"
             assert receipt["agent_id"] == admitted["payload"]["session_id"]
             assert receipt["effect_status"] == "confirmed"
             assert receipt["expected_effect"]["path"] == str(report)
