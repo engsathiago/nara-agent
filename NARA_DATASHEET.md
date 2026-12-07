@@ -3033,6 +3033,13 @@ atualização do checkout, causou falha em todas as ferramentas até ser
 reiniciado; `nara gateway status` agora avisa quando o commit do processo difere
 do checkout. O primeiro resultado tinha quebra de linha extra e a correção
 exigiu mais de um turno. Recibo: `research/NARA_LOCAL_PILOT_2026-12-06.md`.
+Outro piloto no perfil isolado executou Mission Control → Kanban → worker local
+→ arquivo → artefato → verificação → `completed`. O primeiro worker escreveu
+texto extra; o operador criou a tarefa de correção e conferiu os bytes fora da
+Nara. A consolidação produziu um candidato de memória inativo, sem ganho
+medido. O verificador agora aceita um SHA-256 esperado para critérios de arquivo
+determinísticos; sem ele, a integridade do artefato não comprova o conteúdo do
+critério. Recibo: `research/NARA_LOCAL_MISSION_WORKER_PILOT_2026-12-06.md`.
 Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar
 `custom` Chat Completions; essa chamada reserva no mesmo teto do worker e da

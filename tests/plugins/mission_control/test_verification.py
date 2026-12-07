@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import argparse
+import hashlib
+
 import pytest
 
 from plugins.mission_control.artifacts import ArtifactStore
+from plugins.mission_control.cli import register_cli
 from plugins.mission_control.contracts import Mission, Verification, VerificationStatus
 from plugins.mission_control.store import MissionStore, MissionStoreError
 from plugins.mission_control.verification import VerificationService
@@ -98,3 +102,52 @@ def test_pass_reopens_and_hashes_evidence(tmp_path):
     )
 
     assert verification.status is VerificationStatus.FAIL
+
+
+def test_expected_digest_rejects_wrong_content_and_allows_exact_bytes(tmp_path):
+    missions, artifacts, verifier = _services(tmp_path)
+    expected = hashlib.sha256(b"report").hexdigest()
+    wrong = artifacts.put_bytes("mission-1", b"wrong report", producer_id="worker-1")
+    correct = artifacts.put_bytes("mission-1", b"report", producer_id="worker-1")
+    missions.transition("mission-1", "planned")
+    missions.transition("mission-1", "running")
+    missions.transition("mission-1", "verifying")
+
+    failed = verifier.verify_artifact(
+        "mission-1", "report hash matches", wrong.artifact_id,
+        verifier_id="judge-1", executor_id="worker-1", expected_sha256=expected,
+    )
+    assert failed.status is VerificationStatus.FAIL
+    with pytest.raises(MissionStoreError, match="report hash matches.*fail"):
+        missions.transition("mission-1", "completed")
+
+    passed = verifier.verify_artifact(
+        "mission-1", "report hash matches", correct.artifact_id,
+        verifier_id="judge-1", executor_id="worker-1", expected_sha256=expected,
+    )
+    assert passed.status is VerificationStatus.PASS
+    assert "expected SHA-256" in passed.explanation
+
+
+def test_expected_digest_rejects_malformed_input_without_recording(tmp_path):
+    missions, artifacts, verifier = _services(tmp_path)
+    artifact = artifacts.put_bytes("mission-1", b"report", producer_id="worker-1")
+    before = len(missions.get("mission-1").verifications)
+
+    with pytest.raises(MissionStoreError, match="lowercase 64-character"):
+        verifier.verify_artifact(
+            "mission-1", "report hash matches", artifact.artifact_id,
+            verifier_id="judge-1", executor_id="worker-1", expected_sha256="not-a-digest",
+        )
+    assert len(missions.get("mission-1").verifications) == before
+
+
+def test_verify_artifact_cli_accepts_expected_digest():
+    parser = argparse.ArgumentParser()
+    register_cli(parser)
+    digest = hashlib.sha256(b"report").hexdigest()
+    args = parser.parse_args([
+        "verify-artifact", "mission-1", "report hash matches", "sha256:artifact",
+        "--verifier", "judge-1", "--executor", "worker-1", "--expected-sha256", digest,
+    ])
+    assert args.expected_sha256 == digest
