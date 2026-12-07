@@ -20,6 +20,60 @@ from plugins.mission_control.trading_lab import TradingLab
 from plugins.mission_control.workers import WorkerLeaseService
 
 
+def test_office_projects_persisted_request_reservations_from_selected_profile(tmp_path, monkeypatch):
+    from agent.local_mission_budget import LocalMissionBudgetStore
+    from agent.request_cost_budget import _contracts
+    from nara_state import SessionDB
+
+    home = tmp_path / "owner"
+    monkeypatch.setenv("NARA_HOME", str(home))
+    mission_id = "shared-cost-mission"
+    store = MissionStore.open_default()
+    store.create(Mission(mission_id=mission_id, objective="Reserve two calls",
+                         completion_criteria=["Report"], session_id="leader",
+                         budget={"budget_usd": .03}))
+    store.bind_goal(mission_id, {"session_id": "leader"})
+    db = SessionDB(home / "state.db")
+    db.create_session("leader", "cli")
+    budget = LocalMissionBudgetStore(db, "leader")
+    contracts = _contracts([{"contract_id": "primary", "provider": "custom",
+                            "base_url": "http://127.0.0.1:9/v1", "model": "fixture",
+                            "max_request_cost_usd": .01}])
+    budget.open_request_cost_budget(mission_id, 30000, contracts)
+    budget.reserve_request_cost(mission_id, "primary", 10000)
+    budget.reserve_request_cost(mission_id, "primary", 10000)
+    db.close()
+
+    with TestClient(web_server.app, raise_server_exceptions=False) as client:
+        client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+        response = client.get("/api/plugins/mission-control/state")
+    assert response.status_code == 200
+    row = next(row for row in response.json()["missions"] if row["mission_id"] == mission_id)
+    assert row["request_cost_ledger"] == {
+        "state": "available", "reserved_usd": .02, "remaining_usd": .01}
+
+    other_home = tmp_path / "other"
+    monkeypatch.setenv("NARA_HOME", str(other_home))
+    MissionStore.open_default().create(Mission(
+        mission_id=mission_id, objective="Other profile", completion_criteria=["Report"],
+        budget={"budget_usd": .03}))
+    other = plugin_api.office_state()["missions"]
+    assert next(row for row in other if row["mission_id"] == mission_id)["request_cost_ledger"] == {
+        "state": "not_open"}
+
+
+def test_office_does_not_display_zero_when_request_ledger_cannot_be_read(tmp_path, monkeypatch):
+    home = tmp_path / "profile"
+    home.mkdir()
+    monkeypatch.setenv("NARA_HOME", str(home))
+    (home / "state.db").write_bytes(b"not a sqlite database")
+    MissionStore.open_default().create(Mission(
+        mission_id="budget-unavailable", objective="Show degraded ledger",
+        completion_criteria=["Report"], budget={"budget_usd": .02}))
+    row = plugin_api.office_state()["missions"][0]
+    assert row["request_cost_ledger"] == {"state": "unavailable"}
+
+
 def test_office_state_projects_canonical_stores_without_fake_workers(tmp_path, monkeypatch):
     missions = MissionStore(tmp_path / "missions.db")
     missions.create(Mission(

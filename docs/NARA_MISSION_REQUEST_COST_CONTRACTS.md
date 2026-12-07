@@ -67,8 +67,11 @@ missão nascer, a proposta é marcada como abandonada; a reserva fica no ledger
 para auditoria e a conversa seguinte não herda o teto. Sem identidade durável
 ou contrato exato da rota principal, o pedido é bloqueado antes do POST.
 A líder reabre o mesmo teto em turnos seguintes e o avaliador de
-objetivo do gateway também o consome. O Nara Office ainda exibe apenas o teto
-declarado, sem soma de gastos ou fatura verificada.
+objetivo do gateway também o consome. O Nara Office mostra o teto declarado,
+o total reservado e o saldo para novas reservas diretamente do ledger do perfil.
+Quando o ledger não foi aberto, está indisponível ou não corresponde ao teto,
+o painel mostra esse estado em vez de presumir zero. As reservas continuam
+inteiras após resposta perdida; o painel não apresenta fatura verificada.
 
 Depois que uma missão e sua meta chegam a estado terminal, a mesma conversa
 pode iniciar outra missão com um novo teto. O ledger separa participantes e

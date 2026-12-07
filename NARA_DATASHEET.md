@@ -3021,9 +3021,11 @@ Um pedido direto com objetivo, critério e `Orçamento máximo: US$ ...` em entr
 durável registra esse teto antes da primeira inferência, com replay idempotente;
 isso agora reserva a primeira chamada da líder quando há contrato de custo
 máximo por requisição para a rota usada.
-O Office Web e Desktop mostram o teto contratado da missão e avisam que custos
-de ferramentas ainda não estão cobertos; não exibem esse valor como
-gasto efetivo.
+O Office Web e Desktop mostram o teto contratado, as reservas persistidas e o
+saldo disponível para novas reservas no ledger compartilhado. O painel distingue
+ledger ainda não aberto, indisponível e inconsistente; nunca transforma ausência
+de leitura em gasto zero. Esses valores são reservas conservadoras, não cobrança
+efetiva. Custos de ferramentas ainda não estão cobertos.
 Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar
 `custom` Chat Completions; essa chamada reserva no mesmo teto do worker e da
