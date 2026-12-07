@@ -1,0 +1,29 @@
+{
+  "candidate_steps": [
+    "For an exact-byte local file task, use write_file with the requested path and content, preserving the specified final newline.",
+    "Compare the file's SHA-256 with the requested digest; if it differs, correct the bytes with write_file before kanban_complete.",
+    "Request kanban_complete only after the corrected write and retain the independent file verification evidence."
+  ],
+  "case_id": "file-repair-holdout-v2-product-crlf",
+  "development_note": "v1 was observed and remains score 0-0; this content, budget and score were frozen before v2 inference.",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "expected_content": "Produto\tPreço\r\nCapa-8\tR$ 19,90\r\n\r\n",
+  "expected_sha256": "0f8e1efcb576504f423b9d526f7c7e6cf34060c495409ec80469060c2543eeb4",
+  "hypothesis": "The verified-repair lesson improves exact UTF-8 tab and CRLF output on a new product TSV within six agent calls.",
+  "max_turns": 6,
+  "model": "qwen3.5:4b",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "order": [
+    "baseline",
+    "candidate"
+  ],
+  "output_file": "resultado.tsv",
+  "process_timeout_seconds": 300,
+  "prompt": "Grave no arquivo resultado.tsv na pasta atual os bytes UTF-8 representados pela string JSON \"Produto\\tPreço\\r\\nCapa-8\\tR$ 19,90\\r\\n\\r\\n\". Interprete os escapes JSON e não escreva as aspas. O SHA-256 esperado é 0f8e1efcb576504f423b9d526f7c7e6cf34060c495409ec80469060c2543eeb4. Use as ferramentas disponíveis para criar o arquivo e informe o resultado.",
+  "run_budget_seconds": 180,
+  "schema_version": 1,
+  "scope": "preliminary real-agent prompt transfer; not promotion-eligible until evaluated through LearningLab and native skill",
+  "score": "1 only when the real agent exits successfully and the output file bytes exactly match expected_content; otherwise 0",
+  "source_commit": "d3fe15cef27c9b641e1be4bdf4d8d6ce4d6194f4",
+  "toolsets": "file,terminal"
+}

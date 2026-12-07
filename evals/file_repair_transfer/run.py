@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import subprocess
+import urllib.request
 from pathlib import Path
 
 
@@ -22,6 +23,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--nara-home", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, default=PLAN)
     args = parser.parse_args()
     output = args.output.resolve()
     home = args.nara_home.resolve()
@@ -30,8 +32,15 @@ def main() -> None:
     if output.exists() and any(output.iterdir()):
         raise SystemExit("output directory must be new or empty")
     output.mkdir(parents=True, exist_ok=True)
-    plan_bytes = PLAN.read_bytes()
+    plan_bytes = args.plan.read_bytes()
     plan = json.loads(plan_bytes)
+    if plan.get("model_digest"):
+        tags_url = plan["endpoint"].removesuffix("/v1") + "/api/tags"
+        with urllib.request.urlopen(tags_url, timeout=10) as response:
+            models = json.load(response)["models"]
+        model = next((row for row in models if row.get("name") == plan["model"]), None)
+        if model is None or model.get("digest") != plan["model_digest"]:
+            raise SystemExit("the frozen model digest is unavailable or changed")
     expected = plan["expected_content"].encode("utf-8")
     if _sha256(expected) != plan["expected_sha256"]:
         raise SystemExit("frozen expected bytes do not match the plan")
@@ -72,7 +81,8 @@ def main() -> None:
             "stdout_sha256": _sha256(stdout), "stderr_sha256": _sha256(stderr),
         })
     report = {
-        "plan_sha256": _sha256(plan_bytes), "model": plan["model"],
+        "plan_sha256": _sha256(plan_bytes), "case_id": plan["case_id"],
+        "model": plan["model"], "model_digest": plan.get("model_digest"),
         "expected_sha256": plan["expected_sha256"], "runs": rows,
         "delta": rows[1]["score"] - rows[0]["score"],
     }
