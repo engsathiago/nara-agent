@@ -14,8 +14,10 @@ gateway se o commit do processo diferir do checkout instalado.
    runtime da Nara e o estado persistido aplicável.
 2. Executar apenas os testes focados no caminho alterado e uma prova de efeito
    independente quando houver arquivo, ação externa, gasto ou promoção.
-3. Deixar a CI do repositório executar a suíte de integração obrigatória uma
-   vez por PR. Não repetir localmente a mesma suíte sem falha concreta.
+3. Na PR, executar os testes alterados de Mission Control mais o contrato
+   básico. Alterações fora desse plugin, ou sem teste focado, executam a suíte
+   de integração completa. A `main` sempre executa a suíte completa. Não
+   repetir localmente essa suíte sem falha concreta.
 4. Integrar a PR aprovada, reiniciar o gateway local, conferir o commit ativo e
    fazer um smoke curto no perfil `homologacao`.
 5. Registrar no datasheet o que foi observado, a limitação e a próxima lacuna.
