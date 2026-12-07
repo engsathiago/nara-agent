@@ -98,6 +98,45 @@ def test_chat_task_does_not_create_without_runtime_call_identity(tmp_path, monke
     assert MissionStore.open_default().list() == []
 
 
+def test_owner_reconciles_cross_profile_board_result_without_worker_access(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    monkeypatch.setenv("NARA_KANBAN_HOME", str(tmp_path))
+    _write_report_profile(tmp_path, "report-writer")
+    from model_tools import handle_function_call
+    from nara_cli.plugins import discover_plugins
+    from nara_cli import kanban_db, lifecycle
+    from nara_cli.kanban_db_connect import connect_closing
+    from plugins.mission_control.kanban_bridge import reconcile_task_statuses
+
+    discover_plugins(force=True)
+    started = json.loads(handle_function_call(
+        "nara_mission_start", {"objective": "Build report", "completion_criteria": ["report exists"]},
+        task_id="turn-1", session_id="session-a", tool_call_id="start-1"))
+    linked = json.loads(handle_function_call(
+        "nara_mission_task_add", {"title": "Write report", "body": "Create report.md",
+                                  "assignee": "report-writer"},
+        task_id="turn-2", session_id="session-a", tool_call_id="task-1"))
+    assert linked["status"] == "linked" and linked["assignee"] == "report-writer"
+    task_id = linked["task_id"]
+    owner_store = MissionStore.open_default()
+    assert owner_store.get(started["mission_id"]).task_states[task_id] == "ready"
+
+    # A remote-profile completion can miss the owner's local completion hook.
+    with connect_closing() as conn:
+        assert kanban_db.complete_task(conn, task_id, result="Report delivered",
+                                       fire_lifecycle_hook=False)
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profiles" / "report-writer"))
+    assert MissionStore.open_default().get(started["mission_id"]) is None
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+
+    housekeeping, = lifecycle.invoke_hook("on_gateway_housekeeping")
+    assert housekeeping["recovered_task_statuses"] == [task_id]
+    assert owner_store.get(started["mission_id"]).task_states[task_id] == "done"
+    before = len(owner_store.events(started["mission_id"]))
+    assert reconcile_task_statuses(owner_store) == []
+    assert len(owner_store.events(started["mission_id"])) == before
+
+
 @pytest.mark.parametrize("assignee, expected", [
     ("missing-worker-20261203", "does not exist"),
     ("../report-writer", "does not exist"),
