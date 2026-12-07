@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Protocol
 
 from plugins.mission_control.contracts import EffectStatus, MissionStatus, load_contract, utc_now
 from plugins.mission_control.learning_acceptance import check_evaluation_request, evaluated_candidate_hash, validate_minimum_score
+from plugins.mission_control.learning_file_repair import observed_file_repair
 from plugins.mission_control.store import MissionNotFoundError, MissionStore, completion_blockers
 
 if TYPE_CHECKING:
@@ -81,8 +82,8 @@ class LearningLab:
             raise MissionNotFoundError(mission_id)
         if mission.status is not MissionStatus.COMPLETED or completion_blockers(mission):
             raise ValueError("procedures can only be extracted from independently verified missions")
-        steps = []
-        artifacts: list[str] = []
+        file_repair = observed_file_repair(mission)
+        steps, artifacts = file_repair if file_repair is not None else ([], [])
         for payload in mission.receipts.values():
             receipt = load_contract(payload)
             if getattr(receipt, "effect_status", None) is not EffectStatus.CONFIRMED:
@@ -101,11 +102,17 @@ class LearningLab:
             verification = load_contract(payload)
             method = getattr(verification, "method", "")
             criterion = getattr(verification, "criterion", "")
-            if method and criterion:
+            if method and criterion and not (
+                file_repair is not None and method == "local-file-sha256"
+                and criterion == mission.completion_criteria[0]
+            ):
                 steps.append(f"Prove '{criterion}' using {method} and retain the evidence artifact.")
             artifacts.extend(getattr(verification, "evidence_artifact_ids", []))
         steps = list(dict.fromkeys(steps))
-        candidate_name = name or f"Procedure learned from {mission.objective}"
+        candidate_name = name or (
+            "Exact-byte file correction" if file_repair is not None
+            else f"Procedure learned from {mission.objective}"
+        )
         fingerprint = _candidate_fingerprint(mission_id, candidate_name, steps, artifacts)
         candidate = ProcedureCandidate(
             candidate_id=fingerprint,
