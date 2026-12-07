@@ -39,7 +39,7 @@ def test_wake_dependencies_and_runtime_gate_agree_on_supported_targets():
         assert {"sherpa-onnx", "pvporcupine", "sentencepiece", "pypinyin"} <= selected
         sherpa_deps = {req.name for spec in optional["wake-sherpa"]
                        if (req := Requirement(spec)).marker is None or req.marker.evaluate(environment)}
-        assert {"sherpa-onnx", "sentencepiece", "pypinyin"} <= sherpa_deps
+        assert {"sherpa-onnx", "sentencepiece", "pypinyin", "numpy"} <= sherpa_deps
         for extra in ("wake-sherpa", "wake-porcupine"):
             assert all(req.marker is None or req.marker.evaluate(environment)
                        for req in map(Requirement, optional[extra]))
