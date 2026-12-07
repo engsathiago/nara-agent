@@ -1556,6 +1556,7 @@ Each hook is documented in full on the **[Event Hooks reference](../../user-guid
 | `kanban_task_claimed` | A kanban task is claimed (dispatcher process, before the worker spawns) | `task_id: str, board: str \| None, assignee: str \| None, run_id: int \| None, profile_name: str` | ignored |
 | `kanban_run_admit` | A mission card's owner admits the exact claimed run before `owner_admitted` | `board, task_id, profile, run_id, claim_lock, creation_key` | one durable admission dict required |
 | `kanban_run_validate` | A mission worker validates that grant before model setup | the same run identity plus `admission: dict` | exactly `True` required |
+| `kanban_run_current` | Owner validates the current grant while reserving a worker model request | `mission_snapshot: dict` and the exact mission/run identity | exactly `True` required |
 | `kanban_task_completed` | A kanban task completes (worker process) | `task_id, board, assignee, run_id, profile_name, summary: str \| None` | ignored |
 | `kanban_task_blocked` | A kanban task is blocked (worker process) | `task_id, board, assignee, run_id, profile_name, reason: str \| None` | ignored |
 
@@ -1574,11 +1575,14 @@ New missions accept a finite nonnegative USD amount or null for that field.
 The owner then calls `kanban_run_admit` with the exact claim identity and stores
 its returned grant in `owner_admitted`. The worker calls `kanban_run_validate`
 before loading the model. Mission Control records the grant in its event log;
-mission cancellation and replacement of the run revoke it. These two hooks
-are gates, not observers. Their storage work runs inside the Kanban claim or
+mission cancellation and replacement of the run revoke it. These hooks are
+gates, not observers. Their storage work runs inside the Kanban claim or
 worker-bind transaction, so callbacks must be short. Monetary request
-reservation remains in SessionDB and is not atomic with the Mission Store
-grant.
+reservation remains in SessionDB. The owner holds the Mission Store write lock
+through each contracted worker reservation and validates the grant snapshot
+in that transaction, so cancellation is ordered against the reservation.
+A model request already admitted may finish after cancellation; Kanban and
+arbitrary tool effects are outside this transaction.
 
 The kanban lifecycle hooks fire **after** the board DB change commits, so a callback always sees durable state and can never hold the SQLite write lock. Because kanban workers run as separate `nara -p <profile> chat -q` subprocesses, `kanban_task_claimed` fires in the **dispatcher** process while `kanban_task_completed` / `kanban_task_blocked` fire in the **worker** process — hook in the dispatcher to observe every transition centrally, or in the worker for per-task in-session context.
 

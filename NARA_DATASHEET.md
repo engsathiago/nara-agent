@@ -3066,8 +3066,12 @@ perfil, quadro, cartão e run exatos. A ativação exige a concessão e o marcad
 do owner; cancelamento ou substituição do run revoga a concessão, e recibos
 pendentes impedem nova admissão. A prova local inclui concorrência com
 cancelamento, reinício e o fluxo vertical com arquivo verificado. A reserva
-monetária ainda reside no SessionDB: a transação única entre missão, Kanban e
-orçamento segue aberta. Detalhes em `research/NARA_MISSION_DISPATCH_ADMISSION_GAP.md`.
+monetária ainda reside no SessionDB. Antes de cada POST contratado, a reserva
+do worker agora bloqueia a linha da missão e valida a concessão atual na mesma
+transação do contador; cancelamento concorrente espera a reserva terminar, e
+uma reserva posterior ao cancelamento é negada. Kanban e chamadas externas
+ainda não compartilham essa transação, portanto o gate geral segue aberto.
+Detalhes em `research/NARA_MISSION_DISPATCH_ADMISSION_GAP.md`.
 Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar
 `custom` Chat Completions; essa chamada reserva no mesmo teto do worker e da

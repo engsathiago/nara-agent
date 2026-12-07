@@ -17,6 +17,7 @@ provides_hooks:
   - pre_kanban_dispatch
   - kanban_run_admit
   - kanban_run_validate
+  - kanban_run_current
   - kanban_mission_budget
   - kanban_task_claimed
   - on_kanban_worker_exited

@@ -65,3 +65,19 @@ def require_claimed_run(*, admission: dict | None, board: str, task_id: str,
         raise RuntimeStoreError("mission_admission") from exc
     if verdicts != [True]:
         raise RuntimeStoreError("mission_admission")
+
+
+def require_current_claimed_run(*, mission_snapshot: dict, mission_id: str, board: str, task_id: str,
+                                profile: str, run_id: int, claim_lock: str) -> None:
+    """Fail closed when a reserved model request outlives its mission run."""
+    from nara_state_runtime import RuntimeStoreError
+
+    try:
+        verdicts = lifecycle.invoke_hook("kanban_run_current", mission_snapshot=mission_snapshot,
+            mission_id=mission_id,
+            board=board, task_id=task_id, profile=profile, run_id=run_id,
+            claim_lock=claim_lock)
+    except Exception as exc:
+        raise RuntimeStoreError("mission_admission") from exc
+    if verdicts != [True]:
+        raise RuntimeStoreError("mission_admission")

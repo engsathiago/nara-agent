@@ -177,7 +177,7 @@ VALID_HOOKS: set[str] = {
     "pre_kanban_dispatch",
     # Mission-owned cards need a durable grant for the exact claimed run. The owner
     # records it before owner_admitted; the worker validates it before model setup.
-    "kanban_run_admit", "kanban_run_validate",
+    "kanban_run_admit", "kanban_run_validate", "kanban_run_current",
     # Owner policy asks Mission Control for a capped mission's durable budget before
     # freezing the Kanban worker context. A missing answer is checked fail-closed.
     "kanban_mission_budget",

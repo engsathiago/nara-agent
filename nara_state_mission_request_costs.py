@@ -93,6 +93,57 @@ def _open(db, conn, session_id, payload):
     return {'mission_id': mission_id, 'worker_session_id': session_id}
 
 
+def _fence_kanban_reservation(conn, session_id, mission_id):
+    """Serialize the worker's paid request with revocation of its run grant.
+
+    The owner already holds a SessionDB BEGIN IMMEDIATE. An attached Mission
+    Store write lock is kept until that outer transaction commits, so a
+    concurrent cancellation cannot pass between validation and reservation.
+    """
+    from nara_state_local import POLICY_PREFIX
+    from nara_cli.kanban_dispatch_admission import require_current_claimed_run
+
+    session = conn.execute('SELECT chat_id FROM sessions WHERE id=?', (session_id,)).fetchone()
+    if session is None:
+        raise RuntimeStoreError('budget_unavailable')
+    row = conn.execute('SELECT value FROM state_meta WHERE key=?',
+                       (POLICY_PREFIX + session['chat_id'],)).fetchone()
+    if row is None:
+        raise RuntimeStoreError('budget_unavailable')
+    policy = json.loads(row[0])['policy']
+    if policy['source'] != 'kanban':
+        return
+    context = json.loads(policy['kanban_json'])
+    if context.get('request_cost_budget', {}).get('mission_id') != mission_id:
+        raise RuntimeStoreError('budget_unavailable')
+
+    databases = conn.execute('PRAGMA database_list').fetchall()
+    main = next((Path(item[2]) for item in databases if item[1] == 'main'), None)
+    if main is None:
+        raise RuntimeStoreError('budget_unavailable')
+    mission_path = (main.resolve().parent / 'plugin-data' / 'mission-control' / 'missions.db')
+    if not mission_path.is_file():
+        raise RuntimeStoreError('budget_unavailable')
+    attached = next((Path(item[2]) for item in databases if item[1] == 'mission_budget_fence'), None)
+    if attached is None:
+        conn.execute('ATTACH DATABASE ? AS mission_budget_fence', (str(mission_path),))
+    elif attached.resolve() != mission_path.resolve():
+        raise RuntimeStoreError('budget_unavailable')
+    # A no-op row update acquires the Mission Store's WAL write lock. The
+    # projection is then checked through the plugin's normal validation hook.
+    if conn.execute('UPDATE mission_budget_fence.missions SET mission_id=mission_id '
+                    'WHERE mission_id=?', (mission_id,)).rowcount != 1:
+        raise RuntimeStoreError('mission_admission')
+    row = conn.execute('SELECT projection_json FROM mission_budget_fence.missions '
+                       'WHERE mission_id=?', (mission_id,)).fetchone()
+    if row is None:
+        raise RuntimeStoreError('mission_admission')
+    require_current_claimed_run(mission_snapshot=json.loads(row[0]),
+        mission_id=mission_id, board=context['board'],
+        task_id=context['task_id'], profile=context['profile'], run_id=context['run_id'],
+        claim_lock=context['claim_lock'])
+
+
 def _reserve(db, conn, session_id, payload):
     mission_id, _limit, _worker_limit, contracts = _policy_budget(conn, session_id, payload.get('mission_id'))
     if set(payload) != {'mission_id', 'contract_id', 'ceiling_microusd'} or payload['mission_id'] != mission_id:
@@ -103,6 +154,7 @@ def _reserve(db, conn, session_id, payload):
         for row in contracts
     ):
         raise RuntimeStoreError('budget_unavailable')
+    _fence_kanban_reservation(conn, session_id, mission_id)
     if conn.execute('UPDATE mission_request_budgets SET reserved_microusd=reserved_microusd+? '
                     'WHERE mission_id=? AND reserved_microusd<=limit_microusd-?',
                     (ceiling, mission_id, ceiling)).rowcount != 1:
