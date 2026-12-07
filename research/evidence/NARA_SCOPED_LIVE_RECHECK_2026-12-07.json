@@ -1,0 +1,26 @@
+{
+  "development_only": true,
+  "attempts": 1,
+  "base_commit": "31e53b7b52bd4c55ada4e5504ffdd89d88a45eea",
+  "model": "qwen3.5:4b",
+  "declared_min_context": 64000,
+  "observed_model_context": 262144,
+  "expected_answer": "51",
+  "worker_summary": "51",
+  "worker_status": "completed",
+  "worker_api_calls": 4,
+  "worker_terminal_calls": 3,
+  "bench_answer_verified": true,
+  "worker_answer_verified": false,
+  "office_verified": true,
+  "prompt_scope_ok": true,
+  "terminal_only": true,
+  "new_inference_on_replay": 0,
+  "remaining_containers": 0,
+  "fixture_passed": true,
+  "source_hashes_sha256": {
+    "plan_json": "fd075962a785ecb169a6a9b0568f295d809f72e05215a672c293efaf5b00daf0",
+    "result_json": "8becec29668cc13144086ae224e1f0c49751efc5c2917c54e7f9909dd889a0e9",
+    "wire_jsonl": "3e322fbc04e8123a809b70c8e58af5e86a665a02d0d1a2f382932fd525f7c361"
+  }
+}

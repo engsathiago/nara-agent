@@ -945,6 +945,13 @@ os toolsets do modo padrão. Arquivos do child são temporários e o resultado
 retorna como texto. Contrato, configuração e evidências:
 `docs/NARA_SCOPED_TERMINAL_WORKERS.md` e
 `research/NARA_SCOPED_TERMINAL_WORKER_GATE_2026-11-30.md`.
+Um novo ensaio local em 07/12, com a bancada ajustada ao mínimo atual de contexto,
+teve uma tarefa de soma respondida exatamente como `51` pelo Qwen 3.5 4B.
+O replay não repetiu inferência, a tarefa e o lease apareceram no Office e o
+contêiner foi removido. O verificador do ensaio aprovou a resposta, mas o
+executor mantém `answer_verified: false` até uma avaliação independente;
+isso ainda não mede ganho de equipe. Recibo:
+`research/NARA_SCOPED_LIVE_RECHECK_2026-12-07.md`.
 
 A rota `nara-measured` também prepara esse executor dinamicamente: a líder
 escolhe IDs de memória por tarefa, e o hook congela especialista, instruções,

@@ -20,6 +20,7 @@ import uuid
 
 
 MODEL = "qwen3.5:4b"
+MIN_WORKER_CONTEXT = 64000
 CALL_ID = "routed-live-delegation"
 TEMPLATE = "SYNTHETIC-METRICS-SPECIALIST-ALPHA"
 PARENT_ONLY = "SYNTHETIC-LIVE-PARENT-CONTEXT-741"
@@ -51,6 +52,7 @@ def prepare(output, image, docker_host):
             "goal": "planilha dashboard métricas", "task_context": TASK_CONTEXT,
             "memory_content": {"values": [17, 23, 11], "unit": "items"}, "expected_answer": "51",
             "worker_max_iterations": 4, "worker_run_budget_seconds": 100,
+            "min_worker_context": MIN_WORKER_CONTEXT,
             "image": image, "docker_host": docker_host, "planned_runtime": _identity(),
             "upstream": "http://127.0.0.1:11434", "capture_bytes_per_body": CAPTURE_BYTES,
             "holdout": False, "skill_promotion": False, "manual_retry": False,
@@ -155,7 +157,7 @@ def _configure(home, proxy_url, plan):
                   "backends": {"nara-measured": {"routes": [{
                       "provider": "custom", "model": MODEL, "base_url": proxy_url,
                       "capabilities": {"supports_tools": True, "supports_reasoning": True,
-                                       "supports_vision": False, "context_window": 32768}}],
+                                       "supports_vision": False, "context_window": plan["min_worker_context"]}}],
                       "scoped_terminal": {"image": plan["image"], "docker_host": plan["docker_host"]}}}}}
     _write(home / "config.yaml", config)
     (home / "SOUL.md").write_text(HOST_ONLY, encoding="utf-8")
@@ -245,10 +247,14 @@ def run(output):
             requests = [json.loads(row["request"]) for row in records if row["path"] == "/v1/chat/completions"]
             metadata = [json.loads(row["response"]) for row in records
                         if row["path"] == "/api/show" and row.get("status") == 200 and not row["response_truncated"]]
+            observed_contexts = [value for row in metadata for key, value in row.get("model_info", {}).items()
+                                 if key.endswith(".context_length") and type(value) is int]
             wire = json.dumps(requests, ensure_ascii=False)
             report.update(child_inference_requests=len(requests),
+                          local_model_context_window=max(observed_contexts, default=0),
                           local_metadata_verified=any(row.get("model_info", {}).get("general.architecture")
-                                                      and not row.get("remote_model") and not row.get("remote_host") for row in metadata),
+                                                      and not row.get("remote_model") and not row.get("remote_host") for row in metadata)
+                                                  and max(observed_contexts, default=0) >= plan["min_worker_context"],
                           prompt_scope_ok=bool(requests) and TEMPLATE in wire and PARENT_ONLY not in wire and HOST_ONLY not in wire,
                           terminal_only=bool(requests) and all({t["function"]["name"] for t in r.get("tools", [])} == {"terminal"} for r in requests),
                           tool_results=[m for r in requests for m in r.get("messages", []) if m.get("role") == "tool"],
