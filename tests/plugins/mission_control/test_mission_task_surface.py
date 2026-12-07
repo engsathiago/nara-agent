@@ -102,7 +102,7 @@ def test_chat_task_does_not_create_without_runtime_call_identity(tmp_path, monke
     assert MissionStore.open_default().list() == []
 
 
-def test_owner_reconciles_cross_profile_board_result_without_worker_access(tmp_path, monkeypatch):
+def test_owner_receives_cross_profile_board_result_without_duplicate(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
     monkeypatch.setenv("NARA_KANBAN_HOME", str(tmp_path))
     _write_report_profile(tmp_path, "report-writer")
@@ -123,9 +123,19 @@ def test_owner_reconciles_cross_profile_board_result_without_worker_access(tmp_p
     task_id = linked["task_id"]
     owner_store = MissionStore.open_default()
     assert owner_store.get(started["mission_id"]).task_states[task_id] == "ready"
+    request = owner_store.get(started["mission_id"]).task_requests[linked["request_key"]]
+    board, key = request["spec"]["board"], request["spec"]["idempotency_key"]
+    assert key.startswith("mission:owner:default:")
+    from plugins.mission_control.profile_bridge import store_for_task
 
-    # Complete through the actual CLI in the assigned profile. Its local hook
-    # must not open or update the mission owned by the other profile.
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profiles" / "report-writer"))
+    assert store_for_task(task_id=task_id, board=board, creation_key=key).path == owner_store.path
+    assert store_for_task(task_id=task_id, board=board, creation_key=key + "-forged") is None
+    assert store_for_task(task_id=task_id, board=board, profile="default") is None
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+
+    # Complete through the actual CLI in the assigned profile. Its hook must
+    # update the linked owner mission without creating one in its own profile.
     worker_env = {**os.environ, "NARA_HOME": str(tmp_path / "profiles" / "report-writer")}
     worker_env.pop("PYTEST_CURRENT_TEST", None)
     worker_env["NARA_STATE_DB_GUARD_BYPASS"] = "1"
@@ -136,17 +146,48 @@ def test_owner_reconciles_cross_profile_board_result_without_worker_access(tmp_p
         env=worker_env, cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    assert owner_store.get(started["mission_id"]).task_states[task_id] == "ready"
+    assert owner_store.get(started["mission_id"]).task_states[task_id] == "done"
     monkeypatch.setenv("NARA_HOME", str(tmp_path / "profiles" / "report-writer"))
     assert MissionStore.open_default().get(started["mission_id"]) is None
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
 
     housekeeping, = lifecycle.invoke_hook("on_gateway_housekeeping")
-    assert housekeeping["recovered_task_statuses"] == [task_id]
+    assert housekeeping["recovered_task_statuses"] == []
     assert owner_store.get(started["mission_id"]).task_states[task_id] == "done"
     before = len(owner_store.events(started["mission_id"]))
     assert reconcile_task_statuses(owner_store) == []
     assert len(owner_store.events(started["mission_id"])) == before
+
+
+def test_cross_profile_capped_task_does_not_lose_budget(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    monkeypatch.setenv("NARA_KANBAN_HOME", str(tmp_path))
+    _write_report_profile(tmp_path, "report-writer")
+    from model_tools import handle_function_call
+    from nara_cli.plugins import discover_plugins
+    from nara_state_runtime import RuntimeStoreError
+    from gateway.session_kanban import _require_mission_budget_bound
+    from plugins.mission_control.request_budget import mission_budget_for_task
+
+    discover_plugins(force=True)
+    started = json.loads(handle_function_call(
+        "nara_mission_start", {"objective": "Build report", "completion_criteria": ["report exists"],
+                               "budget_usd": 0.01},
+        task_id="turn-1", session_id="session-budget", tool_call_id="start-1"))
+    linked = json.loads(handle_function_call(
+        "nara_mission_task_add", {"title": "Write report", "body": "Create report.md",
+                                  "assignee": "report-writer"},
+        task_id="turn-2", session_id="session-budget", tool_call_id="task-1"))
+    assert linked["status"] == "linked"
+    task_id = linked["task_id"]
+    mission = MissionStore.open_default().get(started["mission_id"])
+    board = mission.task_requests[linked["request_key"]]["spec"]["board"]
+
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profiles" / "report-writer"))
+    claim = mission_budget_for_task(task_id=task_id, board=board)
+    assert claim == {"mission_id": mission.mission_id, "limit_usd": 0.01}
+    with pytest.raises(RuntimeStoreError, match="budget_unavailable"):
+        _require_mission_budget_bound(task_id, None, board=board)
 
 
 @pytest.mark.parametrize("assignee, expected", [

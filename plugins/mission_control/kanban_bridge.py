@@ -6,6 +6,7 @@ import json
 from typing import Any, Callable
 
 from plugins.mission_control.contracts import MissionStatus, TERMINAL_MISSION_STATUSES
+from plugins.mission_control.profile_bridge import mission_creation_key
 from plugins.mission_control.store import IdempotencyConflictError, MissionNotFoundError, MissionStore, MissionStoreError
 
 
@@ -48,7 +49,7 @@ def create_mission_task(
         "priority": priority,
         "parents": parents or [],
         "goal_mode": goal_mode,
-        "idempotency_key": f"mission:{mission_id}:task:{request_key}",
+        "idempotency_key": mission_creation_key(mission_id, request_key, assignee),
     }
     task_args = {key: value for key, value in task_args.items() if value is not None}
     spec = {**task_args, "routing": routing} if routing is not None else task_args
@@ -84,8 +85,12 @@ def reconcile_created_tasks(store: MissionStore) -> list[str]:
                 continue
             spec = request.get("spec", {})
             board = spec.get("board")
-            key = f"mission:{mission.mission_id}:task:{request_key}"
-            if not isinstance(board, str) or spec.get("idempotency_key") != key:
+            key = spec.get("idempotency_key")
+            valid_keys = {
+                f"mission:{mission.mission_id}:task:{request_key}",
+                mission_creation_key(mission.mission_id, request_key, spec.get("assignee", "")),
+            }
+            if not isinstance(board, str) or key not in valid_keys:
                 continue
             task = task_by_creation_key(board, key)
             if task is None:

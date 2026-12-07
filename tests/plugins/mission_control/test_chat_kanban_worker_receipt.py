@@ -14,8 +14,12 @@ from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
 
 
 @pytest.mark.live_system_guard_bypass
-@pytest.mark.parametrize("outcome", ["verified", "corrected", "missing", "modified", "symlink", "free_text"])
-def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeypatch, outcome):
+@pytest.mark.parametrize("outcome, assignee", [
+    ("verified", "default"), ("corrected", "default"), ("missing", "default"),
+    ("modified", "default"), ("symlink", "default"), ("free_text", "default"),
+    ("verified", "report-writer"),
+])
+def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeypatch, outcome, assignee):
     from run_agent import AIAgent
 
     report = tmp_path / "report.md"
@@ -44,7 +48,7 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
                 return Text("Tarefa registrada.")
             return ToolCall("tool_call", {"calls": [{
                 "name": "nara_mission_task_add", "arguments": {
-                    "title": "Gravar relatório", "body": task_body, "assignee": "default",
+                    "title": "Gravar relatório", "body": task_body, "assignee": assignee,
                 },
             }]})
         if start_request in user_message:
@@ -83,6 +87,18 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
 
     with FakeLLMServer(reply, aux=lambda _: Text('{"verdict": "done", "reason": "fixture"}')) as server:
         board = Board(tmp_path, server.base_url)
+        if assignee != "default":
+            profile = board.nara_home / "profiles" / assignee
+            profile.mkdir(parents=True)
+            (profile / "profile.yaml").write_text("description: Write reports\n", encoding="utf-8")
+            (profile / "config.yaml").write_text(
+                "model:\n  provider: custom\n"
+                f"  base_url: {server.base_url}\n  default: fake-model\n"
+                "  context_length: 128000\n"
+                "agent:\n  api_max_retries: 1\n"
+                "updates:\n  check: false\n"
+                "kanban:\n  dispatch_in_gateway: false\n", encoding="utf-8")
+            (profile / ".env").write_text("OPENAI_API_KEY=sk-fake-e2e\n", encoding="utf-8")
         monkeypatch.setenv("NARA_HOME", str(board.nara_home))
         monkeypatch.setenv("NARA_KANBAN_HOME", str(board.nara_home))
         try:

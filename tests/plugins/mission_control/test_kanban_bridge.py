@@ -17,7 +17,8 @@ def _store(tmp_path) -> MissionStore:
     return store
 
 
-def test_bridge_persists_intent_then_links_public_kanban_result(tmp_path):
+def test_bridge_persists_intent_then_links_public_kanban_result(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
     store = _store(tmp_path)
     observed = []
 
@@ -32,12 +33,13 @@ def test_bridge_persists_intent_then_links_public_kanban_result(tmp_path):
 
     assert result["task_id"] == "task-1"
     assert observed[0][0] == "kanban_create"
-    assert observed[0][1]["idempotency_key"] == "mission:mission-1:task:research"
+    assert observed[0][1]["idempotency_key"] == "mission:owner:default:mission-1:task:research"
     assert observed[0][2] == "requested"
     assert store.get("mission-1").task_states == {"task-1": "ready"}
 
 
 def test_retry_after_unknown_result_reuses_request_and_kanban_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
     from nara_cli import kanban_db as kb
 
     boards = iter(("default", "other"))
@@ -61,7 +63,7 @@ def test_retry_after_unknown_result_reuses_request_and_kanban_key(tmp_path, monk
         assignee="sol",
     )
 
-    assert calls == [("mission:mission-1:task:research", "default")] * 2
+    assert calls == [("mission:owner:default:mission-1:task:research", "default")] * 2
     assert [event.event_type for event in store.events("mission-1")].count("mission.task_requested") == 1
 
 

@@ -24,8 +24,11 @@ def leader_budget_for_session(*, session_id: str = "", parent_session_id: str = 
                                     "limit_usd": mission.budget["budget_usd"]}}
 
 
-def mission_budget_for_task(*, task_id: str, **_) -> dict | None:
-    mission = MissionStore.open_default().mission_for_task(task_id)
+def mission_budget_for_task(*, task_id: str, board: str | None = None, **_) -> dict | None:
+    from plugins.mission_control.profile_bridge import store_for_task
+
+    store = store_for_task(task_id=task_id, board=board)
+    mission = store.mission_for_task(task_id) if store is not None else None
     if mission is None or mission.budget.get("budget_usd") is None:
         return None
     return {"mission_id": mission.mission_id, "limit_usd": mission.budget["budget_usd"]}

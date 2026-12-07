@@ -180,14 +180,16 @@ A seleção automática compara a tarefa com as funções declaradas pelos perfi
 elegíveis e registra a justificativa junto à tarefa. Se a correspondência for
 fraca ou ambígua, usa o perfil padrão do Kanban ou o perfil ativo elegível.
 O gate com modelo controlado agora comprovou o dispatcher, o worker e a
-verificação independente no mesmo perfil; execução entre perfis e síntese
-autônoma continuam pendentes. O perfil dono da missão agora reconcilia o status
-do cartão no Kanban compartilhado após um callback perdido ou vindo de outro
-perfil, exigindo board, chave de criação e ID exatos. Um segundo processo CLI
-no perfil executor concluiu o cartão em perfis temporários; o perfil dono só
-atualizou sua missão quando seu hook de manutenção leu o board. O teste não
-executou o worker LLM; admissão, recibos e execução completa entre perfis
-seguem pendentes. Uma dica de
+verificação independente no mesmo perfil. Um gate posterior com provedor
+controlado comprovou a execução entre dois perfis temporários: chat criou a
+missão no perfil principal, o dispatcher iniciou um worker real no perfil
+especialista, `write_file` e `kanban_complete` produziram recibos na missão de
+origem, e o verificador independente confirmou o SHA-256 antes da conclusão.
+A chave da tarefa congela o perfil dono; a admissão confere board, chave, ID e
+assignee exatos. O limite de orçamento é recuperado do perfil dono e uma rota
+sem contrato de custo continua bloqueada. A prova cobre um arquivo e um modelo
+controlado, não confiabilidade longitudinal, falhas entre hosts ou síntese
+autônoma de resultados livres. Uma dica de
 contexto orienta pedidos explícitos
 de tarefa na missão ativa, sem mutação de estado. No ensaio com Ollama local,
 o turno de tarefa concluiu, mas a criação anterior desviou objetivo e critérios
