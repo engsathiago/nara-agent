@@ -485,6 +485,13 @@ testada em bancada sintética PT-BR reservada. O resultado não demonstra qualid
 tarefas reais variadas. O Learning Lab extrai procedimentos apenas de missões concluídas com prova
 independente, separa desenvolvimento de holdout, materializa skills nativas somente depois de ganho
 sem regressão e faz rollback sem apagar a evidência.
+Uma missão real de arquivo que escreveu bytes incorretos e depois os corrigiu
+agora gera automaticamente uma candidata procedural inativa quando o SHA-256
+final é confirmado por verificador independente. A lição abstrai o caminho e
+os bytes da tarefa; uma escrita única ou um recibo genérico sem reparo não
+gera essa candidata. O teste vertical percorreu chat, Kanban, worker,
+verificação e consolidação. Ganho em tarefa nova e promoção continuam abertos.
+Recibo: `research/NARA_VERIFIED_FILE_REPAIR_LEARNING_2026-12-07.md`.
 Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
 do gateway para recuperar o fato corrigido, o original e sua fonte em outro
 processo. Isso comprova continuidade dessa rota, sem medir qualidade geral de

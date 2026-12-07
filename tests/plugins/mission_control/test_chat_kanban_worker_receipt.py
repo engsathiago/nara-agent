@@ -6,8 +6,11 @@ from threading import Event
 
 import pytest
 
+from extensions.nara_temporal_memory.nara_temporal import TemporalMemoryStore
 from plugins.mission_control.artifacts import ArtifactStore
+from plugins.mission_control.consolidation import MissionConsolidator
 from plugins.mission_control.file_completion import reconcile_completed_files
+from plugins.mission_control.learning import LearningLab
 from plugins.mission_control.store import MissionStore
 from tests.e2e.core.kanban._helpers import Board, wait_until
 from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
@@ -191,6 +194,18 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
                 assert not current.verifications
             reconcile_completed_files(store)
             assert store.get(mission.mission_id) == current
+            if outcome == "corrected":
+                memory = TemporalMemoryStore(tmp_path / "learning-memory.db")
+                lab = LearningLab(store, memory, tmp_path / "candidates", tmp_path / "skills")
+                consolidator = MissionConsolidator(store, lab, tmp_path / "consolidation.db")
+                learned = consolidator.run_once()
+                assert len(learned["created"]) == 1
+                candidate = lab.load(learned["created"][0]["candidate_id"])
+                assert candidate.status == "candidate"
+                assert any("SHA-256" in step for step in candidate.steps)
+                assert all(str(report) not in step and content not in step
+                           for step in candidate.steps)
+                assert memory.get(f"procedure:{candidate.candidate_id}")["status"] == "candidate"
         finally:
             board.kill_workers()
 
