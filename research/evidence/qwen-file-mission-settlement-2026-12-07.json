@@ -1,0 +1,346 @@
+{
+  "model": "qwen3.5:4b",
+  "model_endpoint": "http://127.0.0.1:11434/v1",
+  "status": "passed",
+  "prompts": [
+    "Crie uma missão para preparar o relatório de vendas. O critério é que o arquivo \"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\" tenha SHA-256 21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0.",
+    "Adicione uma tarefa à missão para gravar o relatório em \"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\". O conteúdo deve ser exatamente \"Total: 42.\"."
+  ],
+  "expected_sha256": "21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0",
+  "turns": [
+    {
+      "input_id": "start",
+      "admission_id": "3b44f7409f7b4e83b859b86d01290096",
+      "status": "terminal",
+      "outcome": "completed",
+      "response": "Missão iniciada com sucesso. ID: chat-c3e2c51230410fbe5cf6a478 | Objetivo: preparar o relatório de vendas | Status: running | Criado a: 7/12/2026",
+      "usage": {
+        "input_tokens": 3684,
+        "output_tokens": 188,
+        "total_tokens": 3872
+      }
+    },
+    {
+      "input_id": "task",
+      "admission_id": "bb5fc379721246569c906eef5c475f8a",
+      "status": "terminal",
+      "outcome": "completed",
+      "response": "Tarefa adicionada com sucesso. ID: t_d4176879 | Status: ready | Destino: /private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md | Conteúdo: \"Total: 42.\" | Missão: chat-c3e2c51230410fbe5cf6a47",
+      "usage": {
+        "input_tokens": 3984,
+        "output_tokens": 256,
+        "total_tokens": 4240
+      }
+    }
+  ],
+  "session_id": "local-16bb94b11debdfa58150ceda746b9b5e654d07da2923a41723b83f8e4fd5f7a8",
+  "missions": [
+    {
+      "schema_version": 1,
+      "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+      "objective": "preparar o relatório de vendas",
+      "completion_criteria": [
+        "o arquivo \"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\" tenha SHA-256 21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0"
+      ],
+      "status": "completed",
+      "created_at": "2026-12-07T15:15:42.768086+00:00",
+      "updated_at": "2026-12-07T15:18:03.480416+00:00",
+      "version": 20,
+      "constraints": {
+        "local_file_completion": {
+          "kind": "local_file_sha256_v1",
+          "path": "/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md",
+          "sha256": "21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0"
+        }
+      },
+      "budget": {},
+      "deadline": null,
+      "session_id": "local-16bb94b11debdfa58150ceda746b9b5e654d07da2923a41723b83f8e4fd5f7a8",
+      "runtime_version": null,
+      "task_requests": {
+        "chat:187feea0d9153f34ea9c9073": {
+          "spec": {
+            "assignee": "default",
+            "board": "default",
+            "body": "gravar o relatório em \"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\". O conteúdo deve ser exatamente \"Total: 42.\".",
+            "goal_mode": true,
+            "idempotency_key": "mission:chat-c3e2c51230410fbe5cf6a478:task:chat:187feea0d9153f34ea9c9073",
+            "parents": [],
+            "priority": 0,
+            "routing": {
+              "assignee": "default",
+              "basis": "active_profile",
+              "model": {
+                "model": "qwen3.5:4b",
+                "provider": "custom"
+              },
+              "reason": "No distinct role match or eligible configured default. Used the active profile.",
+              "requested_assignee": null
+            },
+            "title": "gravar o relatório em \"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\""
+          },
+          "status": "linked",
+          "task_id": "t_d4176879"
+        }
+      },
+      "task_states": {
+        "t_d4176879": "done"
+      },
+      "receipts": {
+        "tool:0285eb6373ad9de6698f4bcca33c48ca8f18121dd2b33f46c531b6e3ff1f2ddb": {
+          "adapter_version": "runtime-hook-v2",
+          "agent_id": "local-09e429f670e64121680089f28052d7c27ab024aeebb3d4824cbfed9bfff778e9",
+          "artifact_ids": [],
+          "attempt": 1,
+          "attempted_at": "2026-12-07T15:17:36.080514+00:00",
+          "destination_operation_id": null,
+          "effect_status": "confirmed",
+          "error": null,
+          "expected_effect": {},
+          "idempotency_key": "tool-call:tool:0285eb6373ad9de6698f4bcca33c48ca8f18121dd2b33f46c531b6e3ff1f2ddb",
+          "intention": "execute tool kanban_show",
+          "kind": "receipt",
+          "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+          "observed_result": {
+            "duration_ms": 115,
+            "result_sha256": "20f12fc3b07578118941c7468a0c05d7045d512631968dfb1fd2006bf9290dc2",
+            "result_size_bytes": 3493,
+            "status": "ok"
+          },
+          "receipt_id": "tool:0285eb6373ad9de6698f4bcca33c48ca8f18121dd2b33f46c531b6e3ff1f2ddb",
+          "schema_version": 1,
+          "target": "{}",
+          "task_id": "t_d4176879",
+          "tool": "kanban_show",
+          "verification_method": null,
+          "verification_status": null
+        },
+        "tool:365c500f12b4ca81848d0a58cf3bfe57fe49d79861a76eb80be1c382139c2d30": {
+          "adapter_version": "runtime-hook-v2",
+          "agent_id": "local-09e429f670e64121680089f28052d7c27ab024aeebb3d4824cbfed9bfff778e9",
+          "artifact_ids": [],
+          "attempt": 1,
+          "attempted_at": "2026-12-07T15:17:46.522774+00:00",
+          "destination_operation_id": null,
+          "effect_status": "confirmed",
+          "error": null,
+          "expected_effect": {
+            "kind": "local_file_sha256_v1",
+            "path": "/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md",
+            "sha256": "21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0"
+          },
+          "idempotency_key": "tool-call:tool:365c500f12b4ca81848d0a58cf3bfe57fe49d79861a76eb80be1c382139c2d30",
+          "intention": "execute tool write_file",
+          "kind": "receipt",
+          "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+          "observed_result": {
+            "duration_ms": 217,
+            "result_sha256": "acede9e7923138b6c799bc06fb805629082336d2e2493ad1e01c2cd21765636d",
+            "result_size_bytes": 291,
+            "status": "ok"
+          },
+          "receipt_id": "tool:365c500f12b4ca81848d0a58cf3bfe57fe49d79861a76eb80be1c382139c2d30",
+          "schema_version": 1,
+          "target": "/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md",
+          "task_id": "t_d4176879",
+          "tool": "write_file",
+          "verification_method": null,
+          "verification_status": null
+        },
+        "tool:e971336386d6b09d1f80cd6db7007e716929b62919965f18a4a1b5121e089179": {
+          "adapter_version": "runtime-hook-v2",
+          "agent_id": "local-09e429f670e64121680089f28052d7c27ab024aeebb3d4824cbfed9bfff778e9",
+          "artifact_ids": [],
+          "attempt": 1,
+          "attempted_at": "2026-12-07T15:17:54.293119+00:00",
+          "destination_operation_id": null,
+          "effect_status": "confirmed",
+          "error": null,
+          "expected_effect": {},
+          "idempotency_key": "tool-call:tool:e971336386d6b09d1f80cd6db7007e716929b62919965f18a4a1b5121e089179",
+          "intention": "execute tool kanban_complete",
+          "kind": "receipt",
+          "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+          "observed_result": {
+            "duration_ms": 8961,
+            "result_sha256": "b196259eded489481ab39467eb5178094ca7bde8ba786b92661584f67ab2da7f",
+            "result_size_bytes": 69,
+            "status": "ok"
+          },
+          "receipt_id": "tool:e971336386d6b09d1f80cd6db7007e716929b62919965f18a4a1b5121e089179",
+          "schema_version": 1,
+          "target": "{\"artifacts\": [\"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\"], \"summary\": \"Relatório gravado com sucesso em /private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md com conteúdo \\\"Total: 42.\\\".\", \"task_id\": \"t_d4176879\"}",
+          "task_id": "t_d4176879",
+          "tool": "kanban_complete",
+          "verification_method": null,
+          "verification_status": null
+        }
+      },
+      "artifacts": {
+        "sha256:6846af06f31503668e4dde00815645d620740f1c2124dec40165b97f53ea4018": {
+          "artifact_id": "sha256:6846af06f31503668e4dde00815645d620740f1c2124dec40165b97f53ea4018",
+          "kind": "artifact",
+          "location": "/private/tmp/nara-live-file-settlement-vdtEvH/home/.nara/plugin-data/mission-control/artifacts/68/6846af06f31503668e4dde00815645d620740f1c2124dec40165b97f53ea4018",
+          "media_type": "application/json",
+          "metadata": {
+            "kind": "chat-file-completion",
+            "receipt_id": "tool:365c500f12b4ca81848d0a58cf3bfe57fe49d79861a76eb80be1c382139c2d30"
+          },
+          "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+          "producer_id": "chat-file-verifier",
+          "retention": "mission",
+          "schema_version": 1,
+          "sha256": "6846af06f31503668e4dde00815645d620740f1c2124dec40165b97f53ea4018",
+          "size_bytes": 444,
+          "version": 1
+        }
+      },
+      "verifications": {
+        "chat-file:tool:365c500f12b4ca81848d0a58cf3bfe57fe49d79861a76eb80be1c382139c2d30": {
+          "criterion": "o arquivo \"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\" tenha SHA-256 21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0",
+          "evidence_artifact_ids": [
+            "sha256:6846af06f31503668e4dde00815645d620740f1c2124dec40165b97f53ea4018"
+          ],
+          "executor_id": "local-09e429f670e64121680089f28052d7c27ab024aeebb3d4824cbfed9bfff778e9",
+          "explanation": "Destination bytes match the digest supplied in the original chat request.",
+          "kind": "verification",
+          "method": "local-file-sha256",
+          "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+          "observed_at": "2026-12-07T15:18:03.359568+00:00",
+          "schema_version": 1,
+          "status": "pass",
+          "verification_id": "chat-file:tool:365c500f12b4ca81848d0a58cf3bfe57fe49d79861a76eb80be1c382139c2d30",
+          "verifier_id": "chat-file-verifier"
+        }
+      },
+      "goal_ref": {
+        "authority": "mission_control",
+        "criteria": [
+          "o arquivo \"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\" tenha SHA-256 21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0"
+        ],
+        "goal": "preparar o relatório de vendas",
+        "session_id": "local-16bb94b11debdfa58150ceda746b9b5e654d07da2923a41723b83f8e4fd5f7a8"
+      },
+      "schedules": {},
+      "leases": {
+        "kanban:t_d4176879:1": {
+          "attempt": 1,
+          "claimed_at": "2026-12-07T15:16:30.973039+00:00",
+          "expires_at": "2026-12-07T15:21:30.973039+00:00",
+          "heartbeat_at": "2026-12-07T15:18:03.159054+00:00",
+          "kind": "worker_lease",
+          "lease_id": "kanban:t_d4176879:1",
+          "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+          "model": null,
+          "provider": null,
+          "schema_version": 1,
+          "status": "released",
+          "task_id": "t_d4176879",
+          "worker_id": "default"
+        }
+      },
+      "run_admissions": {
+        "0c2ed6ee60405338b62b7935727f5f7e": {
+          "admission_id": "0c2ed6ee60405338b62b7935727f5f7e",
+          "admitted_at": "2026-12-07T15:16:31.268908+00:00",
+          "board": "default",
+          "claim_lock_sha256": "1086635a7fb34a3bbf1ed38f934f1d696d5e17c95e05598c5cf32e64ce5fc7fb",
+          "creation_key": "mission:chat-c3e2c51230410fbe5cf6a478:task:chat:187feea0d9153f34ea9c9073",
+          "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+          "profile": "default",
+          "revoked_at": "2026-12-07T15:18:03.093741+00:00",
+          "run_id": 1,
+          "status": "revoked",
+          "task_id": "t_d4176879"
+        }
+      },
+      "diagnostics": {},
+      "voice_events": {},
+      "worker_exploration": {},
+      "worker_deliveries": {},
+      "kind": "mission"
+    }
+  ],
+  "events": [
+    [
+      "mission.created",
+      "mission.goal_bound",
+      "mission.status_changed",
+      "mission.status_changed",
+      "mission.task_requested",
+      "mission.task_linked",
+      "mission.worker_lease_recorded",
+      "mission.run_admitted",
+      "mission.receipt_prepared",
+      "mission.receipt_settled",
+      "mission.receipt_prepared",
+      "mission.receipt_settled",
+      "mission.receipt_prepared",
+      "mission.task_status_changed",
+      "mission.worker_lease_recorded",
+      "mission.receipt_settled",
+      "mission.artifact_registered",
+      "mission.verification_recorded",
+      "mission.status_changed",
+      "mission.status_changed"
+    ]
+  ],
+  "seconds": 158.56,
+  "kanban": [
+    {
+      "task": {
+        "id": "t_d4176879",
+        "status": "done",
+        "assignee": "default",
+        "title": "gravar o relatório em \"/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md\""
+      },
+      "events": [
+        "created",
+        "claimed",
+        "tip_scratch_workspace",
+        "spawned",
+        "owner_admitted",
+        "worker_bound",
+        "heartbeat",
+        "heartbeat",
+        "completed"
+      ]
+    }
+  ],
+  "dispatch": {
+    "reclaimed": 0,
+    "crashed": [],
+    "timed_out": [],
+    "stale": [],
+    "auto_blocked": [],
+    "promoted": 0,
+    "reaped_terminal_workers": [],
+    "spawned": [
+      {
+        "task_id": "t_d4176879",
+        "assignee": "default",
+        "workspace": "/private/tmp/nara-live-file-settlement-vdtEvH/home/.nara/kanban/workspaces/t_d4176879"
+      }
+    ],
+    "skipped_unassigned": [],
+    "skipped_nonspawnable": [],
+    "skipped_per_profile_capped": [],
+    "auto_assigned_default": [],
+    "respawn_guarded": [],
+    "rate_limited": [],
+    "skipped_locked": false,
+    "memory_pressure": null
+  },
+  "observed_sha256": "21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0",
+  "evidence": [
+    {
+      "evidence_reference": "sha256:21154c16a35102ec6a03aa90b86bbfe4fe0380b3ebaf21ad6bc09051f5b951b0",
+      "mission_id": "chat-c3e2c51230410fbe5cf6a478",
+      "observation": "destination bytes match prepared write intent",
+      "path": "/private/tmp/nara-live-file-settlement-vdtEvH/relatorio.md",
+      "receipt_id": "tool:365c500f12b4ca81848d0a58cf3bfe57fe49d79861a76eb80be1c382139c2d30",
+      "summary": "Arquivo conferido e SHA-256 verificado.",
+      "task_id": "t_d4176879"
+    }
+  ]
+}

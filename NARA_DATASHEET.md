@@ -248,7 +248,8 @@ Essa trilha também revelou que o estado `completed` antecedia o assentamento
 do recibo `kanban_complete`. O fechamento do caso de arquivo agora espera os
 recibos pendentes ou incertos e é retomado depois do pós-hook confirmado.
 Testes focados com worker real cobriram a gravação correta e a correção de
-bytes; falta repetir o percurso com LLM real após essa alteração. Recibo:
+bytes. Uma repetição com Qwen local concluiu a missão em 158,56 s, com
+`kanban_complete` confirmado antes de `completed`. Recibo:
 `research/NARA_FILE_COMPLETION_SETTLEMENT_2026-12-07.md`.
 Em um ensaio exploratório com `qwen3.5:4b` local, o modelo iniciou a missão
 corretamente na primeira inferência, mas fez duas chamadas malformadas e onze
