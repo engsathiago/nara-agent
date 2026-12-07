@@ -31,3 +31,8 @@ stored artifact integrity but did not compare the file with the criterion.
 This change adds `--expected-sha256` for deterministic file criteria. The
 expected digest must be derived from the declared output before execution;
 the option does not evaluate arbitrary natural-language criteria.
+
+The mission projection still showed both worker leases as active after the
+cards reached `done`. The terminal Kanban callback did not release them.
+Mission Control now releases the matching lease on `done` or `blocked`, and
+gateway housekeeping repairs leases left active by earlier missed callbacks.

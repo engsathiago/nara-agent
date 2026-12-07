@@ -207,6 +207,24 @@ def release_from_kanban(
         return
 
 
+def reconcile_terminal_leases(missions: MissionStore) -> list[str]:
+    """Repair leases left active when a terminal Kanban callback was missed."""
+    service = WorkerLeaseService(missions)
+    released = []
+    for mission in missions.list():
+        for lease in service.leases(mission.mission_id):
+            if (lease.status not in {LeaseStatus.ACTIVE, LeaseStatus.CLAIMED}
+                    or mission.task_states.get(lease.task_id) not in {"done", "blocked"}):
+                continue
+            try:
+                service.release(mission.mission_id, lease.lease_id)
+            except MissionVersionConflictError:
+                # A concurrent terminal callback or heartbeat won the race.
+                continue
+            released.append(lease.lease_id)
+    return released
+
+
 def expire_from_kanban(
     *, task_id: str, run_id: int | None = None, store: MissionStore | None = None, **_: object,
 ) -> None:
