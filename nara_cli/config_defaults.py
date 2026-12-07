@@ -1273,8 +1273,8 @@ DEFAULT_CONFIG = {
             "model_dir": "",
         },
         "porcupine": {
-            # built-in keyword ("jarvis", "computer", ...) or path to a custom .ppn
-            "keyword": "jarvis",
+            "keyword": "jarvis",  # built-in keyword or path to a custom .ppn
+            "model_path": "",  # matching .pv language model for non-English keywords
         },
     },
 

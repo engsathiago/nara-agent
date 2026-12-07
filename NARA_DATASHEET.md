@@ -432,6 +432,10 @@ Ele valida PCM16/16 kHz, integridade, duplicatas e separação por pessoa/sessã
 rejeita áudio sintético no holdout e exporta o manifesto do benchmark. Nenhum
 microfone foi aberto neste gate; ainda faltam as gravações reais PT-BR, o modelo
 acústico treinado e sua medição. Instruções: `evals/voice_presence/DATASET.md`.
+O adapter Porcupine aceita agora um `.ppn` personalizado junto do `.pv` de
+português e verifica a presença dos arquivos antes de marcar o wake como
+disponível. É um caminho opcional para um detector futuro; nenhum modelo
+“Ei, Nara” foi gerado ou aprovado, e o gate acústico permanece aberto.
 
 O primeiro incremento executável da Fase 2 está `verified`. O provedor
 `nara_temporal` foi mantido como extensão instalável independente, respeitando o limite do runtime

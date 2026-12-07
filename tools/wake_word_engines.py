@@ -271,7 +271,19 @@ class _PorcupineEngine(_Engine):
         # Porcupine's `sensitivities` runs the OPPOSITE way to our shared knob (higher =
         # looser); invert so "higher = stricter" holds for every engine.
         kwargs: dict[str, Any] = {"access_key": access_key, "sensitivities": [1.0 - ww._sensitivity(cfg)]}
-        kwargs["keyword_paths" if _looks_like_path(keyword) else "keywords"] = [keyword]
+        if _looks_like_path(keyword):
+            keyword_path = Path(keyword).expanduser()
+            if not keyword_path.is_file():
+                raise ValueError(f"Porcupine keyword file not found: {keyword_path}")
+            kwargs["keyword_paths"] = [str(keyword_path)]
+        else:
+            kwargs["keywords"] = [keyword]
+        model_path = str(sub.get("model_path") or "").strip()
+        if model_path:
+            language_model = Path(model_path).expanduser()
+            if not language_model.is_file():
+                raise ValueError(f"Porcupine language model not found: {language_model}")
+            kwargs["model_path"] = str(language_model)
         self._porcupine = pvporcupine.create(**kwargs)
         self.frame_length = self._porcupine.frame_length
 

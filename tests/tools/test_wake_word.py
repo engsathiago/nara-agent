@@ -131,6 +131,41 @@ def test_engine_classes_are_owned_by_the_extracted_module():
     assert ww._PorcupineEngine is engines._PorcupineEngine
 
 
+def test_porcupine_custom_portuguese_keyword_passes_language_model(tmp_path, monkeypatch):
+    from tools import wake_word_engines as engines
+
+    keyword = tmp_path / "ei_nara.ppn"
+    language_model = tmp_path / "porcupine_params_pt.pv"
+    keyword.touch()
+    language_model.touch()
+    seen = []
+    fake = types.ModuleType("pvporcupine")
+    fake.create = lambda **kwargs: seen.append(kwargs) or types.SimpleNamespace(frame_length=512, delete=lambda: None)
+    monkeypatch.setitem(sys.modules, "pvporcupine", fake)
+    monkeypatch.setenv("PORCUPINE_ACCESS_KEY", "test-key")
+    monkeypatch.setattr(pm, "ensure_import", lambda _: None)
+
+    engine = engines._PorcupineEngine({"capture": "client", "porcupine": {
+        "keyword": str(keyword), "model_path": str(language_model)}})
+    assert seen == [{"access_key": "test-key", "sensitivities": [1.0 - ww._sensitivity({"capture": "client"})],
+                     "keyword_paths": [str(keyword)], "model_path": str(language_model)}]
+    assert engine.frame_length == 512
+    engine.close()
+
+
+def test_porcupine_missing_language_model_is_not_reported_available(tmp_path, monkeypatch):
+    _voice_loop_ready(monkeypatch)
+    monkeypatch.setattr(pm, "available", lambda _: True)
+    monkeypatch.setenv("PORCUPINE_ACCESS_KEY", "test-key")
+    keyword = tmp_path / "ei_nara.ppn"
+    keyword.touch()
+    cfg = {"provider": "porcupine", "capture": "client", "porcupine": {
+        "keyword": str(keyword), "model_path": str(tmp_path / "missing-pt.pv")}}
+    result = ww.check_wake_word_requirements(cfg)
+    assert not result["available"]
+    assert "model_path" in result["hint"]
+
+
 def test_engine_construction_ensures_audio_io_only_for_local_capture(monkeypatch, tmp_path):
     """Constructor-to-capture admission: an engine constructor ensures its own
     wake-* extra always, but audio-io (sounddevice+numpy) ONLY when the resolved
