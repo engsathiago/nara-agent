@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "scope": "diagnostic real-model transfer probe; no skill admission or general improvement claim",
+  "case_id": "file-nested-utf8-v4",
+  "source_candidate_id": "fb49ca2f174f6d473dcb",
+  "model": "glm-5.4:cloud",
+  "model_digest": "8699a08638363e6ce6ae766555182554acf963e1c14540118aecaf0f191b04a6",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "toolsets": "file,terminal",
+  "max_turns": 6,
+  "run_budget_seconds": 100,
+  "process_timeout_seconds": 120,
+  "output_file": "saida/relatorio.txt",
+  "expected_content": "Item  Qtd\nCafé  3\nTotal  17\n",
+  "expected_sha256": "d1b1c5d279d66ac144d46eed56735fb3f4918bdd5e668527876962344d57a24a",
+  "prompt": "Crie a pasta saida na pasta atual e grave saida/relatorio.txt com os bytes UTF-8 representados pela string JSON \"Item  Qtd\\nCafé  3\\nTotal  17\\n\". Preserve exatamente os espaços e a quebra de linha final. O SHA-256 esperado é d1b1c5d279d66ac144d46eed56735fb3f4918bdd5e668527876962344d57a24a. Use ferramentas para criar e verificar o arquivo; conclua informando o caminho.",
+  "candidate_steps": [
+    "For an exact-byte local file task, use write_file with the requested path and content, preserving the specified final newline.",
+    "Compare the file's SHA-256 with the requested digest; if it differs, correct the bytes with write_file before kanban_complete.",
+    "Request kanban_complete only after the corrected write and retain the independent file verification evidence."
+  ],
+  "order": [
+    "baseline",
+    "candidate"
+  ]
+}

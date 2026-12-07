@@ -75,11 +75,13 @@ def main() -> None:
         (workdir / "stderr.txt").write_bytes(stderr)
         artifact = workdir / plan["output_file"]
         observed = artifact.read_bytes() if artifact.is_file() else None
+        reason = "timeout" if returncode is None else "process_exit" if returncode else None
         rows.append({
             "variant": variant, "returncode": returncode, "output_exists": observed is not None,
             "output_sha256": _sha256(observed) if observed is not None else None,
             "output_size": len(observed) if observed is not None else None,
-            "score": int(returncode == 0 and observed == expected),
+            "status": "unscored" if reason else "scored", "reason": reason,
+            "score": None if reason else int(observed == expected),
             "stdout_sha256": _sha256(stdout), "stderr_sha256": _sha256(stderr),
         })
     scores = {row["variant"]: row["score"] for row in rows}
@@ -87,7 +89,8 @@ def main() -> None:
         "plan_sha256": _sha256(plan_bytes), "case_id": plan["case_id"],
         "model": plan["model"], "model_digest": plan.get("model_digest"),
         "expected_sha256": plan["expected_sha256"], "runs": rows,
-        "delta": scores["candidate"] - scores["baseline"],
+        "delta": (scores["candidate"] - scores["baseline"]
+                  if all(score is not None for score in scores.values()) else None),
     }
     (output / "result.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
                                         encoding="utf-8")
