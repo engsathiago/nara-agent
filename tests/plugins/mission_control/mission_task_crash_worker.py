@@ -23,7 +23,9 @@ def main() -> None:
         from plugins import mission_control
         from tests.plugins.mission_control.test_plugin import _Context
 
+        importlib.import_module("tools.kanban_tools")
         context = _Context()
+        context.dispatch_tool = registry.dispatch
         mission_control.register(context)
         for _ in range(2):
             context.hooks["on_gateway_housekeeping"]()

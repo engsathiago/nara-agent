@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import logging
+from datetime import datetime
 from typing import Any, Callable
 
 from plugins.mission_control.contracts import MissionStatus, TERMINAL_MISSION_STATUSES
 from plugins.mission_control.profile_bridge import mission_creation_key
 from plugins.mission_control.store import IdempotencyConflictError, MissionNotFoundError, MissionStore, MissionStoreError
 
+logger = logging.getLogger(__name__)
 
 DispatchTool = Callable[[str, dict[str, Any]], str]
 
@@ -59,6 +62,14 @@ def create_mission_task(
         return {"ok": True, "task_id": linked_task, "status": mission.task_states[linked_task]}
 
     raw = dispatch_tool("kanban_create", task_args)
+    result = _created_task_result(raw)
+    store.link_task(
+        mission_id, request_key, str(result["task_id"]), str(result.get("status") or "unknown"),
+    )
+    return result
+
+
+def _created_task_result(raw: str) -> dict[str, Any]:
     try:
         result = json.loads(raw)
     except (TypeError, json.JSONDecodeError) as exc:
@@ -66,10 +77,65 @@ def create_mission_task(
     if not isinstance(result, dict) or not result.get("ok") or not result.get("task_id"):
         message = result.get("error") if isinstance(result, dict) else None
         raise MissionStoreError(f"kanban_create failed: {message or raw}")
-    store.link_task(
-        mission_id, request_key, str(result["task_id"]), str(result.get("status") or "unknown"),
-    )
     return result
+
+
+def recover_pending_task_creations(
+    store: MissionStore, dispatch_tool: DispatchTool, *, started_at: datetime,
+    attempted: set[tuple[str, str]], limit: int = 20,
+) -> dict[str, Any]:
+    """Replay only requests that predate this gateway, once per process lifetime."""
+    from nara_cli.profiles import profile_exists
+
+    recovered: list[str] = []
+    failed: list[dict[str, str]] = []
+    for mission in store.list():
+        if mission.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.WAITING}:
+            continue
+        old_requests = {
+            event.payload.get("request_key") for event in store.events(mission.mission_id)
+            if event.event_type == "mission.task_requested"
+            and datetime.fromisoformat(event.occurred_at) < started_at
+        }
+        for request_key, request in mission.task_requests.items():
+            identity = (mission.mission_id, request_key)
+            if request.get("task_id") or request_key not in old_requests or identity in attempted:
+                continue
+            spec = request.get("spec")
+            if not isinstance(spec, dict):
+                continue
+            board, key, assignee = spec.get("board"), spec.get("idempotency_key"), spec.get("assignee")
+            if (not isinstance(board, str) or not isinstance(key, str)
+                    or not isinstance(assignee, str) or not profile_exists(assignee)):
+                continue
+            valid_keys = {
+                f"mission:{mission.mission_id}:task:{request_key}",
+                mission_creation_key(mission.mission_id, request_key, assignee),
+            }
+            if key not in valid_keys:
+                continue
+            if set(spec) - {"title", "assignee", "body", "board", "priority", "parents",
+                             "goal_mode", "idempotency_key", "routing"}:
+                continue
+            args = {field: value for field, value in spec.items() if field != "routing"}
+            if not isinstance(args.get("title"), str) or args.get("board") != board:
+                continue
+            if len(recovered) + len(failed) >= limit:
+                return {"recovered": recovered, "failed": failed}
+            attempted.add(identity)
+            try:
+                session_id = mission.goal_ref.get("session_id")
+                if isinstance(session_id, str) and session_id:
+                    args["session_id"] = session_id
+                result = _created_task_result(dispatch_tool("kanban_create", args))
+                store.link_task(mission.mission_id, request_key, str(result["task_id"]),
+                                str(result.get("status") or "unknown"))
+                recovered.append(str(result["task_id"]))
+            except Exception as exc:
+                logger.exception("Mission task recovery failed for %s/%s", mission.mission_id, request_key)
+                failed.append({"mission_id": mission.mission_id, "request_key": request_key,
+                               "reason": str(exc)})
+    return {"recovered": recovered, "failed": failed}
 
 
 def reconcile_created_tasks(store: MissionStore) -> list[str]:
