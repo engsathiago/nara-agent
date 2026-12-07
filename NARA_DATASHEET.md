@@ -3083,6 +3083,12 @@ Um piloto local em 07/12 confirmou que o gateway cria e executa um estudo
 automaticamente a partir de um gap observado. O candidato empatou com o
 baseline nos quatro casos reservados (delta médio 0,0), então foi rejeitado
 sem ativação. Recibo: `research/NARA_BACKGROUND_STUDY_LOCAL_PILOT_2026-12-07.md`.
+No painel ZIP v12, uma candidata Cloud acertou a prática e melhorou o caso de
+transferência (0/1 → 1/1), mas o orçamento de chamadas impediu pontuar o
+canário. Um canário novo v13 também ficou sem nota após HTTP 502 do backend
+Cloud. Nenhuma skill foi promovida; ganho generalizado permanece sem prova.
+Recibos: `research/NARA_ZIP_V12_CLOUD_EXECUTOR_RESULT_2026-12-07.md` e
+`research/NARA_ZIP_V13_CANARY_RESULT_2026-12-07.md`.
 Um novo painel estruturado local em 03/12 completou dois casos com a equipe
 real, mas empatou a qualidade direta (1,0/1,0 e 0,0/0,0) usando mais tempo e
 tokens; o segundo par devolveu JSON em Markdown, inválido no contrato estrito.
