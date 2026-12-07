@@ -158,7 +158,8 @@ wake_word:
   openwakeword:
     model: /absolute/path/to/ei_nara.tflite  # supply your trained model
   porcupine:
-    keyword: jarvis           # built-in keyword OR path to a custom .ppn
+    keyword: /absolute/path/to/ei_nara.ppn  # custom keyword for the displayed phrase
+    model_path: /absolute/path/to/porcupine_params_pt.pv  # Portuguese model
 ```
 
 `sensitivity` and `start_new_session` apply to all three engines. For sherpa,
@@ -294,16 +295,20 @@ syllables with an uncommon word ("nara" qualifies) beat common words like
 
 ### Option C — Porcupine (custom keyword in seconds)
 
-Create a "Hey Nara" keyword in the [Picovoice Console](https://console.picovoice.ai/),
-download the `.ppn`, and:
+Create an "Ei, Nara" Portuguese keyword in the
+[Picovoice Console](https://console.picovoice.ai/) for your target platform,
+download its `.ppn`, and obtain the matching Portuguese `.pv` language model
+from the [Porcupine repository](https://github.com/Picovoice/porcupine), as
+described in the [Python SDK guide](https://picovoice.ai/docs/quick-start/porcupine-python/). Then:
 
 ```yaml
 wake_word:
   enabled: true
   provider: porcupine
-  phrase: "hey nara"
+  phrase: "Ei, Nara"
   porcupine:
-    keyword: ~/.nara/wakewords/hey_nara.ppn
+    keyword: /absolute/path/to/ei_nara.ppn
+    model_path: /absolute/path/to/porcupine_params_pt.pv
 ```
 
 Set your access key in `~/.nara/.env`:
@@ -311,6 +316,11 @@ Set your access key in `~/.nara/.env`:
 ```bash
 PORCUPINE_ACCESS_KEY=your-key-here
 ```
+
+Both files must exist on the machine running the detector. A `.ppn` is tied to
+its target platform; `phrase` only labels the UI, so test the actual acoustic
+model before enabling always-on listening. Nara does not generate these files
+or publish a Portuguese wake model with the app.
 
 ## Requirements
 

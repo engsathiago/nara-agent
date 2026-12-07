@@ -29,6 +29,7 @@ from tools.wake_word_engines import (
     _OpenWakeWordEngine,
     _PorcupineEngine,
     _SherpaKwsEngine,
+    _looks_like_path,
 )
 
 logger = logging.getLogger(__name__)
@@ -382,6 +383,13 @@ def check_wake_word_requirements(cfg: Optional[dict[str, Any]] = None, *,
         else ""
     )
     model_ok = provider not in {"openwakeword", "oww", "local"} or bool(openwakeword_model)
+    if provider == "porcupine":
+        porcupine_cfg = cfg.get("porcupine")
+        porcupine_cfg = porcupine_cfg if isinstance(porcupine_cfg, dict) else {}
+        keyword = str(porcupine_cfg.get("keyword") or "jarvis").strip()
+        language_model = str(porcupine_cfg.get("model_path") or "").strip()
+        model_ok = ((not _looks_like_path(keyword) or Path(keyword).expanduser().is_file())
+                    and (not language_model or Path(language_model).expanduser().is_file()))
     hint = ""
 
     if not platform_ok:
@@ -398,10 +406,10 @@ def check_wake_word_requirements(cfg: Optional[dict[str, Any]] = None, *,
     elif deps_ok and not audio_ok and resolve_capture_mode(cfg) == "local":
         hint = "Microphone capture needs sounddevice + numpy and a working audio device."
     elif not model_ok:
-        hint = (
-            "Set wake_word.openwakeword.model to a .tflite model trained and validated "
-            "for the configured Nara phrase."
-        )
+        hint = ("Set wake_word.porcupine.keyword and model_path to existing .ppn and .pv files."
+                if provider == "porcupine" else
+                "Set wake_word.openwakeword.model to a .tflite model trained and validated "
+                "for the configured Nara phrase.")
     elif not stt_ok or not tts_ok:
         missing = " and ".join(
             name for name, ok in (("speech-to-text", stt_ok), ("text-to-speech", tts_ok)) if not ok
