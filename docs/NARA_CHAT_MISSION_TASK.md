@@ -26,8 +26,11 @@ Kanban não for comprovada, informa `reconcile_required`, preservando a intenç�
 para uma repetição com a mesma chave. A repetição usa o perfil registrado no
 pedido original, inclusive após alterações nas descrições ou configuração.
 Uma tarefa vinculada só será executada quando o dispatcher estiver ativo e o
-perfil indicado puder atendê-la. A propagação de recibos e status do worker
-entre perfis ainda precisa de validação.
+perfil indicado puder atendê-la. O perfil dono da missão agora reconcilia o
+status do cartão pelo board, chave de criação e ID exatos, inclusive quando o
+worker pertence a outro perfil e o callback local não alcança a missão. Esse
+passo não transporta recibos nem concede admissão de execução entre perfis;
+esses caminhos ainda precisam de implementação e prova vertical.
 
 O teste vertical usa um modelo controlado em dois turnos HTTP do gateway e
 confirma a escolha de um perfil real, o cartão no Kanban e o vínculo na

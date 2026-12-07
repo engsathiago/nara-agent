@@ -61,7 +61,9 @@ def register(ctx) -> None:
     )
     from plugins.mission_control.file_completion import reconcile_completed_file, reconcile_completed_files
     from plugins.mission_control.fleet import FLEET_STATUS_SCHEMA, fleet_status_tool
-    from plugins.mission_control.kanban_bridge import reconcile_created_tasks, sync_task_status
+    from plugins.mission_control.kanban_bridge import (
+        reconcile_created_tasks, reconcile_task_statuses, sync_task_status,
+    )
     from plugins.mission_control.kanban_stop_reconciliation import reconcile_operator_stops
     from plugins.mission_control.ledger import record_api_failure, record_api_retry, record_llm_call, record_model_fallback
     from plugins.mission_control.mission_surface import (
@@ -144,6 +146,7 @@ def register(ctx) -> None:
         flagged = MissionSupervisor(missions).flag_preexisting_effects(
             started_at=gateway_started_at)
         recovered_task_links = reconcile_created_tasks(missions)
+        recovered_task_statuses = reconcile_task_statuses(missions)
         released_terminal_leases = reconcile_terminal_leases(missions)
         reconcile_completed_files(missions)
         native = verify_ready_outputs(missions)
@@ -160,6 +163,7 @@ def register(ctx) -> None:
                 regression = {"status": "busy"}
         consolidation = maybe_run_gateway_consolidation(log)
         return {"effect_reconciliation_needed": flagged, "recovered_task_links": recovered_task_links,
+                "recovered_task_statuses": recovered_task_statuses,
                 "released_terminal_leases": released_terminal_leases,
                 "native_skill_verification": native, "native_skill_regression": regression,
                 "consolidation": consolidation, "study": background_study.wake()}

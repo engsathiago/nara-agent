@@ -181,7 +181,12 @@ elegíveis e registra a justificativa junto à tarefa. Se a correspondência for
 fraca ou ambígua, usa o perfil padrão do Kanban ou o perfil ativo elegível.
 O gate com modelo controlado agora comprovou o dispatcher, o worker e a
 verificação independente no mesmo perfil; execução entre perfis e síntese
-autônoma continuam pendentes. Uma dica de contexto orienta pedidos explícitos
+autônoma continuam pendentes. O perfil dono da missão agora reconcilia o status
+do cartão no Kanban compartilhado após um callback perdido ou vindo de outro
+perfil, exigindo board, chave de criação e ID exatos. O gate com perfil
+temporário confirmou essa projeção sem abrir o Mission Store do dono no worker;
+admissão, recibos e execução completa entre perfis seguem pendentes. Uma dica de
+contexto orienta pedidos explícitos
 de tarefa na missão ativa, sem mutação de estado. No ensaio com Ollama local,
 o turno de tarefa concluiu, mas a criação anterior desviou objetivo e critérios
 marcados como exatos. Para pedidos diretos `Crie/Inicie/Comece uma missão para X`,

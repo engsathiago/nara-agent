@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
-from plugins.mission_control.contracts import MissionStatus
+from plugins.mission_control.contracts import MissionStatus, TERMINAL_MISSION_STATUSES
 from plugins.mission_control.store import IdempotencyConflictError, MissionNotFoundError, MissionStore, MissionStoreError
 
 
@@ -101,6 +101,43 @@ def reconcile_created_tasks(store: MissionStore) -> list[str]:
             else:
                 linked.append(task_id)
     return linked
+
+
+def reconcile_task_statuses(store: MissionStore) -> list[str]:
+    """Project canonical board results into missions owned by this profile.
+
+    The Kanban board is shared across profiles, while Mission Store is not. A
+    task's worker may therefore finish in a different profile, where the local
+    completion hook cannot update this mission. Only the owning profile's
+    housekeeping reads its own requests and applies an exact board/key/task
+    match; the worker never opens the owner's Mission Store.
+    """
+    from nara_cli.kanban_provenance import task_by_creation_key
+
+    changed = []
+    for mission in store.list():
+        if mission.status in TERMINAL_MISSION_STATUSES:
+            continue
+        for request in mission.task_requests.values():
+            task_id = request.get("task_id")
+            spec = request.get("spec", {})
+            if not task_id or not isinstance(spec, dict):
+                continue
+            board, key = spec.get("board"), spec.get("idempotency_key")
+            if not isinstance(board, str) or not isinstance(key, str):
+                continue
+            observed = task_by_creation_key(board, key)
+            if observed is None or observed[0] != task_id:
+                continue
+            status = observed[1]
+            if status == mission.task_states.get(task_id):
+                continue
+            store.record_task_status(
+                task_id, status,
+                idempotency_key=f"kanban-reconcile:{task_id}:{mission.version}:{status}",
+            )
+            changed.append(task_id)
+    return changed
 
 
 def sync_task_status(
