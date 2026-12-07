@@ -236,8 +236,14 @@ que o critério de hash não permitia e marcou o cartão `done`. A missão ficou
 fechamento do único cartão quando o contrato de arquivo não foi satisfeito e
 permite ao worker corrigir os bytes e tentar novamente; a verificação final
 reobserva o arquivo. A correção passou em testes com worker real e provedor
-roteirizado. Ainda não há ensaio de conclusão com LLM real após a correção. Recibo:
-`research/NARA_QWEN_FILE_MISSION_2026-12-04.md`.
+roteirizado. Até esse ponto, ainda não havia ensaio de conclusão com LLM real
+após a correção. Recibo: `research/NARA_QWEN_FILE_MISSION_2026-12-04.md`.
+Em 07/12, uma repetição com `qwen3.5:4b` local concluiu o caso de arquivo:
+chat criou missão e tarefa, worker gravou os bytes exatos, e um verificador
+independente confirmou o SHA-256 e marcou a missão `completed` em 177,74 s.
+É uma execução real da fixture determinística, sem medir confiabilidade
+longitudinal ou síntese livre. Recibo:
+`research/NARA_QWEN_FILE_MISSION_LIVE_2026-12-07.md`.
 Em um ensaio exploratório com `qwen3.5:4b` local, o modelo iniciou a missão
 corretamente na primeira inferência, mas fez duas chamadas malformadas e onze
 buscas de ferramentas sem avanço; o primeiro turno ainda estava aberto no
