@@ -36,3 +36,8 @@ The mission projection still showed both worker leases as active after the
 cards reached `done`. The terminal Kanban callback did not release them.
 Mission Control now releases the matching lease on `done` or `blocked`, and
 gateway housekeeping repairs leases left active by earlier missed callbacks.
+
+The earlier memory candidate was created from generic runtime intentions such
+as `execute tool terminal`. It remains inactive. Subsequent consolidation now
+skips missions with no specific confirmed action, even when a verification was
+recorded; a verified outcome alone is not a reusable procedure.

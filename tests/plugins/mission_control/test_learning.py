@@ -5,6 +5,7 @@ import pytest
 from extensions.nara_temporal_memory.nara_temporal import TemporalMemoryStore
 from nara_constants import reset_nara_home_override, set_nara_home_override
 from plugins.mission_control.artifacts import ArtifactStore
+from plugins.mission_control.consolidation import MissionConsolidator
 from plugins.mission_control.contracts import Mission, Receipt
 from plugins.mission_control.learning import LearningLab
 from plugins.mission_control.receipts import ReceiptStore
@@ -13,7 +14,7 @@ from plugins.mission_control.verification import VerificationService
 from tools.skills_tool import find_all_skills
 
 
-def _completed_mission(tmp_path):
+def _completed_mission(tmp_path, *, intention="write a report atomically"):
     missions = MissionStore(tmp_path / "missions.db")
     missions.create(Mission(
         mission_id="mission-a", objective="write report safely",
@@ -22,7 +23,7 @@ def _completed_mission(tmp_path):
     receipts = ReceiptStore(missions)
     receipt = receipts.prepare(Receipt(
         receipt_id="write", mission_id="mission-a", task_id="task-a",
-        intention="write a report atomically", agent_id="worker-a", tool="file.atomic_write",
+        intention=intention, agent_id="worker-a", tool="file.atomic_write",
         target="report-a.txt", idempotency_key="write-a",
     ))
     artifacts = ArtifactStore(missions, tmp_path / "artifacts")
@@ -41,6 +42,22 @@ def _completed_mission(tmp_path):
     missions.transition("mission-a", "verifying")
     missions.transition("mission-a", "completed")
     return missions
+
+
+def test_generic_runtime_receipt_is_skipped_even_with_passing_verification(tmp_path):
+    missions = _completed_mission(tmp_path, intention="execute tool file.atomic_write")
+    memory = TemporalMemoryStore(tmp_path / "memory.db")
+    lab = LearningLab(missions, memory, tmp_path / "candidates", tmp_path / "skills")
+    consolidator = MissionConsolidator(missions, lab, tmp_path / "consolidation.db")
+
+    report = consolidator.run_once()
+
+    assert report["created"] == []
+    assert report["skipped"] == [{
+        "mission_id": "mission-a", "reason": "verified mission contains no reusable observed procedure",
+    }]
+    assert consolidator.status()["processed"]["skipped"] == 1
+    assert not list((tmp_path / "candidates").glob("*.json"))
 
 
 def test_verified_mission_becomes_inactive_candidate_then_transfers(tmp_path):

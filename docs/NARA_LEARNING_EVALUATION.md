@@ -4,6 +4,11 @@ Nara extracts a procedural candidate only from a completed mission with
 independent verification and confirmed effect receipts. The candidate starts
 inactive in the temporal memory store. To test transfer to new cases:
 
+The confirmed receipt must describe a specific action. Generic runtime
+intentions such as `execute tool terminal` are skipped; a verification phrase
+alone is not a procedure. Consolidation reports these missions as `skipped`,
+without creating an inactive candidate.
+
 ```sh
 nara mission learn-extract MISSION_ID
 nara mission learn-evaluate CANDIDATE_ID \
