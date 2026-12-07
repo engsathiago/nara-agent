@@ -154,6 +154,9 @@ async def run_task(connection, params):
     import psutil
     from nara_cli.process_identity import worker_birth
     context = json.loads(policy.kanban_json)
+    from nara_state_runtime import find_session_admission
+    committed = None if not saved else await asyncio.to_thread(find_session_admission, authority.db,
+        principal_id=connection.actor.subject, session_id=ref.session_id, request_id=request_id)
 
     def admit_claim():
         # The Kanban DB is the cross-profile dispatch bus (busy_timeout up to 120 s): the claim
@@ -164,11 +167,21 @@ async def run_task(connection, params):
             # now; a reclaimed/closed task never reaches resume/submit.
             marker = conn.execute("SELECT payload FROM task_events WHERE task_id=? AND run_id=? AND kind='owner_admitted' ORDER BY id DESC LIMIT 1",
                                   (params['task_id'], params['run_id'])).fetchone()
+            task = kb.get_task(conn, params['task_id'])
             if marker:
-                if json.loads(marker[0])['session_id'] != ref.session_id:
+                admitted = json.loads(marker[0])
+                if admitted['session_id'] != ref.session_id:
                     raise RuntimeStoreError('stale_kanban_claim')
+                if committed is None:
+                    from nara_cli.kanban_dispatch_admission import require_claimed_run
+                    if not (task and task.status == 'running' and task.current_run_id == params['run_id']
+                            and task.claim_lock == params['claim_lock']):
+                        raise RuntimeStoreError('stale_kanban_claim')
+                    require_claimed_run(admission=admitted.get('mission_admission'),
+                        board=context['board'], task_id=task.id, profile=task.assignee,
+                        run_id=params['run_id'], claim_lock=params['claim_lock'],
+                        creation_key=task.idempotency_key)
             else:
-                task = kb.get_task(conn, params['task_id'])
                 if not (task and task.status == 'running' and task.current_run_id == params['run_id'] and task.claim_lock == params['claim_lock']):
                     raise RuntimeStoreError('stale_kanban_claim')
                 # The dispatcher checked Mission Control before claiming this card. The
@@ -179,9 +192,16 @@ async def run_task(connection, params):
                                          creation_key=task.idempotency_key)
                 if denial is not None:
                     raise RuntimeStoreError(denial)
-                kb._append_event(conn, task.id, 'owner_admitted',
-                    {'db': owner_db, 'session_id': ref.session_id,
-                     'request_id': request_id, 'pid': os.getpid(), 'birth': worker_birth(psutil.Process())},
+                from nara_cli.kanban_dispatch_admission import admit_claimed_run
+                admission = admit_claimed_run(board=context['board'], task_id=task.id,
+                    profile=task.assignee, run_id=params['run_id'], claim_lock=params['claim_lock'],
+                    creation_key=task.idempotency_key)
+                payload = {'db': owner_db, 'session_id': ref.session_id,
+                           'request_id': request_id, 'pid': os.getpid(),
+                           'birth': worker_birth(psutil.Process())}
+                if admission is not None:
+                    payload['mission_admission'] = admission
+                kb._append_event(conn, task.id, 'owner_admitted', payload,
                     run_id=task.current_run_id)
     from gateway.session_runtime_workers import tracked_write
     await tracked_write(authority, admit_claim)
@@ -190,9 +210,6 @@ async def run_task(connection, params):
     # card (approvals.single_query_mode applies). Never unattended: that is `-z`'s auto-approval.
     # A retry of an attempt admitted before cards were finite resubmits its committed payload,
     # so the store returns the original receipt instead of admission_conflict.
-    from nara_state_runtime import find_session_admission
-    committed = None if not saved else await asyncio.to_thread(find_session_admission, authority.db,
-        principal_id=connection.actor.subject, session_id=ref.session_id, request_id=request_id)
     payload: dict = {'text': f'work kanban task {params["task_id"]}'}
     if committed is None or 'finite' in committed['payload']:
         payload['finite'] = True
@@ -248,8 +265,14 @@ def bind_worker_context(frame):
             marker = conn.execute("SELECT payload FROM task_events WHERE task_id=? AND run_id=? AND kind='owner_admitted' ORDER BY id DESC LIMIT 1",
                                   (task.id, context['run_id'])).fetchone()
             request_id = 'kanban:' + json.dumps([context['board'], task.id, context['run_id']], separators=(',', ':'))
-            if marker is None or json.loads(marker['payload']).get('request_id') != request_id:
+            admitted = json.loads(marker['payload']) if marker is not None else None
+            if admitted is None or admitted.get('request_id') != request_id:
                 raise RuntimeStoreError('stale_kanban_claim')
+            from nara_cli.kanban_dispatch_admission import require_claimed_run
+            require_claimed_run(admission=admitted.get('mission_admission'),
+                board=context['board'], task_id=task.id, profile=task.assignee,
+                run_id=context['run_id'], claim_lock=context['claim_lock'],
+                creation_key=task.idempotency_key)
             from nara_cli.kanban_dispatch_admission import dispatch_denial
             denial = dispatch_denial(board=context['board'], task_id=task.id,
                                      creation_key=task.idempotency_key)

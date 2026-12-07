@@ -74,11 +74,24 @@ chat → missão → Kanban → worker → arquivo → verificação continuou p
 Um lease ativo do mesmo assignee com outro ID de run também deixou de ser
 tratado como replay da mesma concessão.
 
-Essas leituras fecham as janelas reproduzidas até a ativação, mas ainda não
-formam uma autorização transacional entre Mission Store, Kanban e o ledger de
-orçamento. Revogação concorrente após a última leitura e reserva monetária
-durável por run seguem exigindo a autoridade descrita acima; o gate completo
-permanece aberto.
+O Mission Store agora grava `mission.run_admitted` antes do primeiro
+`owner_admitted`. A concessão é idempotente para o mesmo perfil, quadro,
+cartão, run e claim, e o marcador do Kanban carrega sua identidade. O worker
+exige esse marcador e valida a concessão projetada antes de montar o modelo.
+Uma nova tentativa revoga a anterior; cancelamento, `needs_input` e saída do
+cartão de `running` também a revogam na mesma transação do evento da missão.
+Recibo pendente ou incerto impede novas concessões e invalida sua leitura
+enquanto não for assentado. O claim bruto não entra na projeção: somente seu
+SHA-256. Testes exercitam replay, reinício, troca de run, efeito pendente e
+cancelamento concorrente; a execução vertical de arquivo e o worker com teto
+monetário continuaram passando.
+
+Kanban, Mission Store e ledger de orçamento ainda estão em bancos diferentes.
+Uma revogação que chegue depois da última leitura do worker pode competir com
+uma chamada já iniciada; a reserva monetária por requisição permanece no
+SessionDB, não na transação de `mission.run_admitted`. A união transacional ou
+um fence que acompanhe cada efeito ainda são necessários para fechar o gate
+completo.
 
 ## Evidência de consumo disponível
 
