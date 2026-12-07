@@ -838,6 +838,58 @@ class SessionSchemaMixin:
             "FROM gateway_routing_legacy_pk ORDER BY updated_at ASC",
         )
 
+    def _heal_mission_request_participant_pk(self, cursor: sqlite3.Cursor) -> None:
+        """Keep historical reservations when a chat starts a later capped mission."""
+        pk_cols = self._live_pk_columns(cursor, "mission_request_workers")
+        if pk_cols is None or pk_cols == ["worker_session_id", "mission_id"]:
+            return
+        if pk_cols != ["worker_session_id"]:
+            raise sqlite3.DatabaseError(f"unexpected mission request participant key: {pk_cols!r}")
+        conn = cursor.connection
+        owns_transaction = not conn.in_transaction
+        if owns_transaction:
+            cursor.execute("BEGIN IMMEDIATE")
+        try:
+            cursor.execute("""CREATE TABLE mission_request_workers_next_pk (
+                worker_session_id TEXT NOT NULL,
+                mission_id TEXT NOT NULL REFERENCES mission_request_budgets(mission_id),
+                limit_microusd INTEGER NOT NULL CHECK (limit_microusd >= 0),
+                reserved_microusd INTEGER NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0),
+                PRIMARY KEY (worker_session_id, mission_id)
+            )""")
+            cursor.execute("INSERT INTO mission_request_workers_next_pk "
+                           "SELECT worker_session_id,mission_id,limit_microusd,reserved_microusd "
+                           "FROM mission_request_workers")
+            cursor.execute("""CREATE TABLE mission_request_reservations_next_pk (
+                request_id TEXT PRIMARY KEY,
+                mission_id TEXT NOT NULL REFERENCES mission_request_budgets(mission_id),
+                worker_session_id TEXT NOT NULL,
+                contract_id TEXT NOT NULL,
+                ceiling_microusd INTEGER NOT NULL CHECK (ceiling_microusd >= 0),
+                admitted_at REAL NOT NULL,
+                response_status INTEGER,
+                FOREIGN KEY (worker_session_id, mission_id)
+                    REFERENCES mission_request_workers_next_pk(worker_session_id, mission_id)
+            )""")
+            cursor.execute("INSERT INTO mission_request_reservations_next_pk "
+                           "SELECT request_id,mission_id,worker_session_id,contract_id,ceiling_microusd,"
+                           "admitted_at,response_status FROM mission_request_reservations")
+            cursor.execute("DROP TABLE mission_request_reservations")
+            cursor.execute("DROP TABLE mission_request_workers")
+            cursor.execute("ALTER TABLE mission_request_workers_next_pk RENAME TO mission_request_workers")
+            cursor.execute("ALTER TABLE mission_request_reservations_next_pk "
+                           "RENAME TO mission_request_reservations")
+            cursor.execute("CREATE INDEX idx_mission_request_worker "
+                           "ON mission_request_reservations(worker_session_id)")
+            if cursor.execute("PRAGMA foreign_key_check(mission_request_reservations)").fetchone():
+                raise sqlite3.IntegrityError("mission request reservation migration lost a participant")
+        except BaseException:
+            if owns_transaction:
+                cursor.execute("ROLLBACK")
+            raise
+        if owns_transaction:
+            cursor.execute("COMMIT")
+
     def _heal_session_model_usage_pk(self, cursor: sqlite3.Cursor) -> None:
         """Rebuild ``session_model_usage`` when its PRIMARY KEY lacks ``task``: installs already at
         v22+ when ``task`` landed carry the 5-column PK, the reconciler ADDs ``task`` but
@@ -925,6 +977,7 @@ class SessionSchemaMixin:
         # Column reconciliation, then the two table-shape repairs ADD COLUMN cannot express.
         self._reconcile_columns(cursor)
         self._heal_gateway_routing_pk(cursor)
+        self._heal_mission_request_participant_pk(cursor)
         # Rebuild session_model_usage if its PRIMARY KEY lacks the ``task`` column (5-column PK on installs
         # already at v22+ when the column landed — the version-gated rebuild is unreachable there, #73823).
         # Same PK-rebuild constraint as gateway_routing above.
@@ -1367,6 +1420,7 @@ def apply_declared_schema(cursor: sqlite3.Cursor) -> None:
     shim._reconcile_columns(cursor)
     SessionSchemaMixin._execute_ddl_script_transactional(cursor, SCHEMA_SQL)
     shim._reconcile_columns(cursor)
+    shim._heal_mission_request_participant_pk(cursor)
 
 
 def reconcile_state_schema(conn: sqlite3.Connection) -> None:

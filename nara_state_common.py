@@ -615,19 +615,22 @@ CREATE TABLE IF NOT EXISTS mission_request_budgets (
     contracts_json TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS mission_request_workers (
-    worker_session_id TEXT PRIMARY KEY,
+    worker_session_id TEXT NOT NULL,
     mission_id TEXT NOT NULL REFERENCES mission_request_budgets(mission_id),
     limit_microusd INTEGER NOT NULL CHECK (limit_microusd >= 0),
-    reserved_microusd INTEGER NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0)
+    reserved_microusd INTEGER NOT NULL DEFAULT 0 CHECK (reserved_microusd >= 0),
+    PRIMARY KEY (worker_session_id, mission_id)
 );
 CREATE TABLE IF NOT EXISTS mission_request_reservations (
     request_id TEXT PRIMARY KEY,
     mission_id TEXT NOT NULL REFERENCES mission_request_budgets(mission_id),
-    worker_session_id TEXT NOT NULL REFERENCES mission_request_workers(worker_session_id),
+    worker_session_id TEXT NOT NULL,
     contract_id TEXT NOT NULL,
     ceiling_microusd INTEGER NOT NULL CHECK (ceiling_microusd >= 0),
     admitted_at REAL NOT NULL,
-    response_status INTEGER
+    response_status INTEGER,
+    FOREIGN KEY (worker_session_id, mission_id)
+        REFERENCES mission_request_workers(worker_session_id, mission_id)
 );
 CREATE INDEX IF NOT EXISTS idx_mission_request_worker ON mission_request_reservations(worker_session_id);
 

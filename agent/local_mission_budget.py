@@ -43,7 +43,8 @@ class LocalMissionBudgetStore:
                          "(worker_session_id,mission_id,limit_microusd) VALUES(?,?,?)",
                          (self.session_id, mission_id, limit_microusd))
             participant = conn.execute("SELECT mission_id,limit_microusd FROM mission_request_workers "
-                                       "WHERE worker_session_id=?", (self.session_id,)).fetchone()
+                                       "WHERE worker_session_id=? AND mission_id=?",
+                                       (self.session_id, mission_id)).fetchone()
             if tuple(participant) != (mission_id, limit_microusd):
                 raise RequestCostBudgetError("leader budget changed")
 
@@ -96,7 +97,7 @@ class LocalMissionBudgetStore:
             if row is None:
                 raise RequestCostBudgetError("mission budget unavailable")
             reservations = [dict(item) for item in conn.execute(
-                "SELECT * FROM mission_request_reservations WHERE worker_session_id=? "
-                "ORDER BY admitted_at,request_id", (self.session_id,)).fetchall()]
+                "SELECT * FROM mission_request_reservations WHERE worker_session_id=? AND mission_id=? "
+                "ORDER BY admitted_at,request_id", (self.session_id, mission_id)).fetchall()]
         return {"worker_session_id": self.session_id, "limit_microusd": row["limit_microusd"],
                 "reserved_microusd": row["reserved_microusd"], "reservations": reservations}
