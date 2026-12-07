@@ -29,6 +29,7 @@ provides_hooks:
   - model_fallback_activated
   - voice_wake_detected
   - voice_transcript
+  - voice_presence
   - pre_llm_call
 provides_tools:
   - nara_mission_start
