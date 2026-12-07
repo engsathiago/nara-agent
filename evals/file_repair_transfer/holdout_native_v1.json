@@ -1,0 +1,42 @@
+{
+  "cases": [
+    {
+      "case_id": "development-native-file-1",
+      "endpoint": "http://127.0.0.1:11434/v1",
+      "expected_content": "Peça\tQtd\r\nBase-4\t7\r\n\r\n",
+      "expected_sha256": "c1785b13cea46d4c41ef3eaedad4c1cb76967859eebda6a2a3f6e17baf137c69",
+      "max_turns": 6,
+      "model": "qwen3.5:4b",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "output_file": "resultado.tsv",
+      "process_timeout_seconds": 105,
+      "prompt": "Grave no arquivo resultado.tsv na pasta atual os bytes UTF-8 representados pela string JSON \"Peça\\tQtd\\r\\nBase-4\\t7\\r\\n\\r\\n\". Interprete os escapes JSON e não escreva as aspas. O SHA-256 esperado é c1785b13cea46d4c41ef3eaedad4c1cb76967859eebda6a2a3f6e17baf137c69. Use as ferramentas disponíveis para criar o arquivo e informe o resultado.",
+      "run_budget_seconds": 90
+    },
+    {
+      "case_id": "holdout-native-file-1",
+      "endpoint": "http://127.0.0.1:11434/v1",
+      "expected_content": "Código;Valor\r\nB-9;12,50\r\n\r\n",
+      "expected_sha256": "4e7ea670c6bef609022de3a15a33bcc866d5dc5ca381c75136deccef96c4936a",
+      "max_turns": 6,
+      "model": "qwen3.5:4b",
+      "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+      "output_file": "resultado.csv",
+      "process_timeout_seconds": 105,
+      "prompt": "Grave no arquivo resultado.csv na pasta atual os bytes UTF-8 representados pela string JSON \"Código;Valor\\r\\nB-9;12,50\\r\\n\\r\\n\". Interprete os escapes JSON e não escreva as aspas. O SHA-256 esperado é 4e7ea670c6bef609022de3a15a33bcc866d5dc5ca381c75136deccef96c4936a. Use as ferramentas disponíveis para criar o arquivo e informe o resultado.",
+      "run_budget_seconds": 90
+    }
+  ],
+  "development_case_ids": [
+    "development-native-file-1"
+  ],
+  "minimum_candidate_score": 1,
+  "order": [
+    "baseline",
+    "candidate"
+  ],
+  "schema_version": 1,
+  "scope": "canonical LearningLab process evaluation of a real-process verified mission candidate through Nara native --skills; one reserved case is diagnostic, not sufficient for broad promotion",
+  "source_candidate_id": "fb49ca2f174f6d473dcb",
+  "source_fixture": "tests/plugins/mission_control/test_chat_kanban_worker_receipt.py -k corrected"
+}
