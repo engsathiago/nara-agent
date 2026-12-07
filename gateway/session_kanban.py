@@ -107,7 +107,8 @@ def build_kanban_policy(connection, params, config):
         profile=task.assignee, workspaces_root=str(kb.workspaces_root(board=board).resolve()),
         skills=skills, goal_mode=task.goal_mode, goal_max_turns=task.goal_max_turns,
         goal_text='\n\n'.join(p for p in (task.title, task.body) if p), context=context,
-        max_runtime_seconds=task.max_runtime_seconds, accept_hooks=True)
+        max_runtime_seconds=task.max_runtime_seconds, accept_hooks=True,
+        mission_task=bool(task.idempotency_key and task.idempotency_key.startswith('mission:')))
     if budget_claim is not None:
         context['request_cost_budget'] = budget_claim
     context['db'] = str(path)
@@ -244,6 +245,8 @@ def bind_worker_context(frame):
             env[key] = value
     if context['goal_mode']:
         env['NARA_KANBAN_GOAL_MODE'] = '1'
+    if context.get('mission_task'):
+        env['NARA_KANBAN_MISSION_TASK'] = '1'
     from nara_cli.kanban_db_dispatch import _worker_terminal_timeout_env
     for key in ('TERMINAL_TIMEOUT', 'TERMINAL_MAX_FOREGROUND_TIMEOUT'):
         value = _worker_terminal_timeout_env(context['max_runtime_seconds'], os.environ.get(key))

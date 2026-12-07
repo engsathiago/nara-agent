@@ -6,7 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 
-def test_claim_freezes_task_policy_and_rejects_forgery(tmp_path, monkeypatch):
+@pytest.mark.parametrize('creation_key, mission_task', [(None, False), ('mission:fixture', True)])
+def test_claim_freezes_task_policy_and_rejects_forgery(tmp_path, monkeypatch, creation_key, mission_task):
     from nara_cli import kanban_db as kb
     from nara_cli.kanban_db_connect import connect
     from gateway.session_contract import SessionActor
@@ -25,7 +26,8 @@ def test_claim_freezes_task_policy_and_rejects_forgery(tmp_path, monkeypatch):
     with closing(connect(board='owned')) as conn:
         task_id = kb.create_task(conn, title='Owned acceptance', body='Goal criteria', assignee='default',
             workspace_kind='dir', workspace_path=str(workspace), skills=['owned-skill'], goal_mode=True,
-            goal_max_turns=3, model_override='loop-model', provider_override='custom')
+            goal_max_turns=3, model_override='loop-model', provider_override='custom',
+            idempotency_key=creation_key)
         kb.recompute_ready(conn)
         task = kb.claim_task(conn, task_id)
     actor = SessionActor('owner', str(tmp_path), frozenset({'session:create'}), 'transport')
@@ -40,6 +42,7 @@ def test_claim_freezes_task_policy_and_rejects_forgery(tmp_path, monkeypatch):
     assert policy.model == task.model_override and policy.provider == task.provider_override
     assert {'kanban', 'terminal', 'file'} <= set(policy.toolsets)
     assert context['task_id'] == task.id and context['run_id'] == task.current_run_id
+    assert context['mission_task'] is mission_task
     assert context['board'] == 'owned' and context['claim_lock'] == task.claim_lock
     assert context['skills'] == ['owned-skill'] and context['goal_mode'] and context['goal_max_turns'] == 3
     assert context['accept_hooks'] is True and 'Goal criteria' in context['goal_text']

@@ -11,6 +11,10 @@ Control hooks use that store for run admission, receipts, result artifacts,
 ledger events and completion. The worker's model, config and secrets remain
 those of its assigned profile. A missing or mismatched origin binding denies
 admission; capped missions still require an enforceable cost contract.
+The owner freezes a mission-task flag in the worker policy. If board
+provenance later becomes unavailable, `pre_tool_call` blocks the effect instead
+of allowing an unreceipted tool call; delegated children do not inherit the
+flag.
 
 The real-process fixture in
 `tests/plugins/mission_control/test_chat_kanban_worker_receipt.py` ran one

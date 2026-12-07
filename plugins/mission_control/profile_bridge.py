@@ -59,6 +59,9 @@ def is_mission_task(task_id: str, board: str | None = None) -> bool:
     """Identify a canonical mission card so missing provenance fails closed."""
     from nara_cli.kanban_provenance import task_binding
 
+    if (os.environ.get("NARA_KANBAN_TASK") == task_id
+            and os.environ.get("NARA_KANBAN_MISSION_TASK") == "1"):  # health: allow HX002 -- frozen worker provenance, not config
+        return True
     board = board or os.environ.get("NARA_KANBAN_BOARD")
     binding = task_binding(board, task_id) if board else None
     return bool(binding and isinstance(binding.get("creation_key"), str)
