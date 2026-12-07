@@ -42,6 +42,11 @@ def register_learning_cli(actions: Any) -> None:
         "learn-promote", help="Promote only a candidate whose reserved-transfer eval passed")
     learn_promote.add_argument("candidate_id")
 
+    learn_reject = actions.add_parser(
+        "learn-reject", help="Reject an inactive procedural candidate with a reason")
+    learn_reject.add_argument("candidate_id")
+    learn_reject.add_argument("--reason", required=True)
+
     learn_rollback = actions.add_parser(
         "learn-rollback", help="Disable a promoted learned skill and reject its active memory")
     learn_rollback.add_argument("candidate_id")
@@ -54,6 +59,9 @@ def register_learning_cli(actions: Any) -> None:
 
 def _show(lab: LearningLab, args: argparse.Namespace, candidates: Path) -> dict[str, Any]:
     payload = lab.load(args.candidate_id).to_dict()
+    stored = json.loads(lab._candidate_path(args.candidate_id).read_text(encoding="utf-8-sig"))
+    if stored.get("rejection"):
+        payload["rejection"] = stored["rejection"]
     eval_path = candidates / f"{args.candidate_id}.eval.json"
     payload["evaluation"] = (
         json.loads(eval_path.read_text(encoding="utf-8-sig")) if eval_path.exists() else None
@@ -97,6 +105,7 @@ def learning_command(store: MissionStore, args: argparse.Namespace) -> dict[str,
             "skill_path": str(lab.promote(args.candidate_id, require_evidence=True)),
             "status": "promoted",
         },
+        "learn-reject": lambda: lab.reject(args.candidate_id, reason=args.reason).to_dict(),
         "learn-rollback": lambda: {
             "skill_path": str(lab.rollback(args.candidate_id)),
             "status": "rolled_back",

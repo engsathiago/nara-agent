@@ -60,6 +60,27 @@ def test_generic_runtime_receipt_is_skipped_even_with_passing_verification(tmp_p
     assert not list((tmp_path / "candidates").glob("*.json"))
 
 
+def test_reject_inactive_candidate_blocks_later_evaluation_and_promotion(tmp_path):
+    missions = _completed_mission(tmp_path)
+    memory = TemporalMemoryStore(tmp_path / "memory.db")
+    lab = LearningLab(missions, memory, tmp_path / "candidates", tmp_path / "skills")
+    candidate = lab.extract("mission-a")
+
+    rejected = lab.reject(candidate.candidate_id, reason="Generic for this task")
+
+    assert rejected.status == "rejected"
+    assert memory.get(f"procedure:{candidate.candidate_id}")["status"] == "rejected"
+    assert lab.reject(candidate.candidate_id, reason="Generic for this task").status == "rejected"
+    with pytest.raises(ValueError, match="different reason"):
+        lab.reject(candidate.candidate_id, reason="Replace the recorded reason")
+    with pytest.raises(ValueError, match="cannot be evaluated"):
+        lab.evaluate_transfer(candidate.candidate_id, [{"case_id": "holdout"}],
+                              lambda _procedure, _case: 1.0, development_case_ids=set())
+    with pytest.raises(ValueError, match="cannot be promoted"):
+        lab.promote(candidate.candidate_id)
+    assert not list((tmp_path / "skills").rglob("SKILL.md"))
+
+
 def test_verified_mission_becomes_inactive_candidate_then_transfers(tmp_path):
     missions = _completed_mission(tmp_path)
     memory = TemporalMemoryStore(tmp_path / "memory.db")

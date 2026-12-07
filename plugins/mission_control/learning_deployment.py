@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from plugins.mission_control.contracts import utc_now
 from plugins.mission_control.learning_acceptance import check_minimum_score
 from plugins.mission_control.study_checkpoint import study_lock
 
@@ -63,6 +64,8 @@ def _archive_target(lab, candidate, active):
 
 def promote(lab, candidate_id, *, require_evidence):
     with study_lock(lab.candidate_root, "deployment:" + candidate_id):
+        if lab.load(candidate_id).status == "rejected":
+            raise ValueError("rejected candidate cannot be promoted")
         report = lab.verified_evaluation(candidate_id, require_evidence=require_evidence)
         if not report.get("passed"):
             raise ValueError("candidate did not pass reserved transfer evaluation")
@@ -81,6 +84,34 @@ def promote(lab, candidate_id, *, require_evidence):
         lab._write_json(lab._candidate_path(candidate_id), {
             **candidate.to_dict(), "status": "promoted", "skill_path": str(destination)})
         return destination
+
+
+def reject(lab, candidate_id, *, reason):
+    clean_reason = reason.strip()
+    if not clean_reason or len(clean_reason) > 500 or "\n" in clean_reason or "\r" in clean_reason:
+        raise ValueError("rejection reason must be one nonempty line of at most 500 characters")
+    with study_lock(lab.candidate_root, "deployment:" + candidate_id):
+        candidate = lab.load(candidate_id)
+        if candidate.status not in {"candidate", "rejected"}:
+            raise ValueError("only an inactive candidate can be rejected; use learn-rollback for a published skill")
+        active, _ = skill_artifact(lab, candidate)
+        if active.exists():
+            raise ValueError("candidate has a published skill; use learn-rollback")
+        path = lab._candidate_path(candidate_id)
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+        prior = payload.get("rejection")
+        if prior is not None and prior.get("reason") != clean_reason:
+            raise ValueError("candidate was already rejected with a different reason")
+        memory = lab.memory.get("procedure:" + candidate_id)
+        if memory["status"] not in {"candidate", "rejected"}:
+            raise ValueError("candidate memory is active; use learn-rollback")
+        if memory["status"] != "rejected":
+            lab.memory.reject("procedure:" + candidate_id)
+        lab._write_json(path, {
+            **payload, "status": "rejected",
+            "rejection": prior or {"reason": clean_reason, "rejected_at": utc_now()},
+        })
+        return lab.load(candidate_id)
 
 
 def rollback(lab, candidate_id):
