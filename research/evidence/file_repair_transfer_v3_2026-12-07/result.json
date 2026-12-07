@@ -1,0 +1,30 @@
+{
+  "case_id": "file-repair-holdout-v3-phase-crlf",
+  "delta": 0,
+  "expected_sha256": "bb86fb19eeccc81c1c348f444be20199fe0d708d0f2a3284c9d6846a838fa514",
+  "model": "qwen3.5:4b",
+  "model_digest": "7f3251fa6878a78a606bcb3c074283306e5ad2ea411a7774a9dd98a4bc7f2d13",
+  "plan_sha256": "f00f0ec0c086c159ab3d6ffae2bcf590dc8b98e815b1b425c5d99fd603f41950",
+  "runs": [
+    {
+      "output_exists": true,
+      "output_sha256": "bb86fb19eeccc81c1c348f444be20199fe0d708d0f2a3284c9d6846a838fa514",
+      "output_size": 31,
+      "returncode": 0,
+      "score": 1,
+      "stderr_sha256": "c36bf8912037d379d7d2c7e91128e742d2ebb0744e47d085162c4fdf52ceea9a",
+      "stdout_sha256": "9ee075e8202d94269272823f4a86ff774d366c09b00a225b0d78262a59f13cb7",
+      "variant": "candidate"
+    },
+    {
+      "output_exists": true,
+      "output_sha256": "bb86fb19eeccc81c1c348f444be20199fe0d708d0f2a3284c9d6846a838fa514",
+      "output_size": 31,
+      "returncode": 0,
+      "score": 1,
+      "stderr_sha256": "b83e09f2261edb6b921551ac9b6c2c2032170fdb434cfc6298bd946b83217926",
+      "stdout_sha256": "fa15e120b3d8e5de8e4be5306fd574c48dd17c94e1d14123882ea83609ee9421",
+      "variant": "baseline"
+    }
+  ]
+}
