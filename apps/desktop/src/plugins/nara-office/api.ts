@@ -6,6 +6,11 @@ export interface MissionRow {
   status: string
   version: number
   worker_budget_usd?: number | null
+  request_cost_ledger?: null | {
+    state: 'available' | 'mismatch' | 'not_open' | 'unavailable'
+    reserved_usd?: number
+    remaining_usd?: number
+  }
   updated_at: string
   tasks: Array<{ task_id: string; status: string; title?: null | string; parents?: string[];
     assignment?: { status: string; assignee: null | string; current_run_id?: null | number; reassignable: boolean } }>

@@ -31,14 +31,31 @@ const state = (row: MissionRow): OfficeState => ({
 })
 
 it.each([
-  ['en', 'Contracted mission request cap: US$0.025. The bound leader and workers share this cap; earlier calls without an explicit cap and durable input, and tool costs, are excluded.'],
-  ['pt-br', 'Teto contratado das requisições da missão: US$ 0,025. Líder vinculada e workers compartilham esse teto; chamadas anteriores sem teto explícito e entrada durável e custos de ferramentas ficam fora.']
-])('shows the contracted mission cap with its coverage in %s', async (locale, label) => {
-  const row = { ...mission('running', 1), worker_budget_usd: .025 }
+  ['en', 'Contracted mission request cap: US$0.025.', 'Conservative reservations: US$0.01; available for further reservations: US$0.015. This is not confirmed billing.'],
+  ['pt-br', 'Teto contratado das requisições da missão: US$ 0,025.', 'Reservas conservadoras: US$ 0,01; disponível para novas reservas: US$ 0,015. Isso não é cobrança confirmada.']
+])('shows persisted reservations separately from billing in %s', async (locale, label, reserved) => {
+  const row = { ...mission('running', 1), worker_budget_usd: .025,
+    request_cost_ledger: { state: 'available' as const, reserved_usd: .01, remaining_usd: .015 } }
+
   const rest: OfficeRest = async () => state(row) as never
 
   mount(rest, locale)
-  expect(await screen.findByText(label)).toBeTruthy()
+  expect(await screen.findByText(label, { exact: false })).toBeTruthy()
+  expect(screen.getByText(reserved, { exact: false })).toBeTruthy()
+})
+
+it.each([
+  ['not_open', 'No request reservation ledger has been opened for this mission.'],
+  ['unavailable', 'Request reservation ledger is temporarily unavailable.'],
+  ['mismatch', 'Request reservation ledger does not match the declared cap.']
+] as const)('does not display a fabricated zero for %s ledger state', async (ledgerState, label) => {
+  const row = { ...mission('running', 1), worker_budget_usd: .025,
+    request_cost_ledger: { state: ledgerState } }
+
+  const rest: OfficeRest = async () => state(row) as never
+
+  mount(rest)
+  expect(await screen.findByText(label, { exact: false })).toBeTruthy()
 })
 
 it.each([

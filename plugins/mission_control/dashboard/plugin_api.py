@@ -29,6 +29,7 @@ from plugins.mission_control.store import (
     MissionVersionConflictError,
 )
 from plugins.mission_control.trading_lab import TradingLab
+from plugins.mission_control.dashboard.request_cost_projection import request_cost_projection
 from plugins.mission_control.worker_attribution import admitted_session
 from plugins.mission_control.workers import WorkerLeaseService
 from nara_cli.kanban_operator import available_profiles, reassign_queued_task, stop_active_task, task_assignment
@@ -59,10 +60,12 @@ def _lease_presence(lease: dict[str, Any], observed_at: datetime) -> str:
     return status
 
 
-def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
+def _mission_row(mission, observed_at: datetime, request_cost_ledger: dict | None = None) -> dict[str, Any]:
     declared_budget = mission.budget.get("budget_usd")
     worker_budget_usd = (declared_budget if type(declared_budget) in (int, float)
                          and math.isfinite(declared_budget) and declared_budget >= 0 else None)
+    if worker_budget_usd is not None and request_cost_ledger is None:
+        request_cost_ledger = request_cost_projection({mission.mission_id: worker_budget_usd})[mission.mission_id]
     leases = list(mission.leases.values())
     receipt_counts = _counts(item.get("effect_status") for item in mission.receipts.values())
     unresolved_effects = [{
@@ -99,6 +102,7 @@ def _mission_row(mission, observed_at: datetime) -> dict[str, Any]:
         "mission_id": mission.mission_id, "objective": mission.objective,
         "status": mission.status.value, "version": mission.version,
         "worker_budget_usd": worker_budget_usd,
+        "request_cost_ledger": request_cost_ledger,
         "updated_at": mission.updated_at,
         "tasks": tasks,
         "workers": [{
@@ -154,7 +158,12 @@ def office_state(*, observed_at: datetime | None = None) -> dict[str, Any]:
     except Exception as exc:
         privacy = {"degraded": str(exc)}
     mission_records = missions.list()
-    rows = [_mission_row(mission, observed_at) for mission in mission_records]
+    declared = {mission.mission_id: mission.budget["budget_usd"] for mission in mission_records
+                if type(mission.budget.get("budget_usd")) in (int, float)
+                and math.isfinite(mission.budget["budget_usd"]) and mission.budget["budget_usd"] >= 0}
+    request_costs = request_cost_projection(declared)
+    rows = [_mission_row(mission, observed_at, request_costs.get(mission.mission_id))
+            for mission in mission_records]
     present_workers = {
         worker["worker_id"]
         for row in rows if row["status"] in _LIVE_MISSIONS
