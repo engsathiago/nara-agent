@@ -87,6 +87,7 @@ def main() -> None:
                      if event.get("type") == "result"), None)
     artifact = workdir / case["output_file"]
     observed = artifact.read_bytes() if artifact.is_file() else None
+    unscored_reason = "timeout" if returncode is None else "missing_result" if terminal is None else None
     report = {
         "case_id": case["case_id"], "candidate_id": candidate["candidate_id"] if candidate else None,
         "native_skill": skill_name, "returncode": returncode,
@@ -96,11 +97,18 @@ def main() -> None:
         "output_sha256": hashlib.sha256(observed).hexdigest() if observed is not None else None,
         "output_size": len(observed) if observed is not None else None,
         "expected_sha256": case["expected_sha256"],
-        "score": int(returncode == 0 and terminal is not None and
-                     terminal.get("exit_code") == 0 and observed == expected),
+        "status": "unscored" if unscored_reason else "scored",
+        "reason": unscored_reason,
+        "score": None if unscored_reason else int(
+            returncode == 0 and terminal.get("exit_code") == 0 and observed == expected),
     }
     (workdir / "result.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if unscored_reason:
+        (workdir / "evaluation-diagnostics.json").write_text(
+            json.dumps({"artifact_paths": ["stdout.txt", "stderr.txt", "result.json"]}),
+            encoding="utf-8")
+        raise ValueError(f"unscored native evaluation: {unscored_reason}")
     paths = ["query.txt", "stdout.txt", "stderr.txt", "result.json"]
     if observed is not None:
         paths.append(case["output_file"])

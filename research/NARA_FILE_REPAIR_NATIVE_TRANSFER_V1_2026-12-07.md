@@ -52,3 +52,22 @@ a lacuna `c4d7330eb62dd89b7aa0849c` na categoria
 [`receipt.json`](evidence/file_repair_native_gap_v1_2026-12-07/receipt.json)
 guardam essa observação. Isso prova o registro e a procedência da falha
 real; um novo protocolo de estudo ainda não foi executado sobre ela.
+
+## Correção da classificação
+
+A auditoria do trace encontrou `returncode: null` e ausência de evento terminal
+na variante com skill: o processo expirou. O avaliador v1 convertia esse
+timeout em nota zero, embora não tivesse resultado de tarefa para pontuar.
+Portanto o contraste 1→0 acima é o **relato histórico do avaliador v1**, não
+uma prova válida de regressão da skill. O caminho errado e o arquivo ausente
+foram observados, mas a execução não terminou e a comparação fica sem nota.
+
+O avaliador atual arquiva stdout, stderr e relatório como diagnóstico e
+interrompe a avaliação com estado `unscored` quando há timeout ou falta o
+evento terminal. Dois casos focados reproduziram o erro na versão anterior e
+passaram após a correção. A lacuna `c4d7330eb62dd89b7aa0849c` do perfil
+descartável foi movida para `unresolved`, fora da fila de estudo automático;
+[`reclassification.json`](evidence/file_repair_native_gap_v1_2026-12-07/reclassification.json)
+preserva os hashes e o motivo. A candidata continua inativa. Um novo ensaio
+com avaliador corrigido e casos novos é necessário antes de alegar ganho ou
+regressão medida.

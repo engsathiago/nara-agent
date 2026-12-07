@@ -512,9 +512,12 @@ missões variadas continuam abertas. Recibo:
 Um caso reservado posterior avaliou a candidata canônica com o carregador
 nativo `--skills` e o `LearningLab`, após congelar plano e avaliador. A
 baseline concluiu um CSV exato (nota 1); com a skill, o modelo escreveu em um
-caminho relativo errado e não concluiu no prazo (nota 0). A verificação dos
-artefatos passou, a promoção foi recusada e a candidata permaneceu inativa.
-Esta regressão impede alegar aprendizado eficaz dessa lição. Recibo:
+caminho relativo errado e não concluiu no prazo. O avaliador v1 atribuiu nota
+0 ao timeout sem resultado terminal; a auditoria posterior corrigiu esse
+resultado para **sem nota**, pois não prova uma regressão de tarefa concluída.
+A promoção continuou recusada e a candidata permaneceu inativa. A lacuna
+criada a partir da nota incorreta foi retirada da fila automática. Ainda não
+há ganho demonstrado dessa lição. Recibo:
 `research/NARA_FILE_REPAIR_NATIVE_TRANSFER_V1_2026-12-07.md`.
 Uma prova adicional usou o CLI real, dois clientes HTTP autenticados e reinício
 do gateway para recuperar o fato corrigido, o original e sua fonte em outro
