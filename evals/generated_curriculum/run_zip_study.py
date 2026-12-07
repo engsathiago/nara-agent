@@ -136,6 +136,7 @@ def work(repo, root, env, *, native_canary=False, panel_version=1):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="qwen3.5:4b")
+    parser.add_argument("--evaluation-model", help="Separate installed Ollama model for practice, transfer and canary")
     parser.add_argument("--provider", choices=["custom", "ollama-cloud"], default="custom")
     parser.add_argument("--curriculum-reasoning", choices=["none", "low"], default="none",
                         help="Reasoning effort for curriculum generation only; other auxiliary tasks stay at none")
@@ -177,17 +178,26 @@ def main():
         parser.error("ZIP v8 is frozen to ollama-cloud/glm-5.3")
     if args.provider == "ollama-cloud" and not os.environ.get("OLLAMA_API_KEY"):
         parser.error("OLLAMA_API_KEY must be provided in process environment for cloud probe")
+    if args.evaluation_model and args.provider != "custom":
+        parser.error("separate evaluation model requires the local Ollama endpoint")
     repo = Path(__file__).resolve().parents[2]
     if args.provider == "custom":
         with urlopen("http://127.0.0.1:11434/api/tags", timeout=10) as response:
             installed = json.load(response)["models"]
-        model = next(item for item in installed if item["name"] == args.model)
+        by_name = {item["name"]: item for item in installed}
+        if args.model not in by_name or (args.evaluation_model and args.evaluation_model not in by_name):
+            parser.error("teacher and evaluation models must be listed by local Ollama")
+        model = by_name[args.model]
+        evaluation_model = by_name[args.evaluation_model or args.model]
     else:
         model = {"name": args.model, "digest": None, "size": None,
                  "immutable_weights_proven": False}
+        evaluation_model = model
     root = Path(tempfile.mkdtemp(prefix="nara-live-zip-study-")).resolve()
     print(f"profile: {root}", flush=True)
-    write_json(root / "model.json", {"name": model["name"], "digest": model["digest"], "size": model["size"]})
+    write_json(root / "model.json", {"name": model["name"], "digest": model["digest"], "size": model["size"],
+                                      "evaluation_model": evaluation_model["name"],
+                                      "evaluation_model_digest": evaluation_model["digest"]})
     write_json(root / "config.yaml", {
         "_setup_done": True,
         "model": {"provider": args.provider, "default": args.model,
@@ -209,7 +219,7 @@ def main():
     oracle_args = (["--provider", "ollama-cloud", "--base-url", "https://ollama.com/v1"]
                    if args.provider == "ollama-cloud" else [])
     prepared = cli(repo, root, env, "prepare", "study-oracle-prepare", "zip-manifest",
-                   str(root / "protocol"), "--model", args.model, *oracle_args)
+                   str(root / "protocol"), "--model", evaluation_model["name"], *oracle_args)
     if args.fixed_panel_v8_native_canary:
         generated_protocol = json.loads(Path(prepared["protocol_file"]).read_text(encoding="utf-8"))
         oracle_paths = (generated_protocol["evaluator"], generated_protocol["curriculum"]["canary_evaluator"])
@@ -241,6 +251,8 @@ def main():
               "--protocol-file", prepared["protocol_file"])
     write_json(root / "frozen.json", {"job_id": job["mission_id"], "protocol": job["constraints"]["protocol"],
                                      "oracle": prepared["system"], "model_digest": model["digest"],
+                                     "evaluation_model": evaluation_model["name"],
+                                     "evaluation_model_digest": evaluation_model["digest"],
                                      "study_config_sha256": hashlib.sha256((root / "config.yaml").read_bytes()).hexdigest(),
                                      "auxiliary_reasoning_effort": {"nara_source_selection": "none",
                                         "nara_curriculum": args.curriculum_reasoning, "nara_media_study": "none"}})
@@ -265,6 +277,8 @@ def main():
     summary = {"profile": str(root), "job_id": job["mission_id"], "worker_exit": code,
                "status": current["status"], "progress": current["progress"],
                "model_digest": model["digest"], "activated_in_temporary_profile": activated,
+               "evaluation_model": evaluation_model["name"],
+               "evaluation_model_digest": evaluation_model["digest"],
                "rollback": rollback, "native_skill_remaining": bool(list((root / "skills").glob("nara-learned-*"))),
                "work_stdout_sha256": hashlib.sha256((root / "work.stdout").read_bytes()).hexdigest()}
     return finish_run(root, summary)

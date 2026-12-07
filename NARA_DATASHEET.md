@@ -905,6 +905,13 @@ chamadas Cloud, 20.357 tokens de entrada e 1.227 de saída, sem custo em
 dinheiro reportado. Recibos:
 `research/NARA_ZIP_V12_CLOUD_EXECUTOR_PREREGISTRATION_2026-12-06.md` e
 `research/NARA_ZIP_V12_CLOUD_EXECUTOR_RESULT_2026-12-06.md`.
+Em 07/12, um estudo automático ZIP separado usou `gpt-oss:120b-cloud` como
+professora e `qwen3.5:4b` local nos dois braços de execução. A prática marcou
+1/1; o caso reservado passou de 0 para 1 e o canário nativo disjunto passou
+de 0 para 1. A skill foi ativada apenas no perfil descartável e revertida
+automaticamente. É a primeira prova local completa desse ciclo, restrita a
+um caso por etapa; não encerra os gates de transferência longitudinal ou
+autonomia geral. Recibo: `research/NARA_ZIP_TEACHER_STUDENT_GAIN_2026-12-07.md`.
 Falhas e timeouts de avaliadores agora preservam recibos sem nota e diagnósticos
 locais limitados, inclusive os logs declarados pelo supervisor Docker. O ciclo
 de estudo e o artefato da missão carregam a referência por hash após a remoção

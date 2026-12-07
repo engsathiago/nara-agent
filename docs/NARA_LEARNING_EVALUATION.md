@@ -609,6 +609,13 @@ unknown monetary cost remains unknown. Temporary profiles are not OS sandboxes.
 with a local model in a fresh profile, records its installed model digest, and
 withdraws any admitted skill before finishing. Invoke it with
 `scripts/nara-python evals/generated_curriculum/run_zip_study.py --model MODEL`.
+With local Ollama serving both routes, `--model glm-5.4:cloud
+--evaluation-model qwen3.5:4b` lets a separate teacher generate the curriculum
+while the pinned local student executes both baseline and candidate cases. The
+model file, frozen job and final summary record both names and digests. This is
+an opt-in disposable experiment; its generated cases and native canary still
+decide whether anything can be admitted, and the runner rolls back temporary
+activation before exit.
 It performs real web/model calls; it is an opt-in evaluation, not a unit test.
 When invoked with `--provider ollama-cloud`, the disposable profile and the
 frozen ZIP oracle now both use the declared Cloud route for every panel,
