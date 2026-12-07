@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import os
+import unicodedata
 from contextlib import suppress
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -199,17 +200,29 @@ class _SherpaKwsEngine(_Engine):
         if bool(cfg.get("profile_routing", True)):
             for prof, p in ww.enrolled_profile_phrases().items():
                 phrase_map.setdefault(p.strip(), prof)
-        phrases = list(phrase_map)
-        tokens = text2token([p.upper() for p in phrases], tokens=str(d / "tokens.txt"), tokens_type="bpe",
+        # The shipped BPE vocabulary cannot encode punctuation (notably the comma
+        # in the default "Ei, Nara"). Normalize it before asking sherpa for tokens.
+        normalized: dict[str, str] = {}
+        for configured_phrase, profile in phrase_map.items():
+            keyword = "".join(" " if unicodedata.category(ch).startswith("P") else ch
+                              for ch in configured_phrase.upper())
+            keyword = " ".join(keyword.split())
+            if not keyword:
+                raise ValueError(f"Sherpa wake phrase has no speakable text: {configured_phrase!r}")
+            normalized.setdefault(keyword, profile)
+        phrases = list(normalized)
+        tokens = text2token(phrases, tokens=str(d / "tokens.txt"), tokens_type="bpe",
                             bpe_model=str(d / "bpe.model"))
+        if len(tokens) != len(phrases) or any(not parts for parts in tokens):
+            raise ValueError(f"Sherpa cannot encode wake phrase(s): {', '.join(phrases)}")
         # sherpa keyword entries reject spaces in the @display-name; underscore them and
         # map display → profile for match routing.
         self._display_to_profile: dict[str, str] = {}
         kw = tempfile.NamedTemporaryFile(mode="w", suffix=".txt", prefix="nara-kws-", delete=False,
                                          encoding="utf-8")
         for p, toks in zip(phrases, tokens):
-            display = p.upper().replace(" ", "_")
-            self._display_to_profile[display] = phrase_map[p]
+            display = p.replace(" ", "_")
+            self._display_to_profile[display] = normalized[p]
             kw.write(" ".join(toks) + f" @{display}\n")
         kw.close()
         self._keywords_file = kw.name
