@@ -13,6 +13,7 @@ from plugins.mission_control.consolidation import MissionConsolidator, learning_
 from plugins.mission_control.learning import LearningLab
 from plugins.mission_control.learning_fabric import LearningFabric
 from plugins.mission_control.learning_runner import ProcessEvaluator, load_evaluation_cases
+from plugins.mission_control.learning_transfer_gap import record_transfer_gap
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.learning_fabric_cli import media_command
 
@@ -37,6 +38,10 @@ def register_learning_cli(actions: Any) -> None:
     learn_evaluate.add_argument(
         "--minimum-candidate-score", type=float, default=0.0,
         help="Required candidate score on every reserved case (0-1); 1 requires full correctness")
+
+    learn_gap = actions.add_parser(
+        "learn-gap", help="Recover the competence gap from a verified failed transfer")
+    learn_gap.add_argument("candidate_id")
 
     learn_promote = actions.add_parser(
         "learn-promote", help="Promote only a candidate whose reserved-transfer eval passed")
@@ -80,13 +85,19 @@ def _show(lab: LearningLab, args: argparse.Namespace, candidates: Path) -> dict[
 def _evaluate(lab: LearningLab, args: argparse.Namespace, candidates: Path) -> dict[str, Any]:
     cases = load_evaluation_cases(args.cases_file, set(args.development_case))
     evaluator = ProcessEvaluator(args.evaluator, candidates / "evidence", timeout=args.timeout)
-    return lab.evaluate_transfer(
+    report = lab.evaluate_transfer(
         args.candidate_id, cases, evaluator,
         development_case_ids=set(args.development_case),
         evaluator_sha256=evaluator.sha256,
         evaluator_path=str(evaluator.archived_path),
         minimum_candidate_score=args.minimum_candidate_score,
     )
+    if report["passed"]:
+        return report
+    gap = record_transfer_gap(lab, args.candidate_id, report)
+    return {**report, "competence_gap_id": gap["gap_id"],
+            "failure_receipt_path": gap["receipt_path"],
+            "failure_receipt_sha256": gap["receipt_sha256"]}
 
 
 def learning_command(store: MissionStore, args: argparse.Namespace) -> dict[str, Any]:
@@ -101,6 +112,7 @@ def learning_command(store: MissionStore, args: argparse.Namespace) -> dict[str,
         "learn-extract": lambda: lab.extract(args.mission_id, name=args.name).to_dict(),
         "learn-show": lambda: _show(lab, args, candidates),
         "learn-evaluate": lambda: _evaluate(lab, args, candidates),
+        "learn-gap": lambda: record_transfer_gap(lab, args.candidate_id),
         "learn-promote": lambda: {
             "skill_path": str(lab.promote(args.candidate_id, require_evidence=True)),
             "status": "promoted",

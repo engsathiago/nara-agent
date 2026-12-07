@@ -1,0 +1,102 @@
+{
+  "candidate": {
+    "candidate_id": "fb49ca2f174f6d473dcb",
+    "created_at": "2026-12-07T17:45:48.629540+00:00",
+    "description": "Verified procedure derived from mission chat-86e7d584e78f43be5cc9ec34.",
+    "evidence_artifact_ids": [
+      "sha256:537aecfe06c1ef7dd89819759897b953b93f2d4510115a9ad12da1967ca92f88"
+    ],
+    "mission_id": "chat-86e7d584e78f43be5cc9ec34",
+    "name": "Exact-byte file correction",
+    "source_event_count": 20,
+    "status": "candidate",
+    "steps": [
+      "For an exact-byte local file task, use write_file with the requested path and content, preserving the specified final newline.",
+      "Compare the file's SHA-256 with the requested digest; if it differs, correct the bytes with write_file before kanban_complete.",
+      "Request kanban_complete only after the corrected write and retain the independent file verification evidence."
+    ],
+    "version": 1
+  },
+  "evaluation": {
+    "below_minimum": [
+      "holdout-native-file-1"
+    ],
+    "candidate_hash": "88b3ff8a0804411a236958e3b83fc307c653a3ba14ee373c6aebf6b8d93dd54c",
+    "candidate_id": "fb49ca2f174f6d473dcb",
+    "candidate_status": "candidate",
+    "cases": [
+      {
+        "baseline": 1.0,
+        "baseline_evidence": [
+          {
+            "bytes": 345,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/f8/f8ffa7db972ff59217716b56af6ca020959823ed8c76fc2f740e25c2f3cec147",
+            "sha256": "f8ffa7db972ff59217716b56af6ca020959823ed8c76fc2f740e25c2f3cec147"
+          },
+          {
+            "bytes": 7581,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/c4/c402c73e0874bb9668ab8e8a0243d8438ad07a6dd1d409a20e030efd5de8c8e5",
+            "sha256": "c402c73e0874bb9668ab8e8a0243d8438ad07a6dd1d409a20e030efd5de8c8e5"
+          },
+          {
+            "bytes": 164,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/bb/bb45acb54808b2a114e750fde287df3b37e2acdacd574e43f1c842c752fdd8b9",
+            "sha256": "bb45acb54808b2a114e750fde287df3b37e2acdacd574e43f1c842c752fdd8b9"
+          },
+          {
+            "bytes": 391,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/0f/0f2c2d5c1eb0b20e20823a8cd82e6f8d6e056cc6d554ef783fcb39fd174b91f6",
+            "sha256": "0f2c2d5c1eb0b20e20823a8cd82e6f8d6e056cc6d554ef783fcb39fd174b91f6"
+          },
+          {
+            "bytes": 28,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/4e/4e7ea670c6bef609022de3a15a33bcc866d5dc5ca381c75136deccef96c4936a",
+            "sha256": "4e7ea670c6bef609022de3a15a33bcc866d5dc5ca381c75136deccef96c4936a"
+          }
+        ],
+        "candidate": 0.0,
+        "candidate_evidence": [
+          {
+            "bytes": 345,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/f8/f8ffa7db972ff59217716b56af6ca020959823ed8c76fc2f740e25c2f3cec147",
+            "sha256": "f8ffa7db972ff59217716b56af6ca020959823ed8c76fc2f740e25c2f3cec147"
+          },
+          {
+            "bytes": 4581,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/eb/eb3faac4255f7a3c517d200dc29ec6624c3e9e5316f96e9e784d42dc8ae1b41a",
+            "sha256": "eb3faac4255f7a3c517d200dc29ec6624c3e9e5316f96e9e784d42dc8ae1b41a"
+          },
+          {
+            "bytes": 80,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/62/626c936e9a9091cdee0e90fbd6bf9852c03f5fe9309aa6ef7a9b5f174302a59a",
+            "sha256": "626c936e9a9091cdee0e90fbd6bf9852c03f5fe9309aa6ef7a9b5f174302a59a"
+          },
+          {
+            "bytes": 401,
+            "path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/bd/bdfc7239fc5c42b744e58712b9f3bc836bd0822a540a411a9167e93835954e17",
+            "sha256": "bdfc7239fc5c42b744e58712b9f3bc836bd0822a540a411a9167e93835954e17"
+          }
+        ],
+        "case_id": "holdout-native-file-1",
+        "delta": -1.0
+      }
+    ],
+    "development_case_ids": [
+      "development-native-file-1"
+    ],
+    "evaluated_at": "2026-12-07T17:57:31.526077+00:00",
+    "evaluation_request_id": "64efe6c96f5349b4884f5ddd01b8e41f",
+    "evaluator_path": "/tmp/nara-file-repair-native-source/test_chat_worker_finishes_only0/native-evaluation-evidence/75/75e9d14c063c1f38f58d1b2e33cb1e501e732904ed67494399622dc1dd1b207b",
+    "evaluator_sha256": "75e9d14c063c1f38f58d1b2e33cb1e501e732904ed67494399622dc1dd1b207b",
+    "holdout_case_ids": [
+      "holdout-native-file-1"
+    ],
+    "mean_delta": -1.0,
+    "minimum_candidate_score": 1.0,
+    "passed": false,
+    "regressions": 1,
+    "schema_version": 1
+  },
+  "kind": "learning_transfer_failure",
+  "schema_version": 1
+}
