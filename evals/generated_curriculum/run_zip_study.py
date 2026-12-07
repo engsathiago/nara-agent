@@ -207,7 +207,7 @@ def main():
     env = {key: value for key, value in os.environ.items() if key in inherited}
     env["NARA_HOME"] = str(root)
     oracle_args = (["--provider", "ollama-cloud", "--base-url", "https://ollama.com/v1"]
-                   if args.fixed_panel_v7_native_canary or args.fixed_panel_v8_native_canary else [])
+                   if args.provider == "ollama-cloud" else [])
     prepared = cli(repo, root, env, "prepare", "study-oracle-prepare", "zip-manifest",
                    str(root / "protocol"), "--model", args.model, *oracle_args)
     if args.fixed_panel_v8_native_canary:
