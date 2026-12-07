@@ -187,9 +187,16 @@ especialista, `write_file` e `kanban_complete` produziram recibos na missão de
 origem, e o verificador independente confirmou o SHA-256 antes da conclusão.
 A chave da tarefa congela o perfil dono; a admissão confere board, chave, ID e
 assignee exatos. O limite de orçamento é recuperado do perfil dono e uma rota
-sem contrato de custo continua bloqueada. A prova cobre um arquivo e um modelo
-controlado, não confiabilidade longitudinal, falhas entre hosts ou síntese
-autônoma de resultados livres. Uma dica de
+sem contrato de custo continua bloqueada. A prova inicial cobriu um arquivo e
+um modelo controlado. Um piloto posterior com `gpt-oss:120b-cloud` concluiu o
+mesmo tipo de tarefa entre perfis após corrigir a condição circular do juiz de
+objetivo: ele exigia que `kanban_complete` já tivesse terminado enquanto
+decidia se a própria chamada podia terminar. O arquivo teve SHA-256 confirmado,
+três recibos de efeito assentados e verificação independente `pass` antes de
+`completed`. Houve uma execução real válida, não uma taxa de confiabilidade;
+caminhos longos, falhas entre hosts e síntese autônoma de resultados livres
+permanecem abertos. Detalhes:
+`research/NARA_KANBAN_PRECOMMIT_JUDGE_2026-12-07.md`. Uma dica de
 contexto orienta pedidos explícitos
 de tarefa na missão ativa, sem mutação de estado. No ensaio com Ollama local,
 o turno de tarefa concluiu, mas a criação anterior desviou objetivo e critérios

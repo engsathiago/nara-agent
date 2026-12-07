@@ -1,0 +1,67 @@
+{
+  "case": "one cross-profile file task with gpt-oss:120b-cloud",
+  "events": [
+    {
+      "sequence": 2,
+      "type": "mission.status_changed"
+    },
+    {
+      "sequence": 3,
+      "type": "mission.status_changed"
+    },
+    {
+      "sequence": 9,
+      "type": "mission.receipt_settled"
+    },
+    {
+      "sequence": 11,
+      "type": "mission.receipt_settled"
+    },
+    {
+      "sequence": 15,
+      "type": "mission.receipt_settled"
+    },
+    {
+      "sequence": 17,
+      "type": "mission.verification_recorded"
+    },
+    {
+      "sequence": 18,
+      "type": "mission.status_changed"
+    },
+    {
+      "sequence": 19,
+      "type": "mission.status_changed"
+    }
+  ],
+  "expected_sha256": "fd8de135488996393b4c468dd33f09bf268ba91492be7faa6b033df0ecf68c7c",
+  "file_sha256": "fd8de135488996393b4c468dd33f09bf268ba91492be7faa6b033df0ecf68c7c",
+  "file_size": 30,
+  "mission_id": "pilot-cross-profile-cloud",
+  "mission_status": "completed",
+  "receipts": [
+    {
+      "effect_status": "confirmed",
+      "tool": "execute_code"
+    },
+    {
+      "effect_status": "confirmed",
+      "tool": "kanban_complete"
+    },
+    {
+      "effect_status": "confirmed",
+      "tool": "write_file"
+    }
+  ],
+  "scope": "single host; one task; short path; no crash",
+  "task_states": {
+    "t_b754b113": "done"
+  },
+  "verifications": [
+    {
+      "executor_id": "local-9913c60f610c7d2cd895aadf365377fe708d7d3031be5c7395488a1e71e0730f",
+      "status": "pass",
+      "verifier_id": "chat-file-verifier"
+    }
+  ]
+}

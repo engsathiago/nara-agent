@@ -37,9 +37,12 @@ perfil dono recupera o status do cartão na manutenção do gateway.
 Um gate com provedor de modelo controlado atravessou chat, dispatcher e worker
 real em outro perfil: `write_file` e `kanban_complete` produziram recibos na
 missão de origem, e um verificador independente conferiu o SHA-256 antes da
-conclusão. O perfil executor não recebeu uma cópia da missão. Esse caso não
-mede confiabilidade longitudinal, modelos cloud reais, falhas entre hosts ou
-síntese livre de resultados.
+conclusão. Um piloto isolado com `gpt-oss:120b-cloud` também concluiu uma tarefa
+de arquivo entre perfis após corrigir o juiz de objetivo, que exigia uma
+chamada `kanban_complete` já concluída durante a sua própria decisão prévia.
+O perfil executor não recebeu uma cópia da missão. Uma execução válida não
+mede confiabilidade longitudinal, falhas entre hosts ou síntese livre de
+resultados. Recibo: `research/NARA_KANBAN_PRECOMMIT_JUDGE_2026-12-07.md`.
 
 O teste vertical usa um modelo controlado em dois turnos HTTP do gateway e
 confirma a escolha de um perfil real, o cartão no Kanban e o vínculo na
