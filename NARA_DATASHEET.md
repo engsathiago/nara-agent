@@ -3026,6 +3026,13 @@ saldo disponível para novas reservas no ledger compartilhado. O painel distingu
 ledger ainda não aberto, indisponível e inconsistente; nunca transforma ausência
 de leitura em gasto zero. Esses valores são reservas conservadoras, não cobrança
 efetiva. Custos de ferramentas ainda não estão cobertos.
+Um piloto da instalação local com perfil isolado e `qwen3.5:4b` confirmou
+chamadas reais de terminal e leitura, retomada da mesma sessão e o arquivo final
+de 16 bytes conferido fora da Nara. Um gateway antigo, mantido vivo após a
+atualização do checkout, causou falha em todas as ferramentas até ser
+reiniciado; `nara gateway status` agora avisa quando o commit do processo difere
+do checkout. O primeiro resultado tinha quebra de linha extra e a correção
+exigiu mais de um turno. Recibo: `research/NARA_LOCAL_PILOT_2026-12-06.md`.
 Modelos cobrados por token seguem indisponíveis no worker de missão com
 `budget_usd`. `goal_mode` exige contrato próprio para o julgador auxiliar
 `custom` Chat Completions; essa chamada reserva no mesmo teto do worker e da
