@@ -6,7 +6,9 @@ import pytest
 
 from plugins.mission_control.contracts import LeaseStatus, Mission
 from plugins.mission_control.store import MissionStore, MissionStoreError
-from plugins.mission_control.workers import WorkerLeaseService, claim_from_kanban, release_from_kanban
+from plugins.mission_control.workers import (
+    WorkerLeaseService, claim_from_kanban, reconcile_terminal_leases, release_from_kanban,
+)
 
 
 def _store(tmp_path):
@@ -56,3 +58,13 @@ def test_kanban_hooks_project_claim_and_release(tmp_path):
 
     assert lease.worker_id == "worker-1"
     assert WorkerLeaseService(store).get("mission-1", lease.lease_id).status is LeaseStatus.RELEASED
+
+
+def test_housekeeping_repairs_lease_after_missed_terminal_callback(tmp_path):
+    store = _store(tmp_path)
+    claim_from_kanban(task_id="task-1", assignee="worker-1", run_id=7, store=store)
+    store.record_task_status("task-1", "done", idempotency_key="kanban:task-1:7:done")
+
+    assert reconcile_terminal_leases(store) == ["kanban:task-1:7"]
+    assert reconcile_terminal_leases(store) == []
+    assert WorkerLeaseService(store).get("mission-1", "kanban:task-1:7").status is LeaseStatus.RELEASED

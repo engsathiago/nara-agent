@@ -9,9 +9,10 @@ from nara_cli import lifecycle, plugins
 from nara_state_runtime import RuntimeStoreError
 from plugins import mission_control
 from plugins.mission_control import cli
-from plugins.mission_control.contracts import Mission, Receipt
+from plugins.mission_control.contracts import LeaseStatus, Mission, Receipt
 from plugins.mission_control.receipts import ReceiptStore
 from plugins.mission_control.store import MissionStore
+from plugins.mission_control.workers import WorkerLeaseService, claim_from_kanban
 
 
 class _Context:
@@ -77,6 +78,26 @@ def test_plugin_registers_real_mission_cli():
         "nara_policy_stage", "nara_policy_promote", "nara_policy_rollback",
         "nara_privacy_status", "nara_privacy_configure", "nara_privacy_export",
     }
+
+
+@pytest.mark.parametrize("event,status", [
+    ("kanban_task_completed", "done"), ("kanban_task_blocked", "blocked"),
+])
+def test_terminal_kanban_event_releases_mission_worker_lease(tmp_path, monkeypatch, event, status):
+    store = MissionStore(tmp_path / "missions.db")
+    store.create(Mission(mission_id="mission-1", objective="build", completion_criteria=["built"]))
+    store.request_task("mission-1", "build", {"title": "build"})
+    store.link_task("mission-1", "build", "task-1", "running")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    context = _Context()
+    mission_control.register(context)
+    claim_from_kanban(task_id="task-1", assignee="worker-1", run_id=7, store=store)
+
+    context.hooks[event](task_id="task-1", run_id=7)
+
+    mission = store.get("mission-1")
+    assert mission.task_states["task-1"] == status
+    assert WorkerLeaseService(store).get("mission-1", "kanban:task-1:7").status is LeaseStatus.RELEASED
 
 
 def test_capped_mission_budget_reaches_real_hook_registry_and_missing_claim_fails_closed(tmp_path, monkeypatch):

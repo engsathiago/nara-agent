@@ -118,6 +118,7 @@ def register(ctx) -> None:
     from plugins.mission_control.workers import (
         claim_from_kanban,
         expire_from_kanban,
+        reconcile_terminal_leases,
         release_from_kanban,
     )
     from plugins.mission_control.voice_bridge import (
@@ -140,6 +141,7 @@ def register(ctx) -> None:
         flagged = MissionSupervisor(missions).flag_preexisting_effects(
             started_at=gateway_started_at)
         recovered_task_links = reconcile_created_tasks(missions)
+        released_terminal_leases = reconcile_terminal_leases(missions)
         reconcile_completed_files(missions)
         native = verify_ready_outputs(missions)
         regression = None
@@ -155,6 +157,7 @@ def register(ctx) -> None:
                 regression = {"status": "busy"}
         consolidation = maybe_run_gateway_consolidation(log)
         return {"effect_reconciliation_needed": flagged, "recovered_task_links": recovered_task_links,
+                "released_terminal_leases": released_terminal_leases,
                 "native_skill_verification": native, "native_skill_regression": regression,
                 "consolidation": consolidation, "study": background_study.wake()}
 
@@ -168,13 +171,20 @@ def register(ctx) -> None:
 
     def on_completed(*, task_id, run_id=None, **kwargs):
         missions = MissionStore.open_default()
-        sync_task_status(task_id=task_id, status="done", run_id=run_id, store=missions)
-        mission = missions.mission_for_task(task_id)
-        if mission is not None:
-            reconcile_completed_file(missions, mission)
+        try:
+            sync_task_status(task_id=task_id, status="done", run_id=run_id, store=missions)
+            mission = missions.mission_for_task(task_id)
+            if mission is not None:
+                reconcile_completed_file(missions, mission)
+        finally:
+            release_from_kanban(task_id=task_id, run_id=run_id, store=missions)
 
     def on_blocked(*, task_id, run_id=None, **kwargs):
-        sync_task_status(task_id=task_id, status="blocked", run_id=run_id)
+        missions = MissionStore.open_default()
+        try:
+            sync_task_status(task_id=task_id, status="blocked", run_id=run_id, store=missions)
+        finally:
+            release_from_kanban(task_id=task_id, run_id=run_id, store=missions)
 
     ctx.register_auxiliary_task(
         "nara_model_benchmark", display_name="Nara model comparison",
