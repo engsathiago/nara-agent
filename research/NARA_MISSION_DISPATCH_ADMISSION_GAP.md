@@ -86,12 +86,17 @@ SHA-256. Testes exercitam replay, reinício, troca de run, efeito pendente e
 cancelamento concorrente; a execução vertical de arquivo e o worker com teto
 monetário continuaram passando.
 
+Antes de cada POST contratado do worker, o owner anexa o banco da missão à
+transação do SessionDB, adquire sua trava de escrita e valida o grant atual no
+snapshot preso nessa transação. O cancelamento espera a reserva terminar; após
+cancelar, uma nova reserva é recusada. Um teste com servidor HTTP real e
+cancelamento concorrente verificou a ordem e o total conservado.
+
 Kanban, Mission Store e ledger de orçamento ainda estão em bancos diferentes.
-Uma revogação que chegue depois da última leitura do worker pode competir com
-uma chamada já iniciada; a reserva monetária por requisição permanece no
-SessionDB, não na transação de `mission.run_admitted`. A união transacional ou
-um fence que acompanhe cada efeito ainda são necessários para fechar o gate
-completo.
+Uma revogação após a reserva pode competir com a chamada externa já iniciada;
+ferramentas com efeitos próprios ainda exigem fence por efeito. O novo bloqueio
+cobre a reserva monetária contratada, não a transação de `mission.run_admitted`
+nem uma união atômica de todas as superfícies. O gate completo segue aberto.
 
 ## Evidência de consumo disponível
 

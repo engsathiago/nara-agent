@@ -59,6 +59,7 @@ _HOOK_CALL_IDENTITY_FIELDS: dict[str, tuple[str, ...]] = {
 # Policy hooks: timeout / still-running must fail closed.
 _HOOK_TIMEOUT_FAIL_CLOSED_HOOKS: set[str] = {
     "pre_tool_call", "pre_kanban_dispatch", "kanban_run_admit", "kanban_run_validate",
+    "kanban_run_current",
 }
 # Documented parent-thread serialization contract — never run on a timeout worker (hooks.md).
 _HOOK_CALLER_THREAD_HOOKS: set[str] = {"subagent_stop"}

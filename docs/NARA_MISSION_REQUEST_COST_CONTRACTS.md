@@ -107,6 +107,12 @@ US$ 0,01 esgotam uma missão de US$ 0,02 sem uma terceira admissão. Outro
 ensaio mata o worker após o primeiro POST, reabre o banco, inicia o sucessor
 e confirma que a reserva ambígua de US$ 0,01 impede reenvio. A suite focada
 está em `tests/plugins/mission_control/test_mission_request_budget.py`.
+Cada nova reserva do worker também verifica a concessão persistida do run.
+O owner prende o Mission Store à transação do contador antes de verificar o
+snapshot: cancelamento concorrente aguarda a reserva, e cancelamento já
+confirmado impede outra reserva. Uma chamada HTTP já iniciada pode terminar
+após o cancelamento; ferramentas externas e outros provedores permanecem fora
+deste fence.
 
 Ainda faltam contabilização de
 modelos com preço por token e faturamento real, e contratos para outros

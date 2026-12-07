@@ -285,6 +285,21 @@ def _require_run_eligible(current: Mission, *, board: str, task_id: str, creatio
         raise MissionStoreError("a prior mission effect requires settlement")
 
 
+def validate_run_admission_snapshot(current: Mission, admission: dict[str, Any]) -> bool:
+    """Validate a grant against one projection, including a transaction-held copy."""
+    if not isinstance(admission, dict):
+        return False
+    stored = current.run_admissions.get(admission.get("admission_id"))
+    if stored is None or stored != admission or stored.get("status") != "active":
+        return False
+    try:
+        _require_run_eligible(current, board=stored["board"], task_id=stored["task_id"],
+                              creation_key=stored["creation_key"])
+    except (KeyError, MissionStoreError):
+        return False
+    return True
+
+
 def completion_blockers(mission: Mission) -> list[str]:
     """Return criteria that do not have a latest independent PASS."""
     latest: dict[str, Verification] = {}
@@ -585,15 +600,7 @@ class MissionStore:
             current = self._projection(conn, admission["mission_id"])
             if current is None:
                 return False
-            stored = current.run_admissions.get(admission.get("admission_id"))
-            if stored is None or stored != admission or stored.get("status") != "active":
-                return False
-            try:
-                _require_run_eligible(current, board=stored["board"], task_id=stored["task_id"],
-                                      creation_key=stored["creation_key"])
-            except (KeyError, MissionStoreError):
-                return False
-            return True
+            return validate_run_admission_snapshot(current, admission)
 
     def _append(
         self, mission_id: str, event_type: str, payload: dict[str, Any], *, actor_id: str,

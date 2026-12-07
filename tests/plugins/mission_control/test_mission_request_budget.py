@@ -1,9 +1,11 @@
 """A capped chat mission reaches a real Kanban worker without exceeding its HTTP ceiling."""
 
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import signal
+from threading import Event
 
 import pytest
 
@@ -73,6 +75,85 @@ def test_chat_started_budget_reaches_a_real_kanban_worker(tmp_path, monkeypatch)
                 db.close()
         finally:
             board.kill_workers()
+
+
+@pytest.mark.live_system_guard_bypass
+def test_cancelled_run_cannot_reserve_another_model_request(tmp_path, monkeypatch):
+    from nara_state import SessionDB
+    from nara_state_mission_request_costs import _reserve
+    from nara_state_runtime import RuntimeStoreError
+    from nara_cli import kanban_dispatch_admission
+
+    with FakeLLMServer(lambda _: Hang(seconds=15)) as server:
+        extra = ('kanban:\n  dispatch_in_gateway: false\n'
+                 'mission_control:\n  max_worker_cost_usd: 0.03\n'
+                 '  request_cost_contracts:\n'
+                 '    - contract_id: primary\n      provider: custom\n'
+                 f'      base_url: {json.dumps(server.base_url)}\n'
+                 '      model: fake-model\n      max_request_cost_usd: 0.01\n')
+        board = Board(tmp_path, server.base_url, extra_config=extra)
+        monkeypatch.setenv('NARA_HOME', str(board.nara_home))
+        monkeypatch.setenv('NARA_KANBAN_HOME', str(board.nara_home))
+        store = MissionStore.open_default()
+        store.create(Mission(mission_id='cancel-budget', objective='Work',
+                             completion_criteria=['done'], budget={'budget_usd': .03}))
+        store.transition('cancel-budget', 'planned')
+        store.transition('cancel-budget', 'running')
+        key = 'mission:cancel-budget:task:card'
+        with closing(connect()) as conn:
+            task_id = kanban_db.create_task(conn, title='Card', assignee='default',
+                workspace_kind='dir', workspace_path=str(tmp_path), idempotency_key=key)
+        store.request_task('cancel-budget', 'card', {'board': 'default', 'idempotency_key': key})
+        store.link_task('cancel-budget', 'card', task_id, 'ready')
+        db = SessionDB(db_path=board.nara_home / 'state.db')
+        try:
+            assert [row['task_id'] for row in board.dispatch()['spawned']] == [task_id]
+            wait_until(lambda: len(server.requests) == 1, 30, 'first paid request')
+            with db._read_ctx() as conn:
+                worker = conn.execute('SELECT worker_session_id FROM mission_request_workers '
+                                      'WHERE mission_id=?', ('cancel-budget',)).fetchone()[0]
+            request = {'mission_id': 'cancel-budget', 'contract_id': 'primary',
+                       'ceiling_microusd': 10000}
+            entered, release, cancel_started, cancel_done = Event(), Event(), Event(), Event()
+            original = kanban_dispatch_admission.require_current_claimed_run
+
+            def held_validation(**kwargs):
+                entered.set()
+                assert release.wait(5)
+                return original(**kwargs)
+
+            monkeypatch.setattr(kanban_dispatch_admission, 'require_current_claimed_run',
+                                held_validation)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                reservation = pool.submit(db._execute_write,
+                                          lambda conn: _reserve(db, conn, worker, request))
+                assert entered.wait(5)
+
+                def cancel():
+                    cancel_started.set()
+                    try:
+                        store.transition('cancel-budget', 'cancelled')
+                    finally:
+                        cancel_done.set()
+
+                cancellation = pool.submit(cancel)
+                try:
+                    assert cancel_started.wait(5)
+                    assert not cancel_done.wait(.15), 'cancellation passed the reservation lock'
+                finally:
+                    release.set()
+                reservation.result(timeout=10)
+                cancellation.result(timeout=10)
+            monkeypatch.setattr(kanban_dispatch_admission, 'require_current_claimed_run', original)
+            with pytest.raises(RuntimeStoreError, match='mission_admission'):
+                db._execute_write(lambda conn: _reserve(db, conn, worker, request))
+            with db._read_ctx() as conn:
+                reserved = conn.execute('SELECT reserved_microusd FROM mission_request_budgets '
+                                        'WHERE mission_id=?', ('cancel-budget',)).fetchone()[0]
+            assert reserved == 20000 and len(server.requests) == 1
+        finally:
+            board.kill_workers()
+            db.close()
 
 
 @pytest.mark.live_system_guard_bypass

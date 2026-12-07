@@ -2,8 +2,8 @@
 
 import hashlib
 
-from plugins.mission_control.contracts import EffectStatus, MissionStatus, load_contract
-from plugins.mission_control.store import MissionStore
+from plugins.mission_control.contracts import EffectStatus, Mission, MissionStatus, load_contract
+from plugins.mission_control.store import MissionStore, validate_run_admission_snapshot
 
 
 def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> bool | str:
@@ -57,3 +57,17 @@ def validate_kanban_run(*, admission: dict, board: str, task_id: str, profile: s
     return (isinstance(admission, dict)
             and all(admission.get(key) == value for key, value in expected.items())
             and MissionStore.open_default().validate_kanban_run(admission))
+
+
+def validate_current_kanban_run(*, mission_snapshot: dict, mission_id: str,
+                                board: str, task_id: str, profile: str,
+                                run_id: int, claim_lock: str) -> bool:
+    """Check a frozen worker policy against the current durable run grant."""
+    mission = load_contract(mission_snapshot)
+    if not isinstance(mission, Mission) or mission.mission_id != mission_id:
+        return False
+    expected = {"board": board, "task_id": task_id, "profile": profile, "run_id": run_id,
+                "claim_lock_sha256": hashlib.sha256(claim_lock.encode()).hexdigest()}
+    matches = [row for row in mission.run_admissions.values()
+               if all(row.get(key) == value for key, value in expected.items())]
+    return len(matches) == 1 and validate_run_admission_snapshot(mission, matches[0])

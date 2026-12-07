@@ -57,6 +57,7 @@ def register(ctx) -> None:
     from plugins.mission_control.evolution import EVOLUTION_STATUS_SCHEMA, evolution_status_tool
     from plugins.mission_control.dispatch_admission import (
         admit_kanban_dispatch, admit_kanban_run, validate_kanban_run,
+        validate_current_kanban_run,
     )
     from plugins.mission_control.file_completion import reconcile_completed_file, reconcile_completed_files
     from plugins.mission_control.fleet import FLEET_STATUS_SCHEMA, fleet_status_tool
@@ -230,6 +231,7 @@ def register(ctx) -> None:
     ctx.register_hook("pre_kanban_dispatch", admit_kanban_dispatch)
     ctx.register_hook("kanban_run_admit", admit_kanban_run)
     ctx.register_hook("kanban_run_validate", validate_kanban_run)
+    ctx.register_hook("kanban_run_current", validate_current_kanban_run)
     from plugins.mission_control.request_budget import mission_budget_for_task
     ctx.register_hook("kanban_mission_budget", mission_budget_for_task)
     ctx.register_hook("kanban_task_claimed", claim_from_kanban)
