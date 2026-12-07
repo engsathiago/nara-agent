@@ -87,9 +87,16 @@ class LearningLab:
             receipt = load_contract(payload)
             if getattr(receipt, "effect_status", None) is not EffectStatus.CONFIRMED:
                 continue
+            # Runtime receipts with only a tool name describe execution plumbing,
+            # not a transferable action. A later verification cannot turn them
+            # into an observed procedure by itself.
+            if receipt.intention.strip().casefold() == f"execute tool {receipt.tool}".casefold():
+                continue
             steps.append(
                 f"Execute {receipt.tool} for {receipt.intention}; verify the observed target before continuing.")
             artifacts.extend(receipt.artifact_ids)
+        if not steps:
+            raise ValueError("verified mission contains no reusable observed procedure")
         for payload in mission.verifications.values():
             verification = load_contract(payload)
             method = getattr(verification, "method", "")
@@ -98,8 +105,6 @@ class LearningLab:
                 steps.append(f"Prove '{criterion}' using {method} and retain the evidence artifact.")
             artifacts.extend(getattr(verification, "evidence_artifact_ids", []))
         steps = list(dict.fromkeys(steps))
-        if not steps:
-            raise ValueError("verified mission contains no reusable observed procedure")
         candidate_name = name or f"Procedure learned from {mission.objective}"
         fingerprint = _candidate_fingerprint(mission_id, candidate_name, steps, artifacts)
         candidate = ProcedureCandidate(
