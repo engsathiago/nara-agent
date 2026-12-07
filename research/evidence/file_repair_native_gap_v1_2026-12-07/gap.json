@@ -1,0 +1,21 @@
+{
+  "gap": {
+    "budget_usd": null,
+    "category": "learning.transfer_regression",
+    "created_at": "2026-12-07T18:12:07.207872+00:00",
+    "diagnosis": "{\"below_minimum\": [\"holdout-native-file-1\"], \"candidate_id\": \"fb49ca2f174f6d473dcb\", \"evaluator_sha256\": \"75e9d14c063c1f38f58d1b2e33cb1e501e732904ed67494399622dc1dd1b207b\", \"holdout_case_ids\": [\"holdout-native-file-1\"], \"no_gain\": true, \"regressions\": 1}",
+    "evidence_artifact_ids": [
+      "sha256:0fb03088615c01778b56929be09a54a84eb8c7511f10ca3a8fd23e5c01c54886"
+    ],
+    "evidence_json": "[\"sha256:0fb03088615c01778b56929be09a54a84eb8c7511f10ca3a8fd23e5c01c54886\"]",
+    "gap_id": "c4d7330eb62dd89b7aa0849c",
+    "impact": 4,
+    "source_mission_id": "chat-86e7d584e78f43be5cc9ec34",
+    "source_task_id": null,
+    "state": "open",
+    "title": "Improve transfer of Exact-byte file correction",
+    "updated_at": "2026-12-07T18:12:07.207872+00:00"
+  },
+  "receipt_sha256": "0fb03088615c01778b56929be09a54a84eb8c7511f10ca3a8fd23e5c01c54886",
+  "source_result": "research/evidence/file_repair_native_v1_2026-12-07/result.json"
+}

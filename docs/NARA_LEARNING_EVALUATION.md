@@ -64,6 +64,17 @@ match that latest request. If an evaluation stops or fails, an older passing
 report cannot satisfy it. `learn-show` exposes `evaluation_pending` and the
 request, while any older report is shown as `previous_evaluation`. Re-run the
 evaluation after resolving the failure; the previous artifacts remain available.
+When the CLI completes a reserved evaluation that does not pass, it verifies
+the evaluator and both variants' evidence, archives the failed report by
+SHA-256 and records a competence gap. The `learn-evaluate` response includes
+`competence_gap_id`, `failure_receipt_path` and `failure_receipt_sha256`.
+`nara mission gap-list --state open` shows the gap. If recording the gap fails
+after the evaluation was saved, `nara mission learn-gap CANDIDATE_ID` verifies
+the latest failed evaluation and records the same gap without rerunning model
+calls; repeating it is idempotent. A study plan can consume the gap with new
+development and holdout cases. This CLI link does not itself generate a study
+protocol or activate the candidate; background study still requires a
+configured protocol for the gap category.
 `nara mission learn-rollback CANDIDATE_ID` disables the promoted skill and
 rejects its memory. A synthetic local fixture proves this command chain and
 tamper refusal. Real-task transfer quality still needs varied missions and

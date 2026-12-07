@@ -42,3 +42,13 @@ Recibos, eventos da missão fonte e traces estão em
 Próximo incremento: usar esta falha para estudar endereçamento relativo e
 verificação de bytes, gerar uma nova candidata com procedência e avaliá-la em
 casos novos. Este caso reservado não será reutilizado como holdout.
+
+O vínculo posterior com o System Competence Registry reabriu esse resultado
+no perfil descartável da missão fonte, validou novamente os hashes e registrou
+a lacuna `c4d7330eb62dd89b7aa0849c` na categoria
+`learning.transfer_regression`. O recibo imutável tem SHA-256
+`0fb03088615c01778b56929be09a54a84eb8c7511f10ca3a8fd23e5c01c54886`;
+[`gap.json`](evidence/file_repair_native_gap_v1_2026-12-07/gap.json) e
+[`receipt.json`](evidence/file_repair_native_gap_v1_2026-12-07/receipt.json)
+guardam essa observação. Isso prova o registro e a procedência da falha
+real; um novo protocolo de estudo ainda não foi executado sobre ela.

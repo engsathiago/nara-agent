@@ -1,6 +1,7 @@
 """Real CLI extraction, executable transfer eval, evidence, and promotion."""
 
 import argparse
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -9,6 +10,7 @@ from extensions.nara_temporal_memory.nara_temporal import TemporalMemoryStore
 from nara_constants import reset_nara_home_override, set_nara_home_override
 from plugins.mission_control.artifacts import ArtifactStore
 from plugins.mission_control.cli import mission_command, register_cli
+from plugins.mission_control.competence import CompetenceRegistry
 from plugins.mission_control.contracts import Mission, Receipt
 from plugins.mission_control.receipts import ReceiptStore
 from plugins.mission_control.store import MissionStore
@@ -98,6 +100,99 @@ def test_cli_evaluates_holdout_in_process_and_promotes_verified_skill(tmp_path, 
         assert code == 0
         assert Path(promoted["skill_path"], "SKILL.md").is_file()
         assert memory.get(f"procedure:{candidate['candidate_id']}")["status"] == "active"
+    finally:
+        reset_nara_home_override(token)
+
+
+def test_failed_transfer_records_one_evidenced_gap_consumed_by_study_plan(
+    tmp_path, monkeypatch, capsys,
+):
+    home, token, parser, evaluator, cases = _prepare(tmp_path, monkeypatch)
+    try:
+        evaluator.write_text(
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "request = json.load(sys.stdin)\n"
+            "score = float(request['candidate'] is None)\n"
+            "Path('observation.txt').write_text(str(score))\n"
+            "print(json.dumps({'score': score, 'artifact_paths': ['observation.txt']}))\n",
+            encoding="utf-8",
+        )
+        _, candidate = _command(parser, capsys, "learn-extract", "mission-a")
+        code, report = _command(
+            parser, capsys, "learn-evaluate", candidate["candidate_id"],
+            "--cases-file", str(cases), "--evaluator", str(evaluator),
+            "--development-case", "dev-a", "--minimum-candidate-score", "1",
+        )
+        assert code == 0 and report["passed"] is False
+        assert (report["cases"][0]["baseline"], report["cases"][0]["candidate"]) == (1, 0)
+        receipt = Path(report["failure_receipt_path"])
+        digest = hashlib.sha256(receipt.read_bytes()).hexdigest()
+        assert digest == report["failure_receipt_sha256"]
+        assert json.loads(receipt.read_text())["evaluation"]["evaluation_request_id"] == (
+            report["evaluation_request_id"])
+
+        _, gaps = _command(parser, capsys, "gap-list", "--state", "open")
+        assert len(gaps) == 1
+        assert gaps[0]["gap_id"] == report["competence_gap_id"]
+        assert gaps[0]["category"] == "learning.transfer_regression"
+        assert gaps[0]["source_mission_id"] == "mission-a"
+        assert gaps[0]["evidence_artifact_ids"] == [f"sha256:{digest}"]
+        _, recovered = _command(parser, capsys, "learn-gap", candidate["candidate_id"])
+        assert recovered["gap_id"] == gaps[0]["gap_id"]
+        assert recovered["receipt_sha256"] == digest
+        _, plan = _command(
+            parser, capsys, "study-plan", gaps[0]["gap_id"], "Fix file transfer",
+            "--source", json.dumps({"uri": str(receipt), "version": f"sha256:{digest}"}),
+            "--development-case", "new-dev", "--holdout-case", "new-holdout",
+        )
+        assert plan["gap_id"] == gaps[0]["gap_id"]
+        _, studying = _command(parser, capsys, "gap-list", "--state", "studying")
+        assert [gap["gap_id"] for gap in studying] == [gaps[0]["gap_id"]]
+        assert TemporalMemoryStore(home / "memories" / "nara-temporal.db").get(
+            f"procedure:{candidate['candidate_id']}")["status"] == "candidate"
+    finally:
+        reset_nara_home_override(token)
+
+
+def test_failed_transfer_gap_recovers_without_replaying_evaluator(tmp_path, monkeypatch, capsys):
+    home, token, parser, evaluator, cases = _prepare(tmp_path, monkeypatch)
+    counter = tmp_path / "evaluator-runs.txt"
+    evaluator.write_text(
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        f"with Path({str(counter)!r}).open('a') as log: log.write('run\\n')\n"
+        "request = json.load(sys.stdin)\n"
+        "score = float(request['candidate'] is None)\n"
+        "Path('observation.txt').write_text(str(score))\n"
+        "print(json.dumps({'score': score, 'artifact_paths': ['observation.txt']}))\n",
+        encoding="utf-8",
+    )
+    try:
+        _, candidate = _command(parser, capsys, "learn-extract", "mission-a")
+        candidate_id = candidate["candidate_id"]
+        def unavailable(*_args, **_kwargs):
+            raise ValueError("fixture registry write failed")
+
+        with monkeypatch.context() as fault:
+            fault.setattr(CompetenceRegistry, "record_gap", unavailable)
+            code, failed = _command(
+                parser, capsys, "learn-evaluate", candidate_id,
+                "--cases-file", str(cases), "--evaluator", str(evaluator),
+                "--development-case", "dev-a", "--minimum-candidate-score", "1",
+            )
+        assert code == 1 and "registry write failed" in failed["message"]
+        assert counter.read_text().splitlines() == ["run", "run"]
+        report_path = home / "plugin-data" / "mission-control" / "learning" / "candidates" / f"{candidate_id}.eval.json"
+        saved = report_path.read_bytes()
+        assert json.loads(saved)["passed"] is False
+
+        code, recovered = _command(parser, capsys, "learn-gap", candidate_id)
+        assert code == 0
+        assert counter.read_text().splitlines() == ["run", "run"]
+        assert report_path.read_bytes() == saved
+        _, gaps = _command(parser, capsys, "gap-list", "--state", "open")
+        assert [gap["gap_id"] for gap in gaps] == [recovered["gap_id"]]
     finally:
         reset_nara_home_override(token)
 

@@ -576,6 +576,12 @@ candidatas procedimentais inativas. O CLI permite executar a consolidação imed
 avaliar a transferência com um executável congelado, casos reservados e artefatos verificáveis
 antes da promoção. Deduplicação e correção semântica entre experiências diversas ainda exigem
 avaliação adicional.
+Uma transferência reservada reprovada pelo CLI agora verifica o avaliador e
+seus artefatos, arquiva o resultado por hash e abre uma lacuna no System
+Competence Registry. `learn-gap` recupera o vínculo após falha de gravação sem
+repetir as inferências; `gap-list` expõe a lacuna para um novo plano de estudo.
+O protocolo de estudo ainda precisa ser fornecido ou configurado, e uma nova
+candidata só pode usar casos de desenvolvimento e holdout inéditos.
 
 O comando `nara mission learn-media-study` agora usa o modelo configurado para
 redigir uma candidata a partir de fonte arquivada e objetivo, pela rota auxiliar
