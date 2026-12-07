@@ -62,6 +62,9 @@ This installs the per-user LaunchAgent. Use `nara gateway stop` before changing 
 active profile, then restart the service so it does not retain old plugin handlers. Start the visual
 surface with `nara dashboard --no-open`; verify `/api/dashboard/plugins` lists `mission-control` and
 the authenticated `/api/plugins/mission-control/state` response before relying on Nara Office.
+After a direct source checkout update, `nara gateway status` compares the running gateway's boot
+commit with the checkout commit and names `nara gateway restart` when they differ. A matching
+service definition alone does not establish that the process loaded the new Python modules.
 
 The current macOS profile already uses the external temporal provider. A Linux/VPS install repeats
 the same checks after the host and credentials are supplied; it is not represented as tested before

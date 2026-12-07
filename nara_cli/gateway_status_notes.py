@@ -31,9 +31,34 @@ def report_incompatible_owner(pids) -> bool:
     return True
 
 
+def report_stale_gateway_code() -> bool:
+    """Warn when a live gateway booted before the checkout's current commit.
+
+    A service definition can still match while its Python process retains old
+    modules. Compare the control socket's boot identity, not the mutable files
+    on disk or a PID alone. Unknown identities cannot establish skew.
+    """
+    from nara_cli.gateway_runtime import discover_gateway_endpoint
+    from nara_cli.version_info import installed_commit_sha
+
+    try:
+        observed = discover_gateway_endpoint(get_nara_home(), timeout=1.0)
+    except (OSError, ValueError):
+        return False
+    if observed.state != "ready" or observed.endpoint is None:
+        return False
+    boot_sha = observed.endpoint.code_sha
+    disk_sha = installed_commit_sha()
+    if not boot_sha or not disk_sha or boot_sha == disk_sha:
+        return False
+    print(f"⚠ Gateway uses code {boot_sha[:10]} while this CLI checkout is {disk_sha[:10]}")
+    print("  If this checkout owns the gateway, restart it from its owning profile: nara gateway restart")
+    return True
+
+
 def print_standalone_by_config() -> None:
-    """Default-profile status: name the profiles that opted out of the host multiplexer by config,
-    so the served set the host gateway reports is not mistaken for the installed roster."""
+    """Print code-skew and default-profile standalone notes for gateway status."""
+    report_stale_gateway_code()
     from nara_cli.profiles import get_active_profile_name, profiles_to_serve
     if (get_active_profile_name() or "default") != "default":
         return
