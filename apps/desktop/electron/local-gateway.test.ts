@@ -198,19 +198,65 @@ test('a stale owner this window restarts is attached in its restart wait before 
   // there waits for an answer only this window can give. Awaiting the restart first deadlocked both.
   const { createStaleGatewayRestarter } = await import('./local-gateway')
   const endpoint = { profile_id: '/h', instance_id: 'old', authority_epoch: 1, runtime_protocol: 1, api_origin: 'http://127.0.0.1:1234', capabilities: ['session-authority-v1'], supervisor: 'none', code_sha: 'old' }
+
   let finishRestart = () => {}
   const restarted: string[] = []
+
   const restartStale = createStaleGatewayRestarter(owner => { restarted.push(owner)
 
  return new Promise<void>(resolve => { finishRestart = resolve }) }, () => undefined)
+
   const answers = [
     { code: 0, stdout: JSON.stringify({ state: 'ready', endpoint, client_code_sha: 'new' }) },
     { code: 6, stdout: JSON.stringify({ state: 'draining', reason_code: 'restart_wait', endpoint, client_code_sha: 'new' }) }
   ]
+
   const attached = ensureLocalGateway(async () => answers.shift()!, undefined, restartStale)
   const outcome = await Promise.race([attached, new Promise(resolve => setTimeout(() => resolve('blocked on the restart'), 500))])
   finishRestart()
   expect(outcome).toMatchObject({ gatewayEndpoint: { instance_id: 'old' } })
+  expect(restarted).toEqual(['default'])
+})
+
+test('a healthy gateway from another install is attached without replacing its owner', async () => {
+  const { createStaleGatewayRestarter } = await import('./local-gateway')
+
+  const endpoint = { profile_id: '/h', instance_id: 'source-owner', authority_epoch: 1,
+    runtime_protocol: 1, api_origin: 'http://127.0.0.1:1234',
+    capabilities: ['session-authority-v1'], supervisor: 'launchd',
+    code_sha: 'newer-source-commit', code_root: '/Users/test/Desktop/Nara' }
+
+  const restarted: string[] = []
+  const restartStale = createStaleGatewayRestarter(async owner => { restarted.push(owner) }, () => undefined)
+
+  const attached = await ensureLocalGateway(async () => ({ code: 0,
+    stdout: JSON.stringify({ state: 'ready', endpoint, client_code_sha: 'older-desktop-commit',
+      client_code_root: '/Applications/Nara Agent.app/Contents/Resources/agent-payload/nara-agent' })
+  }), undefined, restartStale)
+
+  expect(attached.gatewayEndpoint.instance_id).toBe('source-owner')
+  expect(restarted).toEqual([])
+})
+
+test('a changed checkout still restarts its own gateway', async () => {
+  const { createStaleGatewayRestarter } = await import('./local-gateway')
+  const root = '/Users/test/Desktop/Nara'
+
+  const old = { profile_id: '/h', instance_id: 'old', authority_epoch: 1,
+    runtime_protocol: 1, api_origin: 'http://127.0.0.1:1234',
+    capabilities: ['session-authority-v1'], supervisor: 'launchd', code_sha: 'old', code_root: root }
+
+  const fresh = { ...old, instance_id: 'new', code_sha: 'new' }
+  const restarted: string[] = []
+  const restartStale = createStaleGatewayRestarter(async owner => { restarted.push(owner) }, () => undefined)
+  const answers = [old, fresh]
+
+  const attached = await ensureLocalGateway(async () => ({ code: 0,
+    stdout: JSON.stringify({ state: 'ready', endpoint: answers.shift(),
+      client_code_sha: 'new', client_code_root: root })
+  }), undefined, restartStale)
+
+  expect(attached.gatewayEndpoint.instance_id).toBe('new')
   expect(restarted).toEqual(['default'])
 })
 
@@ -281,6 +327,7 @@ test('a redial whose re-ensure comes back without a gateway endpoint names that,
   const { localGatewayDial } = await import('./local-gateway')
   const endpoint = { profile_id: '/h', control_home: null, instance_id: 'dead', authority_epoch: 1, runtime_protocol: 1, api_origin: 'http://127.0.0.1:1234', capabilities: ['session-authority-v1'], supervisor: 'none' }
   const mint = vi.fn(async () => { throw new Error('Gateway ticket control socket missing') })
+
   const ensure = vi.fn()
     .mockResolvedValueOnce({ baseUrl: 'http://127.0.0.1:1234', gatewayEndpoint: endpoint })
     .mockResolvedValueOnce({ baseUrl: 'http://127.0.0.1:1234' })

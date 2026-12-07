@@ -806,10 +806,12 @@ def _get_code_identity_fields() -> dict[str, Any]:
     degrades to absent fields.
     """
     try:
+        from nara_cli._startup_fast import project_root_str
         from nara_cli.version_info import get_code_identity
 
         identity = get_code_identity()
-        return {"code_sha": identity.get("sha"), "code_version": identity.get("version")}
+        return {"code_sha": identity.get("sha"), "code_version": identity.get("version"),
+                "code_root": str(Path(project_root_str()).resolve())}
     except Exception:
         return {}
 

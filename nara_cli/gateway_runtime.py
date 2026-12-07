@@ -34,8 +34,11 @@ class GatewayEndpoint:
     control_home: str | None = None
     # Commit the owner BOOTED from (its ``identify`` ``code_sha``); None when it cannot name one.
     # A gateway that outlived ``nara update`` keeps serving old code, so an attaching client
-    # compares this with its own checkout and restarts the owner instead of re-attaching it.
+    # from the same install compares this with its own checkout and restarts the owner.
     code_sha: str | None = None
+    # Canonical install root of the gateway process. A different checkout may share the home,
+    # but a client from that checkout must not silently replace this healthy owner.
+    code_root: str | None = None
 
 
 @dataclass(frozen=True)
@@ -158,6 +161,7 @@ def _endpoint(payload: dict, home: Path, control_home: Path | None = None) -> Ga
         supervisor=supervisor, capabilities=frozenset(capabilities),
         control_home=str(control_home) if control_home is not None else None,
         code_sha=code_sha if isinstance(code_sha := payload.get("code_sha"), str) and code_sha else None,
+        code_root=code_root if isinstance(code_root := payload.get("code_root"), str) and code_root else None,
     ), reason_code=RESTART_WAIT_REASON if restart_wait else None)
 
 
