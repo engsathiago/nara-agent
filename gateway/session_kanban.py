@@ -171,6 +171,14 @@ async def run_task(connection, params):
                 task = kb.get_task(conn, params['task_id'])
                 if not (task and task.status == 'running' and task.current_run_id == params['run_id'] and task.claim_lock == params['claim_lock']):
                     raise RuntimeStoreError('stale_kanban_claim')
+                # The dispatcher checked Mission Control before claiming this card. The
+                # mission may have been cancelled or gained an unsettled receipt while
+                # the owner was creating its session; recheck before admitting this run.
+                from nara_cli.kanban_dispatch_admission import dispatch_denial
+                denial = dispatch_denial(board=context['board'], task_id=task.id,
+                                         creation_key=task.idempotency_key)
+                if denial is not None:
+                    raise RuntimeStoreError(denial)
                 kb._append_event(conn, task.id, 'owner_admitted',
                     {'db': owner_db, 'session_id': ref.session_id,
                      'request_id': request_id, 'pid': os.getpid(), 'birth': worker_birth(psutil.Process())},
