@@ -111,6 +111,37 @@ def test_generated_false_answer_never_reaches_the_learner(curriculum_job, capsys
     assert registry.gap(plan.gap_id)['state'] == 'unresolved'
 
 
+@pytest.mark.parametrize(('failure', 'code'), [
+    (ValueError('Plugin LLM structured output did not match schema: private value'),
+     'structured_schema_mismatch'),
+    (TimeoutError('private provider detail'), 'timeout'),
+])
+def test_curriculum_generation_failure_keeps_safe_actionable_evidence(curriculum_job, capsys, failure, code):
+    from plugins.mission_control.artifacts import ArtifactStore
+
+    fixture, _ = curriculum_job
+    _, parser, registry, plan, _, _, ctx, _, _ = fixture
+
+    def fail(**kwargs):
+        raise failure
+
+    ctx.llm = SimpleNamespace(complete_structured=fail)
+    job = enqueue(fixture, capsys)
+    _, result = command(ctx, parser, capsys, 'study-work')
+    assert result['status'] == 'failed' and code in result['reason']
+    assert 'private' not in result['reason']
+    store = MissionStore.open_default()
+    state = store.get(job['mission_id']).diagnostics['study_state']
+    artifact_id = state['curriculum_generation_artifact_id']
+    assert artifact_id in result['reason']
+    receipt = json.loads(ArtifactStore(store, store.path.parent / 'artifacts').read_bytes(
+        job['mission_id'], artifact_id))
+    assert receipt['status'] == 'failed' and receipt['failure_code'] == code
+    assert receipt['error_type'] == type(failure).__name__
+    assert 'private' not in json.dumps(receipt)
+    assert registry.gap(plan.gap_id)['state'] == 'unresolved'
+
+
 def test_generated_group_leakage_is_rejected_before_validation(curriculum_job, capsys):
     fixture, package = curriculum_job
     _, parser, _, _, _, _, ctx, calls, _ = fixture
