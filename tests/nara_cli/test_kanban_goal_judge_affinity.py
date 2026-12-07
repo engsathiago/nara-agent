@@ -87,6 +87,31 @@ def test_tool_gate_binds_per_task_affinity_scope():
     assert get_affinity_scope() is None
 
 
+def test_precommit_judge_sees_pending_handoff_without_losing_delivery_evidence():
+    """A task may require its own completion call; the judge must see that call in progress."""
+    goal = _task()
+    goal.body = "Write report.md, then call kanban_complete."
+    seen = []
+
+    def judge(**kwargs):
+        seen.append(kwargs["last_response"])
+        if "invoked kanban_complete now" not in kwargs["last_response"]:
+            return _GENUINE_CONTINUE
+        return ("done", "report exists", False, None, False)
+
+    with _aux_client(), patch("nara_cli.goals.judge_goal", side_effect=judge):
+        assert kanban_cli._goal_mode_handoff_rejection(goal, "Report hash verified") == (
+            "done", None)
+        assert kanban_cli._goal_mode_handoff_rejection(
+            goal, "Report hash verified", "kanban_request_review") == ("continue", "goal not met yet")
+    with patch.object(kanban_tools, "_goal_judge_available", return_value=True), patch.object(
+            kanban_tools, "judge_goal", side_effect=judge):
+        kanban_tools._goal_gate("kanban_complete", goal, "task-1", "Report hash verified")
+    assert len(seen) == 3
+    assert all("Report hash verified" in item for item in seen)
+    assert "invoked kanban_request_review now" in seen[1]
+
+
 def test_goal_loop_judge_binds_per_task_affinity_scope():
     """The between-turns judge in run_kanban_goal_loop runs under kanban:<task_id> too."""
     from nara_cli import goals
