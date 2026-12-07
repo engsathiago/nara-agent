@@ -599,6 +599,11 @@ with a local model in a fresh profile, records its installed model digest, and
 withdraws any admitted skill before finishing. Invoke it with
 `scripts/nara-python evals/generated_curriculum/run_zip_study.py --model MODEL`.
 It performs real web/model calls; it is an opt-in evaluation, not a unit test.
+When invoked with `--provider ollama-cloud`, the disposable profile and the
+frozen ZIP oracle now both use the declared Cloud route for every panel,
+including the generated-curriculum and v5/v6 variants. The process still
+requires `OLLAMA_API_KEY`; this route was verified by a focused command-wiring
+test, not a new live learning-gain measurement.
 Do not adjust a protocol using already-revealed reserved results. A baseline
 that already solves the task yields no positive gain and must not cause promotion.
 

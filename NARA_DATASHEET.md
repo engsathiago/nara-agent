@@ -1061,6 +1061,9 @@ currículo após selecionar a fonte. Nenhuma skill foi promovida. O recibo da
 segunda falha não preservou a causa exata, e a correção de diagnóstico vale
 para execuções futuras. Detalhes e hashes:
 `research/NARA_LIVE_ZIP_STUDY_2026-12-07.md`.
+Na bancada, `--provider ollama-cloud` agora também fixa o oráculo Cloud nos
+painéis genérico e v5/v6; antes apenas v7/v8 recebiam essa rota. O teste de
+montagem do comando passou, sem nova inferência ou promoção de aprendizado.
 
 - treino e benchmark do detector acústico “Ei, Nara” com dataset PT-BR e hardware real;
 - smoke de frota em VPS/SSH real, incluindo queda de rede e incompatibilidade observada;
