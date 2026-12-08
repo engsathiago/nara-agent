@@ -2751,7 +2751,7 @@ e o texto do contexto não é enviado ao Office. O Office já oferece ações
 versionadas da missão, reatribuição de tarefa não reivindicada e parada de um
 run local identificado. A pausa da missão agora impede novas admissões e
 revoga concessões de execução; efeitos já iniciados ainda exigem conciliação
-antes da retomada. O Office Desktop agora registra uma nota direta para o run
+antes da retomada. O Office Desktop e Web agora registram uma nota direta para o run
 Kanban admitido e mostra respostas do worker no histórico canônico da tarefa.
 O envio é idempotente e preso ao run; o recibo confirma persistência, não
 leitura pelo worker. O painel mostra a conversa apenas enquanto esse run está

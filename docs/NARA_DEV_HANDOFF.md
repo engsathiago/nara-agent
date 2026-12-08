@@ -17,6 +17,8 @@ after this code handoff.
 - Office supports versioned mission resume, pause, and cancel; queued task reassignment; and stopping
   a named local run. Pause revokes new work admission. An external effect already in flight may still
   finish and must be reconciled before resuming.
+- Desktop and Web Office can record a bounded note for an admitted Kanban run and show the worker's
+  reply from the canonical task thread. Recording does not prove that the worker read the note.
 
 ## Small validation gate for this handoff
 
