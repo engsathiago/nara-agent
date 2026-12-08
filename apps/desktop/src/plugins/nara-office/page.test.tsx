@@ -381,7 +381,9 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   const detail: WorkerDetail = {
     authority: 'mission_control', evidence_scope: 'task',
     mission: { mission_id: 'office-one', status: 'running', version: 2, unresolved_effect_count: 0, office_action_count: 2 },
-    task: { task_id: 'task-a', status: 'active', context_grant: null },
+    task: { task_id: 'task-a', status: 'active', context_grant: {
+      source: 'kanban-policy-v1', sha256: 'c'.repeat(64), size_bytes: 381
+    } },
     lease: { lease_id: 'lease-a', worker_id: 'worker-a', status: 'active', presence: 'active',
       claimed_at: '2026-11-29T00:00:00Z', heartbeat_at: '2026-11-29T00:01:00Z',
       expires_at: '2026-11-29T00:06:00Z', model: 'model-a', provider: 'ollama' },
@@ -412,7 +414,7 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   const floor = await screen.findByRole('region', { name: 'Live office' })
   fireEvent.click(within(floor).getByRole('button', { name: /worker-a/ }))
   const panel = await screen.findByRole('region', { name: 'Agent details' })
-  expect(await within(panel).findByText('Grant record unavailable')).toBeTruthy()
+  expect(await within(panel).findByText('Recorded · SHA-256 cccccccccccc… · 381 bytes')).toBeTruthy()
   expect(within(panel).getByText('Failed API attempts: 1 (delivery and billing may be unknown)')).toBeTruthy()
   expect(within(panel).getByText('2 explicit Office action(s) on this mission')).toBeTruthy()
   expect(within(panel).getByText('Task claims after an expired lease: 0 (not tool or model retries)')).toBeTruthy()

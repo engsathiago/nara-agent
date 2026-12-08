@@ -160,6 +160,9 @@ def test_chat_worker_finishes_only_independently_verified_file(tmp_path, monkeyp
             assert admitted["run_id"] == run["id"]
             grant = admitted["payload"]["mission_admission"]
             assert grant["task_id"] == task_id and grant["run_id"] == run["id"]
+            assert grant["context_grant"]["source"] == "kanban-policy-v1"
+            assert len(grant["context_grant"]["sha256"]) == 64
+            assert grant["context_grant"]["size_bytes"] > 0
             assert current.run_admissions[grant["admission_id"]]["status"] == "revoked"
             assert receipt["agent_id"] == admitted["payload"]["session_id"]
             assert receipt["effect_status"] == "confirmed"

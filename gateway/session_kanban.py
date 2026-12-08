@@ -4,6 +4,7 @@ import contextlib
 from contextlib import closing
 from dataclasses import asdict, replace
 from functools import partial
+import hashlib
 import threading
 import json
 from pathlib import Path
@@ -118,6 +119,13 @@ def build_kanban_policy(connection, params, config):
                    request_json=json.dumps(request, sort_keys=True), kanban_json=json.dumps(context)), private
 
 
+def _context_grant(policy):
+    """Fingerprint the exact private Kanban policy persisted for this run."""
+    payload = policy.kanban_json.encode('utf-8')
+    return {'source': 'kanban-policy-v1', 'sha256': hashlib.sha256(payload).hexdigest(),
+            'size_bytes': len(payload)}
+
+
 async def run_task(connection, params):
     if not connection.native_owner or 'session:create' not in connection.actor.capabilities:
         raise RuntimeStoreError('permission_denied')
@@ -198,7 +206,7 @@ async def run_task(connection, params):
                 from nara_cli.kanban_dispatch_admission import admit_claimed_run
                 admission = admit_claimed_run(board=context['board'], task_id=task.id,
                     profile=task.assignee, run_id=params['run_id'], claim_lock=params['claim_lock'],
-                    creation_key=task.idempotency_key)
+                    creation_key=task.idempotency_key, context_grant=_context_grant(policy))
                 payload = {'db': owner_db, 'session_id': ref.session_id,
                            'request_id': request_id, 'pid': os.getpid(),
                            'birth': worker_birth(psutil.Process())}

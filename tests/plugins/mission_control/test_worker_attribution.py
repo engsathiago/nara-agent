@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from plugins.mission_control.contracts import Mission
 from plugins.mission_control.ledger import ExperienceLedger
-from plugins.mission_control.worker_attribution import admitted_session
+from plugins.mission_control.worker_attribution import admitted_context_grant, admitted_session
 
 
 def test_admission_joins_exact_run_worker_and_session_and_rejects_ambiguous_history(tmp_path, monkeypatch):
@@ -21,9 +21,16 @@ def test_admission_joins_exact_run_worker_and_session_and_rejects_ambiguous_hist
                    ("task-one", 7, "owner_admitted", json.dumps(marker)))
     mission = replace(Mission(mission_id="mission-one", objective="work", completion_criteria=["done"]),
                       task_requests={"request": {"status": "linked", "task_id": "task-one",
-                                                 "spec": {"board": "default"}}})
+                                                 "spec": {"board": "default"}}},
+                      run_admissions={"grant": {"task_id": "task-one", "run_id": 7, "profile": "worker-a",
+                                                "context_grant": {"source": "kanban-policy-v1",
+                                                                  "sha256": "a" * 64, "size_bytes": 217}}})
     lease = {"task_id": "task-one", "lease_id": "kanban:task-one:7", "worker_id": "worker-a"}
     assert admitted_session(mission, lease) == "session-a"
+    assert admitted_context_grant(mission, lease, admitted_session(mission, lease)) == {
+        "source": "kanban-policy-v1", "sha256": "a" * 64, "size_bytes": 217}
+    assert admitted_context_grant(mission, lease, None) is None
+    assert admitted_context_grant(mission, {**lease, "worker_id": "worker-b"}, "session-a") is None
     assert admitted_session(mission, {**lease, "worker_id": "worker-b"}) is None
     assert admitted_session(mission, {**lease, "lease_id": "kanban:task-one:8"}) is None
     assert admitted_session(replace(mission, task_requests={"request": {"status": "linked",

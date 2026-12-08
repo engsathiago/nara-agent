@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 import hashlib
+import json
+import sqlite3
 
 from fastapi.testclient import TestClient
 
@@ -13,6 +15,44 @@ from plugins.mission_control.contracts import Artifact, Mission, MissionStatus, 
 from plugins.mission_control.ledger import ExperienceLedger
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.workers import WorkerLeaseService
+
+
+def test_worker_detail_shows_only_proven_context_fingerprint(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    monkeypatch.setenv("NARA_KANBAN_HOME", str(tmp_path))
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    store = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    store.create(Mission(mission_id="context-proof", objective="Work", completion_criteria=["done"]))
+    store.transition("context-proof", MissionStatus.PLANNED)
+    store.transition("context-proof", MissionStatus.RUNNING)
+    store.request_task("context-proof", "request", {"board": "default", "idempotency_key": "mission:context"})
+    store.link_task("context-proof", "request", "task-one", "running")
+    grant = {"source": "kanban-policy-v1", "sha256": "c" * 64, "size_bytes": 381}
+    store.admit_kanban_run(board="default", task_id="task-one", profile="worker-a", run_id=7,
+                           claim_lock="private-lock", creation_key="mission:context", context_grant=grant)
+    WorkerLeaseService(store).claim("context-proof", "task-one", "worker-a",
+                                    lease_id="kanban:task-one:7")
+    board = tmp_path / "kanban.db"
+    with sqlite3.connect(board) as db:
+        db.execute("CREATE TABLE task_runs (id INTEGER, task_id TEXT, profile TEXT)")
+        db.execute("CREATE TABLE task_events (task_id TEXT, run_id INTEGER, kind TEXT, payload TEXT)")
+        db.execute("INSERT INTO task_runs VALUES (7, 'task-one', 'worker-a')")
+        marker = {"session_id": "session-a", "request_id": 'kanban:["default","task-one",7]'}
+        db.execute("INSERT INTO task_events VALUES (?, ?, ?, ?)",
+                   ("task-one", 7, "owner_admitted", json.dumps(marker)))
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+    endpoint = "/api/plugins/mission-control/missions/context-proof/workers/kanban:task-one:7"
+
+    response = client.get(endpoint)
+    assert response.status_code == 200, response.text
+    assert response.json()["task"]["context_grant"] == grant
+    assert "private-lock" not in response.text
+
+    with sqlite3.connect(board) as db:
+        db.execute("DELETE FROM task_events")
+    assert client.get(endpoint).json()["task"]["context_grant"] is None
 
 
 def test_worker_detail_is_authenticated_scoped_to_lease_and_redacts_payloads(tmp_path, monkeypatch):

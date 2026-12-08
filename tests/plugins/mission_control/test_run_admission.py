@@ -31,9 +31,13 @@ def _admit(store, run_id, **overrides):
 
 def test_exact_run_grant_replays_and_revokes_on_replacement_and_cancel(tmp_path):
     store = _mission(tmp_path)
-    first = _admit(store, 7)
+    context_grant = {"source": "kanban-policy-v1", "sha256": "a" * 64, "size_bytes": 143}
+    first = _admit(store, 7, context_grant=context_grant)
+    assert first["context_grant"] == context_grant
     assert "claim-7" not in str(store.get("mission").run_admissions)
-    assert _admit(store, 7) == first
+    assert _admit(store, 7, context_grant=context_grant) == first
+    with pytest.raises(MissionStoreError, match="revoked or changed"):
+        _admit(store, 7, context_grant={**context_grant, "sha256": "b" * 64})
     assert store.validate_kanban_run(first)
     with pytest.raises(MissionStoreError, match="conflicts"):
         _admit(store, 7, claim_lock="different")
@@ -44,6 +48,7 @@ def test_exact_run_grant_replays_and_revokes_on_replacement_and_cancel(tmp_path)
     assert store.verify_projection("mission")
     reopened = MissionStore(store.path)
     assert reopened.validate_kanban_run(second)
+    assert reopened.get("mission").run_admissions[first["admission_id"]]["context_grant"] == context_grant
     store.transition("mission", "cancelled")
     assert not reopened.validate_kanban_run(second)
     assert reopened.get("mission").run_admissions[second["admission_id"]]["status"] == "revoked"
