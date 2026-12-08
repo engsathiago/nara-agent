@@ -4,9 +4,14 @@ This handoff is for a **development installation**, not a production release or 
 gate in `NARA_DATASHEET.md` has passed. The public source repository is
 `https://github.com/engsathiago/nara-agent`; use a clean commit on `main` as the install source.
 The phase-by-phase evidence and pending gates are in `docs/NARA_ACCEPTANCE_LEDGER.md`.
-The macOS `.app` in `apps/desktop/release/mac-arm64/` was built from an earlier commit and must not
-be treated as the current source snapshot. Installation and online validation are the next step,
-after this code handoff.
+The local Apple Silicon package `apps/desktop/release/Nara-dev-b7957bc-mac-arm64.zip` was built
+from clean source commit `b7957bcd0353332e4be384720ca2759d06f8364b` with `pnpm run pack`.
+Its SHA-256 is `4c1c23beb39e1565806520d31dec8dabfe2fae42aa2985fd10976a9c0c52512a`.
+The package is an unsigned, unnotarized **bootstrap** desktop app, not a bundled runtime or
+cross-platform installer. This local archive is ignored by Git and is not a public release asset.
+The app's `Contents/Resources/install-stamp.json` identifies its source
+commit; compare it with the desired commit before installation. Rebuild after code changes.
+Installation and online validation remain the next step after this handoff.
 
 ## What the code already connects
 
