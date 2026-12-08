@@ -31,13 +31,34 @@ def test_operator_message_replays_once_and_stays_with_its_run(tmp_path, monkeypa
     assert post_worker_message(board, task_id, **{**args, "request_id": "office-message-two",
                                                    "allow_new": False}) is None
     with connect_closing(board=board) as conn:
-        kb.add_comment(conn, task_id, "worker-a", "I checked the totals")
+        kb.add_comment(conn, task_id, "worker-a", "I checked the totals", run_id=task.current_run_id)
     messages = worker_messages(board, task_id, run_id=task.current_run_id, profile="worker-a")
     assert [(row["role"], row["body"]) for row in messages] == [
         ("operator", "Please check the totals"), ("worker", "I checked the totals")]
 
-    with connect_closing(board=board) as conn, kb.write_txn(conn):
-        conn.execute("UPDATE tasks SET status='done' WHERE id=?", (task_id,))
-    assert worker_messages(board, task_id, run_id=task.current_run_id, profile="worker-a") is None
+    with connect_closing(board=board) as conn:
+        assert kb.block_task(conn, task_id, reason="try again", expected_run_id=task.current_run_id)
+        assert kb.unblock_task(conn, task_id)
+        kb.recompute_ready(conn)
+        next_run = kb.claim_task(conn, task_id)
+        assert next_run.current_run_id != task.current_run_id
+        kb.add_comment(conn, task_id, "worker-a", "Reply from next run", run_id=next_run.current_run_id)
+    archived = worker_messages(board, task_id, run_id=task.current_run_id, profile="worker-a")
+    assert [(row["role"], row["body"]) for row in archived] == [
+        ("operator", "Please check the totals"), ("worker", "I checked the totals")]
     assert post_worker_message(board, task_id, **args)["replayed"] is True
     assert post_worker_message(board, task_id, **{**args, "request_id": "office-message-three"}) is None
+
+
+def test_comment_run_rejects_stale_attempt(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    monkeypatch.setenv("NARA_KANBAN_HOME", str(tmp_path))
+    board = "office-stale-reply"
+    kb.create_board(board)
+    with connect_closing(board=board) as conn:
+        task_id = kb.create_task(conn, title="Write report", assignee="worker-a", board=board)
+        kb.recompute_ready(conn)
+        task = kb.claim_task(conn, task_id)
+        with pytest.raises(ValueError, match="stale comment run"):
+            kb.add_comment(conn, task_id, "worker-a", "Wrong run", run_id=task.current_run_id + 1)
+        assert kb.list_comments(conn, task_id) == []

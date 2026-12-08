@@ -1680,7 +1680,8 @@ def task_graph_context(conn: sqlite3.Connection, task_id: str) -> dict:
 
 # --- Comments & events ---
 
-def add_comment(conn: sqlite3.Connection, task_id: str, author: str, body: str) -> int:
+def add_comment(conn: sqlite3.Connection, task_id: str, author: str, body: str, *,
+                run_id: Optional[int] = None) -> int:
     if not body or not body.strip():
         raise ValueError("comment body is required")
     if not author or not author.strip():
@@ -1690,12 +1691,20 @@ def add_comment(conn: sqlite3.Connection, task_id: str, author: str, body: str) 
     # compose comment writes under one outer commit.
     with write_txn(conn, allow_nested=True):
         _require_task(conn, task_id)
+        if run_id is not None:
+            task = get_task(conn, task_id)
+            if (type(run_id) is not int or task is None or task.status != "running"
+                    or task.current_run_id != run_id):
+                raise ValueError("stale comment run")
         cur = conn.execute(
             "INSERT INTO task_comments (task_id, author, body, created_at) "
             "VALUES (?, ?, ?, ?)", (task_id, author.strip(), body.strip(), now),
         )
         _append_event(conn, task_id, "commented", {"author": author, "len": len(body)})
-        return int(cur.lastrowid or 0)
+        comment_id = int(cur.lastrowid or 0)
+        if run_id is not None:
+            _append_event(conn, task_id, "comment_run", {"comment_id": comment_id}, run_id=run_id)
+        return comment_id
 
 
 def _require_task(conn: sqlite3.Connection, task_id: str) -> None:

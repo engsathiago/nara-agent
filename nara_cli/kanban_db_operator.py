@@ -58,9 +58,10 @@ def post_run_message(conn: sqlite3.Connection, task_id: str, *, run_id: int, pro
 
 
 def run_messages(conn: sqlite3.Connection, task_id: str, *, run_id: int, profile: str) -> list | None:
-    """Bounded live thread. Closed runs cannot safely attribute later plain comments."""
+    """Bounded thread; archived replies need an exact run event, never a time guess."""
     task = _kb.get_task(conn, task_id)
-    if task is None or task.status != "running" or task.current_run_id != run_id or task.assignee != profile:
+    run = conn.execute("SELECT task_id, profile FROM task_runs WHERE id=?", (run_id,)).fetchone()
+    if task is None or run is None or tuple(run) != (task_id, profile):
         return None
     first = conn.execute(
         "SELECT json_extract(payload, '$.comment_id') FROM task_events "
@@ -69,11 +70,25 @@ def run_messages(conn: sqlite3.Connection, task_id: str, *, run_id: int, profile
     ).fetchone()
     if first is None or type(first[0]) is not int:
         return []
-    rows = conn.execute(
-        "SELECT id, task_id, author, body, created_at FROM task_comments "
-        "WHERE task_id=? AND id>=? AND author IN (?, ?) ORDER BY id DESC LIMIT 30",
-        (task_id, first[0], _OFFICE_AUTHOR, profile),
-    ).fetchall()
+    if task.status == "running" and task.current_run_id == run_id:
+        # Older workers have no comment_run event. The current run has no later
+        # attempt to leak from, so retain those replies while it is live.
+        rows = conn.execute(
+            "SELECT id, task_id, author, body, created_at FROM task_comments "
+            "WHERE task_id=? AND id>=? AND author IN (?, ?) ORDER BY id DESC LIMIT 30",
+            (task_id, first[0], _OFFICE_AUTHOR, profile),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT c.id, c.task_id, c.author, c.body, c.created_at FROM task_comments c "
+            "JOIN task_events e ON e.task_id=c.task_id "
+            "AND json_extract(e.payload, '$.comment_id')=c.id "
+            "WHERE c.task_id=? AND c.id>=? AND e.run_id=? "
+            "AND ((e.kind='office_message' AND c.author=?) "
+            "OR (e.kind='comment_run' AND c.author=?)) "
+            "ORDER BY c.id DESC LIMIT 30",
+            (task_id, first[0], run_id, _OFFICE_AUTHOR, profile),
+        ).fetchall()
     return [_kb.Comment.from_row(row) for row in reversed(rows)]
 
 

@@ -124,6 +124,26 @@ def test_frozen_cursor_delivers_note_before_first_poll(worker_home, monkeypatch)
     assert len(agent.steers) == 1
 
 
+def test_worker_comment_stamps_exact_run(worker_home, monkeypatch):
+    conn = kbc.connect()
+    try:
+        tid = kb.create_task(conn, title="worker reply", assignee="worker-bot")
+        kb.recompute_ready(conn)
+        claimed = kb.claim_task(conn, tid)
+        monkeypatch.setenv("NARA_KANBAN_TASK", tid)
+        monkeypatch.setenv("NARA_KANBAN_RUN_ID", str(claimed.current_run_id))
+        monkeypatch.setenv("NARA_PROFILE", "worker-bot")
+        kt._handle_comment({"task_id": tid, "body": "Done"})
+        row = conn.execute(
+            "SELECT run_id, json_extract(payload, '$.comment_id') FROM task_events "
+            "WHERE task_id=? AND kind='comment_run'", (tid,),
+        ).fetchone()
+        assert row is not None
+        assert tuple(row) == (claimed.current_run_id, kb.list_comments(conn, tid)[0].id)
+    finally:
+        conn.close()
+
+
 def test_skips_own_authored_comments(worker_home, monkeypatch):
     conn = kbc.connect()
     try:

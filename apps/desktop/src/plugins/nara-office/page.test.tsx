@@ -478,6 +478,40 @@ it('records a message for the exact worker run and shows the durable task thread
   expect(sent[0].body).toMatchObject({ expected_run_id: 7, body: 'Check totals' })
 })
 
+it('reopens an archived worker conversation without offering a new send', async () => {
+  const closed = mission('completed', 3)
+
+  closed.tasks = [{ task_id: 'task-a', status: 'done' }]
+  closed.workers = [{ lease_id: 'kanban:task-a:7', worker_id: 'worker-a', task_id: 'task-a',
+    status: 'expired', presence: 'offline', claimed_at: '2026-12-08T00:00:00Z', model: null, provider: null }]
+
+  const detail: WorkerDetail = {
+    authority: 'mission_control', evidence_scope: 'task',
+    mission: { mission_id: 'office-one', status: 'completed', version: 3, unresolved_effect_count: 0, office_action_count: 0 },
+    task: { task_id: 'task-a', status: 'done', context_grant: null },
+    lease: { lease_id: 'kanban:task-a:7', worker_id: 'worker-a', status: 'expired', presence: 'offline',
+      claimed_at: '2026-12-08T00:00:00Z', heartbeat_at: '2026-12-08T00:00:00Z',
+      expires_at: '2026-12-08T00:01:00Z', model: null, provider: null },
+    conversation_available: true, conversation: [
+      { id: 1, role: 'operator', body: 'Check totals', created_at: '2026-12-08T00:01:00Z' },
+      { id: 2, role: 'worker', body: 'Totals checked', created_at: '2026-12-08T00:02:00Z' }
+    ], ledger_available: true, api_retry_attempts: 0, activity: [], usage: null,
+    receipt_count: 0, receipts: [], artifact_count: 0, artifacts: []
+  }
+
+  const rest: OfficeRest = async path => path === '/state' ? state(closed) as never : detail as never
+
+  mount(rest)
+  const tasks = await screen.findByRole('region', { name: 'Tasks for mission office-one' })
+
+  fireEvent.click(within(tasks).getByText('Earlier worker runs (1)'))
+  fireEvent.click(within(tasks).getByRole('button', { name: /View worker-a on task-a/ }))
+  const conversation = await screen.findByRole('region', { name: 'Task conversation' })
+
+  expect(within(conversation).getByText('Totals checked')).toBeTruthy()
+  expect(within(conversation).queryByRole('textbox', { name: 'Message this worker' })).toBeNull()
+})
+
 it('shows admitted worker tool and artifact evidence separately from task history', async () => {
   const current = mission('running', 2)
   current.tasks = [{ task_id: 'task-a', status: 'done' }]

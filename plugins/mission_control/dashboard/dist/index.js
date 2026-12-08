@@ -24,6 +24,15 @@ document.currentScript?.parentElement?.appendChild(root) || document.body.append
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 const badge = (text, cls='') => `<span class="badge ${cls}">${esc(text)}</span>`;
+const conversationButton = (mission, worker) => {
+  const taskId = worker.task_id;
+  const prefix = `kanban:${taskId}:`;
+  const runText = worker.lease_id?.startsWith(prefix) ? worker.lease_id.slice(prefix.length) : '';
+  const runId = Number(runText);
+  if (!runText || !Number.isSafeInteger(runId) || runId < 1 || !mission.tasks.some(task => task.task_id === taskId)) return '';
+  return `<button type="button" data-operation="conversation" data-mission-id="${esc(mission.mission_id)}"
+    data-lease-id="${esc(worker.lease_id)}" data-run-id="${runId}">Conversar com worker</button>`;
+};
 const actionButtons = m => {
   const actions = [];
   if (['planned', 'waiting', 'paused', 'needs_input'].includes(m.status) && !m.unresolved_effect_count) actions.push(['resume', 'Retomar']);
@@ -54,9 +63,7 @@ const taskControls = (mission, profiles) => {
     const canStop = ['running', 'waiting', 'paused', 'needs_input'].includes(mission.status)
       && assignment?.status === 'running' && Number.isInteger(runId) && runId > 0
       && worker && ['active', 'claimed'].includes(worker.presence);
-    const canOpenConversation = assignment?.status === 'running' && Number.isInteger(runId) && runId > 0
-      && worker && ['active', 'claimed'].includes(worker.presence);
-    if (!choices.length && !canStop && !canOpenConversation) return '';
+    if (!choices.length && !canStop) return '';
     return `<div class="office-task-control"><strong>${esc(task.title || task.task_id)}</strong>
       ${choices.length ? `<label>Perfil responsável: ${esc(assignment.assignee || 'sem atribuição')}
         <select data-assignment-choice data-mission-id="${esc(mission.mission_id)}" data-task-id="${esc(task.task_id)}">
@@ -65,9 +72,6 @@ const taskControls = (mission, profiles) => {
           data-task-id="${esc(task.task_id)}" data-assignee="${esc(assignment.assignee || '')}"${selected ? '' : ' disabled'}>Reatribuir tarefa</button>` : ''}
       ${canStop ? `<button type="button" data-operation="stop" data-mission-id="${esc(mission.mission_id)}"
         data-lease-id="${esc(leaseId)}" data-run-id="${runId}">Parar esta execução do agente</button>` : ''}
-      ${canOpenConversation ? `<button type="button" data-operation="conversation"
-        data-mission-id="${esc(mission.mission_id)}" data-lease-id="${esc(leaseId)}"
-        data-run-id="${runId}">Conversar com worker</button>` : ''}
     </div>`;
   }).filter(Boolean);
   return rows.length ? `<div class="office-task-controls">${rows.join('')}</div>` : '';
@@ -104,7 +108,7 @@ function render(data) {
   document.querySelector('#missions').innerHTML = data.missions.length ? data.missions.map(m => `
     <article class="mission ${esc(m.status)}"><div class="mission-head"><div><small>${esc(m.mission_id)}</small><h3>${esc(m.objective)}</h3></div>${badge(m.status,m.status)}</div>
     ${m.worker_budget_usd != null ? `<p class="worker-budget">Teto contratado das requisições da missão: US$ ${esc(Number(m.worker_budget_usd).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:6}))}. Líder vinculada e workers compartilham esse teto; chamadas anteriores sem teto explícito e entrada durável e custos de ferramentas ficam fora.<br>${requestLedgerText(m)}</p>` : ''}
-    <div class="workstations">${m.workers.length ? m.workers.map(w=>`<div class="worker"><span class="avatar">${esc((w.worker_id||'W').slice(-2))}</span><div><b>${esc(w.worker_id)}</b><small>${esc(w.task_id)} · ${esc(w.model||'modelo herdado')}</small></div>${badge(w.status)}</div>`).join('') : '<p class="empty">Nenhum worker ativo</p>'}</div>
+    <div class="workstations">${m.workers.length ? m.workers.map(w=>`<div class="worker"><span class="avatar">${esc((w.worker_id||'W').slice(-2))}</span><div><b>${esc(w.worker_id)}</b><small>${esc(w.task_id)} · ${esc(w.model||'modelo herdado')}</small></div>${conversationButton(m,w)}${badge(w.status)}</div>`).join('') : '<p class="empty">Nenhum worker ativo</p>'}</div>
     <footer>${m.tasks.map(t=>badge(`${t.task_id}: ${t.status}`)).join('')}
     ${m.unresolved_effect_count ? badge(`${m.unresolved_effect_count} efeito(s) sem reconciliação`, 'blocked') : ''}
     <span>${m.artifact_count} artefatos</span></footer>
