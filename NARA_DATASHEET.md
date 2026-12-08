@@ -473,8 +473,10 @@ O coletor opt-in `evals/voice_presence/dataset.py` agora grava somente por
 comando explícito ou importa WAV real para um catálogo privado fora do checkout.
 Ele valida PCM16/16 kHz, integridade, duplicatas e separação por pessoa/sessão,
 rejeita áudio sintético no holdout e exporta o manifesto do benchmark. Nenhum
-microfone foi aberto neste gate; ainda faltam as gravações reais PT-BR, o modelo
-acústico treinado e sua medição. Instruções: `evals/voice_presence/DATASET.md`.
+microfone foi aberto neste gate. Um treinador experimental agora aceita apenas
+clipes reais de desenvolvimento auditados e anotados, sem ajustar o modelo com
+áudio do holdout. Ainda faltam as gravações reais PT-BR, a execução desse treino,
+o modelo acústico validado e sua medição. Instruções: `evals/voice_presence/DATASET.md`.
 O adapter Porcupine aceita agora um `.ppn` personalizado junto do `.pv` de
 português e verifica a presença dos arquivos antes de marcar o wake como
 disponível. É um caminho opcional para um detector futuro; nenhum modelo

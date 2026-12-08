@@ -144,6 +144,34 @@ duas vozes sintéticas reservadas. O `report.json` inclui o SHA-256 do modelo
 e as decisões por frase. O resultado é experimental. A promoção depende do
 benchmark com vozes humanas e áudio ambiente descrito acima.
 
+### Treino experimental com gravações reais de desenvolvimento
+
+Depois de registrar clipes **reais** nos dois splits, revisar manualmente os
+rótulos e anotar o fim da frase em cada positivo de `development`, use o mesmo
+ambiente isolado Python 3.12 acima:
+
+```sh
+/tmp/nara-treino-env/bin/python -m evals.voice_presence.train_development \
+  --root "$HOME/Nara-Wake-Privado" --output "$HOME/Nara-Wake-Modelo-01"
+```
+
+O diretório de saída deve ser novo e fica privado. O script audita o catálogo,
+rejeita vazamento de pessoa/sessão entre os splits e alterações de PCM; só
+extrai embeddings dos clipes reais de `development`. Clipes sintéticos nesse
+split são ignorados. O `holdout` é verificado pela auditoria, mas seu áudio
+nunca entra no ajuste do classificador. Negativos longos têm amostragem
+determinística limitada para manter o treino viável. O resultado é
+`ei_nara_development.tflite` com `report.json`, hash do catálogo e do modelo.
+O relatório fixa `promotion_ready=false` e não mede desempenho. A licença das
+gravações importadas e a origem real declarada pelo operador precisam ser
+revisadas antes de qualquer distribuição do modelo.
+
+Para avaliar, configure `wake_word.provider: openwakeword` e
+`wake_word.openwakeword.model` com o caminho absoluto desse TFLite no perfil de
+teste e execute o benchmark do `holdout.json`. O limiar, os quadros de
+confirmação e o hardware entram no relatório do benchmark. Não ative a
+escuta contínua como função aprovada até o gate acústico real passar.
+
 ## Interrupção de fala na mesma missão (ensaio opt-in)
 
 Em macOS com `say`/Luciana, FFmpeg e Ollama com `qwen3.5:4b` instalado, use um
