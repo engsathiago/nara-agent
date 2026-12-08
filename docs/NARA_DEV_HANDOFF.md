@@ -5,8 +5,8 @@ gate in `NARA_DATASHEET.md` has passed. The public source repository is
 `https://github.com/engsathiago/nara-agent`; use a clean commit on `main` as the install source.
 The phase-by-phase evidence and pending gates are in `docs/NARA_ACCEPTANCE_LEDGER.md`.
 The current local Apple Silicon development DMG and ZIP were built from clean code commit
-`0bfbfa156f6ad43f18ab37b68c6bd0535bea2965`. Their checksums and integrity checks are in
-[`NARA_BUNDLED_MACOS_BUILD_0BFBFA1_2026-12-08.md`](../research/NARA_BUNDLED_MACOS_BUILD_0BFBFA1_2026-12-08.md).
+`2ebe0d230836bb9ef62a5fb5159ab687b3e68151`. Their checksums and integrity checks are in
+[`NARA_BUNDLED_MACOS_BUILD_2EBE0D2_2026-12-08.md`](../research/NARA_BUNDLED_MACOS_BUILD_2EBE0D2_2026-12-08.md).
 These self-contained files carry the Python runtime. They are ignored by Git and are not public
 release assets. They have not been installed or launched and are unsigned and unnotarized.
 Check `Contents/Resources/install-stamp.json` against the desired code commit before installation;
