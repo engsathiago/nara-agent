@@ -1,5 +1,8 @@
 # Nara installation, recovery, and release operations
 
+For the current source handoff and focused development validation, see
+[`NARA_DEV_HANDOFF.md`](NARA_DEV_HANDOFF.md). Installation and online testing are a later step.
+
 ## Supported command and state
 
 The product command is `nara`. Mission Control is bundled. Temporal memory is distributed from
