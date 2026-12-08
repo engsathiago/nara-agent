@@ -16,6 +16,11 @@ reabrir a missão por conta própria. A reatribuição de tarefa ainda não
 reivindicada e a parada de um run local identificado continuam disponíveis
 enquanto a missão está pausada.
 
+Estudos de fontes, study jobs e benchmarks de modelos ainda não têm checkpoint
+de pausa e retomada para cada chamada. A API recusa `pause` nesses contratos,
+e o Office não mostra o botão para eles. Isso impede que a interface prometa
+parar um estudo que continuaria executando chamadas externas.
+
 Verificação focada: `test_office_actions.py` atravessou a API real com versão,
 replay e retomada; `test_run_admission.py` verificou revogação e bloqueio de
 nova admissão; `page.test.tsx` exerceu os botões Desktop e a mesma porta REST.

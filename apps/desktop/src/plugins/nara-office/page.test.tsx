@@ -30,6 +30,15 @@ const state = (row: MissionRow): OfficeState => ({
   summary: { active: row.status === 'running' ? 1 : 0, artifacts: 0, missions: 1, workers: 0 }
 })
 
+it('hides pause for a job without a resumable pause checkpoint', async () => {
+  const row = { ...mission('running', 2), pause_supported: false }
+  const rest: OfficeRest = async () => state(row) as never
+
+  mount(rest)
+  expect(await screen.findByText('Finish report')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Pause new work' })).toBeNull()
+})
+
 it.each([
   ['en', 'Contracted mission request cap: US$0.025.', 'Conservative reservations: US$0.01; available for further reservations: US$0.015. This is not confirmed billing.'],
   ['pt-br', 'Teto contratado das requisições da missão: US$ 0,025.', 'Reservas conservadoras: US$ 0,01; disponível para novas reservas: US$ 0,015. Isso não é cobrança confirmada.']
@@ -156,6 +165,7 @@ it('reads the canonical mission and resumes through the versioned plugin REST do
 it('pauses new mission work and resumes through the same versioned REST door', async () => {
   let current = mission('running', 2)
   const actions: string[] = []
+
   const rest: OfficeRest = async (_path, options) => {
     if (!options) {return state(current) as never}
     const body = options.body as { action: string; expected_version: number }

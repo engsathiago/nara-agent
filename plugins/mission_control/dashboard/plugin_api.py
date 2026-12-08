@@ -42,6 +42,11 @@ _SAFE_LABEL = re.compile(r"[A-Za-z0-9_.:/+-]{1,80}\Z")
 _DETAIL_LIMIT = 20
 _PREVIEW_MAX_BYTES = 65_536
 _PREVIEW_MEDIA_TYPES = frozenset({"text/plain", "text/markdown", "application/json"})
+_NONRESUMABLE_JOB_CONSTRAINTS = frozenset({"study_job", "model_benchmark", "source_research"})
+
+
+def _supports_office_pause(mission) -> bool:
+    return not any(mission.constraints.get(key) for key in _NONRESUMABLE_JOB_CONSTRAINTS)
 
 
 def _lease_presence(lease: dict[str, Any], observed_at: datetime) -> str:
@@ -101,6 +106,7 @@ def _mission_row(mission, observed_at: datetime, request_cost_ledger: dict | Non
     return {
         "mission_id": mission.mission_id, "objective": mission.objective,
         "status": mission.status.value, "version": mission.version,
+        "pause_supported": _supports_office_pause(mission),
         "worker_budget_usd": worker_budget_usd,
         "request_cost_ledger": request_cost_ledger,
         "updated_at": mission.updated_at,
@@ -454,6 +460,8 @@ def act_on_mission(mission_id: str, body: MissionAction) -> dict[str, Any]:
     mission = store.get(mission_id)
     if mission is None:
         raise HTTPException(status_code=404, detail="mission not found")
+    if body.action == "pause" and not _supports_office_pause(mission):
+        raise HTTPException(status_code=409, detail="this job has no resumable pause checkpoint")
     if body.action == "resume":
         unresolved = [item for item in mission.receipts.values()
                       if item.get("effect_status") in {"pending", "unknown"}]

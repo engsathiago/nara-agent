@@ -209,7 +209,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
             {mission.unresolved_effect_count > 0 && <p className="office-warning">{t('unresolved', mission.unresolved_effect_count)}</p>}
             <div className="office-actions">
               {RESUMABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'resume')} type="button">{t('resume')}</button>}
-              {PAUSABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'pause')} type="button">{t('pause')}</button>}
+              {PAUSABLE.has(mission.status) && mission.pause_supported !== false && <button disabled={busyId !== null} onClick={() => void act(mission, 'pause')} type="button">{t('pause')}</button>}
               {CANCELLABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'cancel')} type="button">{t('cancel')}</button>}
             </div>
           </article>)}

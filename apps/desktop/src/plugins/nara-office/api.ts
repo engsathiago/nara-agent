@@ -5,6 +5,7 @@ export interface MissionRow {
   objective: string
   status: string
   version: number
+  pause_supported?: boolean
   worker_budget_usd?: number | null
   request_cost_ledger?: null | {
     state: 'available' | 'mismatch' | 'not_open' | 'unavailable'
