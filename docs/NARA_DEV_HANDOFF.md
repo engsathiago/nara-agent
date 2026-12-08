@@ -3,6 +3,7 @@
 This handoff is for a **development installation**, not a production release or a claim that every
 gate in `NARA_DATASHEET.md` has passed. The public source repository is
 `https://github.com/engsathiago/nara-agent`; use a clean commit on `main` as the install source.
+The phase-by-phase evidence and pending gates are in `docs/NARA_ACCEPTANCE_LEDGER.md`.
 The macOS `.app` in `apps/desktop/release/mac-arm64/` was built from an earlier commit and must not
 be treated as the current source snapshot. Installation and online validation are the next step,
 after this code handoff.
