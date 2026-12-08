@@ -122,7 +122,8 @@ class MissionSupervisor:
         updated = datetime.fromisoformat(mission.updated_at)
         age = max(0, int((current - updated).total_seconds()))
         if (
-            mission.status not in {MissionStatus.COMPLETED, MissionStatus.FAILED, MissionStatus.CANCELLED}
+            mission.status not in {MissionStatus.PAUSED, MissionStatus.COMPLETED,
+                                   MissionStatus.FAILED, MissionStatus.CANCELLED}
             and age >= stale_after_seconds
         ):
             issues.append({
