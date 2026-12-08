@@ -610,7 +610,8 @@ def heartbeat_current_worker_from_env() -> bool:
 
 # Live operator-note injection: poll the task for new comments and steer them in
 # OUT-OF-BAND, so a user can talk to a running task without block → comment → unblock.
-# Watermarked per task (seeded on first poll: that history is already in the context).
+# Watermarked per task. New policies pin the context's comment cursor so notes
+# arriving before the first poll are not mistaken for context history.
 _COMMENT_POLL_MIN_INTERVAL_SECONDS = 6.0
 _comment_poll_last_attempt: float = 0.0
 _comment_watermark: dict[str, int] = {}
@@ -629,6 +630,12 @@ def inject_new_comments_from_env(agent: Any) -> bool:
         return False
     _comment_poll_last_attempt = now
     seen = _comment_watermark.get(tid)
+    if seen is None:
+        frozen = os.environ.get("NARA_KANBAN_COMMENT_CURSOR", "")
+        if frozen.isascii() and frozen.isdecimal() and len(frozen) <= 19:
+            candidate = int(frozen)
+            if candidate <= 2**63 - 1:
+                seen = candidate
     try:
         with _board(None, quiet_close=True) as (kb, conn):
             rows = kb.list_comments_after(conn, tid, after_id=seen or 0)
@@ -652,6 +659,9 @@ def inject_new_comments_from_env(agent: Any) -> bool:
     note = ("New note" + ("s" if len(fresh) > 1 else "")
             + " on your kanban task from the operator (delivered mid-run). "
             + "Take it into account for the work you're doing right now:\n" + "\n".join(lines))
+    if any(c.author == "office:operator" for c in fresh):
+        note += (f"\nIf a reply is requested, post it with kanban_comment on task {tid}. "
+                 "The Office sees that durable task comment, not your private reasoning.")
     try:
         return bool(agent.steer(note))
     except Exception:

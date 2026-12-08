@@ -7,13 +7,18 @@ an assignment changed since the observation refuses the write.
 from __future__ import annotations
 
 from contextlib import closing
+from datetime import UTC, datetime
+import sqlite3
 from typing import Any
 
+from agent.redact import redact_sensitive_text
 from nara_cli import kanban_db
 from nara_cli import kanban_db_connect
 from nara_cli.kanban_db_operator import (
     has_unconfirmed_operator_stop,
+    post_run_message,
     reassign_unclaimed_task,
+    run_messages,
     stop_claimed_run,
 )
 from nara_cli.profiles import normalize_profile_name, validate_profile_name
@@ -80,3 +85,41 @@ def stop_active_task(board: str, task_id: str, *, expected_run_id: int) -> dict[
         return None
     with closing(kanban_db_connect.connect(board=board)) as conn:
         return stop_claimed_run(conn, task_id, expected_run_id=expected_run_id, board=board)
+
+
+def post_worker_message(board: str, task_id: str, *, run_id: int, profile: str,
+                        session_id: str, request_id: str, body: str,
+                        allow_new: bool = True) -> dict[str, Any] | None:
+    """Append an idempotent operator note to an admitted, currently running card."""
+    if (not isinstance(board, str) or not board or not isinstance(task_id, str) or not task_id
+            or type(run_id) is not int or run_id < 1 or not isinstance(profile, str) or not profile
+            or not isinstance(session_id, str) or not session_id
+            or not isinstance(request_id, str) or not 8 <= len(request_id) <= 128
+            or not isinstance(body, str) or not 1 <= len(body.strip()) <= 2000):
+        raise ValueError("invalid worker message")
+    message = redact_sensitive_text(body.strip(), force=True)
+    if not message.strip():
+        raise ValueError("worker message is empty after redaction")
+    if not _open_board(board):
+        return None
+    with closing(kanban_db_connect.connect(board=board)) as conn:
+        return post_run_message(conn, task_id, run_id=run_id, profile=profile,
+                                session_id=session_id, request_id=request_id, body=message,
+                                allow_new=allow_new)
+
+
+def worker_messages(board: str, task_id: str, *, run_id: int, profile: str) -> list[dict[str, Any]] | None:
+    """Read only the bounded operator/worker thread for this run."""
+    if not _open_board(board):
+        return None
+    try:
+        with closing(kanban_db_connect.connect(board=board)) as conn:
+            comments = run_messages(conn, task_id, run_id=run_id, profile=profile)
+    except sqlite3.Error:
+        return None
+    if comments is None:
+        return None
+    return [{"id": comment.id, "role": "operator" if comment.author == "office:operator" else "worker",
+             "body": redact_sensitive_text(comment.body, force=True)[:2000],
+             "created_at": datetime.fromtimestamp(comment.created_at, UTC).isoformat()}
+            for comment in comments]

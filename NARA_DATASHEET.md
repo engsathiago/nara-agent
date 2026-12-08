@@ -2751,9 +2751,15 @@ e o texto do contexto não é enviado ao Office. O Office já oferece ações
 versionadas da missão, reatribuição de tarefa não reivindicada e parada de um
 run local identificado. A pausa da missão agora impede novas admissões e
 revoga concessões de execução; efeitos já iniciados ainda exigem conciliação
-antes da retomada. Conversar diretamente com um worker ainda exige contrato
-próprio. Recibos: `research/NARA_OFFICE_MISSION_PAUSE_2026-12-08.md` e
-`research/NARA_OFFICE_CONTEXT_GRANT_2026-12-08.md`.
+antes da retomada. O Office Desktop agora registra uma nota direta para o run
+Kanban admitido e mostra respostas do worker no histórico canônico da tarefa.
+O envio é idempotente e preso ao run; o recibo confirma persistência, não
+leitura pelo worker. O painel mostra a conversa apenas enquanto esse run está
+ativo, pois comentários genéricos posteriores não trazem ID de run. Conversa
+para outros tipos de worker, confirmação de leitura e histórico fechado ainda
+exigem contrato próprio. Recibos: `research/NARA_OFFICE_MISSION_PAUSE_2026-12-08.md`,
+`research/NARA_OFFICE_CONTEXT_GRANT_2026-12-08.md` e
+`research/NARA_OFFICE_WORKER_MESSAGES_2026-12-08.md`.
 O cartão da missão também lista tarefas reais do Mission Store com estado,
 título e dependências quando estes foram persistidos no pedido canônico.
 Um lease atual liga a tarefa ao painel do agente correspondente; leases

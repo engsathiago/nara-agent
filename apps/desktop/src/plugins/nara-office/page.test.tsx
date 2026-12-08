@@ -433,6 +433,51 @@ it('opens persisted worker detail without attributing task evidence or unknown c
   expect(screen.queryByRole('region', { name: 'Agent details' })).toBeNull()
 })
 
+it('records a message for the exact worker run and shows the durable task thread', async () => {
+  const current = mission('running', 2)
+  current.tasks = [{ task_id: 'task-a', status: 'running' }]
+  current.workers = [{ lease_id: 'kanban:task-a:7', worker_id: 'worker-a', task_id: 'task-a',
+    status: 'active', presence: 'active', claimed_at: '2026-12-08T00:00:00Z', model: null, provider: null }]
+
+  const detail: WorkerDetail = {
+    authority: 'mission_control', evidence_scope: 'task',
+    mission: { mission_id: 'office-one', status: 'running', version: 2, unresolved_effect_count: 0, office_action_count: 0 },
+    task: { task_id: 'task-a', status: 'running', context_grant: null },
+    lease: { lease_id: 'kanban:task-a:7', worker_id: 'worker-a', status: 'active', presence: 'active',
+      claimed_at: '2026-12-08T00:00:00Z', heartbeat_at: '2026-12-08T00:00:00Z',
+      expires_at: '2026-12-08T01:00:00Z', model: null, provider: null },
+    conversation_available: true, conversation: [], ledger_available: true,
+    api_retry_attempts: 0, activity: [], usage: null, receipt_count: 0, receipts: [],
+    artifact_count: 0, artifacts: []
+  }
+
+  const sent: Array<{ path: string; body: unknown }> = []
+
+  const rest: OfficeRest = async (path, options) => {
+    if (path === '/state') {return state(current) as never}
+
+    if (!options) {return detail as never}
+    sent.push({ path, body: options.body })
+    detail.conversation = [{ id: 1, role: 'operator', body: 'Check totals', created_at: '2026-12-08T00:01:00Z' }]
+
+    return { comment_id: 1, status: 'recorded', replayed: false } as never
+  }
+
+  mount(rest)
+  const floor = await screen.findByRole('region', { name: 'Live office' })
+  fireEvent.click(within(floor).getByRole('button', { name: /worker-a/ }))
+  const conversation = await screen.findByRole('region', { name: 'Task conversation' })
+  fireEvent.change(within(conversation).getByRole('textbox', { name: 'Message this worker' }),
+    { target: { value: 'Check totals' } })
+  fireEvent.click(within(conversation).getByRole('button', { name: 'Record message' }))
+
+  expect(await within(conversation).findByText('Check totals')).toBeTruthy()
+  expect(within(conversation).getByText('Message recorded on the task; worker delivery is not yet confirmed.')).toBeTruthy()
+  expect(sent).toHaveLength(1)
+  expect(sent[0].path).toBe('/missions/office-one/workers/kanban%3Atask-a%3A7/messages')
+  expect(sent[0].body).toMatchObject({ expected_run_id: 7, body: 'Check totals' })
+})
+
 it('shows admitted worker tool and artifact evidence separately from task history', async () => {
   const current = mission('running', 2)
   current.tasks = [{ task_id: 'task-a', status: 'done' }]

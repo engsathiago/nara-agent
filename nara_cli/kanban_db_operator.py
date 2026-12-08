@@ -2,11 +2,79 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 from typing import Any, Optional
 
 from nara_cli import kanban_db as _kb
 from nara_cli import kanban_db_dispatch as _dispatch
+
+
+_OFFICE_AUTHOR = "office:operator"
+
+
+def post_run_message(conn: sqlite3.Connection, task_id: str, *, run_id: int, profile: str,
+                     session_id: str, request_id: str, body: str,
+                     allow_new: bool = True) -> dict[str, Any] | None:
+    """Record one operator note against the exact admitted run, with durable replay."""
+    digest = hashlib.sha256(body.encode()).hexdigest()
+    with _kb.write_txn(conn):
+        existing = conn.execute(
+            "SELECT payload FROM task_events WHERE task_id=? AND kind='office_message' "
+            "AND json_extract(payload, '$.request_id')=? LIMIT 2", (task_id, request_id),
+        ).fetchall()
+        if existing:
+            if len(existing) != 1:
+                raise ValueError("ambiguous Office message request")
+            row = json.loads(existing[0][0])
+            if (row.get("run_id") != run_id or row.get("profile") != profile
+                    or row.get("session_id") != session_id or row.get("sha256") != digest):
+                raise ValueError("Office message request changed")
+            return {"comment_id": row["comment_id"], "status": "recorded", "replayed": True}
+        if not allow_new:
+            return None
+        task = _kb.get_task(conn, task_id)
+        run = conn.execute("SELECT task_id, profile, status FROM task_runs WHERE id=?", (run_id,)).fetchone()
+        marker = conn.execute(
+            "SELECT payload FROM task_events WHERE task_id=? AND run_id=? "
+            "AND kind='owner_admitted' LIMIT 2", (task_id, run_id),
+        ).fetchall()
+        try:
+            admitted = json.loads(marker[0][0]) if len(marker) == 1 else None
+        except (ValueError, TypeError):
+            admitted = None
+        if (task is None or task.status != "running" or task.current_run_id != run_id
+                or task.assignee != profile or not task.claim_lock or run is None
+                or tuple(run) != (task_id, profile, "running") or len(marker) != 1
+                or not isinstance(admitted, dict) or admitted.get("session_id") != session_id):
+            return None
+        comment_id = _kb.add_comment(conn, task_id, _OFFICE_AUTHOR, body)
+        _kb._append_event(conn, task_id, "office_message", {
+            "request_id": request_id, "run_id": run_id, "profile": profile,
+            "session_id": session_id, "comment_id": comment_id, "sha256": digest,
+        }, run_id=run_id)
+    return {"comment_id": comment_id, "status": "recorded", "replayed": False}
+
+
+def run_messages(conn: sqlite3.Connection, task_id: str, *, run_id: int, profile: str) -> list | None:
+    """Bounded live thread. Closed runs cannot safely attribute later plain comments."""
+    task = _kb.get_task(conn, task_id)
+    if task is None or task.status != "running" or task.current_run_id != run_id or task.assignee != profile:
+        return None
+    first = conn.execute(
+        "SELECT json_extract(payload, '$.comment_id') FROM task_events "
+        "WHERE task_id=? AND run_id=? AND kind='office_message' ORDER BY id ASC LIMIT 1",
+        (task_id, run_id),
+    ).fetchone()
+    if first is None or type(first[0]) is not int:
+        return []
+    rows = conn.execute(
+        "SELECT id, task_id, author, body, created_at FROM task_comments "
+        "WHERE task_id=? AND id>=? AND author IN (?, ?) ORDER BY id DESC LIMIT 30",
+        (task_id, first[0], _OFFICE_AUTHOR, profile),
+    ).fetchall()
+    return [_kb.Comment.from_row(row) for row in reversed(rows)]
 
 
 def has_unconfirmed_operator_stop(conn: sqlite3.Connection, task_id: str) -> bool:
