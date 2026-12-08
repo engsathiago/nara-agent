@@ -70,6 +70,8 @@ class ModelBenchmarks:
             state = dict(job.diagnostics['model_benchmark'])
             if job.status == 'completed':
                 return verify_report(self, job, state['result_artifact_id'])
+            if job.status == 'paused':
+                return {'status': 'paused', 'mission_id': identity}
             if job.status in {'failed', 'cancelled'}:
                 return state.get('result', {'status': job.status})
             if job.status == 'planned':

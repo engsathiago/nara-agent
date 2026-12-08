@@ -171,6 +171,26 @@ def test_office_pause_stops_new_work_and_requires_explicit_resume(tmp_path, monk
     assert resumed.json()["mission"]["status"] == "running"
 
 
+def test_office_rejects_pause_for_nonresumable_study_job(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    store = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    store.create(Mission(mission_id="office-owned", objective="Study", completion_criteria=["verified"],
+                         constraints={"study_job": True}))
+    running = store.transition("office-owned", MissionStatus.PLANNED)
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+
+    response = client.post(BASE, json={"action": "pause", "expected_version": running.version,
+                                       "request_id": "pause-study-001"})
+
+    assert response.status_code == 409
+    assert "no resumable pause checkpoint" in response.json()["detail"]
+    assert store.get("office-owned").status is MissionStatus.PLANNED
+    assert store.verify_projection("office-owned")
+
+
 def test_office_does_not_resume_unreconciled_mission(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
     monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)

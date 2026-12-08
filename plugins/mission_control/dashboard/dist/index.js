@@ -18,7 +18,7 @@ const badge = (text, cls='') => `<span class="badge ${cls}">${esc(text)}</span>`
 const actionButtons = m => {
   const actions = [];
   if (['planned', 'waiting', 'paused', 'needs_input'].includes(m.status) && !m.unresolved_effect_count) actions.push(['resume', 'Retomar']);
-  if (['planned', 'running', 'waiting'].includes(m.status)) actions.push(['pause', 'Pausar novas ações']);
+  if (['planned', 'running', 'waiting'].includes(m.status) && m.pause_supported !== false) actions.push(['pause', 'Pausar novas ações']);
   if (['draft', 'planned', 'running', 'waiting', 'paused', 'needs_input'].includes(m.status)) actions.push(['cancel', 'Cancelar']);
   return actions.length ? `<div class="mission-actions">${actions.map(([action,label]) =>
     `<button type="button" data-action="${action}" data-mission-id="${esc(m.mission_id)}" data-version="${m.version}" data-unresolved="${m.unresolved_effect_count}">${label}</button>`

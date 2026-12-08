@@ -63,6 +63,18 @@ def test_verified_benchmark_changes_next_model_choice_and_survives_reopen(benchm
     assert runner.run(job['mission_id']) == result and len(calls) == 4
 
 
+def test_paused_benchmark_does_not_start_model_calls(benchmark):
+    from plugins.mission_control.model_benchmarks import ModelBenchmarks
+
+    spec, llm, calls = benchmark
+    runner = ModelBenchmarks.open_default(llm)
+    job = runner.enqueue(spec)
+    runner.missions.transition(job['mission_id'], 'paused', actor_id='operator')
+
+    assert runner.run(job['mission_id']) == {'status': 'paused', 'mission_id': job['mission_id']}
+    assert calls == []
+
+
 def test_corrupt_grading_evidence_cannot_influence_routing(benchmark):
     from pathlib import Path
     from plugins.mission_control.model_benchmarks import ModelBenchmarks

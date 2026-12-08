@@ -83,7 +83,8 @@ class SourceResearch:
         }
         missions.create(Mission(
             mission_id=self.mission_id, objective="Research: " + self.objective,
-            completion_criteria=[CRITERION], constraints={"gap_id": gap["gap_id"], "domains": self.domains},
+            completion_criteria=[CRITERION],
+            constraints={"source_research": True, "gap_id": gap["gap_id"], "domains": self.domains},
             budget={"max_web_calls": 1 + max_sources, "max_seconds": max_seconds},
         ), actor_id="study-research")
         missions.transition(self.mission_id, "planned", actor_id="study-research")
