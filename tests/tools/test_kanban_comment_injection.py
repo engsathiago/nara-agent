@@ -124,6 +124,35 @@ def test_frozen_cursor_delivers_note_before_first_poll(worker_home, monkeypatch)
     assert len(agent.steers) == 1
 
 
+def test_rejected_steer_retries_the_same_operator_note(worker_home, monkeypatch):
+    conn = kbc.connect()
+    try:
+        tid = kb.create_task(conn, title="retry note")
+        cursor = kb.add_comment(conn, tid, author="desktop", body="already in context")
+        kb.add_comment(conn, tid, author="office:operator", body="use the revised plan")
+    finally:
+        conn.close()
+    monkeypatch.setenv("NARA_KANBAN_TASK", tid)
+    monkeypatch.setenv("NARA_PROFILE", "worker-bot")
+    monkeypatch.setenv("NARA_KANBAN_COMMENT_CURSOR", str(cursor))
+
+    class RejectOnce(FakeAgent):
+        def steer(self, text):
+            self.steers.append(text)
+            return len(self.steers) > 1
+
+    agent = RejectOnce()
+    _unthrottle()
+    assert kt.inject_new_comments_from_env(agent) is False
+    _unthrottle()
+    assert kt.inject_new_comments_from_env(agent) is True
+    assert len(agent.steers) == 2
+    assert all("use the revised plan" in text for text in agent.steers)
+    _unthrottle()
+    assert kt.inject_new_comments_from_env(agent) is False
+    assert len(agent.steers) == 2
+
+
 def test_worker_comment_stamps_exact_run(worker_home, monkeypatch):
     conn = kbc.connect()
     try:
