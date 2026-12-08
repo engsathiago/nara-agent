@@ -368,7 +368,7 @@ def preview_worker_artifact(mission_id: str, lease_id: str, artifact_id: str) ->
 class MissionAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["resume", "cancel"]
+    action: Literal["resume", "pause", "cancel"]
     expected_version: int = Field(ge=1)
     request_id: str = Field(min_length=8, max_length=128)
 
@@ -470,7 +470,8 @@ def act_on_mission(mission_id: str, body: MissionAction) -> dict[str, Any]:
                 for receipt_id in recovery
             ):
                 raise HTTPException(status_code=409, detail="mission needs documented reconciliation before resume")
-    target = MissionStatus.RUNNING if body.action == "resume" else MissionStatus.CANCELLED
+    target = {"resume": MissionStatus.RUNNING, "pause": MissionStatus.PAUSED,
+              "cancel": MissionStatus.CANCELLED}[body.action]
     try:
         changed = store.transition(
             mission_id, target, actor_id="nara-office-user",
@@ -495,7 +496,7 @@ def reassign_mission_task(mission_id: str, task_id: str, body: TaskReassignment)
     if mission is None:
         raise HTTPException(status_code=404, detail="mission not found")
     if mission.status not in {MissionStatus.PLANNED, MissionStatus.RUNNING,
-                              MissionStatus.WAITING, MissionStatus.NEEDS_INPUT}:
+                              MissionStatus.WAITING, MissionStatus.PAUSED, MissionStatus.NEEDS_INPUT}:
         raise HTTPException(status_code=409, detail="mission is not active")
     boards = {
         spec.get("board") for request in mission.task_requests.values()
@@ -524,7 +525,8 @@ def stop_mission_worker(mission_id: str, lease_id: str, body: WorkerStop) -> dic
     mission = store.get(mission_id)
     if mission is None:
         raise HTTPException(status_code=404, detail="mission not found")
-    if mission.status not in {MissionStatus.RUNNING, MissionStatus.WAITING, MissionStatus.NEEDS_INPUT}:
+    if mission.status not in {MissionStatus.RUNNING, MissionStatus.WAITING,
+                              MissionStatus.PAUSED, MissionStatus.NEEDS_INPUT}:
         raise HTTPException(status_code=409, detail="mission is not active")
     lease = mission.leases.get(lease_id)
     task_id = lease.get("task_id") if isinstance(lease, dict) else None

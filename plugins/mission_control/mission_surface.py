@@ -282,6 +282,9 @@ def resume_mission_tool(mission_id: str, *, session_id: str = "", **_: Any) -> d
     if mission.status is MissionStatus.NEEDS_INPUT:
         return {"status": "needs_input", "reason": "mission requires explicit reconciliation",
                 "mission_id": mission_id}
+    if mission.status is MissionStatus.PAUSED:
+        return {"status": "paused", "reason": "mission was paused by the operator; resume it in Nara Office",
+                "mission_id": mission_id}
 
     try:
         bind_mission_goal(store, mission_id, session_id)

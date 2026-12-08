@@ -20,6 +20,7 @@ class MissionStatus(StrEnum):
     PLANNED = "planned"
     RUNNING = "running"
     WAITING = "waiting"
+    PAUSED = "paused"
     VERIFYING = "verifying"
     NEEDS_INPUT = "needs_input"
     COMPLETED = "completed"
@@ -54,14 +55,17 @@ TERMINAL_MISSION_STATUSES = frozenset({
 
 MISSION_TRANSITIONS: dict[MissionStatus, frozenset[MissionStatus]] = {
     MissionStatus.DRAFT: frozenset({MissionStatus.PLANNED, MissionStatus.CANCELLED}),
-    MissionStatus.PLANNED: frozenset({MissionStatus.RUNNING, MissionStatus.NEEDS_INPUT, MissionStatus.CANCELLED}),
+    MissionStatus.PLANNED: frozenset({MissionStatus.RUNNING, MissionStatus.PAUSED,
+                                      MissionStatus.NEEDS_INPUT, MissionStatus.CANCELLED}),
     MissionStatus.RUNNING: frozenset({
-        MissionStatus.WAITING, MissionStatus.VERIFYING, MissionStatus.NEEDS_INPUT,
+        MissionStatus.WAITING, MissionStatus.PAUSED, MissionStatus.VERIFYING, MissionStatus.NEEDS_INPUT,
         MissionStatus.FAILED, MissionStatus.CANCELLED,
     }),
     MissionStatus.WAITING: frozenset({
-        MissionStatus.RUNNING, MissionStatus.NEEDS_INPUT, MissionStatus.FAILED, MissionStatus.CANCELLED,
+        MissionStatus.RUNNING, MissionStatus.PAUSED, MissionStatus.NEEDS_INPUT,
+        MissionStatus.FAILED, MissionStatus.CANCELLED,
     }),
+    MissionStatus.PAUSED: frozenset({MissionStatus.RUNNING, MissionStatus.CANCELLED}),
     MissionStatus.NEEDS_INPUT: frozenset({MissionStatus.PLANNED, MissionStatus.RUNNING, MissionStatus.CANCELLED}),
     MissionStatus.VERIFYING: frozenset({MissionStatus.RUNNING, MissionStatus.COMPLETED, MissionStatus.FAILED}),
     MissionStatus.COMPLETED: frozenset(),

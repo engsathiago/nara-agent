@@ -257,7 +257,8 @@ def reduce_event(current: Mission | None, event: MissionEvent) -> Mission:
 
 
 def _check_runtime_file_intent(current: Mission, receipt: dict[str, Any]) -> None:
-    if current.status in TERMINAL_MISSION_STATUSES or current.status is MissionStatus.NEEDS_INPUT:
+    if current.status in TERMINAL_MISSION_STATUSES or current.status in {MissionStatus.NEEDS_INPUT,
+                                                                         MissionStatus.PAUSED}:
         raise MissionStoreError(f"mission status is {current.status.value}")
     if receipt["task_id"] not in current.task_states:
         raise MissionStoreError("task is no longer linked to the mission")
