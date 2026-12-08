@@ -17,8 +17,9 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 const badge = (text, cls='') => `<span class="badge ${cls}">${esc(text)}</span>`;
 const actionButtons = m => {
   const actions = [];
-  if (['planned', 'waiting', 'needs_input'].includes(m.status) && !m.unresolved_effect_count) actions.push(['resume', 'Retomar']);
-  if (['draft', 'planned', 'running', 'waiting', 'needs_input'].includes(m.status)) actions.push(['cancel', 'Cancelar']);
+  if (['planned', 'waiting', 'paused', 'needs_input'].includes(m.status) && !m.unresolved_effect_count) actions.push(['resume', 'Retomar']);
+  if (['planned', 'running', 'waiting'].includes(m.status)) actions.push(['pause', 'Pausar novas ações']);
+  if (['draft', 'planned', 'running', 'waiting', 'paused', 'needs_input'].includes(m.status)) actions.push(['cancel', 'Cancelar']);
   return actions.length ? `<div class="mission-actions">${actions.map(([action,label]) =>
     `<button type="button" data-action="${action}" data-mission-id="${esc(m.mission_id)}" data-version="${m.version}" data-unresolved="${m.unresolved_effect_count}">${label}</button>`
   ).join('')}</div>` : '';
@@ -28,7 +29,7 @@ let reconciliationEditing = false;
 const assignmentChoices = new Map();
 const assignmentKey = (missionId, taskId, assignee='') => `${missionId}\0${taskId}\0${assignee || ''}`;
 const taskControls = (mission, profiles) => {
-  if (!['planned', 'running', 'waiting', 'needs_input'].includes(mission.status)) return '';
+  if (!['planned', 'running', 'waiting', 'paused', 'needs_input'].includes(mission.status)) return '';
   const rows = mission.tasks.map(task => {
     const assignment = task.assignment;
     const key = assignmentKey(mission.mission_id, task.task_id, assignment?.assignee);
@@ -38,7 +39,7 @@ const taskControls = (mission, profiles) => {
     const runId = assignment?.current_run_id;
     const leaseId = `kanban:${task.task_id}:${runId}`;
     const worker = mission.workers.find(item => item.task_id === task.task_id && item.lease_id === leaseId);
-    const canStop = ['running', 'waiting', 'needs_input'].includes(mission.status)
+    const canStop = ['running', 'waiting', 'paused', 'needs_input'].includes(mission.status)
       && assignment?.status === 'running' && Number.isInteger(runId) && runId > 0
       && worker && ['active', 'claimed'].includes(worker.presence);
     if (!choices.length && !canStop) return '';
@@ -190,7 +191,8 @@ root.addEventListener('click', async event => {
   actionPending = true;
   document.querySelectorAll('.mission-actions button').forEach(item => { item.disabled = true; });
   const status = document.querySelector('#action-status');
-  status.textContent = action === 'resume' ? 'Retomando missão…' : 'Cancelando missão…';
+  status.textContent = action === 'resume' ? 'Retomando missão…'
+    : action === 'pause' ? 'Pausando novas ações…' : 'Cancelando missão…';
   try {
     const response = await fetch(`/api/plugins/mission-control/missions/${encodeURIComponent(missionId)}/actions`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},

@@ -49,6 +49,27 @@ def test_exact_run_grant_replays_and_revokes_on_replacement_and_cancel(tmp_path)
     assert reopened.get("mission").run_admissions[second["admission_id"]]["status"] == "revoked"
 
 
+def test_pausing_a_mission_revokes_its_run_and_blocks_readmission(tmp_path):
+    store = _mission(tmp_path)
+    admitted = _admit(store, 7)
+    assert store.validate_kanban_run(admitted)
+
+    store.transition("mission", "paused")
+    assert not store.validate_kanban_run(admitted)
+    with pytest.raises(MissionStoreError, match="mission status"):
+        _admit(store, 8)
+    with pytest.raises(MissionStoreError, match="mission status"):
+        store.prepare_receipt(Receipt(
+            receipt_id="paused-effect", mission_id="mission", task_id="task",
+            intention="send", agent_id="worker", tool="browser", target="fixture",
+            idempotency_key="paused-effect",
+        ), fence_runtime_file=True)
+    assert store.verify_projection("mission")
+
+    store.transition("mission", "running")
+    assert store.validate_kanban_run(_admit(store, 8))
+
+
 def test_unsettled_effect_and_budget_contract_block_run_grant(tmp_path):
     store = _mission(tmp_path, capped=True)
     with pytest.raises(MissionStoreError, match="budget_unavailable"):

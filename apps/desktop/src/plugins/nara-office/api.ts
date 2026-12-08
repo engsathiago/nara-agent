@@ -113,7 +113,7 @@ export function fetchArtifactPreview(rest: OfficeRest, missionId: string, leaseI
 export function applyOfficeAction(
   rest: OfficeRest,
   mission: Pick<MissionRow, 'mission_id' | 'version'>,
-  action: 'cancel' | 'resume',
+  action: 'cancel' | 'pause' | 'resume',
   requestId: string
 ): Promise<OfficeActionResult> {
   return rest<OfficeActionResult>(`/missions/${encodeURIComponent(mission.mission_id)}/actions`, {

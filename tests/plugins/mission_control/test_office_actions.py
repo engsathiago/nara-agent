@@ -124,6 +124,7 @@ def test_office_resume_cancel_are_versioned_and_replay_safe(tmp_path, monkeypatc
     after_resume = store.get(created.mission_id)
     assert after_resume.status is MissionStatus.RUNNING
     assert store.verify_projection(created.mission_id)
+
     replay = client.post(BASE, json=resume)
     assert replay.status_code == 200, replay.text
     assert replay.json()["event_count"] == first.json()["event_count"]
@@ -140,6 +141,34 @@ def test_office_resume_cancel_are_versioned_and_replay_safe(tmp_path, monkeypatc
     assert store.get(created.mission_id).status is MissionStatus.CANCELLED
     assert client.post(BASE, json=cancel).json()["event_count"] == result.json()["event_count"]
     assert store.verify_projection(created.mission_id)
+
+def test_office_pause_stops_new_work_and_requires_explicit_resume(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path / "profile"))
+    monkeypatch.setattr(web_server.app.state, "auth_required", False, raising=False)
+    store = MissionStore(tmp_path / "missions.db")
+    monkeypatch.setattr(MissionStore, "open_default", classmethod(lambda cls: store))
+    store.create(Mission(mission_id="office-owned", objective="Pause one mission",
+                         completion_criteria=["verified"]))
+    store.transition("office-owned", MissionStatus.PLANNED)
+    running = store.transition("office-owned", MissionStatus.RUNNING)
+    client = TestClient(web_server.app, raise_server_exceptions=False)
+    client.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
+
+    request = {"action": "pause", "expected_version": running.version, "request_id": "pause-001"}
+    paused = client.post(BASE, json=request)
+    assert paused.status_code == 200, paused.text
+    assert paused.json()["mission"]["status"] == "paused"
+    assert client.post(BASE, json=request).json()["event_count"] == paused.json()["event_count"]
+    assert client.post(BASE, json={"action": "resume", "expected_version": running.version,
+                                   "request_id": "resume-stale"}).status_code == 409
+    current = store.get("office-owned")
+    assert current.status is MissionStatus.PAUSED
+    assert store.verify_projection("office-owned")
+
+    resumed = client.post(BASE, json={"action": "resume", "expected_version": current.version,
+                                      "request_id": "resume-002"})
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["mission"]["status"] == "running"
 
 
 def test_office_does_not_resume_unreconciled_mission(tmp_path, monkeypatch):

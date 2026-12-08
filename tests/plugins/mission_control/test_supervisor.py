@@ -43,3 +43,15 @@ def test_supervisor_detects_no_progress_from_durable_timestamp(tmp_path):
         "mission-1", stale_after_seconds=60, now=now.astimezone(UTC))
 
     assert any(issue["code"] == "no_progress" for issue in result["issues"])
+
+
+def test_supervisor_does_not_treat_operator_pause_as_stall(tmp_path):
+    store = MissionStore(tmp_path / "missions.db")
+    store.create(Mission(mission_id="mission-1", objective="publish", completion_criteria=["published"]))
+    store.transition("mission-1", "planned", actor_id="operator")
+    paused = store.transition("mission-1", "paused", actor_id="operator")
+    now = datetime.fromisoformat(paused.updated_at) + timedelta(hours=1)
+
+    result = MissionSupervisor(store).diagnose("mission-1", stale_after_seconds=60, now=now)
+
+    assert not any(issue["code"] == "no_progress" for issue in result["issues"])

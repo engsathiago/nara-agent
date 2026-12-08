@@ -153,6 +153,28 @@ it('reads the canonical mission and resumes through the versioned plugin REST do
   expect(calls.filter(call => call.path === '/state').length).toBeGreaterThanOrEqual(2)
 })
 
+it('pauses new mission work and resumes through the same versioned REST door', async () => {
+  let current = mission('running', 2)
+  const actions: string[] = []
+  const rest: OfficeRest = async (_path, options) => {
+    if (!options) {return state(current) as never}
+    const body = options.body as { action: string; expected_version: number }
+
+    expect(body.expected_version).toBe(current.version)
+    actions.push(body.action)
+    current = mission(body.action === 'pause' ? 'paused' : 'running', current.version + 1)
+
+    return { mission: current, event_count: current.version, effect_warning: null } as never
+  }
+
+  mount(rest)
+  fireEvent.click(await screen.findByRole('button', { name: 'Pause new work' }))
+  expect(await screen.findByText('Mission office-one: paused')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+  expect(await screen.findByText('Mission office-one: running')).toBeTruthy()
+  expect(actions).toEqual(['pause', 'resume'])
+})
+
 it('reassigns a queued mission task through Office REST and refreshes the canonical owner', async () => {
   let current: MissionRow = { ...mission('running', 3), tasks: [{ task_id: 'task-one', status: 'todo',
     assignment: { status: 'ready', assignee: 'writer', reassignable: true } }] }

@@ -10,11 +10,13 @@ import { useOfficeText } from './i18n'
 import { MissionTasks } from './mission-tasks'
 import { WorkerPanel } from './worker-panel'
 
-const RESUMABLE = new Set(['planned', 'waiting'])
-const CANCELLABLE = new Set(['draft', 'planned', 'running', 'waiting', 'needs_input'])
+const RESUMABLE = new Set(['planned', 'waiting', 'paused'])
+const PAUSABLE = new Set(['planned', 'running', 'waiting'])
+const CANCELLABLE = new Set(['draft', 'planned', 'running', 'waiting', 'paused', 'needs_input'])
 
 const STATUS_KEYS: Record<string, string> = {
   draft: 'statusDraft', planned: 'statusPlanned', running: 'statusRunning', waiting: 'statusWaiting',
+  paused: 'statusPaused',
   needs_input: 'statusNeedsInput', verifying: 'statusVerifying', completed: 'statusCompleted',
   failed: 'statusFailed', cancelled: 'statusCancelled', pending: 'statusPending',
   ok: 'statusOk', unknown: 'statusUnknown', todo: 'statusTodo', active: 'statusTaskActive',
@@ -98,7 +100,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
   const statusText = (status: string) => t(STATUS_KEYS[status] ?? status)
   const floor = projectOfficeFloor(data?.missions ?? [])
 
-  const act = async (mission: MissionRow, action: 'cancel' | 'resume') => {
+  const act = async (mission: MissionRow, action: 'cancel' | 'pause' | 'resume') => {
     if (busyId !== null) {
       return
     }
@@ -207,6 +209,7 @@ function OfficeView({ connection, profile, rest }: { connection: null | string; 
             {mission.unresolved_effect_count > 0 && <p className="office-warning">{t('unresolved', mission.unresolved_effect_count)}</p>}
             <div className="office-actions">
               {RESUMABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'resume')} type="button">{t('resume')}</button>}
+              {PAUSABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'pause')} type="button">{t('pause')}</button>}
               {CANCELLABLE.has(mission.status) && <button disabled={busyId !== null} onClick={() => void act(mission, 'cancel')} type="button">{t('cancel')}</button>}
             </div>
           </article>)}
