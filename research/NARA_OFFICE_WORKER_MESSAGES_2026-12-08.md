@@ -23,6 +23,12 @@ run ativo, mas não são atribuídas ao histórico encerrado. O texto passa por
 redação de segredos antes do armazenamento e na leitura do Office.
 O painel limita a 30 mensagens recentes e o envio a 2.000 caracteres.
 
+A ponte do worker agora só avança o cursor de uma nota do operador depois que
+`agent.steer` a aceita. Uma recusa ou exceção mantém a nota para a próxima
+consulta; um aceite impede repetição na mesma execução. O teste de regressão
+reproduziu a perda anterior e confirmou a nova tentativa. Isso prova a entrega
+ao canal de direcionamento, mas ainda não prova leitura ou execução pelo modelo.
+
 Validação local focada: API autenticada, replay e conflito de chave, rejeição
 de run encerrado, leitura de resposta do worker, cursor antes da primeira
 consulta, não duplicação na consulta seguinte e interface Desktop. O bundle Web

@@ -646,14 +646,13 @@ def inject_new_comments_from_env(agent: Any) -> bool:
         _comment_watermark[tid] = max((c.id for c in rows), default=0)
     if seen is None or not rows:
         return False
-    # Advance past everything read (including our own notes) so nothing is re-injected.
-    _comment_watermark[tid] = max(c.id for c in rows)
     # Same resolution the write side used, so a worker skips its OWN comments even
     # when the dispatcher did not pin NARA_PROFILE (echoed notes would otherwise
     # re-enter the live turn as fake operator steering).
     own = _persisted_identity()
     fresh = [c for c in rows if (c.author or "").strip() != own and (c.body or "").strip()]
     if not fresh:
+        _comment_watermark[tid] = rows[-1].id
         return False
     lines = [f"- {c.author or 'operator'}: {c.body.strip()}" for c in fresh]
     note = ("New note" + ("s" if len(fresh) > 1 else "")
@@ -663,10 +662,14 @@ def inject_new_comments_from_env(agent: Any) -> bool:
         note += (f"\nIf a reply is requested, post it with kanban_comment on task {tid}. "
                  "The Office sees that durable task comment, not your private reasoning.")
     try:
-        return bool(agent.steer(note))
+        accepted = bool(agent.steer(note))
     except Exception:
         logger.debug("comment-inject: steer failed", exc_info=True)
         return False
+    if accepted:
+        # A refused steer must leave the operator note eligible for the next poll.
+        _comment_watermark[tid] = max(_comment_watermark.get(tid, 0), rows[-1].id)
+    return accepted
 
 
 # --- Handlers ---
