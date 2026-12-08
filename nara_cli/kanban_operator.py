@@ -15,6 +15,7 @@ from agent.redact import redact_sensitive_text
 from nara_cli import kanban_db
 from nara_cli import kanban_db_connect
 from nara_cli.kanban_db_operator import (
+    accepted_run_message_ids,
     has_unconfirmed_operator_stop,
     post_run_message,
     reassign_unclaimed_task,
@@ -115,11 +116,15 @@ def worker_messages(board: str, task_id: str, *, run_id: int, profile: str) -> l
     try:
         with closing(kanban_db_connect.connect(board=board)) as conn:
             comments = run_messages(conn, task_id, run_id=run_id, profile=profile)
+            accepted = (accepted_run_message_ids(conn, task_id, run_id=run_id)
+                        if comments is not None else set())
     except sqlite3.Error:
         return None
     if comments is None:
         return None
     return [{"id": comment.id, "role": "operator" if comment.author == "office:operator" else "worker",
              "body": redact_sensitive_text(comment.body, force=True)[:2000],
-             "created_at": datetime.fromtimestamp(comment.created_at, UTC).isoformat()}
+             "created_at": datetime.fromtimestamp(comment.created_at, UTC).isoformat(),
+             **({"delivery": "accepted" if comment.id in accepted else "recorded"}
+                if comment.author == "office:operator" else {})}
             for comment in comments]

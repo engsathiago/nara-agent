@@ -139,11 +139,13 @@ async function loadConversation() {
       && ['active', 'claimed'].includes(detail.lease?.presence);
     panel.querySelector('form[data-worker-message]').hidden = !canSend;
     panel.querySelector('#conversation-status').textContent = target.notice || (available
-      ? 'Mensagem registrada na tarefa não confirma leitura pelo worker.'
+      ? 'Acompanhe o estado de cada mensagem; aceite não confirma execução.'
       : 'Conversa indisponível para este run.');
     panel.querySelector('#conversation-messages').innerHTML = available && detail.conversation?.length
       ? detail.conversation.map(item => `<li><strong>${item.role === 'operator' ? 'Você' : esc(detail.lease.worker_id)}</strong>
-          <small>${esc(item.created_at)}</small><p>${esc(item.body)}</p></li>`).join('')
+          <small>${esc(item.created_at)}${item.role === 'operator'
+            ? ` · ${item.delivery === 'accepted' ? 'Aceita pelo agente; execução não confirmada' : 'Registrada; aguardando agente'}` : ''}</small>
+          <p>${esc(item.body)}</p></li>`).join('')
       : '<li class="empty">Nenhuma mensagem neste run.</li>';
   } catch (error) {
     if (request === conversationRequest && selectedConversation === target) {
@@ -234,7 +236,7 @@ root.addEventListener('submit', async event => {
     if (selectedConversation === target) {
       textarea.value = '';
       target.requestId = null;
-      target.notice = 'Mensagem registrada na tarefa; entrega ao worker ainda não confirmada.';
+      target.notice = 'Mensagem registrada na tarefa. Acompanhe o status abaixo.';
       await loadConversation();
     }
   } catch (error) {

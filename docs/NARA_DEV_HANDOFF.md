@@ -19,7 +19,9 @@ after this code handoff.
   finish and must be reconciled before resuming.
 - Desktop and Web Office can record a bounded note for an admitted Kanban run, show the worker's
   reply from the canonical task thread, and reopen newly attributed run history. Recording does
-  not prove that the worker read the note; replies from older builds may lack a run link.
+  not prove that the worker read the note; a separate run receipt now shows when the live steer
+  channel accepted it. Acceptance does not prove model comprehension or execution. Replies from
+  older builds may lack a run link.
 
 ## Small validation gate for this handoff
 

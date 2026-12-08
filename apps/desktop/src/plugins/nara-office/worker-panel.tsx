@@ -185,7 +185,9 @@ function WorkerConversation({ assignment, connection, data, profile, rest }: {
     {!data.conversation_available ? <p>{t('conversationUnavailable')}</p> : <>
       {data.conversation?.length ? <ol>{data.conversation.map(message =>
         <li key={message.id}><strong>{message.role === 'operator' ? t('you') : data.lease.worker_id}</strong>
-          <small> · {time(message.created_at)}</small><p>{message.body}</p></li>)}</ol>
+          <small> · {time(message.created_at)}{message.role === 'operator'
+            ? ` · ${t(message.delivery === 'accepted' ? 'messageAccepted' : 'messageAwaiting')}` : ''}</small>
+          <p>{message.body}</p></li>)}</ol>
         : <p>{t('noConversation')}</p>}
       {canSend ? <form onSubmit={event => {event.preventDefault(); void send()}}>
         <textarea aria-label={t('messageWorker')} maxLength={2000} onChange={event => {

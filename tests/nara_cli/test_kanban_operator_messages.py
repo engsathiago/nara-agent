@@ -4,6 +4,7 @@ import pytest
 
 from nara_cli import kanban_db as kb
 from nara_cli.kanban_db_connect import connect_closing
+from nara_cli.kanban_db_operator import accept_run_messages
 from nara_cli.kanban_operator import post_worker_message, worker_messages
 
 
@@ -38,6 +39,8 @@ def test_operator_message_replays_once_and_stays_with_its_run(tmp_path, monkeypa
 
     with connect_closing(board=board) as conn:
         assert kb.block_task(conn, task_id, reason="try again", expected_run_id=task.current_run_id)
+        assert accept_run_messages(conn, task_id, run_id=task.current_run_id,
+                                   comment_ids=[first["comment_id"]]) == 0
         assert kb.unblock_task(conn, task_id)
         kb.recompute_ready(conn)
         next_run = kb.claim_task(conn, task_id)
@@ -46,6 +49,7 @@ def test_operator_message_replays_once_and_stays_with_its_run(tmp_path, monkeypa
     archived = worker_messages(board, task_id, run_id=task.current_run_id, profile="worker-a")
     assert [(row["role"], row["body"]) for row in archived] == [
         ("operator", "Please check the totals"), ("worker", "I checked the totals")]
+    assert archived[0]["delivery"] == "recorded"
     assert post_worker_message(board, task_id, **args)["replayed"] is True
     assert post_worker_message(board, task_id, **{**args, "request_id": "office-message-three"}) is None
 
