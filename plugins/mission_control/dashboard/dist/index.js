@@ -6,7 +6,16 @@ root.innerHTML = `
   <section class="metrics" id="metrics"></section>
   <main><section class="floor"><div class="section-title"><h2>Missões e equipe</h2><span id="updated"></span></div>
     <p class="action-status" id="action-status" role="status" aria-live="polite"></p>
-    <div class="missions" id="missions"></div></section>
+    <div class="missions" id="missions"></div>
+    <section class="worker-conversation panel" id="worker-conversation" aria-label="Conversa com worker" hidden>
+      <div class="conversation-head"><h2 id="conversation-title">Conversa com worker</h2>
+        <button type="button" data-close-conversation>Fechar</button></div>
+      <p id="conversation-status" role="status" aria-live="polite"></p>
+      <ol id="conversation-messages"></ol>
+      <form data-worker-message><label>Mensagem para este worker
+        <textarea name="message" maxlength="2000" required></textarea></label>
+        <button type="submit">Registrar mensagem</button></form>
+    </section></section>
     <aside><div class="panel"><h2>Lacunas</h2><div id="gaps"></div></div>
       <div class="panel"><h2>Frota</h2><div id="fleet"></div></div>
       <div class="panel"><h2>Laboratórios</h2><div id="labs"></div></div>
@@ -26,6 +35,9 @@ const actionButtons = m => {
 };
 let actionPending = false;
 let reconciliationEditing = false;
+let selectedConversation = null;
+let conversationRequest = 0;
+let messagePending = false;
 const assignmentChoices = new Map();
 const assignmentKey = (missionId, taskId, assignee='') => `${missionId}\0${taskId}\0${assignee || ''}`;
 const taskControls = (mission, profiles) => {
@@ -42,7 +54,9 @@ const taskControls = (mission, profiles) => {
     const canStop = ['running', 'waiting', 'paused', 'needs_input'].includes(mission.status)
       && assignment?.status === 'running' && Number.isInteger(runId) && runId > 0
       && worker && ['active', 'claimed'].includes(worker.presence);
-    if (!choices.length && !canStop) return '';
+    const canOpenConversation = assignment?.status === 'running' && Number.isInteger(runId) && runId > 0
+      && worker && ['active', 'claimed'].includes(worker.presence);
+    if (!choices.length && !canStop && !canOpenConversation) return '';
     return `<div class="office-task-control"><strong>${esc(task.title || task.task_id)}</strong>
       ${choices.length ? `<label>Perfil responsável: ${esc(assignment.assignee || 'sem atribuição')}
         <select data-assignment-choice data-mission-id="${esc(mission.mission_id)}" data-task-id="${esc(task.task_id)}">
@@ -51,6 +65,9 @@ const taskControls = (mission, profiles) => {
           data-task-id="${esc(task.task_id)}" data-assignee="${esc(assignment.assignee || '')}"${selected ? '' : ' disabled'}>Reatribuir tarefa</button>` : ''}
       ${canStop ? `<button type="button" data-operation="stop" data-mission-id="${esc(mission.mission_id)}"
         data-lease-id="${esc(leaseId)}" data-run-id="${runId}">Parar esta execução do agente</button>` : ''}
+      ${canOpenConversation ? `<button type="button" data-operation="conversation"
+        data-mission-id="${esc(mission.mission_id)}" data-lease-id="${esc(leaseId)}"
+        data-run-id="${runId}">Conversar com worker</button>` : ''}
     </div>`;
   }).filter(Boolean);
   return rows.length ? `<div class="office-task-controls">${rows.join('')}</div>` : '';
@@ -103,12 +120,52 @@ function render(data) {
   document.querySelector('#competence').innerHTML = data.competencies.slice(0,8).map(c=>`<div class="row"><div><b>${esc(c.category)}</b><small>${esc(c.system?.model||'sistema')}</small></div>${badge(`${Math.round(c.best_score*100)}%`,c.state)}</div>`).join('') || '<p class="empty">Sem provas ainda</p>';
   document.querySelector('#updated').textContent = `atualizado ${new Date().toLocaleTimeString()}`;
 }
+async function loadConversation() {
+  const target = selectedConversation;
+  if (!target) return;
+  const request = ++conversationRequest;
+  const panel = root.querySelector('#worker-conversation');
+  try {
+    const response = await fetch(`/api/plugins/mission-control/missions/${encodeURIComponent(target.missionId)}/workers/${encodeURIComponent(target.leaseId)}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const detail = await response.json();
+    if (request !== conversationRequest || selectedConversation !== target) return;
+    const available = detail.conversation_available === true && detail.lease?.lease_id === target.leaseId;
+    const canSend = available && ['running', 'waiting'].includes(detail.mission?.status)
+      && ['active', 'claimed'].includes(detail.lease?.presence);
+    panel.querySelector('form[data-worker-message]').hidden = !canSend;
+    panel.querySelector('#conversation-status').textContent = target.notice || (available
+      ? 'Mensagem registrada na tarefa não confirma leitura pelo worker.'
+      : 'Conversa indisponível para este run.');
+    panel.querySelector('#conversation-messages').innerHTML = available && detail.conversation?.length
+      ? detail.conversation.map(item => `<li><strong>${item.role === 'operator' ? 'Você' : esc(detail.lease.worker_id)}</strong>
+          <small>${esc(item.created_at)}</small><p>${esc(item.body)}</p></li>`).join('')
+      : '<li class="empty">Nenhuma mensagem neste run.</li>';
+  } catch (error) {
+    if (request === conversationRequest && selectedConversation === target) {
+      panel.querySelector('#conversation-status').textContent = `Conversa indisponível: ${error.message}`;
+      panel.querySelector('form[data-worker-message]').hidden = true;
+    }
+  }
+}
 async function refresh(force=false){
   if (reconciliationEditing && !force) return;
-  try { const r=await fetch('/api/plugins/mission-control/state'); if(!r.ok) throw new Error(`${r.status}`); render(await r.json()); root.classList.remove('offline'); }
+  try { const r=await fetch('/api/plugins/mission-control/state'); if(!r.ok) throw new Error(`${r.status}`); render(await r.json()); root.classList.remove('offline'); await loadConversation(); }
   catch(e){ root.classList.add('offline'); document.querySelector('#updated').textContent=`indisponível: ${e.message}`; }
 }
-root.addEventListener('input', event => { if (event.target.closest('form[data-reconcile]')) reconciliationEditing = true; });
+root.addEventListener('input', event => {
+  if (event.target.closest('form[data-reconcile]')) reconciliationEditing = true;
+  if (event.target.closest('form[data-worker-message]') && selectedConversation) {
+    selectedConversation.requestId = null;
+    selectedConversation.notice = null;
+  }
+});
+root.addEventListener('click', event => {
+  if (!event.target.closest('button[data-close-conversation]')) return;
+  selectedConversation = null;
+  conversationRequest++;
+  root.querySelector('#worker-conversation').hidden = true;
+});
 root.addEventListener('change', event => {
   const select = event.target.closest('select[data-assignment-choice]');
   if (!select) return;
@@ -147,10 +204,59 @@ root.addEventListener('submit', async event => {
     await refresh(true);
   }
 });
+root.addEventListener('submit', async event => {
+  const form = event.target.closest('form[data-worker-message]');
+  if (!form) return;
+  event.preventDefault();
+  const target = selectedConversation;
+  const textarea = form.querySelector('textarea[name="message"]');
+  const body = textarea.value.trim();
+  if (!target || !body || messagePending || form.hidden) return;
+  const requestId = target.requestId || crypto.randomUUID();
+  target.requestId = requestId;
+  messagePending = true;
+  const button = form.querySelector('button');
+  const status = root.querySelector('#conversation-status');
+  button.disabled = true;
+  target.notice = 'Registrando mensagem…';
+  status.textContent = target.notice;
+  try {
+    const response = await fetch(`/api/plugins/mission-control/missions/${encodeURIComponent(target.missionId)}/workers/${encodeURIComponent(target.leaseId)}/messages`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({expected_run_id: target.runId, request_id: requestId, body})
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : `HTTP ${response.status}`);
+    if (selectedConversation === target) {
+      textarea.value = '';
+      target.requestId = null;
+      target.notice = 'Mensagem registrada na tarefa; entrega ao worker ainda não confirmada.';
+      await loadConversation();
+    }
+  } catch (error) {
+    if (selectedConversation === target) {
+      target.notice = `Mensagem não registrada: ${error.message}`;
+      status.textContent = target.notice;
+    }
+  } finally {
+    messagePending = false;
+    button.disabled = false;
+  }
+});
 root.addEventListener('click', async event => {
   const button = event.target.closest('button[data-operation]');
   if (!button || !root.contains(button) || actionPending) return;
   const {operation, missionId, taskId, leaseId} = button.dataset;
+  if (operation === 'conversation') {
+    selectedConversation = {missionId, leaseId, runId: Number(button.dataset.runId), requestId: null, notice: null};
+    root.querySelector('#conversation-title').textContent = `Conversa · ${leaseId}`;
+    root.querySelector('#worker-conversation').hidden = false;
+    root.querySelector('#conversation-status').textContent = 'Abrindo conversa…';
+    root.querySelector('#conversation-messages').innerHTML = '';
+    root.querySelector('form[data-worker-message] textarea[name="message"]').value = '';
+    await loadConversation();
+    return;
+  }
   const selected = operation === 'reassign' ? assignmentChoices.get(assignmentKey(missionId, taskId, button.dataset.assignee)) : null;
   if (operation === 'reassign' && !selected) return;
   if (operation === 'stop' && !window.confirm(`Parar a execução ${leaseId}? Efeitos externos já confirmados não serão desfeitos.`)) return;

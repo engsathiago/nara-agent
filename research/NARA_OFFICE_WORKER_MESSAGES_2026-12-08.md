@@ -1,6 +1,6 @@
 # Mensagens diretas para o worker no Nara Office
 
-O Office Desktop permite escrever uma nota para um worker Kanban admitido e
+O Office Desktop e Web permitem escrever uma nota para um worker Kanban admitido e
 ativo. A API autenticada valida missão, tarefa vinculada, lease, perfil, sessão
 admitida e ID do run. O registro usa `task_comments`, que já alimenta a ponte
 de comentários do worker. Uma chave de requisição impede duplicatas e permite
@@ -23,6 +23,9 @@ O painel limita a 30 mensagens recentes e o envio a 2.000 caracteres.
 
 Validação local focada: API autenticada, replay e conflito de chave, rejeição
 de run encerrado, leitura de resposta do worker, cursor antes da primeira
-consulta, não duplicação na consulta seguinte e interface Desktop. Instalação
-e observação de entrega real pelo modelo ficam para o ambiente de
+consulta, não duplicação na consulta seguinte e interface Desktop. O bundle Web
+passou em Chrome com a API simulada: abriu o painel, repetiu uma falha 503 com
+a mesma chave de requisição e mostrou a nota e a resposta sem erros de página.
+O teste da API real foi separado desse ensaio de interface. Instalação e
+observação de entrega real pelo modelo ficam para o ambiente de
 desenvolvimento combinado.
