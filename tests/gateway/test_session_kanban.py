@@ -1,4 +1,5 @@
 """Task claims, not caller-supplied launch policy, authorize Kanban execution."""
+import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,11 +34,15 @@ def test_claim_freezes_task_policy_and_rejects_forgery(tmp_path, monkeypatch, cr
     actor = SessionActor('owner', str(tmp_path), frozenset({'session:create'}), 'transport')
     connection = SimpleNamespace(authority=SimpleNamespace(profile_id=str(tmp_path)), actor=actor, native_owner=True)
     params = dict(board='owned', task_id=task.id, run_id=task.current_run_id, claim_lock=task.claim_lock)
-    from gateway.session_kanban import build_kanban_policy
+    from gateway.session_kanban import _context_grant, build_kanban_policy
     config = {'model': {'default': 'loop-model', 'provider': 'custom'}, 'platform_toolsets': {'cli': ['terminal', 'file']},
               'agent': {'coding_context': 'focus'}}  # the worktree must not collapse a worker into the coding posture
     policy, _secrets = build_kanban_policy(connection, params, config)
     context = json.loads(policy.kanban_json)
+    grant = _context_grant(policy)
+    assert grant["source"] == "kanban-policy-v1"
+    assert grant["size_bytes"] == len(policy.kanban_json.encode())
+    assert grant["sha256"] == hashlib.sha256(policy.kanban_json.encode()).hexdigest()
     assert policy.source == 'kanban' and policy.cwd == str(workspace)
     assert policy.model == task.model_override and policy.provider == task.provider_override
     assert {'kanban', 'terminal', 'file'} <= set(policy.toolsets)

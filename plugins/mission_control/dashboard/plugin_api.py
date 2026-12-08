@@ -30,7 +30,7 @@ from plugins.mission_control.store import (
 )
 from plugins.mission_control.trading_lab import TradingLab
 from plugins.mission_control.dashboard.request_cost_projection import request_cost_projection
-from plugins.mission_control.worker_attribution import admitted_session
+from plugins.mission_control.worker_attribution import admitted_context_grant, admitted_session
 from plugins.mission_control.workers import WorkerLeaseService
 from nara_cli.kanban_operator import available_profiles, reassign_queued_task, stop_active_task, task_assignment
 
@@ -312,7 +312,7 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
                     + _counts(item.get("effect_status") for item in mission.receipts.values()).get("unknown", 0),
                     "office_action_count": office_action_count},
         "task": {"task_id": task_id, "status": mission.task_states[task_id],
-                 "context_grant": None},
+                 "context_grant": admitted_context_grant(mission, lease, session_id)},
         "lease": {"lease_id": lease_id, "worker_id": lease.get("worker_id"),
                   "status": lease.get("status"), "presence": _lease_presence(lease, observed_at),
                   "claimed_at": lease.get("claimed_at"), "heartbeat_at": lease.get("heartbeat_at"),

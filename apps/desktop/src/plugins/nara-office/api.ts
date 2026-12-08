@@ -58,7 +58,9 @@ export interface WorkerDetail {
   authority: 'mission_control'
   evidence_scope: 'task'
   mission: Pick<MissionRow, 'mission_id' | 'status' | 'version' | 'unresolved_effect_count'> & { office_action_count: number }
-  task: { task_id: string; status: string; context_grant: null }
+  task: { task_id: string; status: string; context_grant: null | {
+    source: 'kanban-policy-v1'; sha256: string; size_bytes: number
+  } }
   lease: { lease_id: string; worker_id: string; status: string; presence: string; claimed_at: string
     heartbeat_at: string; expires_at: string; model: null | string; provider: null | string }
   ledger_available: boolean

@@ -331,6 +331,15 @@ def validate_run_admission_snapshot(current: Mission, admission: dict[str, Any])
     return True
 
 
+def valid_context_grant(grant: dict[str, Any]) -> bool:
+    digest, size = grant.get("sha256"), grant.get("size_bytes")
+    return (set(grant) == {"source", "sha256", "size_bytes"}
+            and grant.get("source") == "kanban-policy-v1"
+            and isinstance(digest, str) and len(digest) == 64
+            and all(ch in "0123456789abcdef" for ch in digest)
+            and type(size) is int and 0 < size <= 2_000_000)
+
+
 def completion_blockers(mission: Mission) -> list[str]:
     """Return criteria that do not have a latest independent PASS."""
     latest: dict[str, Verification] = {}
@@ -586,12 +595,17 @@ class MissionStore:
     def admit_kanban_run(
         self, *, board: str, task_id: str, profile: str, run_id: int,
         claim_lock: str, creation_key: str, budget_contract_ready: bool = False,
+        context_grant: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Serialize a run grant with mission transitions and unsettled effects."""
         if (any(not isinstance(value, str) or not value for value in
                 (board, task_id, profile, claim_lock, creation_key))
                 or type(run_id) is not int or run_id < 1 or not creation_key.startswith("mission:")):
             raise MissionStoreError("invalid mission run identity")
+        if context_grant is not None and (
+            not isinstance(context_grant, dict) or not valid_context_grant(context_grant)
+        ):
+            raise MissionStoreError("invalid Kanban context grant")
         with transaction(self._connect(), immediate=True) as conn:
             matches = [_mission_from_row(row) for row in conn.execute("SELECT * FROM missions").fetchall()]
             matches = [mission for mission in matches if task_id in mission.task_states]
@@ -608,7 +622,9 @@ class MissionStore:
             admission_id = uuid.uuid5(uuid.NAMESPACE_URL, _canonical_json(identity)).hex
             previous = current.run_admissions.get(admission_id)
             if previous is not None:
-                if any(previous.get(key) != value for key, value in identity.items()) or previous.get("status") != "active":
+                if (any(previous.get(key) != value for key, value in identity.items())
+                        or previous.get("status") != "active"
+                        or previous.get("context_grant") != context_grant):
                     raise MissionStoreError("mission run admission was revoked or changed")
                 return dict(previous)
             if any(row.get("board") == board and row.get("task_id") == task_id
@@ -619,7 +635,8 @@ class MissionStore:
                 sequence=self._last_sequence(conn, current.mission_id) + 1,
                 event_type="mission.run_admitted", actor_id="kanban-owner",
                 payload={"admission": {**identity, "admission_id": admission_id,
-                                       "status": "active", "admitted_at": utc_now()}},
+                                       "status": "active", "admitted_at": utc_now(),
+                                       **({"context_grant": context_grant} if context_grant else {})}},
                 idempotency_key=f"run-admit:{admission_id}",
             )
             projected = reduce_event(current, event)

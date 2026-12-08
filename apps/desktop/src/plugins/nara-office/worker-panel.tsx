@@ -172,7 +172,9 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
         <div><span>{t('claimedAt')}</span><strong>{time(data.lease.claimed_at)}</strong></div>
         <div><span>{t('heartbeatAt')}</span><strong>{time(data.lease.heartbeat_at)}</strong></div>
         <div><span>{t('leaseExpires')}</span><strong>{time(data.lease.expires_at)}</strong></div>
-        <div><span>{t('contextGrant')}</span><strong>{t('contextUnavailable')}</strong></div>
+        <div><span>{t('contextGrant')}</span><strong>{data.task.context_grant
+          ? t('contextRecorded', data.task.context_grant.sha256.slice(0, 12), data.task.context_grant.size_bytes)
+          : t('contextUnavailable')}</strong></div>
       </div>
       <p className="office-worker-scope">{t('missionOfficeActions', data.mission.office_action_count)}</p>
       {mission?.mission_id === assignment.missionId && <p className="office-worker-scope">

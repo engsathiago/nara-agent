@@ -34,7 +34,7 @@ def admit_kanban_dispatch(*, board: str, task_id: str, creation_key: str) -> boo
 
 
 def admit_kanban_run(*, board: str, task_id: str, profile: str, run_id: int,
-                     claim_lock: str, creation_key: str) -> dict:
+                     claim_lock: str, creation_key: str, context_grant: dict | None = None) -> dict:
     store = store_for_task(task_id=task_id, board=board, creation_key=creation_key, profile=profile)
     if store is None:
         raise ValueError("mission task binding is missing")
@@ -50,7 +50,8 @@ def admit_kanban_run(*, board: str, task_id: str, profile: str, run_id: int,
                                                     "limit_usd": mission.budget["budget_usd"]})
     return store.admit_kanban_run(board=board, task_id=task_id, profile=profile,
                                   run_id=run_id, claim_lock=claim_lock,
-                                  creation_key=creation_key, budget_contract_ready=ready)
+                                  creation_key=creation_key, budget_contract_ready=ready,
+                                  context_grant=context_grant)
 
 
 def validate_kanban_run(*, admission: dict, board: str, task_id: str, profile: str,
