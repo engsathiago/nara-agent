@@ -85,7 +85,7 @@ def _wav_info(path: Path) -> tuple[float, str, int]:
                 if sys.byteorder != "little":
                     samples.byteswap()
                 peak = max(peak, max(abs(value) for value in samples))
-    except wave.Error as exc:
+    except (wave.Error, EOFError) as exc:
         raise ValueError(f"{path.name} is not a readable PCM WAV") from exc
     if processed_frames != frames:
         raise ValueError(f"{path.name} is truncated: expected {frames}, read {processed_frames} frames")
