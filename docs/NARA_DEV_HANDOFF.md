@@ -4,20 +4,13 @@ This handoff is for a **development installation**, not a production release or 
 gate in `NARA_DATASHEET.md` has passed. The public source repository is
 `https://github.com/engsathiago/nara-agent`; use a clean commit on `main` as the install source.
 The phase-by-phase evidence and pending gates are in `docs/NARA_ACCEPTANCE_LEDGER.md`.
-The local Apple Silicon package `apps/desktop/release/Nara-dev-b7957bc-mac-arm64.zip` was built
-from clean source commit `b7957bcd0353332e4be384720ca2759d06f8364b` with `pnpm run pack`.
-Its SHA-256 is `4c1c23beb39e1565806520d31dec8dabfe2fae42aa2985fd10976a9c0c52512a`.
-The package is an unsigned, unnotarized **bootstrap** desktop app, not a bundled runtime or
-cross-platform installer. This local archive is ignored by Git and is not a public release asset.
-The app's `Contents/Resources/install-stamp.json` identifies its source
-commit; compare it with the desired commit before installation. Rebuild after code changes.
-Installation and online validation remain the next step after this handoff.
-An additional self-contained Apple Silicon DMG and ZIP were built from clean commit
-`87afa09ce77ca7d7dae332de519e025f5f51a131`. Their local checksums, build
-conditions and limits are in
-[`NARA_BUNDLED_MACOS_BUILD_87AFA09_2026-12-08.md`](../research/NARA_BUNDLED_MACOS_BUILD_87AFA09_2026-12-08.md).
-They carry the Python runtime but are unsigned, unnotarized development artifacts;
-neither has been installed or launched for this handoff.
+The current local Apple Silicon development DMG and ZIP were built from clean code commit
+`0bfbfa156f6ad43f18ab37b68c6bd0535bea2965`. Their checksums and integrity checks are in
+[`NARA_BUNDLED_MACOS_BUILD_0BFBFA1_2026-12-08.md`](../research/NARA_BUNDLED_MACOS_BUILD_0BFBFA1_2026-12-08.md).
+These self-contained files carry the Python runtime. They are ignored by Git and are not public
+release assets. They have not been installed or launched and are unsigned and unnotarized.
+Check `Contents/Resources/install-stamp.json` against the desired code commit before installation;
+rebuild after a code change. Installation and online validation are the next separate step.
 
 ## What the code already connects
 
