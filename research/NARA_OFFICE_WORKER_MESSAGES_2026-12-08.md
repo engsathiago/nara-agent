@@ -33,6 +33,9 @@ resposta positiva de `agent.steer` e somente enquanto o mesmo run está ativo.
 Desktop e Web mostram “registrada” ou “aceita pelo agente” na conversa; runs
 arquivados conservam o estado. Se a gravação do evento falhar depois do aceite,
 o estado permanece conservadoramente “registrada”, sem repetir a instrução.
+Se o Office repetir a mesma requisição após uma falha de rede, o recibo idempotente
+agora consulta esse evento do run e retorna `accepted` quando ele já existe;
+sem o evento, retorna `recorded`. Isso não acrescenta prova de leitura.
 
 Validação local focada: API autenticada, replay e conflito de chave, rejeição
 de run encerrado, leitura de resposta do worker, cursor antes da primeira

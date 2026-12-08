@@ -31,7 +31,9 @@ def post_run_message(conn: sqlite3.Connection, task_id: str, *, run_id: int, pro
             if (row.get("run_id") != run_id or row.get("profile") != profile
                     or row.get("session_id") != session_id or row.get("sha256") != digest):
                 raise ValueError("Office message request changed")
-            return {"comment_id": row["comment_id"], "status": "recorded", "replayed": True}
+            status = ("accepted" if row["comment_id"] in accepted_run_message_ids(conn, task_id, run_id=run_id)
+                      else "recorded")
+            return {"comment_id": row["comment_id"], "status": status, "replayed": True}
         if not allow_new:
             return None
         task = _kb.get_task(conn, task_id)

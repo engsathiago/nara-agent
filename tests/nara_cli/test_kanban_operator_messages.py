@@ -54,6 +54,34 @@ def test_operator_message_replays_once_and_stays_with_its_run(tmp_path, monkeypa
     assert post_worker_message(board, task_id, **{**args, "request_id": "office-message-three"}) is None
 
 
+def test_replayed_operator_message_reports_confirmed_run_acceptance(tmp_path, monkeypatch):
+    monkeypatch.setenv("NARA_HOME", str(tmp_path))
+    monkeypatch.setenv("NARA_KANBAN_HOME", str(tmp_path))
+    board = "office-message-replay-status"
+    kb.create_board(board)
+    with connect_closing(board=board) as conn:
+        task_id = kb.create_task(conn, title="Write report", assignee="worker-a", board=board)
+        kb.recompute_ready(conn)
+        task = kb.claim_task(conn, task_id)
+        with kb.write_txn(conn):
+            kb._append_event(conn, task_id, "owner_admitted", {"session_id": "session-a"},
+                             run_id=task.current_run_id)
+    args = dict(run_id=task.current_run_id, profile="worker-a", session_id="session-a",
+                request_id="office-message-replay", body="Please check the totals")
+    first = post_worker_message(board, task_id, **args)
+    assert first["status"] == "recorded"
+    with connect_closing(board=board) as conn:
+        assert accept_run_messages(conn, task_id, run_id=task.current_run_id,
+                                   comment_ids=[first["comment_id"]]) == 1
+
+    replay = post_worker_message(board, task_id, **args)
+    assert replay == {"comment_id": first["comment_id"], "status": "accepted", "replayed": True}
+    assert worker_messages(board, task_id, run_id=task.current_run_id, profile="worker-a")[0]["delivery"] == "accepted"
+    with connect_closing(board=board) as conn:
+        assert kb.block_task(conn, task_id, reason="finished run", expected_run_id=task.current_run_id)
+    assert post_worker_message(board, task_id, **args) == replay
+
+
 def test_comment_run_rejects_stale_attempt(tmp_path, monkeypatch):
     monkeypatch.setenv("NARA_HOME", str(tmp_path))
     monkeypatch.setenv("NARA_KANBAN_HOME", str(tmp_path))
