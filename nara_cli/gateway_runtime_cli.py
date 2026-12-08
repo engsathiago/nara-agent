@@ -2,6 +2,7 @@
 from dataclasses import asdict
 import json
 import math
+from pathlib import Path
 import sys
 from contextlib import redirect_stdout
 
@@ -22,10 +23,13 @@ def _verdict_payload(result) -> dict:
     if result.endpoint:
         payload["endpoint"]["capabilities"] = sorted(result.endpoint.capabilities)
     # The code THIS client (and any gateway it starts) runs, resolved exactly like the owner's
-    # ``endpoint.code_sha``: a client that sees them differ is attached to a gateway that
-    # outlived ``nara update`` and must restart it rather than re-attach.
+    # ``endpoint.code_sha``: a client from the same install that sees them differ is attached
+    # to a gateway that outlived ``nara update`` and must restart it rather than re-attach.
+    # Different install roots may share a home, but neither silently replaces the other.
     from nara_cli.version_info import get_code_identity
+    from nara_cli._startup_fast import project_root_str
     payload["client_code_sha"] = get_code_identity().get("sha")
+    payload["client_code_root"] = str(Path(project_root_str()).resolve())
     return payload
 
 

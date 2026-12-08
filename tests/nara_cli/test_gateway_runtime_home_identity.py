@@ -52,3 +52,28 @@ def test_ready_endpoint_carries_the_owner_boot_commit(tmp_path):
     # An owner that cannot name its code (non-git, unreadable stamp) or answers garbage is unknown, not a mismatch.
     assert _endpoint(_ready_payload(served), home).endpoint.code_sha is None
     assert _endpoint({**_ready_payload(served), 'code_sha': ['x']}, home).endpoint.code_sha is None
+
+
+def test_ensure_verdict_distinguishes_owner_and_client_install_roots(tmp_path, monkeypatch):
+    from nara_cli.gateway_runtime import GatewayDiscovery, _endpoint
+    from nara_cli.gateway_runtime_cli import _verdict_payload
+    from nara_cli import version_info, _startup_fast
+
+    home = tmp_path / 'home'
+    home.mkdir()
+    owner = tmp_path / 'source-checkout'
+    client = tmp_path / 'desktop-package'
+    owner.mkdir()
+    client.mkdir()
+    payload = {**_ready_payload(str(home.resolve())), 'code_sha': 'a' * 40,
+               'code_root': str(owner.resolve())}
+    endpoint = _endpoint(payload, home).endpoint
+    assert endpoint is not None and endpoint.code_root == str(owner.resolve())
+    monkeypatch.setattr(version_info, 'get_code_identity', lambda: {'sha': 'b' * 40})
+    monkeypatch.setattr(_startup_fast, 'project_root_str', lambda: str(client))
+
+    verdict = _verdict_payload(GatewayDiscovery('ready', endpoint))
+    assert verdict['endpoint']['code_root'] == str(owner.resolve())
+    assert verdict['client_code_root'] == str(client.resolve())
+    assert verdict['endpoint']['code_sha'] == 'a' * 40
+    assert verdict['client_code_sha'] == 'b' * 40

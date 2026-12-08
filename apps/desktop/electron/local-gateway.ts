@@ -73,6 +73,8 @@ export interface GatewayEndpoint {
   control_home?: string | null
   /** Commit the owner booted from; null when it cannot name one (see `client_code_sha`). */
   code_sha?: string | null
+  /** Canonical install root of this owner; a different install must not replace it automatically. */
+  code_root?: string | null
 }
 
 /** Requests a restart of a ready owner whose code differs from this client's. Resolves as soon as the
@@ -156,14 +158,22 @@ export function parseGatewayEnsureOutput(result: { code: number; stdout: string;
   throw new Error(`nara gateway ensure produced no result (exit ${result.code})${reason ? `: ${reason}` : ''}. Update Nara or check the profile, then retry.`)
 }
 
-/** `{ gateway, client }` commits when a ready owner provably runs other code than the ensure
- *  client (a gateway that outlived `nara update` answers model calls 503 "Restart required");
- *  null when they match or either side cannot name its code. */
+/** `{ gateway, client }` commits when a ready owner from this install runs other code than
+ *  the ensure client (a gateway that outlived `nara update` answers model calls 503).
+ *  null when they match, either code is unknown, or the owner belongs to another install. */
 export function staleGatewayCode(payload: Record<string, any>): { gateway: string; client: string } | null {
   const gateway = payload?.endpoint?.code_sha
   const client = payload?.client_code_sha
 
   if (typeof gateway !== 'string' || !gateway || typeof client !== 'string' || !client) {return null}
+  const ownerRoot = payload?.endpoint?.code_root
+  const clientRoot = payload?.client_code_root
+
+  if (typeof ownerRoot === 'string' && ownerRoot && typeof clientRoot === 'string' && clientRoot) {
+    const normalize = (root: string) => process.platform === 'win32' ? path.normalize(root).toLowerCase() : path.normalize(root)
+
+    if (normalize(ownerRoot) !== normalize(clientRoot)) {return null}
+  }
 
   return gateway.toLowerCase() === client.toLowerCase() ? null : { gateway, client }
 }
