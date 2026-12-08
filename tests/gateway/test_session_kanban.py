@@ -31,6 +31,7 @@ def test_claim_freezes_task_policy_and_rejects_forgery(tmp_path, monkeypatch, cr
             idempotency_key=creation_key)
         kb.recompute_ready(conn)
         task = kb.claim_task(conn, task_id)
+        comment_cursor = kb.add_comment(conn, task_id, author='operator', body='Included in frozen context')
     actor = SessionActor('owner', str(tmp_path), frozenset({'session:create'}), 'transport')
     connection = SimpleNamespace(authority=SimpleNamespace(profile_id=str(tmp_path)), actor=actor, native_owner=True)
     params = dict(board='owned', task_id=task.id, run_id=task.current_run_id, claim_lock=task.claim_lock)
@@ -47,6 +48,7 @@ def test_claim_freezes_task_policy_and_rejects_forgery(tmp_path, monkeypatch, cr
     assert policy.model == task.model_override and policy.provider == task.provider_override
     assert {'kanban', 'terminal', 'file'} <= set(policy.toolsets)
     assert context['task_id'] == task.id and context['run_id'] == task.current_run_id
+    assert context['comment_cursor'] == comment_cursor
     assert context['mission_task'] is mission_task
     assert context['board'] == 'owned' and context['claim_lock'] == task.claim_lock
     assert context['skills'] == ['owned-skill'] and context['goal_mode'] and context['goal_max_turns'] == 3

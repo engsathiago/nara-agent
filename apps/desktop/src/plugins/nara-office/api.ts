@@ -61,6 +61,8 @@ export interface WorkerDetail {
   task: { task_id: string; status: string; context_grant: null | {
     source: 'kanban-policy-v1'; sha256: string; size_bytes: number
   } }
+  conversation_available?: boolean
+  conversation?: Array<{ id: number; role: 'operator' | 'worker'; body: string; created_at: string }>
   lease: { lease_id: string; worker_id: string; status: string; presence: string; claimed_at: string
     heartbeat_at: string; expires_at: string; model: null | string; provider: null | string }
   ledger_available: boolean
@@ -138,5 +140,12 @@ export function stopOfficeWorker(
 ): Promise<{ task_id: string; run_id: number; terminated: boolean; termination_attempted: boolean }> {
   return rest(`/missions/${encodeURIComponent(missionId)}/workers/${encodeURIComponent(leaseId)}/stop`, {
     body: { expected_run_id: expectedRunId }, method: 'POST'
+  })
+}
+
+export function postOfficeWorkerMessage(rest: OfficeRest, missionId: string, leaseId: string,
+  runId: number, requestId: string, body: string): Promise<{ comment_id: number; status: 'recorded'; replayed: boolean }> {
+  return rest(`/missions/${encodeURIComponent(missionId)}/workers/${encodeURIComponent(leaseId)}/messages`, {
+    body: { expected_run_id: runId, request_id: requestId, body }, method: 'POST'
   })
 }

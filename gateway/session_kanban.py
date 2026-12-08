@@ -45,6 +45,9 @@ def build_kanban_policy(connection, params, config):
         path = Path(params['db']).resolve(strict=True) if 'db' in params else kb.kanban_db_path(board=board).resolve()
         with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as conn:
             conn.row_factory = sqlite3.Row
+            # Freeze the comment boundary in the same snapshot as worker context.
+            # Notes posted after this point must reach the first live poll.
+            conn.execute('BEGIN')
             task = kb.get_task(conn, params['task_id'])
             run = conn.execute('SELECT * FROM task_runs WHERE id=?', (params['run_id'],)).fetchone()
             if (task is None or run is None or task.status != 'running' or run['status'] != 'running'
@@ -58,6 +61,10 @@ def build_kanban_policy(connection, params, config):
             if bound and json.loads(bound[0])['request_id'] != 'kanban:' + json.dumps([board, task.id, task.current_run_id], separators=(',', ':')):
                 raise RuntimeStoreError('stale_kanban_claim')
             context = kb.build_worker_context(conn, task.id)
+            comment_cursor = conn.execute(
+                'SELECT COALESCE(MAX(id), 0) FROM task_comments WHERE task_id=?',
+                (task.id,),
+            ).fetchone()[0]
             skills = list(task.skills or ())
             if kb._retry_status_for_run(conn, task.id, task.current_run_id) == 'review':
                 # Same rule as the dispatcher's review lane: the reviewer always loads sdlc-review.
@@ -108,6 +115,7 @@ def build_kanban_policy(connection, params, config):
         profile=task.assignee, workspaces_root=str(kb.workspaces_root(board=board).resolve()),
         skills=skills, goal_mode=task.goal_mode, goal_max_turns=task.goal_max_turns,
         goal_text='\n\n'.join(p for p in (task.title, task.body) if p), context=context,
+        comment_cursor=comment_cursor,
         max_runtime_seconds=task.max_runtime_seconds, accept_hooks=True,
         mission_task=bool(task.idempotency_key and task.idempotency_key.startswith('mission:')))
     if budget_claim is not None:
@@ -255,6 +263,8 @@ def bind_worker_context(frame):
         env['NARA_KANBAN_GOAL_MODE'] = '1'
     if context.get('mission_task'):
         env['NARA_KANBAN_MISSION_TASK'] = '1'
+    if type(context.get('comment_cursor')) is int and context['comment_cursor'] >= 0:
+        env['NARA_KANBAN_COMMENT_CURSOR'] = str(context['comment_cursor'])
     from nara_cli.kanban_db_dispatch import _worker_terminal_timeout_env
     for key in ('TERMINAL_TIMEOUT', 'TERMINAL_MAX_FOREGROUND_TIMEOUT'):
         value = _worker_terminal_timeout_env(context['max_runtime_seconds'], os.environ.get(key))

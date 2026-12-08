@@ -40,7 +40,7 @@ def worker_home(tmp_path, monkeypatch):
     home.mkdir()
     monkeypatch.setenv("NARA_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    for var in ("NARA_KANBAN_DB", "NARA_KANBAN_WORKSPACES_ROOT", "NARA_KANBAN_HOME", "NARA_KANBAN_BOARD"):
+    for var in ("NARA_KANBAN_DB", "NARA_KANBAN_WORKSPACES_ROOT", "NARA_KANBAN_HOME", "NARA_KANBAN_BOARD", "NARA_KANBAN_COMMENT_CURSOR"):
         monkeypatch.delenv(var, raising=False)
     try:
         import nara_constants
@@ -85,7 +85,7 @@ def test_seed_then_inject_new_comment(worker_home, monkeypatch):
 
     conn = kbc.connect()
     try:
-        kb.add_comment(conn, tid, author="desktop", body="actually use the v2 API")
+        kb.add_comment(conn, tid, author="office:operator", body="actually use the v2 API")
     finally:
         conn.close()
 
@@ -93,8 +93,32 @@ def test_seed_then_inject_new_comment(worker_home, monkeypatch):
     assert kt.inject_new_comments_from_env(agent) is True
     assert len(agent.steers) == 1
     assert "v2 API" in agent.steers[0]
+    assert "kanban_comment" in agent.steers[0]
 
     # Watermark advanced — a re-poll with no new comments injects nothing.
+    _unthrottle()
+    assert kt.inject_new_comments_from_env(agent) is False
+    assert len(agent.steers) == 1
+
+
+def test_frozen_cursor_delivers_note_before_first_poll(worker_home, monkeypatch):
+    conn = kbc.connect()
+    try:
+        tid = kb.create_task(conn, title="live task")
+        cursor = kb.add_comment(conn, tid, author="desktop", body="already in context")
+        kb.add_comment(conn, tid, author="office:operator", body="arrived before first poll")
+    finally:
+        conn.close()
+    monkeypatch.setenv("NARA_KANBAN_TASK", tid)
+    monkeypatch.setenv("NARA_PROFILE", "worker-bot")
+    monkeypatch.setenv("NARA_KANBAN_COMMENT_CURSOR", str(cursor))
+    agent = FakeAgent()
+
+    _unthrottle()
+    assert kt.inject_new_comments_from_env(agent) is True
+    assert len(agent.steers) == 1
+    assert "arrived before first poll" in agent.steers[0]
+    assert "already in context" not in agent.steers[0]
     _unthrottle()
     assert kt.inject_new_comments_from_env(agent) is False
     assert len(agent.steers) == 1

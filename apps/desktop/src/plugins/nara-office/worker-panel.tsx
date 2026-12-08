@@ -1,8 +1,8 @@
-import { useQuery } from '@nara/plugin-sdk'
+import { randomUuid, useQuery, useQueryClient } from '@nara/plugin-sdk'
 import { useState } from 'react'
 
 import { OfficeActivityStatus, OfficeToolDescription } from './activity'
-import { fetchArtifactPreview, fetchWorkerDetail, type MissionRow, type OfficeRest, type WorkerDetail } from './api'
+import { fetchArtifactPreview, fetchWorkerDetail, type MissionRow, type OfficeRest, postOfficeWorkerMessage, type WorkerDetail } from './api'
 import { countTaskLeaseRecoveries, type OfficeAssignment } from './floor'
 import { useOfficeText } from './i18n'
 
@@ -142,6 +142,64 @@ function WorkerStopAction({ assignment, busy, mission, onStop, presence }: Pick<
   return <button disabled={busy} onClick={() => void onStop(assignment.missionId, assignment.leaseId, runId)} type="button">{t('stopWorker')}</button>
 }
 
+function WorkerConversation({ assignment, connection, data, profile, rest }: {
+  assignment: OfficeAssignment; connection: null | string; data: WorkerDetail; profile: string; rest: OfficeRest
+}) {
+  const t = useOfficeText()
+  const queryClient = useQueryClient()
+  const [draft, setDraft] = useState('')
+  const [requestId, setRequestId] = useState<null | string>(null)
+  const [sending, setSending] = useState(false)
+  const [notice, setNotice] = useState('')
+  const prefix = `kanban:${data.task.task_id}:`
+  const runText = data.lease.lease_id.startsWith(prefix) ? data.lease.lease_id.slice(prefix.length) : ''
+  const runId = Number(runText)
+
+  const canSend = data.conversation_available && Number.isSafeInteger(runId) && runId > 0
+    && ['running', 'waiting'].includes(data.mission.status)
+    && ['active', 'claimed'].includes(data.lease.presence)
+
+  const send = async () => {
+    if (!canSend || !draft.trim() || sending) {return}
+    const key = requestId ?? randomUuid()
+    setRequestId(key)
+    setSending(true)
+    setNotice('')
+
+    try {
+      await postOfficeWorkerMessage(rest, assignment.missionId, assignment.leaseId, runId, key, draft.trim())
+      setDraft('')
+      setRequestId(null)
+      setNotice(t('messageRecorded'))
+      await queryClient.invalidateQueries({ queryKey: ['nara-office-worker', connection ?? 'local', profile,
+        assignment.missionId, assignment.leaseId] })
+    } catch (error) {
+      setNotice(t('messageFailed', error instanceof Error ? error.message : String(error)))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return <section aria-label={t('workerConversation')} className="office-worker-conversation">
+    <h3>{t('workerConversation')}</h3>
+    {!data.conversation_available ? <p>{t('conversationUnavailable')}</p> : <>
+      {data.conversation?.length ? <ol>{data.conversation.map(message =>
+        <li key={message.id}><strong>{message.role === 'operator' ? t('you') : data.lease.worker_id}</strong>
+          <small> · {time(message.created_at)}</small><p>{message.body}</p></li>)}</ol>
+        : <p>{t('noConversation')}</p>}
+      {canSend ? <form onSubmit={event => {event.preventDefault(); void send()}}>
+        <textarea aria-label={t('messageWorker')} maxLength={2000} onChange={event => {
+          setDraft(event.target.value)
+          setRequestId(null)
+        }} value={draft} />
+        <button disabled={sending || !draft.trim()} type="submit">{t('sendMessage')}</button>
+      </form> : <p>{t('messageClosed')}</p>}
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </section>
+}
+
+
 export function WorkerPanel({ assignment, assignments, busy, connection, mission, onAction, onStop, onClose, onSelect, profile, rest }: WorkerPanelProps) {
   const t = useOfficeText()
   const [selectedPreview, setSelectedPreview] = useState<null | string>(null)
@@ -181,6 +239,8 @@ export function WorkerPanel({ assignment, assignments, busy, connection, mission
         {t('taskLeaseRecoveries', countTaskLeaseRecoveries(mission.workers, data.task.task_id))}
       </p>}
       <WorkerEvidence assignment={assignment} connection={connection} evidence={data.worker_evidence} profile={profile} rest={rest} />
+      <WorkerConversation assignment={assignment} connection={connection} data={data}
+        key={assignment.leaseId} profile={profile} rest={rest} />
       <p className="office-worker-scope">{t('taskEvidenceScope')}</p>
       <WorkerStopAction assignment={assignment} busy={busy} mission={mission} onStop={onStop} presence={data.lease.presence} />
       <div className="office-worker-evidence">

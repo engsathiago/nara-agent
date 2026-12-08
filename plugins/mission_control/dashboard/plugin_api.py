@@ -32,7 +32,10 @@ from plugins.mission_control.trading_lab import TradingLab
 from plugins.mission_control.dashboard.request_cost_projection import request_cost_projection
 from plugins.mission_control.worker_attribution import admitted_context_grant, admitted_session
 from plugins.mission_control.workers import WorkerLeaseService
-from nara_cli.kanban_operator import available_profiles, reassign_queued_task, stop_active_task, task_assignment
+from nara_cli.kanban_operator import (
+    available_profiles, post_worker_message, reassign_queued_task, stop_active_task,
+    task_assignment, worker_messages,
+)
 
 
 router = APIRouter()
@@ -47,6 +50,24 @@ _NONRESUMABLE_JOB_CONSTRAINTS = frozenset({"study_job", "model_benchmark", "sour
 
 def _supports_office_pause(mission) -> bool:
     return not any(mission.constraints.get(key) for key in _NONRESUMABLE_JOB_CONSTRAINTS)
+
+
+def _worker_message_target(mission, lease: dict, session_id: str | None) -> tuple | None:
+    task_id, lease_id, profile = lease.get("task_id"), lease.get("lease_id"), lease.get("worker_id")
+    if not session_id or not isinstance(task_id, str) or task_id not in mission.task_states:
+        return None
+    prefix = f"kanban:{task_id}:"
+    run_text = lease_id[len(prefix):] if isinstance(lease_id, str) and lease_id.startswith(prefix) else ""
+    if not run_text.isdecimal() or len(run_text) > 18 or not isinstance(profile, str):
+        return None
+    boards = {spec.get("board") for request in mission.task_requests.values()
+              if isinstance(request, dict) and request.get("status") == "linked"
+              and request.get("task_id") == task_id
+              and isinstance((spec := request.get("spec")), dict)
+              and isinstance(spec.get("board"), str) and spec.get("board")}
+    if len(boards) != 1:
+        return None
+    return boards.pop(), task_id, int(run_text), profile, session_id
 
 
 def _lease_presence(lease: dict[str, Any], observed_at: datetime) -> str:
@@ -276,6 +297,9 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
     artifacts.sort(key=lambda item: str(item.get("artifact_id") or ""))
     artifact_root = ArtifactStore.open_default().root
     session_id = admitted_session(mission, lease)
+    message_target = _worker_message_target(mission, lease, session_id)
+    conversation = (worker_messages(message_target[0], task_id, run_id=message_target[2],
+                                    profile=message_target[3]) if message_target else None)
     try:
         ledger = ExperienceLedger.open_default()
         task_evidence = ledger.office_task_evidence(mission_id, task_id)
@@ -313,6 +337,8 @@ def get_worker_detail(mission_id: str, lease_id: str) -> dict[str, Any]:
                     "office_action_count": office_action_count},
         "task": {"task_id": task_id, "status": mission.task_states[task_id],
                  "context_grant": admitted_context_grant(mission, lease, session_id)},
+        "conversation_available": conversation is not None,
+        "conversation": conversation or [],
         "lease": {"lease_id": lease_id, "worker_id": lease.get("worker_id"),
                   "status": lease.get("status"), "presence": _lease_presence(lease, observed_at),
                   "claimed_at": lease.get("claimed_at"), "heartbeat_at": lease.get("heartbeat_at"),
@@ -390,6 +416,14 @@ class WorkerStop(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     expected_run_id: int = Field(gt=0)
+
+
+class WorkerMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_run_id: int = Field(gt=0)
+    request_id: str = Field(min_length=8, max_length=128)
+    body: str = Field(min_length=1, max_length=2000)
 
 
 class ReceiptReconciliation(BaseModel):
@@ -524,6 +558,34 @@ def reassign_mission_task(mission_id: str, task_id: str, body: TaskReassignment)
     if not applied:
         raise HTTPException(status_code=409, detail="task is missing, claimed, terminal, or assignment changed")
     return {"task_id": task_id, "assignment": task_assignment(board, task_id)}
+
+
+@router.post("/missions/{mission_id}/workers/{lease_id}/messages")
+def message_mission_worker(mission_id: str, lease_id: str, body: WorkerMessage) -> dict[str, Any]:
+    """Queue one durable note for the exact Kanban run; delivery is not inferred."""
+    mission = MissionStore.open_default().get(mission_id)
+    if mission is None:
+        raise HTTPException(status_code=404, detail="mission not found")
+    lease = mission.leases.get(lease_id)
+    if not isinstance(lease, dict):
+        raise HTTPException(status_code=404, detail="worker lease not found")
+    target = _worker_message_target(mission, lease, admitted_session(mission, lease))
+    if target is None:
+        raise HTTPException(status_code=404, detail="admitted Kanban worker not found")
+    board, task_id, run_id, profile, session_id = target
+    if run_id != body.expected_run_id:
+        raise HTTPException(status_code=409, detail="worker run changed")
+    allow_new = (mission.status in {MissionStatus.RUNNING, MissionStatus.WAITING}
+                 and _lease_presence(lease, datetime.now(UTC)) in _PRESENT_LEASES)
+    try:
+        result = post_worker_message(board, task_id, run_id=run_id, profile=profile,
+                                     session_id=session_id, request_id=body.request_id,
+                                     body=body.body, allow_new=allow_new)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if result is None:
+        raise HTTPException(status_code=409, detail="worker run is no longer accepting messages")
+    return {"task_id": task_id, **result}
 
 
 @router.post("/missions/{mission_id}/workers/{lease_id}/stop")
