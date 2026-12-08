@@ -173,6 +173,33 @@ def test_explicit_campaign_intent_still_selects_traffic_specialist(tmp_path):
     assert decision["selected"]["specialist_id"] == "campanha_trafego"
 
 
+def test_competitor_request_selects_competitor_specialist_over_shop_cro(tmp_path):
+    catalog = _legiao(tmp_path)
+    agents = {"agents": [
+        {"id": "concorrencia", "nome": "Espião de Concorrência", "categoria": "Estratégia & Negócio",
+         "resumo": "Compara concorrentes e identifica espaço no mercado.",
+         "pedido": "como me diferencio num nicho lotado?"},
+        {"id": "ecommerce_conversao", "nome": "Otimizador de Conversão de E-commerce",
+         "categoria": "Verticais & Nichos", "resumo": "Audita checkout e ficha de produto da loja.",
+         "pedido": "minha loja recebe visitas mas vende pouco"},
+    ]}
+    commands = {"commands": [
+        {"name": "concorrencia", "instructions": "COMPARE-COMPETITORS"},
+        {"name": "ecommerce_conversao", "instructions": "OPTIMIZE-CHECKOUT"},
+    ]}
+    catalog.agents_path.write_text(json.dumps(agents), encoding="utf-8")
+    catalog.commands_path.write_text(json.dumps(commands), encoding="utf-8")
+    resolver = SpecialistResolver(
+        legiao=catalog, skills=SkillCatalog(tmp_path / "skills"),
+        competence=CompetenceRegistry(tmp_path / "competence.db"), models=_models())
+
+    competitor = resolver.resolve("Analise concorrentes de uma loja de móveis")
+    checkout = resolver.resolve("Audite o checkout e a conversão da minha loja")
+
+    assert competitor["selected"]["specialist_id"] == "concorrencia"
+    assert checkout["selected"]["specialist_id"] == "ecommerce_conversao"
+
+
 def test_long_margin_request_selects_exact_precification_title(tmp_path):
     catalog = _legiao(tmp_path)
     agents = json.loads(catalog.agents_path.read_text())
