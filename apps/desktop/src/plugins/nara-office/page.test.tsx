@@ -458,7 +458,8 @@ it('records a message for the exact worker run and shows the durable task thread
 
     if (!options) {return detail as never}
     sent.push({ path, body: options.body })
-    detail.conversation = [{ id: 1, role: 'operator', body: 'Check totals', created_at: '2026-12-08T00:01:00Z' }]
+    detail.conversation = [{ id: 1, role: 'operator', body: 'Check totals', created_at: '2026-12-08T00:01:00Z',
+      delivery: 'recorded' }]
 
     return { comment_id: 1, status: 'recorded', replayed: false } as never
   }
@@ -472,7 +473,8 @@ it('records a message for the exact worker run and shows the durable task thread
   fireEvent.click(within(conversation).getByRole('button', { name: 'Record message' }))
 
   expect(await within(conversation).findByText('Check totals')).toBeTruthy()
-  expect(within(conversation).getByText('Message recorded on the task; worker delivery is not yet confirmed.')).toBeTruthy()
+  expect(within(conversation).getByText('Message recorded on the task. Follow its delivery status below.')).toBeTruthy()
+  expect(within(conversation).getByText(/Recorded; awaiting agent/)).toBeTruthy()
   expect(sent).toHaveLength(1)
   expect(sent[0].path).toBe('/missions/office-one/workers/kanban%3Atask-a%3A7/messages')
   expect(sent[0].body).toMatchObject({ expected_run_id: 7, body: 'Check totals' })
@@ -493,7 +495,8 @@ it('reopens an archived worker conversation without offering a new send', async 
       claimed_at: '2026-12-08T00:00:00Z', heartbeat_at: '2026-12-08T00:00:00Z',
       expires_at: '2026-12-08T00:01:00Z', model: null, provider: null },
     conversation_available: true, conversation: [
-      { id: 1, role: 'operator', body: 'Check totals', created_at: '2026-12-08T00:01:00Z' },
+      { id: 1, role: 'operator', body: 'Check totals', created_at: '2026-12-08T00:01:00Z',
+        delivery: 'accepted' },
       { id: 2, role: 'worker', body: 'Totals checked', created_at: '2026-12-08T00:02:00Z' }
     ], ledger_available: true, api_retry_attempts: 0, activity: [], usage: null,
     receipt_count: 0, receipts: [], artifact_count: 0, artifacts: []
@@ -509,6 +512,7 @@ it('reopens an archived worker conversation without offering a new send', async 
   const conversation = await screen.findByRole('region', { name: 'Task conversation' })
 
   expect(within(conversation).getByText('Totals checked')).toBeTruthy()
+  expect(within(conversation).getByText(/Accepted by agent; execution unconfirmed/)).toBeTruthy()
   expect(within(conversation).queryByRole('textbox', { name: 'Message this worker' })).toBeNull()
 })
 

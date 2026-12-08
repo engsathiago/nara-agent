@@ -1,6 +1,7 @@
 """Authenticated Office messages reach one admitted Kanban run through the real comment store."""
 
 import json
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
@@ -9,6 +10,7 @@ from nara_cli.kanban_db_connect import connect_closing
 from plugins.mission_control.contracts import Mission
 from plugins.mission_control.store import MissionStore
 from plugins.mission_control.workers import WorkerLeaseService
+from tools import kanban_tools
 
 
 def test_office_message_reaches_only_current_worker_run(tmp_path, monkeypatch):
@@ -50,17 +52,42 @@ def test_office_message_reaches_only_current_worker_run(tmp_path, monkeypatch):
     assert first.json()["status"] == "recorded" and first.json()["replayed"] is False
     assert client.post(endpoint + "/messages", json=body).json()["replayed"] is True
     assert client.post(endpoint + "/messages", json={**body, "body": "Changed"}).status_code == 409
+    assert client.get(endpoint).json()["conversation"][0]["delivery"] == "recorded"
+    monkeypatch.setenv("NARA_KANBAN_BOARD", board)
+    monkeypatch.setenv("NARA_KANBAN_TASK", task_id)
+    monkeypatch.setenv("NARA_KANBAN_RUN_ID", str(task.current_run_id))
+    monkeypatch.setenv("NARA_KANBAN_COMMENT_CURSOR", "0")
+    monkeypatch.setenv("NARA_PROFILE", "worker-a")
+    kanban_tools._comment_watermark.clear()
+    attempts = []
+
+    def steer(note):
+        attempts.append(note)
+        return len(attempts) > 1
+
+    agent = SimpleNamespace(steer=steer)
+    kanban_tools._comment_poll_last_attempt = 0
+    assert kanban_tools.inject_new_comments_from_env(agent) is False
+    assert client.get(endpoint).json()["conversation"][0]["delivery"] == "recorded"
+    kanban_tools._comment_poll_last_attempt = 0
+    assert kanban_tools.inject_new_comments_from_env(agent) is True
+    assert client.get(endpoint).json()["conversation"][0]["delivery"] == "accepted"
+    kanban_tools._comment_poll_last_attempt = 0
+    assert kanban_tools.inject_new_comments_from_env(agent) is False
+    assert len(attempts) == 2
     with connect_closing(board=board) as conn:
         kb.add_comment(conn, task_id, "worker-a", "Totals checked", run_id=task.current_run_id)
     detail = client.get(endpoint).json()
     assert [(row["role"], row["body"]) for row in detail["conversation"]] == [
         ("operator", "Please check the totals"), ("worker", "Totals checked")]
+    assert detail["conversation"][0]["delivery"] == "accepted"
 
     with connect_closing(board=board) as conn, kb.write_txn(conn):
         conn.execute("UPDATE tasks SET status='done' WHERE id=?", (task_id,))
     archived = client.get(endpoint).json()
     assert archived["conversation_available"] is True
     assert [row["body"] for row in archived["conversation"]] == ["Please check the totals", "Totals checked"]
+    assert archived["conversation"][0]["delivery"] == "accepted"
     assert client.post(endpoint + "/messages", json=body).json()["replayed"] is True
     assert client.post(endpoint + "/messages", json={**body,
                        "request_id": "office-message-two"}).status_code == 409

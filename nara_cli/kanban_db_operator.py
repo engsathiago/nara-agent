@@ -57,6 +57,48 @@ def post_run_message(conn: sqlite3.Connection, task_id: str, *, run_id: int, pro
     return {"comment_id": comment_id, "status": "recorded", "replayed": False}
 
 
+def accept_run_messages(conn: sqlite3.Connection, task_id: str, *, run_id: int,
+                        comment_ids: list[int]) -> int:
+    """Receipt only Office notes accepted by this run's live steer channel."""
+    accepted = 0
+    with _kb.write_txn(conn):
+        task = _kb.get_task(conn, task_id)
+        run = conn.execute("SELECT task_id, status FROM task_runs WHERE id=?", (run_id,)).fetchone()
+        if (task is None or task.status != "running" or task.current_run_id != run_id
+                or run is None or tuple(run) != (task_id, "running")):
+            return 0
+        for comment_id in dict.fromkeys(comment_ids):
+            if type(comment_id) is not int or comment_id < 1:
+                continue
+            note = conn.execute(
+                "SELECT 1 FROM task_comments c JOIN task_events e ON e.task_id=c.task_id "
+                "AND json_extract(e.payload, '$.comment_id')=c.id "
+                "WHERE c.task_id=? AND c.id=? AND c.author=? AND e.run_id=? "
+                "AND e.kind='office_message' LIMIT 1",
+                (task_id, comment_id, _OFFICE_AUTHOR, run_id),
+            ).fetchone()
+            if note is None or conn.execute(
+                "SELECT 1 FROM task_events WHERE task_id=? AND run_id=? "
+                "AND kind='office_message_accepted' "
+                "AND json_extract(payload, '$.comment_id')=? LIMIT 1",
+                (task_id, run_id, comment_id),
+            ).fetchone():
+                continue
+            _kb._append_event(conn, task_id, "office_message_accepted",
+                              {"comment_id": comment_id}, run_id=run_id)
+            accepted += 1
+    return accepted
+
+
+def accepted_run_message_ids(conn: sqlite3.Connection, task_id: str, *, run_id: int) -> set[int]:
+    rows = conn.execute(
+        "SELECT json_extract(payload, '$.comment_id') FROM task_events "
+        "WHERE task_id=? AND run_id=? AND kind='office_message_accepted'",
+        (task_id, run_id),
+    ).fetchall()
+    return {row[0] for row in rows if type(row[0]) is int}
+
+
 def run_messages(conn: sqlite3.Connection, task_id: str, *, run_id: int, profile: str) -> list | None:
     """Bounded thread; archived replies need an exact run event, never a time guess."""
     task = _kb.get_task(conn, task_id)

@@ -28,6 +28,11 @@ A ponte do worker agora só avança o cursor de uma nota do operador depois que
 consulta; um aceite impede repetição na mesma execução. O teste de regressão
 reproduziu a perda anterior e confirmou a nova tentativa. Isso prova a entrega
 ao canal de direcionamento, mas ainda não prova leitura ou execução pelo modelo.
+Um evento do run agora registra esse aceite para cada nota do Office, após a
+resposta positiva de `agent.steer` e somente enquanto o mesmo run está ativo.
+Desktop e Web mostram “registrada” ou “aceita pelo agente” na conversa; runs
+arquivados conservam o estado. Se a gravação do evento falhar depois do aceite,
+o estado permanece conservadoramente “registrada”, sem repetir a instrução.
 
 Validação local focada: API autenticada, replay e conflito de chave, rejeição
 de run encerrado, leitura de resposta do worker, cursor antes da primeira

@@ -669,6 +669,16 @@ def inject_new_comments_from_env(agent: Any) -> bool:
     if accepted:
         # A refused steer must leave the operator note eligible for the next poll.
         _comment_watermark[tid] = max(_comment_watermark.get(tid, 0), rows[-1].id)
+        office_ids = [c.id for c in fresh if c.author == "office:operator"]
+        if office_ids and (run_id := _worker_run_id(tid)) is not None:
+            try:
+                from nara_cli.kanban_db_operator import accept_run_messages
+
+                with _board(None, quiet_close=True) as (_, conn):
+                    accept_run_messages(conn, tid, run_id=run_id, comment_ids=office_ids)
+            except Exception:
+                # The steer was accepted; a missing receipt must not deliver it twice.
+                logger.debug("comment-inject: acceptance receipt failed", exc_info=True)
     return accepted
 
 
