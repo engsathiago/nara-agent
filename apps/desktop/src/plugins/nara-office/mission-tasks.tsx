@@ -34,6 +34,10 @@ export function MissionTasks({ mission, desks, onSelect, onReassign, profiles, b
       {mission.tasks.map(task => {
         const worker = assigned.get(task.task_id)
 
+        const historical = mission.workers.filter(lease => lease.task_id === task.task_id
+          && lease.worker_id && lease.lease_id.startsWith(`kanban:${task.task_id}:`)
+          && lease.lease_id !== worker?.leaseId)
+
         return <li key={task.task_id}>
           {task.title && <strong>{task.title}</strong>}
           <code>{task.task_id}</code>
@@ -42,6 +46,15 @@ export function MissionTasks({ mission, desks, onSelect, onReassign, profiles, b
           {worker && <button onClick={() => onSelect(worker)} type="button">
             {t('openTaskWorker', worker.workerId, task.task_id)}
           </button>}
+          {historical.length > 0 && <details className="office-task-history">
+            <summary>{t('pastWorkerRuns', historical.length)}</summary>
+            <ul>{historical.map(lease => <li key={lease.lease_id}>
+              <button onClick={() => onSelect({ missionId: mission.mission_id, taskId: task.task_id,
+                leaseId: lease.lease_id, workerId: lease.worker_id })} type="button">
+                {t('openTaskWorker', lease.worker_id, task.task_id)} · {lease.status}
+              </button>
+            </li>)}</ul>
+          </details>}
           {task.assignment?.reassignable && profiles.length > 0 && <div className="office-task-reassign">
             <span>{t('assignedProfile', task.assignment.assignee ?? t('unassignedWorker'))}</span>
             <select aria-label={t('newProfile', task.task_id)} disabled={busy}

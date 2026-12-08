@@ -2754,10 +2754,12 @@ revoga concessões de execução; efeitos já iniciados ainda exigem conciliaç�
 antes da retomada. O Office Desktop e Web agora registram uma nota direta para o run
 Kanban admitido e mostra respostas do worker no histórico canônico da tarefa.
 O envio é idempotente e preso ao run; o recibo confirma persistência, não
-leitura pelo worker. O painel mostra a conversa apenas enquanto esse run está
-ativo, pois comentários genéricos posteriores não trazem ID de run. Conversa
-para outros tipos de worker, confirmação de leitura e histórico fechado ainda
-exigem contrato próprio. Recibos: `research/NARA_OFFICE_MISSION_PAUSE_2026-12-08.md`,
+leitura pelo worker. Respostas novas do worker recebem vínculo atômico ao run,
+permitindo reabrir a conversa encerrada sem misturar tentativas. Respostas de
+versões anteriores sem esse vínculo permanecem visíveis durante o run ativo,
+mas não são atribuídas ao histórico fechado. Conversa para outros tipos de
+worker e confirmação de leitura ainda exigem contrato próprio. Recibos:
+`research/NARA_OFFICE_MISSION_PAUSE_2026-12-08.md`,
 `research/NARA_OFFICE_CONTEXT_GRANT_2026-12-08.md` e
 `research/NARA_OFFICE_WORKER_MESSAGES_2026-12-08.md`.
 O cartão da missão também lista tarefas reais do Mission Store com estado,

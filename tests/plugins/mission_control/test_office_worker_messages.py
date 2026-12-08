@@ -51,14 +51,16 @@ def test_office_message_reaches_only_current_worker_run(tmp_path, monkeypatch):
     assert client.post(endpoint + "/messages", json=body).json()["replayed"] is True
     assert client.post(endpoint + "/messages", json={**body, "body": "Changed"}).status_code == 409
     with connect_closing(board=board) as conn:
-        kb.add_comment(conn, task_id, "worker-a", "Totals checked")
+        kb.add_comment(conn, task_id, "worker-a", "Totals checked", run_id=task.current_run_id)
     detail = client.get(endpoint).json()
     assert [(row["role"], row["body"]) for row in detail["conversation"]] == [
         ("operator", "Please check the totals"), ("worker", "Totals checked")]
 
     with connect_closing(board=board) as conn, kb.write_txn(conn):
         conn.execute("UPDATE tasks SET status='done' WHERE id=?", (task_id,))
-    assert client.get(endpoint).json()["conversation_available"] is False
+    archived = client.get(endpoint).json()
+    assert archived["conversation_available"] is True
+    assert [row["body"] for row in archived["conversation"]] == ["Please check the totals", "Totals checked"]
     assert client.post(endpoint + "/messages", json=body).json()["replayed"] is True
     assert client.post(endpoint + "/messages", json={**body,
                        "request_id": "office-message-two"}).status_code == 409

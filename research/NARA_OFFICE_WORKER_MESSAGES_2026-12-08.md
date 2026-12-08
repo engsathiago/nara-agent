@@ -15,10 +15,12 @@ modo que uma nota enviada entre a criação da sessão e a primeira consulta
 também é entregue ao canal de steer. Políticas antigas sem esse ponto mantêm
 o comportamento anterior. O ID fica fora do ambiente dos filhos delegados.
 
-O painel só atribui comentários à conversa enquanto o run continua ativo.
-Comentários comuns não têm ID de run, então depois do encerramento não há
-prova suficiente para separar respostas tardias de um run seguinte. O texto
-passa por redação de segredos antes do armazenamento e na leitura do Office.
+Respostas novas enviadas pelo `kanban_comment` registram o ID do run e do
+comentário em um evento na mesma transação. O Office pode reabrir o histórico
+desse run após o encerramento, sem incluir respostas de uma tentativa seguinte.
+Respostas escritas por versões anteriores sem esse evento ainda aparecem no
+run ativo, mas não são atribuídas ao histórico encerrado. O texto passa por
+redação de segredos antes do armazenamento e na leitura do Office.
 O painel limita a 30 mensagens recentes e o envio a 2.000 caracteres.
 
 Validação local focada: API autenticada, replay e conflito de chave, rejeição
@@ -29,3 +31,9 @@ a mesma chave de requisição e mostrou a nota e a resposta sem erros de página
 O teste da API real foi separado desse ensaio de interface. Instalação e
 observação de entrega real pelo modelo ficam para o ambiente de
 desenvolvimento combinado.
+
+Depois, o gate local de histórico reabriu o mesmo run após a tarefa voltar a
+ser reivindicada, sem misturar o comentário da execução seguinte. O handler
+real `kanban_comment` emitiu o vínculo do run. Desktop Vitest abriu uma
+conversa arquivada sem oferecer novo envio; Chrome abriu o mesmo estado Web
+em modo de leitura, sem erros de página.
