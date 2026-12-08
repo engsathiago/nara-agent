@@ -171,6 +171,19 @@ def test_gateway_wakes_one_profile_scoped_worker_without_blocking(job_profile, c
                    what="owned background study worker exit")
 
 
+def test_background_study_skips_invalid_higher_priority_protocol(job_profile):
+    from plugins.mission_control.study_background import StudyBackground
+
+    _, _, registry, plan, spec, _, ctx, calls, _ = job_profile
+    broken = registry.record_gap("broken", "Broken study", "invalid protocol", impact=5)
+
+    StudyBackground(ctx)._run({"protocols": {"broken": {}, "repositories": spec}})
+
+    assert registry.gap(broken["gap_id"])["state"] == "open"
+    assert registry.gap(plan.gap_id)["state"] == "resolved"
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize("boundary", ["finished", "verification", "verifying"])
 def test_finished_cycle_recovers_job_settlement_without_new_calls(job_profile, capsys, monkeypatch, boundary):
     from plugins.mission_control.study_jobs import StudyJobs

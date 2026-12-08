@@ -54,8 +54,13 @@ class StudyBackground:
                 protocols = config.get("protocols", {})
                 for gap in registry.gaps("open"):
                     if gap["category"] in protocols:
-                        jobs.enqueue(gap["gap_id"], protocols[gap["category"]])
-                        break
+                        try:
+                            queued = jobs.enqueue(gap["gap_id"], protocols[gap["category"]])
+                        except (KeyError, TypeError, ValueError, OSError) as exc:
+                            logger.warning("Background study skipped gap %s: %s", gap["gap_id"], exc)
+                            continue
+                        if queued["status"] in {"planned", "running", "verifying"}:
+                            break
             report = jobs.run_once()
             if report["status"] != "idle":
                 logger.info("Background study: %s", report)
