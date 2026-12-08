@@ -12,6 +12,12 @@ cross-platform installer. This local archive is ignored by Git and is not a publ
 The app's `Contents/Resources/install-stamp.json` identifies its source
 commit; compare it with the desired commit before installation. Rebuild after code changes.
 Installation and online validation remain the next step after this handoff.
+An additional self-contained Apple Silicon DMG and ZIP were built from clean commit
+`87afa09ce77ca7d7dae332de519e025f5f51a131`. Their local checksums, build
+conditions and limits are in
+[`NARA_BUNDLED_MACOS_BUILD_87AFA09_2026-12-08.md`](../research/NARA_BUNDLED_MACOS_BUILD_87AFA09_2026-12-08.md).
+They carry the Python runtime but are unsigned, unnotarized development artifacts;
+neither has been installed or launched for this handoff.
 
 ## What the code already connects
 
