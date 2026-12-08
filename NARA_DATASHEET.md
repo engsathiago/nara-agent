@@ -2754,7 +2754,10 @@ revoga concessões de execução; efeitos já iniciados ainda exigem conciliaç�
 antes da retomada. O Office Desktop e Web agora registram uma nota direta para o run
 Kanban admitido e mostra respostas do worker no histórico canônico da tarefa.
 O envio é idempotente e preso ao run; o recibo confirma persistência, não
-leitura pelo worker. Respostas novas do worker recebem vínculo atômico ao run,
+leitura pelo worker. Para notas novas, um segundo recibo do mesmo run confirma
+quando o canal `agent.steer` aceitou a mensagem; o Office mostra esse estado,
+sem afirmar compreensão ou execução pelo modelo. Respostas novas do worker recebem
+vínculo atômico ao run,
 permitindo reabrir a conversa encerrada sem misturar tentativas. Respostas de
 versões anteriores sem esse vínculo permanecem visíveis durante o run ativo,
 mas não são atribuídas ao histórico fechado. Conversa para outros tipos de
