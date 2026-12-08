@@ -115,3 +115,12 @@ query still retrieves the negotiation specialist; semantic suitability for finan
 calculation has not been demonstrated. Broad selection-quality evaluation and an
 intent-aware classifier remain open, separate from the proven dispatch wiring.
 Evidence: `research/NARA_SPECIALIST_DISPATCH_2026-11-27.md`.
+
+The Legião matcher now folds Portuguese accents and the related `-ência` /
+`-ente(s)` forms for title and request matching. A local catalog check that
+previously chose the e-commerce conversion specialist for “analise concorrentes
+de uma loja de móveis” now chooses the competitor analyst. A checkout request
+still selects e-commerce conversion; the unrelated stock-coverage example
+still abstains. This only improves one lexical class. It does not establish
+semantic routing quality for arbitrary requests or change skill/competence
+matching.

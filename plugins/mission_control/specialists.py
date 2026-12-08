@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Iterable
@@ -21,6 +22,22 @@ TOKEN_RE = re.compile(r"[\wÀ-ÿ-]+", re.UNICODE)
 def _tokens(text: str) -> set[str]:
     stop = {"para", "com", "uma", "que", "por", "dos", "das", "the", "and", "from", "como"}
     return {token.casefold() for token in TOKEN_RE.findall(text) if len(token) > 2 and token.casefold() not in stop}
+
+
+def _legiao_tokens(text: str) -> set[str]:
+    """Normalize Portuguese intent terms without changing skill or competence matching."""
+    result = set()
+    for token in _tokens(text):
+        word = ''.join(char for char in unicodedata.normalize('NFKD', token.casefold())
+                       if not unicodedata.combining(char))
+        # Portuguese -ência and -ente(s) are frequent noun/person forms of
+        # the same intent (concorrência / concorrentes). Keep short stems intact.
+        for suffix in ('encia', 'entes', 'ente'):
+            if word.endswith(suffix) and len(word) - len(suffix) >= 6:
+                word = word[:-len(suffix)]
+                break
+        result.add(word)
+    return result
 
 
 def configured_legiao_path() -> Path | None:
@@ -87,7 +104,7 @@ class LegiaoCatalog:
         if not self.available():
             return []
         # A role word describes the caller's request, not the specialist's domain.
-        query = _tokens(task) - {"especialista", "especialistas", "agente", "agentes", "assistente"}
+        query = _legiao_tokens(task) - {"especialista", "especialistas", "agente", "agentes", "assistente"}
         agents, commands = self._data()
         candidates = []
         for agent in agents:
@@ -96,13 +113,13 @@ class LegiaoCatalog:
                 continue
             haystack = " ".join(str(agent.get(key) or "") for key in (
                 "nome", "categoria", "especialista", "resumo", "pedido"))
-            terms = _tokens(haystack)
+            terms = _legiao_tokens(haystack)
             overlap = query & terms
             # A single incidental word in a long summary is insufficient. In
             # the real Legiao catalog, "conta" in a traffic campaign summary
             # matched an inventory coverage calculation, and substring "dia"
             # matched "midia". Exact terms plus an intent field avoid that.
-            intent_terms = _tokens(" ".join(str(agent.get(key) or "") for key in (
+            intent_terms = _legiao_tokens(" ".join(str(agent.get(key) or "") for key in (
                 "nome", "categoria", "pedido")))
             intent_overlap = overlap & intent_terms
             if not overlap or (not intent_overlap and len(overlap) < 2):
@@ -111,11 +128,11 @@ class LegiaoCatalog:
             # The task can be long while a precise specialist title is short.
             # Give an exact, distinctive title term its own denominator instead
             # of diluting it by every number and instruction in the request.
-            title_terms = _tokens(str(agent.get("nome") or "")) - {
+            title_terms = _legiao_tokens(str(agent.get("nome") or "")) - {
                 "especialista", "especialistas", "agente", "agentes", "assistente"}
             title_overlap = overlap & title_terms
-            if any(len(term) >= 8 for term in title_overlap):
-                score = max(score, len(title_overlap) / max(1, len(title_terms)))
+            if any(len(term) >= 7 for term in title_overlap):
+                score = max(score, len(title_overlap) / max(1, len(title_terms)) + 0.15)
             instructions = str(command.get("instructions") or "")
             candidates.append(SpecialistCandidate(
                 specialist_id=str(agent["id"]), name=str(agent.get("nome") or agent["id"]),
